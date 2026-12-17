@@ -31,7 +31,7 @@ The newest command is kept at every step of the path, so a stall anywhere ends w
 |---|---|
 | nodes of the application | history 1 on their command topics |
 | `can/<board>/tx` | `tx_depth` of `driver.yaml` (1), or the board's own in `boards.yaml` (higher for a board that is sent one-off events) |
-| node that commands a board | sends no command to its board while `can/<bus>/health` reports it `unhealthy`, `lost` or `stopped`, counts what it holds back, and sends the current command once the reply is right again. Heartbeats go on |
+| node that commands a board | sends no command to its board while `hw/<board>/health` reports it not ready, counts what it holds back, and sends the current command once the reply is right again. Heartbeats go on |
 | driver queue | one slot per board and type |
 | kernel queue | `txqueuelen` 4: about 1 ms of frames at 500 kbit/s |
 | board firmware | the rules below |
@@ -133,7 +133,7 @@ above zero, NaN, a wrong type, an out-of-range count or an unknown name is refus
 
 | Kind | Parameters | What happens |
 |---|---|---|
-| Live | `command_timeout`, `reconnect_period`, `silent_after`, `rx_timing`, `retry_pause`, `retry_for`, `safe_retry_every`, `report_every`, `receive_wait`, `link_wait`, `send_tick_min`, `send_tick_max`, `heartbeat_tick`, `warn_period`, `diagnostics_rate`, `restart_delay`, `stats_rate`, `trace.boards`, `trace.direction`, `trace.throttle`, `class.<class>.heartbeat.period` and `.value_max` | applies at once, the threads keep running |
+| Live | `command_timeout`, `reconnect_period`, `silent_after`, `rx_timing`, `retry_pause`, `retry_for`, `safe_retry_every`, `report_every`, `receive_wait`, `link_wait`, `send_tick_min`, `send_tick_max`, `warn_period`, `diagnostics_rate`, `restart_delay`, `stats_rate`, `trace.boards`, `trace.direction`, `trace.throttle` | applies at once, the threads keep running |
 | Restart | `channel`, `id_shift`, `bitrate` and the other interface values, `rx_priority`, `tx_priority`, `irq_priority`, `rx_cpus`, `tx_cpus`, `rx_buffer`, `rx_batch`, `rx_depth`, `tx_depth`, `event_queue`, `diagnostics_depth`, `stats_depth`, `event_log_size`, topic and service names, boards and classes, `start_boards` | the node restarts itself |
 
 A restart waits `restart_delay` after the first change, so several changes made together give one restart, and a value

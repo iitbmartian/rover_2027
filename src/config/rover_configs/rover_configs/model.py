@@ -174,7 +174,7 @@ class Node:
 
 @dataclass(frozen=True)
 class Board:
-    """One board's calibration, with the PWM range or axis values the old nodes read; read only."""
+    """One board's calibration, as the loader reads it; read only."""
 
     name: str
     values: MappingProxyType

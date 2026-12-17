@@ -11,7 +11,7 @@ nodes:
   u0: {kind: trigger, col: 0, row: 0, width: 340, text: Process starts unconfigured, note: "autostart true: configures and\nactivates itself"}
   u1: {kind: step, col: 0, row: 1, width: 340, text: Configure, note: "reads and checks parameters; a bad one is\nlogged by name, the node stays unconfigured"}
   u2: {kind: step, col: 0, row: 2, width: 340, text: Activate, note: "opens the bus, starts the threads"}
-  u3: {kind: pass, col: 0, row: 3, width: 340, text: Active, note: "frames flow, heartbeats, diagnostics, bus_stats"}
+  u3: {kind: pass, col: 0, row: 3, width: 340, text: Active, note: "frames flow, diagnostics, bus_stats"}
   p0: {kind: trigger, col: 1, row: 0, width: 340, text: ros2 param set}
   p1: {kind: decision, col: 1, row: 1, width: 240, text: "Live\nparameter?"}
   p2: {kind: step, col: 1, row: 2, width: 340, text: Apply at once, note: "the threads keep running"}

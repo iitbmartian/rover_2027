@@ -28,6 +28,17 @@ By default the wheel boards are on `can0` and the arm boards on `can1`. To move 
 | `arm/boards.yaml` | what the arm decides about its boards: the board motor and sign of each wrist and link base motor, the zero lock, the gear ratio, zero offset and limits of each ODrive axis, and the CANSimple numbers of the start sequence | `arm_boards` |
 | [`rover_configs`](../src/config/rover_configs/README.md) | the library: `ConfigLoader`, `CanParameters`, `ConsistencyCheck`, wheel board code | launch files, tools, tests |
 
+## Who owns what
+
+Board nodes (`rover_can_boards`) only decode and encode with the protocol's own scaling. `can/boards.yaml` holds
+board facts only (bus, node id, class, frame layouts and their decode and encode rules, the firmware's own
+calibration) and is the only place for each board's topic names (`defaults.topics`). `wheel_boards` of
+`rover_drive_control` owns the mobility physics and safety, in the `wheel_boards` block of each target's file
+(`mobility/targets/real_drive.yaml` for the real rover, the files in the simulators' packages for the others).
+`arm_boards` of `rover_arm_control` owns the arm's, in `arm/boards.yaml`. The wheel firmware's invert bits and zeros
+stay in `can/boards.yaml` (`calibration`): they are flashed onto the board through the generated header and
+`config_hash`, and the board node never applies them.
+
 ## No value in rover_can_bus
 
 The `rover_can_bus` package holds no bus, board, node, topic or service name and no number in its code, launch file or a

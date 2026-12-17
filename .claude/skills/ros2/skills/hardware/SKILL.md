@@ -24,6 +24,26 @@ Bus speed, identifiers and frame layouts are project facts: read them from the p
 2. One node publishes commands to each actuator. Several command sources go through an arbiter first.
 3. The device side enforces its own command timeout, so that a crashed computer still leads to the safe state.
 
+## Board nodes: decode and encode only
+
+A board on a bus gets one node per board, of the program its class names. The node is a pure codec: it decodes the
+frames of its board into one state message and encodes one command message into frames, with the protocol's own
+scaling, plus the board's heartbeat and the safe frame while the brake is engaged.
+
+1. Physics and safety live in the control package: signs, deadband, limits, pacing, which motor does what, timeouts and
+   the health gate. The control package sends duties already signed and scaled, and the board node passes them on.
+2. A board's facts live in one file (bus, node id, class, frame layouts with their decode and encode rules, the
+   firmware's own calibration), and that file is the only place for each board's topic names. A control package keeps
+   its values in its own file.
+3. The state and command messages follow the board's PCB (two motors, its sensors), not the mechanism it drives. A new
+   board of a known class is a file entry, and a new class is a file entry plus the control node that uses it.
+4. A simulator emulates the boards: it answers on the same `hw/<board>/*` topics, so the control package above it is the
+   same on every target.
+5. Heartbeat and health belong to the board node. The bus library keeps the health of the bus only.
+
+The worked example is [rover_can_boards](../../../../../src/hardware/can_bus/rover_can_boards/README.md) with
+[boards](../../../../../docs/hardware/boards.md).
+
 ## Fake first
 
 1. State the protocol, the command timeout and the safe state before writing code. Ask a person when one is

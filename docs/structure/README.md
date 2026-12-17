@@ -34,7 +34,9 @@ these launch files and composes them per target. A planned package is a folder w
 | `rover_drive_adapter_kit` | controls/mobility | none, a library; each target has its adapter launch | [README](../../src/controls/mobility/rover_drive_adapter_kit/README.md) |
 | `rover_safety` | controls/safety | `safety.launch.py` | [README](../../src/controls/safety/rover_safety/README.md) |
 | `rover_teleop` | controls/teleop | `teleop.launch.py` (`input:=keyboard`, `keyboard_terminal`, `joy`) | [README](../../src/controls/teleop/rover_teleop/README.md) |
-| `arm`, `bio` | controls | planned | [arm](../../src/controls/arm/README.md), [bio](../../src/controls/bio/README.md) |
+| `rover_arm_control` | controls/arm | `arm_nodes.launch.py` | [README](../../src/controls/arm/rover_arm_control/README.md) |
+| `rover_arm_kinematics` | controls/arm | none, a library | [README](../../src/controls/arm/rover_arm_kinematics/README.md) |
+| `bio` | controls | planned | [bio](../../src/controls/bio/README.md) |
 | `rover_ekf` | autonomy | `ekf.launch.py`, `gps_fusion.launch.py` | [README](../../src/autonomy/rover_ekf/README.md) |
 | `rover_slam` | autonomy | `slam.launch.py` | [README](../../src/autonomy/rover_slam/README.md) |
 | `rover_nav2` | autonomy | `navigation.launch.py` | [README](../../src/autonomy/rover_nav2/README.md) |

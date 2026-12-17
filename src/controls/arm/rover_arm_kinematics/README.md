@@ -10,7 +10,8 @@ Arm maths, with no ROS. `rover_arm_control` runs it in its `arm_joint_control` n
 
 The wrist is differential: by default roll turns both wrist motors the same way and pitch turns them opposite ways,
 each motor kept in -1 to 1. `pitch_same_way` in `configs/arm/limits.yaml` swaps the two. The link base axis drives
-both base motors the same way, and each `invert_<motor>` flips one motor. The directions are set from the bench check.
+both base motors the same way. `MotorInverts` can flip one motor; `arm_joint_control` passes none, and the sign of each
+motor is `motors.<arm motor>.sign` in `configs/arm/boards.yaml`, applied by `arm_boards`.
 
 ## Run
 

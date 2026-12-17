@@ -37,8 +37,8 @@ The rules (`health/health_rules.cpp`), in order for each board:
 3. Otherwise `good_before_healthy` frames in a row make it `healthy`, also from `lost`.
 
 `silent_after` is the default for boards that set none of their own. A change of health starts the
-streak again, so a board earns `healthy` after every fall. **The manager reports health; the nodes that command a
-board act on it**, by sending nothing to the board while it is `lost` or `stopped`.
+streak again, so a board earns `healthy` after every fall. **The manager reports health of the frames to the
+supervisor**; the nodes that command a board act on `hw/<board>/health` of the board node.
 
 ## Heartbeats
 

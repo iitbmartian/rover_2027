@@ -45,8 +45,3 @@ rover test rover_drive_joints
 
 Suite: `src/tests/unit/controls/mobility/rover_drive_joints` (`test_feedback_codecs.py`: joint order, values
 that are NaN, a list of the wrong length, a module flagged invalid).
-
-## History
-
-The joint names and the message codecs were `joints/` and `messages/` of `rover_drive_adapter`, now
-`rover_drive_adapter_kit`. The old paths are gone, so every import comes from this package.

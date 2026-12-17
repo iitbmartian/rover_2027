@@ -76,8 +76,8 @@ ros2 launch rover_bringup mobility.launch.py domain:=real can:=true can_channel:
 `can:=true` includes `hardware.launch.py` (the driver and manager of every bus, the supervisor and a board node `<board>_board` for every board); the wheels run through `wheel_boards` of `rover_drive_control`, and the wrist, the link base, the shoulder and the elbow through `arm_boards` of `rover_arm_control`. `can_channel` is the `channel` argument of `hardware.launch.py`, empty for the interfaces of
 `configs/can`. The CAN interface has
 to be up first, see `rover_can_bus`. The arm nodes stop while the brake is engaged, and
-move while the `brake` node is down. The board nodes talk to the drivers over the topics `can/<board>/rx` and `tx`; they no longer share a
-component container with them. Every other argument of the three launch files is documented in
+move while the `brake` node is down. The board nodes talk to the drivers over the topics `can/<board>/rx` and `tx`; they run in their own
+processes, outside the drivers' component container. Every other argument of the three launch files is documented in
 [CAN](../../../docs/can/README.md#canlaunchpy-arguments); start them by hand when you need one of them.
 
 `mobility.launch.py` and the board launch files refuse a parameter file with a block of an old node

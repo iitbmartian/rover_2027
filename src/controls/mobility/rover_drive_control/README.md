@@ -8,6 +8,21 @@ cmd_vel, steer_rate_cmd -> swerve_kinematics -> wheel_controller (8 PIDs) -> eff
                                                       ^------------- wheel_feedback ----------'
 ```
 
+Ownership: the board nodes of [rover_can_boards](../../../hardware/can_bus/rover_can_boards/README.md) only decode and
+encode with the protocol's own scaling. `wheel_boards` owns the mobility physics and safety of the wheel boards: deadband,
+maximum duty, start and stop effort, send pacing, the effort timeout, the health gate, which motor steers and which
+drives, and the sign of each wheel's duty (`cmd_sign`). `configs/can/boards.yaml` holds board facts only.
+
+## Usage
+
+    ros2 launch rover_bringup mobility.launch.py domain:=real can:=true input:=joy    # the real rover: drive stack, CAN, board nodes
+    ros2 launch rover_fakes mock.launch.py input:=keyboard                           # the mock target, no hardware
+    ros2 topic echo hw/fr/command                                                     # the duties sent to a wheel board
+    ros2 topic echo hw/fr/health                                                      # whether a wheel board is ready
+    ros2 topic echo mobility/state                                                    # the drive state and its reason
+
+## What all
+
 | Node | Does |
 |---|---|
 | `swerve_kinematics` | body motion, steering mode and steering rate to wheel angles and speeds |
@@ -35,6 +50,14 @@ Below this package, the real rover runs the board nodes of `rover_can_boards`, a
 | `health/` | health node, diagnostic rows and their publishing; `health/rules/` holds the arrival log, the drive and wheel health rules, the verdict and the limits |
 | `settings.py` | required parameters, and where each node's file and the names are (`PackageFiles`) |
 | `config/` | `model.yaml` and `names.yaml`; the tuned `steering.yaml`, `loops.yaml`, `odometry.yaml`, `health.yaml` are in `configs/mobility/nodes/` |
+
+| Topic | Type | Direction | Holds |
+|---|---|---|---|
+| `mobility/effort_cmd` | `sensor_msgs/JointState` | in | effort -1 to 1 of each of the eight joints, from `wheel_controller` |
+| `hw/<w>/state` | `rover_msgs/Stm32BoardState` | in | per wheel `fr`, `fl`, `br`, `bl`: `motor1.angle` (steering, rad), `motor2.velocity` (wheel, rad/s), the sample time |
+| `hw/<w>/health` | `rover_msgs/BoardHeartbeat` | in | a wheel counts and is commanded only while its newest report is ready |
+| `hw/<w>/command` | `rover_msgs/Stm32BoardCommand` | out | duty of `motor1` (steering) and `motor2` (drive), signed and scaled; the board node encodes it as it is |
+| `mobility/wheel_feedback`, `mobility/joint_states` | `WheelFeedback`, `JointState` | out | the board states of the four wheels |
 
 ## Steering modes
 
@@ -110,6 +133,16 @@ Every value is in a YAML file, and a node started without its file stops and nam
 files are in [configs/mobility/nodes/](../../../../configs/mobility/README.md), read through `ConfigFiles`. A target's
 file, such as `rover_fakes/config/mock_drive.yaml`, is loaded after these. Speeds and angle limits are in
 `configs/mobility/limits.yaml`. Topic names are in `config/names.yaml` and `contract.yaml`.
+
+## Debugging
+
+| Symptom | Look at |
+|---|---|
+| a wheel gets no command | `hw/<w>/health` not ready (`require_health`), the brake engaged, or `effort_timeout` passed with no `mobility/effort_cmd` |
+| a wheel turns the wrong way | `joints.<joint>.cmd_sign` in the `wheel_boards` block of the target's file; the board's own inversion is `calibration.invert` in `configs/can/boards.yaml`, applied on the board |
+| a small effort does nothing | `deadband` and `start_effort` of the `wheel_boards` block: below them the duty is zero |
+| `mobility/state` names a wheel with no feedback | `hw/<w>/state` is silent: `ros2 topic echo hw/<w>/state`, then the board node's `<w>_board/dump` ([rover_can_boards](../../../hardware/can_bus/rover_can_boards/README.md#debugging)) |
+| commands arrive late or in bursts | `min_send_interval`, `repeat_after` and `update_rate` of the `wheel_boards` block |
 
 ## Test
 

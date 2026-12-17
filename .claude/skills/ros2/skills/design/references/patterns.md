@@ -39,7 +39,8 @@ after a timeout. It covers a dead sender, a lost link and a stuck process upstre
 ## Adapter per target
 
 Real hardware, simulator and fake each get an adapter node with the same topics, types, units and rates. Everything
-above the adapter stays identical.
+above the adapter stays identical. For boards the adapter is the board node (decode and encode only) or, in a simulator,
+an emulator of the board that answers on the same topics.
 
 ## Latched state
 

@@ -10,16 +10,16 @@ each part is separate. Commands are in the package README.
 | driver `can_bus_<bus>` | one per bus | owns the socket and the two real-time threads; the only node that writes to the bus |
 | manager `can_manager_<bus>` | one per bus | judges health from its own copy of the traffic, so a slow judgement cannot delay a frame |
 | supervisor `can_supervisor` | one per system | owns the lifecycle of all drivers and the one summary |
-| board nodes of the application | as the application needs | decode and encode the data bytes of a board; live in other packages |
+| board nodes `<board>_board` | one per board | send the heartbeat request, judge the reply, decode and encode the data bytes of a board with the protocol's own scaling; live in `rover_can_boards` |
 | tools `can_doctor`, `can_control` | on demand | read `can/status` once, or send one control request |
 
 Each bus has its own MCP2515, interface, driver and manager. Which buses exist is `configs/can/buses.yaml`, and which
 board sits on which bus is the `bus:` of that board in `configs/can/boards.yaml`. The driver is a lifecycle component and runs in one container `can_container` (or a process
-each, `composed:=false`). The nodes of an application reach the drivers over the topics `can/<board>/rx` and `can/<board>/tx`.
+each, `composed:=false`). The board nodes reach the drivers over the topics `can/<board>/rx` and `can/<board>/tx`.
 
 ## Data path
 
-<p align="center"><img src="diagrams/data-path.svg" alt="Receive path: board, kernel, receive thread, topic can/board/rx, application node. Send path: application node, topic can/board/tx, check, transmit queue, send thread, kernel queue, wire."></p>
+<p align="center"><img src="diagrams/data-path.svg" alt="Receive path: board, kernel, receive thread, topic can/board/rx, board node. Send path: board node, topic can/board/tx, check, transmit queue, send thread, kernel queue, wire."></p>
 
 Receive, step by step:
 
@@ -31,11 +31,11 @@ Receive, step by step:
    publisher.
 4. The driver publishes the frame on `can/<board>/rx` with a reliable history of `rx_depth`, nothing is thinned. A
    stopped board's frames are counted in `rx.ignored_stopped` and not published.
-5. A node of the application decodes the data bytes with `rover_can_bus_codec`.
+5. The board's node decodes the data bytes and reads its heartbeat reply; control nodes read the decoded state.
 
 Send, step by step:
 
-1. A node of the application publishes a `CanFrame` on `can/<board>/tx` with history `tx_depth` (1 by default, so the
+1. A board node publishes a `CanFrame` on `can/<board>/tx` with history `tx_depth` (1 by default, so the
    newest command wins before the driver even reads it).
 2. The driver checks the frame: `node_id` is the board's, the type is in the board's class, the length matches. A
    refused frame is warned and counted per reason.
@@ -59,7 +59,7 @@ the judgement cannot stop a frame.
 | kernel interrupt | moves frames out of the MCP2515, which holds only two | `irq_priority` 85, set by `setup_can.sh` |
 | receive | reads, stamps, publishes | `rx_priority` 80, `rx_cpus` |
 | send | takes frames in queue order, adds safe frames of silent commands | `tx_priority` 70, `tx_cpus` |
-| ROS executor | `can/<board>/tx` callbacks, services, timers (diagnostics, statistics, heartbeats) | default |
+| ROS executor | `can/<board>/tx` callbacks, services, timers (diagnostics, statistics) | default |
 
 The receive thread outranks the send thread because a lost received frame cannot be recovered, while a delayed send is
 retried. On the Pi 5 `rx_cpus: [1]` and `tx_cpus: [2]` keep both away from CPU 0, which takes the kernel's CAN
