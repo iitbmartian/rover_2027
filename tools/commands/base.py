@@ -1,6 +1,7 @@
 """What every command receives and offers."""
 
 import argparse
+import inspect
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -49,6 +50,26 @@ class Command(ABC):
     def forms(self) -> tuple:
         """(usage, description) of each row the command has in the index."""
         return ((self.usage or self.name, self.description),)
+
+    @property
+    def examples(self) -> tuple:
+        """The lines after "Example:" in the class docstring, without the >>> prompt.
+
+        Example: rover help sim
+        """
+        found, taking = [], False
+        for line in (inspect.getdoc(type(self)) or "").splitlines():
+            head, mark, rest = line.partition("Example")
+            if mark and not head.strip() and ":" in rest:
+                rest = rest.partition(":")[2].strip()
+                taking = not rest
+                if rest:
+                    found.append(rest)
+            elif taking and line.startswith(" ") and line.strip():
+                found.append(line.strip().removeprefix(">>> "))
+            else:
+                taking = False
+        return tuple(found)
 
     @property
     def completions(self) -> list:

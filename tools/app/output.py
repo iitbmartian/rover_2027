@@ -9,6 +9,8 @@ Example:
      ok  boards   6 of 6 boards answer  3.1 s
 """
 
+import sys
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 # the states of a step and of a level; each form gives each its own mark and colour
@@ -29,6 +31,16 @@ class LevelRow:
     nodes: tuple = field(default=())  # (name, running) pairs, shown with verbose
 
 
+class PlainProgress:
+    """The plain form of progress: each change is printed as a step."""
+
+    def __init__(self, output):
+        self._output = output
+
+    def set(self, name, state, note="", seconds=None):
+        self._output.step(name, state, note, seconds)
+
+
 class PlainOutput:
     """Plain lines, no colour."""
 
@@ -42,6 +54,11 @@ class PlainOutput:
         """One level or task: started, done, skipped, waiting or failed."""
         took = f"  {seconds:.1f} s" if seconds is not None else ""
         print(f" {self.MARKS[state]}  {name:<8} {note}{took}".rstrip())
+
+    @contextmanager
+    def progress(self, names):
+        """One entry per name while `rover up` works: progress.set(name, state, note)."""
+        yield PlainProgress(self)
 
     def error(self, title, lines=(), fix="", log=""):
         """What failed, why, and what to do."""
@@ -64,14 +81,21 @@ class PlainOutput:
                 print(f"{'  ' * (row.depth + 2)}{'up' if running else '--'} {node}")
 
 
+def rich_wanted(plain=False):
+    """True on a terminal with rich installed, unless plain is asked for."""
+    if plain or not sys.stdout.isatty():
+        return False
+    try:
+        import rich  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
 def make_output(plain=False):
     """The rich form on a terminal with rich installed, the plain form otherwise."""
-    import sys
+    if not rich_wanted(plain):
+        return PlainOutput()
+    from app.rich_output import RichOutput
 
-    if plain or not sys.stdout.isatty():
-        return PlainOutput()
-    try:
-        from app.rich_output import RichOutput
-    except ImportError:
-        return PlainOutput()
     return RichOutput()

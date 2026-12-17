@@ -14,6 +14,7 @@ from shell.host import Shell
 from shell.ros import RosShell
 
 from .command_index import CommandIndex
+from .output import rich_wanted
 from .settings import Settings, SettingsError
 
 
@@ -33,7 +34,10 @@ class App:
 
     def run(self, argv) -> int:
         context = self._context(self._dry_run(argv))
-        commands = CommandIndex(context).commands
+        index = CommandIndex(context)
+        commands = index.commands
+        if not argv and self._menu_wanted():
+            return self._menu(index)
         if all(word in ("--dry-run", "-h", "--help") for word in argv):
             argv = ["help"]
         args = self._parse(commands, argv)
@@ -42,6 +46,15 @@ class App:
             words = argv[argv.index(args.command) :]
             return self._docker(context).forward(words)
         return command.run(args)
+
+    def _menu_wanted(self):
+        """The menu opens on a posix terminal with rich; elsewhere `rover` prints the help."""
+        return self._platform == "posix" and sys.stdin.isatty() and rich_wanted()
+
+    def _menu(self, index):
+        from .menu import KeyReader, Menu
+
+        return Menu(index, self.run, KeyReader()).run()
 
     def _docker(self, context):
         settings = self._settings

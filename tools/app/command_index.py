@@ -60,10 +60,14 @@ class CommandIndex:
     def commands(self) -> dict:
         return dict(self._commands)
 
+    def members(self):
+        """(group, [command, ...]) in the order of GROUPS."""
+        for group in GROUPS:
+            yield group, [c for c in self._commands.values() if c.group == group]
+
     def groups(self):
         """(group, [(usage, description), ...]) in the order of GROUPS."""
-        for group in GROUPS:
-            members = (c for c in self._commands.values() if c.group == group)
+        for group, members in self.members():
             yield group, [row for command in members for row in command.forms]
 
     def text(self) -> str:

@@ -3,6 +3,8 @@
 import argparse
 import sys
 
+from app.output import rich_wanted
+
 from .base import Command
 
 
@@ -25,13 +27,24 @@ class HelpCommand(Command):
         parser.add_argument("topic", nargs="?", help="a command")
 
     def run(self, args) -> int:
+        rich = None
+        if rich_wanted():
+            from app.rich_help import RichHelp
+
+            rich = RichHelp(self._index)
         if not args.topic:
-            print(self._index.text())
+            if rich is None:
+                print(self._index.text())
+            else:
+                rich.index()
             return 0
         command = self._index.commands.get(args.topic)
         if command is None:
             sys.exit(f"unknown command: {args.topic}. `rover help` lists them")
-        self._explain(command)
+        if rich is None:
+            self._explain(command)
+        else:
+            rich.command(command)
         return 0
 
     @staticmethod

@@ -32,6 +32,7 @@ setup:
     - python3-pytest-cov
     - python3-coverage
     - python3-yaml
+    - python3-rich
   developer_apt: [pipx]  # left out with --ci
   rosdep_list: /etc/ros/rosdep/sources.list.d/20-default.list
   link_dir: ~/.local/bin  # where setup links the rover command

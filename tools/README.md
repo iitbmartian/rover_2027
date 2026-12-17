@@ -111,6 +111,10 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 `--dry-run` before the command prints what would run. Words after `--` go to colcon, or for `sim` to the launch
 file. `test lint <package>` runs the hooks on that package, and the repository rules on everything.
 
+On a terminal `rover` alone opens a menu: pick a command with the arrow keys or its number, type its
+arguments, and it runs (q quits). The output and `rover help` use `rich` (`python3-rich`, installed by
+`rover setup`) for panels and colour; in a pipe, in CI or without `rich` they print plain text.
+
 ## CAN buses
 
 `rover can` acts on every bus of [buses.yaml](../configs/can/buses.yaml), one after the other. A bus that fails or
