@@ -33,8 +33,8 @@ levels:
       - package: rover_can_bus
         file: can.launch.py
         args: []
-        # CHECK: the driver nodes live in one component container (can_container) which is
-        # also a node; the names are those of configs/can/buses.yaml
+        # the drivers live in one component container, can_container, which is also a node; it is
+        # left out because a respawn names it can_container_1, can_container_2 ...
         nodes: [can_supervisor, can_manager_can0, can_manager_can1, can_bus_can0, can_bus_can1]
         argument: ""   # buses:= would start a second supervisor, so no partial start
 
@@ -45,7 +45,7 @@ levels:
       - package: rover_can_boards
         file: boards.launch.py
         args: []
-        # CHECK: all eight boards; rover.sh starts the four wheel boards only (the bench)
+        # all eight boards; only tools/pi/rover.sh starts the four wheel boards (the bench)
         nodes: [fr_board, fl_board, br_board, bl_board, wrist_board, shoulder_board, elbow_board, base_board]
         argument: boards
         suffix: _board   # boards:=fr,fl names the boards without this ending
@@ -57,16 +57,16 @@ levels:
       - package: rover_bringup
         file: mobility.launch.py
         args: [domain:=real, input:=none]
-        # CHECK: mobility.launch.py always starts the five nodes after the loops, so they are
-        # loops' own until the launch is split (phase B)
+        # mobility.launch.py always starts the five nodes after the loops, so they are loops' own
+        # until the launch is split (phase B)
         nodes: [wheel_controller, mobility_health, wheel_boards, twist_mux, brake, robot_state_publisher, model_joints]
         argument: drive_nodes
         selects: [wheel_controller, mobility_health]
         sim:
-          gazebo:  # CHECK: sim.launch.py has robot_state_publisher; the adapter is gazebo_adapter
+          gazebo:  # sim.launch.py has robot_state_publisher; the adapter is gazebo_adapter
             args: [domain:=gazebo]
             nodes: [wheel_controller, mobility_health, gazebo_adapter, wheel_boards, twist_mux, brake, model_joints]
-          unity:  # CHECK: Unity runs its own wheel loops (unity_control:=setpoint)
+          unity:  # Unity runs the wheel loops (unity_control:=setpoint); the two nodes here judge them
             args: [domain:=unity, start_endpoint:=false]
             nodes: [wheel_controller, mobility_health, unity_adapter, wheel_boards, twist_mux, brake, robot_state_publisher, model_joints]
 
@@ -84,7 +84,7 @@ levels:
         sim:
           gazebo:
             args: [domain:=gazebo]
-            nodes: [swerve_kinematics]   # CHECK: no wheel_odometry on gazebo (publish_odom auto)
+            nodes: [swerve_kinematics]   # no wheel_odometry on gazebo (publish_odom auto)
             also: [gazebo_adapter, wheel_boards, twist_mux, brake, model_joints]
           unity:
             args: [domain:=unity, start_endpoint:=false]
@@ -107,7 +107,7 @@ levels:
       - package: rover_teleop
         file: teleop.launch.py
         args: [input:=joy, "params:={repo}/configs/mobility/targets/real_drive.yaml"]
-        nodes: [joy_node, teleop_joy]   # CHECK: teleop_joy is the node name of input:=joy
+        nodes: [joy_node, teleop_joy]
         argument: ""
         sim:
           gazebo:
@@ -121,8 +121,7 @@ levels:
     launch:
       - package: rover_ekf
         file: ekf.launch.py
-        args: [use_imu:=false]   # CHECK: use_imu:=true once the IMU runs on the rover
-        # CHECK: the four wheel relays are named wheel_fl wheel_fr wheel_rl wheel_rr
+        args: [use_imu:=false]   # the rover has no IMU running yet; the node names are the same with it
         nodes: [ekf_filter_node, covariance_relay, steer_wheel_splitter, wheel_body_velocity, wheel_fl, wheel_fr, wheel_rl, wheel_rr]
         argument: ""
         sim:
@@ -131,7 +130,7 @@ levels:
       - package: rover_slam
         file: slam.launch.py
         args: [odom_source:=ekf, viz:=false]
-        nodes: [rgbd_sync, rtabmap]   # CHECK: no name= in the launch file, so the executable names
+        nodes: [rgbd_sync, rtabmap]
         argument: ""
         sim:
           gazebo: {args: ["use_sim_time:=true"]}
@@ -157,7 +156,7 @@ levels:
       - package: zed_wrapper
         file: zed_camera.launch.py
         args: [camera_model:=zed2i]
-        nodes: [zed_node]   # CHECK: the node is /zed/zed_node; its name depends on the driver
+        nodes: [zed_node]   # /zed/zed_node (camera_name zed); from the zed-ros2-wrapper documentation, not run here
         argument: ""
         requires: zed_wrapper
 
@@ -168,8 +167,8 @@ levels:
       - package: rover_bringup
         file: health.launch.py
         args: ["computer:={computer}"]
-        # CHECK: the names are the same on every computer, so the graph shows a second computer's
-        # health as already up
+        # the names are the same on every computer, so the graph shows a second computer's health
+        # as already up
         nodes: [power_box_bridge, computer_monitor, power_health, computer_health, health_summary]
         argument: nodes
 
@@ -183,11 +182,13 @@ levels:
         only: gazebo
         # the drive stack and the teleop are the levels above, so the simulator starts neither
         args: ["world:=flat.sdf", "gui:=true", "drive_stack:=false", "teleop:=false", "teleop_gui:=false"]
-        nodes: [robot_state_publisher, parameter_bridge]   # CHECK: more bridge nodes may exist
+        # the bridge node is named ros_gz_bridge (parameter_bridge is its executable); the spawned
+        # controllers are nodes too
+        nodes: [robot_state_publisher, ros_gz_bridge, gz_ros_control, controller_manager, joint_state_broadcaster, rocker_coupling_controller, steer_pid_controller, wheel_pid_controller]
         argument: ""
       - package: rover_unity
         file: endpoint.launch.py
         only: unity
         args: []
-        nodes: [ros_tcp_endpoint]   # CHECK: name of the endpoint node
+        nodes: [unity_endpoint]   # the executable is ros_tcp_endpoint, the node is named unity_endpoint
         argument: ""
