@@ -7,8 +7,8 @@ class CalibrateCommand(Command):
     name = "calibrate"
     group = "Robot"
     usage = (
-        "calibrate wheel <wheel> steer|drive <step> [--turns N] [--dry-run], "
-        "step: zero|current|sign|turns|offset|backlash"
+        "calibrate wheel <wheel> steer|drive "
+        "zero|current|sign|turns|offset|backlash [--turns N] [--dry-run]"
     )
     description = "measure a wheel's sensor calibration, written only after a yes"
 
