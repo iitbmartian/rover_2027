@@ -425,3 +425,23 @@ def test_capital_answers_a_question():
         assert hub.calls == [("board", "start", "fl")]
 
     run(check)
+
+
+def test_a_board_shows_its_own_heartbeat_when_no_can_manager_is_heard():
+    clock = Clock()
+    book = HardwareBook(clock, hashes={"fl": 7}, expected={"can0": ["fl", "fr", "bl"]})
+    book.beat("fl", True, "", 0.1, 7, [], -1)
+    book.beat("fr", False, "no reply", 2.0, -1, [], -1)
+    rows = {b.name: b for b in book.view().boards}
+    assert (rows["fl"].state, rows["fl"].hash_ok, rows["fl"].stale) == ("healthy", True, False)
+    assert (rows["fr"].state, rows["fr"].reason) == ("unhealthy", "no reply")
+    assert rows["bl"].state == "unknown" and rows["bl"].stale
+    clock.now += 5
+    assert all(b.state == "unknown" for b in book.view().boards)
+
+
+def test_a_computer_without_a_known_sensor_shows_no_temperature():
+    book = HardwareBook(Clock())
+    book.computer("pi", float("nan"), 0.5, False, False, False)
+    words = ComputerWords.lines(book.view(["pi"]).computers).plain
+    assert "nan" not in words and "—" in words

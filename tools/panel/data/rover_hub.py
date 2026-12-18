@@ -471,7 +471,7 @@ class RoverHub(Hub):
         if self._ros is None or self._ended.is_set():
             return
         if self._topics_ros is None:
-            self._topics_ros = RosTopics(self._ros.node)
+            self._topics_ros = RosTopics()
         self._topics_ros.watch(on)
 
     def topics_list(self) -> tuple:

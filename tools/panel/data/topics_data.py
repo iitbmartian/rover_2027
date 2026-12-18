@@ -3,11 +3,15 @@ and a sample set of topics that FakeHub and the tests use."""
 
 import math
 import time
-from collections import deque
 from dataclasses import dataclass
 
 HISTORY = 30  # rate samples kept for the sparkline
 WINDOW = 2.0  # s over which a rate is counted
+HEAVY = (  # only subscribed to while echoed: megabytes a second on the rover's Wi-Fi
+    "sensor_msgs/msg/Image",
+    "sensor_msgs/msg/CompressedImage",
+    "sensor_msgs/msg/PointCloud2",
+)
 
 
 @dataclass(frozen=True)
@@ -20,44 +24,8 @@ class TopicView:
 
     name: str
     type: str
-    hz: float = 0.0
+    hz: float | None = 0.0  # None: not counted (an image that is not echoed)
     history: tuple = ()
-
-
-class TopicRates:
-    """Counts arrivals per topic. hear(name, at) on each message, rate(name, now) in Hz, and
-    sample(now) once a second adds the rate to each topic's history.
-
-    Example:
-        rates = TopicRates()
-        rates.hear("/a", 1.0)
-        rates.rate("/a", 2.0)   # 0.5
-    """
-
-    def __init__(self):
-        self._arrivals, self._history = {}, {}
-
-    def hear(self, name, at):
-        self._arrivals.setdefault(name, deque(maxlen=2000)).append(at)
-
-    def rate(self, name, now) -> float:
-        arrivals = self._arrivals.get(name)
-        if not arrivals:
-            return 0.0
-        while arrivals and now - arrivals[0] > WINDOW:
-            arrivals.popleft()
-        return len(arrivals) / WINDOW
-
-    def sample(self, now):
-        for name in self._arrivals:
-            self._history.setdefault(name, deque(maxlen=HISTORY)).append(self.rate(name, now))
-
-    def history(self, name) -> tuple:
-        return tuple(self._history.get(name, ()))
-
-    def forget(self):
-        self._arrivals.clear()
-        self._history.clear()
 
 
 class TopicFilter:
@@ -74,6 +42,8 @@ class TopicWords:
 
     @staticmethod
     def hz(value) -> str:
+        if value is None:
+            return "—"
         if value <= 0:
             return "0"
         return f"{value:.0f}" if value >= 10 else f"{value:.1f}"

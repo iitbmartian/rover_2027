@@ -1,101 +1,106 @@
-"""The real topics of the rover: one generic subscription per topic, only while the Topics screen
-shows. The only part of Topics that needs rclpy; imports are inside, so the tests need no ROS."""
+"""The real topics of the rover, from a topics_probe process that runs only while the Topics screen
+shows. No ROS in here."""
 
+import json
+import subprocess
+import sys
 import threading
 import time
+from collections import deque
+from pathlib import Path
 
-from .topics_data import TopicRates, TopicView, TopicWords
+from .topics_data import HISTORY, TopicView
 
-QOS_DEPTH = 5
+TOOLS = Path(__file__).resolve().parents[2]
 SAMPLE_EVERY = 1.0  # s between two points of a sparkline
 
 
 class RosTopics:
-    """Lists the topics of the ROS graph and counts their messages. watch(True) subscribes to all,
-    watch(False) drops every subscription. message(name) is the latest one as text.
+    """watch(True) starts the probe, watch(False) ends it. message(name) is the latest message of a
+    topic as text; asking for it makes it the topic the probe echoes.
 
     Example:
-        topics = RosTopics(node)
+        topics = RosTopics()
         topics.watch(True)
         topics.list()
     """
 
-    def __init__(self, node, clock=time.monotonic):
-        self._node, self._clock = node, clock
-        self._rates, self._lock = TopicRates(), threading.Lock()
-        self._subscriptions, self._latest, self._types = {}, {}, {}
-        self._sampled = 0.0
-        self._on = False
+    def __init__(self, command=None, clock=time.monotonic):
+        self._command = command or [sys.executable, "-m", "panel.data.topics_probe"]
+        self._clock, self._lock = clock, threading.Lock()
+        self._process = None
+        self._forget()
+
+    def _forget(self):
+        self._topics, self._history = {}, {}
+        self._wanted, self._text, self._sampled = "", "", 0.0
 
     def watch(self, on):
-        with self._lock:
-            self._on = on
-            if not on:
-                for sub in self._subscriptions.values():
-                    self._node.destroy_subscription(sub)
-                self._subscriptions.clear()
-                self._latest.clear()
-                self._types.clear()
-                self._rates.forget()
-                return
-        self._subscribe_new()
-
-    def _subscribe_new(self):
-        from rclpy.qos import QoSProfile, QoSReliabilityPolicy
-
-        qos = QoSProfile(depth=QOS_DEPTH, reliability=QoSReliabilityPolicy.BEST_EFFORT)
-        for name, types in self._node.get_topic_names_and_types():
-            if name in self._subscriptions or not types:
-                continue
-            self._types[name] = types[0]
+        if on and self._process is None:
+            with self._lock:
+                self._forget()
+            self._process = subprocess.Popen(
+                self._command,
+                cwd=TOOLS,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                start_new_session=True,  # Ctrl+C in the terminal is the panel's
+            )
+            threading.Thread(target=self._read, args=(self._process,), daemon=True).start()
+        elif not on and self._process is not None:
+            process, self._process = self._process, None
+            process.stdin.close()  # the probe ends with its input
             try:
-                sub = self._node.create_generic_subscription(
-                    name, types[0], self._heard(name, types[0]), qos
-                )
-            except Exception:  # a type this build does not know stays in the list, with no rate
+                process.wait(1.0)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+    @property
+    def running(self) -> bool:
+        return self._process is not None and self._process.poll() is None
+
+    def _read(self, process):
+        for line in process.stdout:
+            try:
+                said = json.loads(line)
+            except ValueError:
                 continue
             with self._lock:
-                if self._on:
-                    self._subscriptions[name] = sub
+                if process is self._process:
+                    self._take(said)
 
-    def _heard(self, name, kind):
-        def heard(data):
-            now = self._clock()
-            with self._lock:
-                self._rates.hear(name, now)
-                self._latest[name] = (kind, bytes(data))
-
-        return heard
+    def _take(self, said):
+        if "echo" in said:
+            if said["echo"] == self._wanted:
+                self._text = said["text"]
+            return
+        self._topics = said["topics"]
+        now = self._clock()
+        if now - self._sampled >= SAMPLE_EVERY:
+            self._sampled = now
+            for name, (_, hz) in self._topics.items():
+                if hz is not None:
+                    self._history.setdefault(name, deque(maxlen=HISTORY)).append(hz)
 
     def list(self) -> tuple:
-        if self._on:
-            self._subscribe_new()
-        now = self._clock()
         with self._lock:
-            if self._on and now - self._sampled >= SAMPLE_EVERY:
-                self._sampled = now
-                self._rates.sample(now)
-            names = dict(self._types)
-            for name, types in self._node.get_topic_names_and_types():
-                names[name] = types[0] if types else ""
             return tuple(
-                TopicView(n, names[n], self._rates.rate(n, now), self._rates.history(n))
-                for n in sorted(names)
+                TopicView(name, kind, hz, tuple(self._history.get(name, ())))
+                for name, (kind, hz) in self._topics.items()
             )
 
     def message(self, name) -> str:
         with self._lock:
-            found = self._latest.get(name)
-        if found is None:
-            return ""
-        from rclpy.serialization import deserialize_message
-        from rosidl_runtime_py.convert import message_to_ordereddict
-        from rosidl_runtime_py.utilities import get_message
-
-        kind, data = found
-        try:
-            return TopicWords.yaml(
-                message_to_ordereddict(deserialize_message(data, get_message(kind)))
-            )
-        except Exception as error:
-            return f"cannot read the message: {error}"
+            if name == self._wanted:
+                return self._text
+            self._wanted, self._text = name, ""
+        if self.running:
+            try:
+                self._process.stdin.write(name + "\n")
+                self._process.stdin.flush()
+            except OSError:
+                pass  # it ended this moment: the list stays as it was
+        return ""

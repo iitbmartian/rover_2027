@@ -8,6 +8,8 @@ from ..data.topics_data import TopicWords
 from .words import Spark
 
 SPARK_WIDTH = 8
+NAME_WIDTH = 26  # at least: a wide terminal gives the names the rest
+OTHERS = 16 + 4 + SPARK_WIDTH + 4 * 2 + 2  # the other columns, the padding and the scrollbar
 
 
 class TopicCells:
@@ -20,7 +22,7 @@ class TopicCells:
 
     @staticmethod
     def row(topic) -> tuple:
-        quiet = topic.hz <= 0
+        quiet = not topic.hz
         style = "grey50" if quiet else ""
         return (
             Text(topic.name),
@@ -44,10 +46,17 @@ class TopicTable(DataTable):
         self.names, self._seen = (), None
 
     def on_mount(self):
-        self.add_column("topic", width=26)
+        self.add_column("topic", width=NAME_WIDTH, key="topic")
         self.add_column("type", width=16)
         self.add_column("Hz", width=4)
         self.add_column("rate", width=SPARK_WIDTH)
+
+    def on_resize(self, event):
+        column = self.columns.get("topic")
+        width = max(NAME_WIDTH, event.size.width - OTHERS)
+        if column is not None and column.width != width:
+            column.width = width
+            self._seen = None  # drawn again with the next list
 
     def show(self, topics, keep=""):
         cells = [TopicCells.row(t) for t in topics]

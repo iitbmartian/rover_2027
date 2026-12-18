@@ -1,6 +1,8 @@
 """The Topics screen on Textual's test pilot with a FakeHub, and its plain classes on their own."""
 
 import asyncio
+import sys
+import time
 
 import pytest
 
@@ -11,7 +13,7 @@ from textual.widgets import Static  # noqa: E402
 
 from panel.app import PanelApp  # noqa: E402
 from panel.data.hub import FakeHub  # noqa: E402
-from panel.data.topics_data import TopicFilter, TopicRates, TopicView, TopicWords  # noqa: E402
+from panel.data.topics_data import TopicFilter, TopicView, TopicWords  # noqa: E402
 from panel.screens.topics import TopicsScreen  # noqa: E402
 from panel.widgets.box import Box  # noqa: E402
 from panel.widgets.modals import Confirm  # noqa: E402
@@ -42,17 +44,6 @@ def watching(hub):
 
 
 # -- plain classes -----------------------------------------------------------------------------
-def test_rates_count_arrivals_in_the_window_and_keep_a_history():
-    rates = TopicRates()
-    for at in (0.0, 0.5, 1.0, 1.5):
-        rates.hear("/a", at)
-    assert rates.rate("/a", 2.0) == 2.0  # 4 in 2 s
-    assert rates.rate("/a", 10.0) == 0.0 and rates.rate("/none", 1.0) == 0.0
-    rates.hear("/a", 11.0)
-    rates.sample(11.5)
-    assert rates.history("/a")[-1] == 0.5
-
-
 def test_the_filter_matches_every_word_of_a_name_or_a_type():
     topics = [
         TopicView("/cmd_vel", "geometry_msgs/msg/TwistStamped"),
@@ -151,3 +142,105 @@ def test_the_screen_fits_with_no_scrollbar_of_its_own(size):
         assert screen.region.bottom <= app.size.height
 
     run(check, size)
+
+
+class ProbeNode:
+    """What TopicProbe uses of rclpy's Node, and only that."""
+
+    def __init__(self):
+        self.heard = {}
+
+    def get_topic_names_and_types(self):
+        kinds = {
+            "/brake": "std_msgs/msg/Bool",
+            "/image": "sensor_msgs/msg/Image",
+            "/odd": "no_such_package/msg/Thing",
+        }
+        return [(name, [kind]) for name, kind in kinds.items()]
+
+    def create_subscription(self, kind, name, heard, qos, *, raw):
+        assert raw
+        self.heard[name] = heard
+        return name
+
+    def destroy_subscription(self, name):
+        del self.heard[name]
+
+
+def probe_at(said):
+    pytest.importorskip("rclpy")
+    from panel.data.topics_probe import TopicProbe
+
+    now = [0.0]
+    node = ProbeNode()
+    return TopicProbe(node, said.append, lambda: now[0]), node, now
+
+
+def test_the_probe_counts_and_leaves_images_until_they_are_echoed():
+    said = []
+    probe, node, now = probe_at(said)
+    probe.look()
+    assert list(node.heard) == ["/brake"]
+    for _ in range(200):
+        node.heard["/brake"](b"")
+    now[0] = 1.0
+    probe.look()
+    topics = said[-1]["topics"]
+    assert topics["/brake"] == ["std_msgs/msg/Bool", 200.0]
+    assert topics["/image"][1] is None and topics["/odd"][1] is None
+    now[0] = 2.0
+    probe.look()
+    now[0] = 3.5
+    probe.look()
+    assert said[-1]["topics"]["/brake"][1] == 0.0  # the burst is older than the window
+    probe.wanted = "/image"
+    probe.look()
+    assert set(node.heard) == {"/brake", "/image"}
+    probe.wanted = ""
+    probe.look()
+    assert set(node.heard) == {"/brake"}
+
+
+def test_the_probe_says_the_newest_message_once():
+    said = []
+    probe, node, _ = probe_at(said)
+    from rclpy.serialization import serialize_message
+    from std_msgs.msg import Bool
+
+    probe.wanted = "/brake"
+    probe.look()
+    node.heard["/brake"](serialize_message(Bool(data=True)))
+    said.clear()
+    probe.echo()
+    probe.echo()
+    assert said == [{"echo": "/brake", "text": "data: true"}]
+
+
+STAND_IN = """
+import json, sys
+print(json.dumps({"topics": {"/a": ["x/msg/A", 12.5], "/image": ["x/msg/I", None]}}), flush=True)
+for line in sys.stdin:
+    print(json.dumps({"echo": line.strip(), "text": "data: 1"}), flush=True)
+"""
+
+
+def test_real_topics_run_the_probe_only_while_watched():
+    from panel.data.topics_ros import RosTopics
+
+    def wait(true):
+        end = time.monotonic() + 10
+        while not true() and time.monotonic() < end:
+            time.sleep(0.01)
+        assert true()
+
+    topics = RosTopics([sys.executable, "-c", STAND_IN])
+    assert topics.list() == () and not topics.running
+    topics.watch(True)
+    process = topics._process
+    wait(lambda: len(topics.list()) == 2)
+    assert topics.list()[0] == TopicView("/a", "x/msg/A", 12.5, (12.5,))
+    assert topics.list()[1].hz is None and TopicWords.hz(None) == "—"
+    topics.message("/a")
+    wait(lambda: topics.message("/a") == "data: 1")
+    topics.watch(False)
+    assert not topics.running and process.poll() is not None

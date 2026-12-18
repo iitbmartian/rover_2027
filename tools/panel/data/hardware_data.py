@@ -85,7 +85,7 @@ class PowerBoxView:
 class ComputerRow:
     name: str
     known: bool = False
-    temperature: float = 0.0
+    temperature: float | None = 0.0  # None: no sensor of it is known
     load: float = 0.0
     throttled: bool = False
     under_voltage: bool = False
@@ -235,7 +235,7 @@ class HardwareBook:
         with self._lock:
             self._computers[name] = (
                 self._clock(),
-                temperature,
+                number(temperature),
                 load,
                 throttled,
                 under_voltage,
@@ -299,14 +299,15 @@ class HardwareBook:
         )
 
     def _board_rows(self, bus):
-        if bus.name not in self._buses:
-            yield from (BoardRow(name, bus.name, "unknown", stale=True) for name in bus.boards)
-            return
-        for name, state, last_age in self._buses[bus.name][4]:
+        heard = self._buses.get(bus.name)
+        boards = heard[4] if heard else tuple((name, 0, -1.0) for name in bus.boards)
+        for name, state, last_age in boards:
             yield self._board_row(bus, name, state, last_age)
 
     def _board_row(self, bus, name, state, last_age) -> BoardRow:
         beat = self._beats.get(name)
+        if bus.stale:
+            return self._board_alone(bus, name, beat)
         word = BOARD_STATES[state] if state < len(BOARD_STATES) else "unknown"
         age, bits, reason, hash_ok = number(last_age if last_age >= 0 else None), (), "", None
         if beat:
@@ -315,11 +316,19 @@ class HardwareBook:
             hash_ok = self._hash_ok(name, config_hash)
             if state == 1 and not ready:  # the bus hears it, the board refuses commands
                 word, reason = "unhealthy", why or "not ready"
-        if bus.stale:
-            word, age, bits, hash_ok, reason = "unknown", None, (), None, ""
         return BoardRow(
-            name, bus.name, word, age, hash_ok, bits, self._sensors.get(name, ""), reason, bus.stale
+            name, bus.name, word, age, hash_ok, bits, self._sensors.get(name, ""), reason
         )
+
+    def _board_alone(self, bus, name, beat) -> BoardRow:
+        """No CAN manager is heard: the board's own node says how it is, as on a simulator."""
+        sensors = self._sensors.get(name, "")
+        if beat is None or self._clock() - beat[0] > self._times.health:
+            return BoardRow(name, bus.name, "unknown", sensors=sensors, stale=True)
+        _, ready, why, age, config_hash, bits = beat
+        word, reason = ("healthy", "") if ready else ("unhealthy", why or "not ready")
+        hash_ok = self._hash_ok(name, config_hash)
+        return BoardRow(name, bus.name, word, age, hash_ok, bits, sensors, reason)
 
     def _hash_ok(self, board, reported):
         if reported < 0 or board not in self._hashes:

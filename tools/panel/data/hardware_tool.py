@@ -51,4 +51,4 @@ class CanTool:
     def doctor(self) -> list:
         """The checklist lines. A failing check is a result, not an error."""
         _, lines = self._run(self._words("doctor"))
-        return lines
+        return [x for x in lines if not x.startswith("$ ")]  # not the command it echoes

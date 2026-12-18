@@ -5,6 +5,8 @@ each board, the readings of the battery, the power box and each computer, and th
 rover_health.
 """
 
+import re
+
 from diagnostic_msgs.msg import DiagnosticArray
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy
 from rover_msgs.msg import (
@@ -92,12 +94,19 @@ class HardwareLink:
             msg.temperature, msg.humidity, msg.buzzer_alarm, msg.wifi_rssi, list(rails)
         )
 
+    @staticmethod
+    def _bus_names(reason):
+        """The summary says can and can_second where a person says can0 and can1."""
+        for name, bus in DOMAINS.items():
+            reason = re.sub(rf"\b{name}(?=[:,]| ok)", bus, reason)
+        return reason
+
     def _on_health(self, msg):
         rows = []
         for status in msg.status:
             name = status.name.rsplit("/", 1)[-1]
             level = VERDICTS[min(ord(status.level), len(VERDICTS) - 1)]
-            rows.append((DOMAINS.get(name, name), level, status.message))
+            rows.append((DOMAINS.get(name, name), level, self._bus_names(status.message)))
         self._book.health(rows)
 
     def _on_computer(self, name):

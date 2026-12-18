@@ -172,7 +172,8 @@ class ComputerWords:
             return text
         base = GREY if row.stale else ""
         text.append(f"{row.name:<6} ", base or "bold")
-        text.append(f"{row.temperature:3.0f}°C  ", base)
+        warm = "  —" if row.temperature is None else f"{row.temperature:3.0f}"
+        text.append(f"{warm}°C  ", base)
         text.append(f"{row.load:4.2f}  ", base)
         if row.throttled:
             text.append("slow ", GREY if row.stale else "bold yellow")
