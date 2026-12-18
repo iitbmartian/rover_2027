@@ -3,11 +3,7 @@
 import subprocess
 from pathlib import Path
 
-from rich.text import Text
-
 from stack.computers import Computers, ComputersError
-
-from .theme import Theme
 
 
 class Header:
@@ -51,7 +47,12 @@ class Header:
             this = self._computer or self.UNNAMED
         return this, known.domain_for(self._simulator)
 
-    def text(self) -> Text:
+    def text(self):
+        """The line as a rich Text; rich is imported here, the command starts without it."""
+        from rich.text import Text
+
+        from .theme import Theme
+
         this, domain = self.computers()
         text = Text("rover", Theme.NAME)
         for part in (self.branch(), this, f"ROS domain {domain}"):

@@ -5,7 +5,6 @@ import sys
 
 from app.errors import ErrorReport
 from app.output import rich_wanted
-from app.theme import Theme
 
 from .base import Command
 
@@ -36,7 +35,7 @@ class HelpCommand(Command):
             from app.header import Header
             from app.rich_help import RichHelp
 
-            header = Header(self._context.repo, self._context.settings.levels).text()
+            header = Header(self._context.repo, self._context.settings.processes).text()
             rich = RichHelp(self._index, header=header)
         if not args.topic:
             if rich is None:
@@ -46,6 +45,8 @@ class HelpCommand(Command):
             return 0
         command = self._index.commands.get(args.topic)
         if command is None and rich is not None:
+            from app.theme import Theme
+
             ErrorReport(Theme.console()).unknown(args.topic, list(self._index.commands))
             return 1
         if command is None:
