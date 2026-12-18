@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Start, check and stop the rover stack on the Pi. Needs no internet.
 #   ~/rover.sh start [full|boards|loops|health] | stop | status | watch | brake | log | record [name] | unrecord
-# start full (the default): the whole stack. boards: the CAN buses and the board nodes only, for duty tests
+# start full (the default): the whole stack. boards: the CAN buses and the board nodes only (the arm boards too when
+# can1 is up), for duty tests
 # (bench_gui.py, wheel_gui.py). loops: boards plus the adapter and the wheel loops with no
 # swerve_kinematics, for wheel setpoints from bench_gui.py. Each of them also starts health.
 # health: battery, power box and computer readings alone (rover_health). It only reads.
@@ -63,8 +64,8 @@ start() { # full | boards | loops | health
         echo "can0 is down. Run: sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh"
         exit 1
     fi
-    if [ "$part" = full ] && [ "$ARM" = true ]; then
-        launch rover_bringup hardware.launch.py buses:= # every board
+    if [ "$ARM" = true ] && { [ "$part" = full ] || ip link show can1 2>/dev/null | grep -q "state UP"; }; then
+        launch rover_bringup hardware.launch.py buses:= # every board; boards and loops: when can1 is up
     else
         launch rover_bringup hardware.launch.py boards:=$BOARDS
     fi

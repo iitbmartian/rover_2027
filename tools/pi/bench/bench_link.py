@@ -1,14 +1,27 @@
-"""The bench window's ROS node: what it hears from the wheels and what it sends them."""
+"""The ROS node of the Bench: what it hears from the boards and what it sends them."""
 
+import math
 import time
 
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
-from rover_msgs.msg import BoardHeartbeat, CanFrame, Stm32BoardCommand, Stm32BoardState
+from rover_msgs.msg import (
+    BoardHeartbeat,
+    CanFrame,
+    OdriveAxisCommand,
+    OdriveAxisState,
+    Stm32BoardCommand,
+    Stm32BoardState,
+)
 from rover_node_kit.node.qos import LATCHED, STATE_SUB
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool
 from std_srvs.srv import SetBool
+
+from .bench_commands import AxisSpeed
+from .board_book import BoardBook
+from .board_forms import ODRIVE
+from .wheel_book import WheelBook, WheelText
 
 # topics: rover_can_boards contract.yaml, configs/mobility/names.yaml
 STATE, HEALTH, COMMAND = "hw/{}/state", "hw/{}/health", "hw/{}/command"
@@ -22,18 +35,25 @@ COMMANDS = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE)  # newest
 
 
 class BenchNode(Node):
-    """Feeds a WheelBook and publishes board commands or setpoints for the window.
+    """Keeps the newest readings of the boards and publishes their commands, or setpoints.
+
+    forms: {board: BoardForm}. frames: {wheel: WheelFrames}: these boards also show their own
+    frames (heartbeat reply, motors, limits). signs: CommandSigns of the wheels; arm_signs:
+    ArmSigns, needed when there are other boards.
 
     Example:
-        node = BenchNode(book, {"br": WheelFrames(config, "br")}, CommandSigns.load())
-        node.send_duties({"br": (0.2, 0.0)})
+        node = BenchNode(forms, {"br": WheelFrames(config, "br")}, CommandSigns.load(), arm_signs)
+        node.send({"br": {"drive": 0.2, "steer": 0.0}, "wrist": {"motor1": 0.1, "motor2": 0.0}})
     """
 
-    def __init__(self, book, frames, signs):
+    def __init__(self, forms, frames, signs, arm_signs=None):
         super().__init__("bench_gui")
-        self.book = book
+        self.forms = forms
+        self.book = WheelBook(tuple(frames))
+        self.others = BoardBook({b: f for b, f in forms.items() if b not in frames})
         self.frames = frames
-        self.signs = signs
+        self.signs, self.arm_signs = signs, arm_signs
+        self._axes = {}
         self.ready = dict.fromkeys(frames, False)  # newest hw/<w>/health
         self.brake = None  # None: not heard yet
         self.brake_answer = ""
@@ -56,6 +76,24 @@ class BenchNode(Node):
                     lambda msg, w=wheel: self._on_frame(w, msg),
                     SAMPLES,
                 )
+        for board, form in forms.items():
+            if board in frames:
+                continue
+            odrive = form.message == ODRIVE
+            if odrive:
+                self._axes[board] = AxisSpeed(arm_signs.odrive, arm_signs.of(board))
+            self.create_subscription(
+                OdriveAxisState if odrive else Stm32BoardState,
+                STATE.format(board),
+                lambda msg, b=board: self.others.take_state(b, msg, self._now()),
+                SAMPLES,
+            )
+            self.create_subscription(
+                BoardHeartbeat,
+                HEALTH.format(board),
+                lambda msg, b=board: self.others.take_health(b, msg, self._now()),
+                LATCHED,
+            )
         self.create_subscription(JointState, EFFORT, self._on_effort, SAMPLES)
         # the brake is latched or live: as rover_node_kit's BrakeFollower, hear both
         self.create_subscription(Bool, BRAKE, self._on_brake, STATE_SUB)
@@ -124,17 +162,40 @@ class BenchNode(Node):
             names.remove(self.get_name())
         return sorted(set(names))
 
-    def duty_blocker(self):
-        """Why duties may not be sent now, or ""."""
-        busy = [w for w in self.frames if self.others_publishing(COMMAND.format(w))]
-        if busy and self.get_name() in self.names_publishing(COMMAND.format(busy[0])):
-            return "another bench window is open (bench_gui.py, or rover up elsewhere): close it"
-        if busy:
+    # -- readings --------------------------------------------------------------------------------
+    def lines(self, board, now):
+        """The readings of a board as text."""
+        if board in self.frames:
+            return WheelText.lines(self.book.view(board, now))
+        return self.others.lines(board, now)
+
+    def plots(self, board, now):
+        """Up to two readings to draw, as (name, unit, value or None)."""
+        if board not in self.frames:
+            return self.others.plots(board, now)
+        view = self.book.view(board, now)
+        angle, speed = (None, None) if view.stale else (view.state.angle, view.state.speed)
+        known = [v if v is not None and math.isfinite(v) else None for v in (angle, speed)]
+        angle = None if known[0] is None else math.degrees(known[0])
+        return (("angle", "deg", angle), ("speed", "rad/s", known[1]))
+
+    def angle(self, wheel, now):
+        """The fresh steering angle of a wheel, or None."""
+        return self.book.angle(wheel, now)
+
+    # -- why not ---------------------------------------------------------------------------------
+    def blocker(self, board):
+        """Why a board may not be commanded now, or ""."""
+        topic = COMMAND.format(board)
+        if self.others_publishing(topic):
+            names = self.names_publishing(topic)
+            if self.get_name() in names:
+                return "another bench window is open (bench_gui.py, or rover up): close it"
             return (
-                f"another node sends the duty of {', '.join(busy)} (mobility?): "
-                "on the Pi run ~/rover.sh stop, then ~/rover.sh start boards"
+                f"another node commands {board} ({', '.join(names)}): stop it first. "
+                "Only the boards process may run"
             )
-        return ""
+        return "" if board in self.frames else self.others.problem(board)
 
     def setpoint_blocker(self):
         """Why setpoints may not be sent now, or ""."""
@@ -147,17 +208,38 @@ class BenchNode(Node):
             return "no wheel_controller hears the setpoints: on the Pi run ~/rover.sh start loops"
         return ""
 
-    def send_duties(self, duties):
-        """duties: {wheel: (drive, steer)}, each from -1 to 1 as the contract says (drive forward,
-        steering left). Motor 1 of the board steers and motor 2 drives, with the sign of
-        wheel_boards."""
+    def send(self, values):
+        """values: {board: {box: value}}, positive as the contract says (a wheel: drive forward,
+        steering left). The sign of each motor is put on here, as the controls do it."""
         stamp = self.get_clock().now().to_msg()
-        for wheel, (drive, steer) in duties.items():
+        for board, boxes in values.items():
+            form = self.forms[board]
+            if form.message == ODRIVE:
+                self._send_axis(board, next(iter(boxes.values())), stamp)
+                continue
             msg = Stm32BoardCommand()
             msg.header.stamp = stamp
-            msg.motor1.duty = float(steer) * self.signs.of(f"{wheel}_steer")
-            msg.motor2.duty = float(drive) * self.signs.of(f"{wheel}_drive")
-            self._sender(COMMAND.format(wheel), Stm32BoardCommand, COMMANDS).publish(msg)
+            for box in form.boxes:
+                duty = float(boxes[box.name]) * self._sign(board, box)
+                getattr(msg, box.motor).duty = duty
+            self._sender(COMMAND.format(board), Stm32BoardCommand, COMMANDS).publish(msg)
+
+    def _sign(self, board, box):
+        if board in self.frames:
+            return self.signs.of(f"{board}_{box.name}")
+        return self.arm_signs.of(board, box.motor)
+
+    def _send_axis(self, board, speed, stamp):
+        state = self.others.value(board, "axis_state", self._now())
+        fields = self._axes[board].command(speed, state, self._now())
+        if fields is None:
+            return
+        msg = OdriveAxisCommand(requested_state=-1, control_mode=-1, input_mode=-1)
+        msg.input_position = msg.velocity_feedforward = msg.input_velocity = math.nan
+        msg.header.stamp = stamp
+        for name, value in fields.items():
+            setattr(msg, name, float(value) if name == "input_velocity" else int(value))
+        self._sender(COMMAND.format(board), OdriveAxisCommand, COMMANDS).publish(msg)
 
     def send_setpoints(self, names, position, velocity):
         msg = JointState()

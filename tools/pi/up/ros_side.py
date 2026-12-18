@@ -4,22 +4,15 @@ import threading
 import time
 
 import rclpy
-from bench.bench_commands import DutyLimits, DutySchedule, SetpointBook, SetpointLimits
-from bench.bench_link import BRAKE, BRAKE_REQUEST, BenchNode
-from bench.command_signs import CommandSigns
-from bench.wheel_book import WheelBook, WheelText
-from bench.wheel_frames import WheelFrames
+from bench.bench_link import BRAKE, BRAKE_REQUEST
+from bench.bench_parts import BenchParts
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.signals import SignalHandlerOptions
-from rover_configs import ConfigLoader
-from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_node_kit.node.qos import LATCHED, STATE_SUB
-from rover_node_kit.values.rover_values import RoverValues
 from std_msgs.msg import Bool
 from std_srvs.srv import SetBool
 
 from params.param_client import ParamClient
-from up.bench_session import BenchSession, BenchTimes
 from up.drive_session import DriveSession, DriveTimes
 from up.nav_side import NavSide
 
@@ -31,12 +24,13 @@ class RosSide:
     """Owns the ROS thread.
 
     Example:
-        ros = RosSide(repo, wheels, max_duty=0.4)
+        ros = RosSide(repo, None, settings, lambda: False)
         ros.request_brake(True)  # "brake engaged"
     """
 
-    def __init__(self, repo, wheels, max_duty, settings, joystick):
-        """settings: the target's drive settings file. joystick(): True while it drives."""
+    def __init__(self, repo, max_duty, settings, joystick):
+        """max_duty: of a wheel on the Bench, None for the one in configs/bench. settings: the
+        target's drive settings file. joystick(): True while it drives."""
         rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
         self._executor = SingleThreadedExecutor()
         self._node = rclpy.create_node("rover_up")
@@ -46,13 +40,10 @@ class RosSide:
         self._client = self._node.create_client(SetBool, BRAKE_REQUEST)
         self._executor.add_node(self._node)
 
-        config = ConfigLoader(repo / "configs").load()
-        frames = {w: WheelFrames(config, w) for w in wheels}
-        limits = RoverValues.limits()
-        radius = GeometryLoader.load(GeometryLoader.default_path()).wheel_radius
+        parts = BenchParts(repo / "configs", max_duty)
 
         def make():
-            node = BenchNode(WheelBook(wheels), frames, CommandSigns.load())
+            node = parts.node()
             self._executor.add_node(node)
             return node
 
@@ -60,16 +51,7 @@ class RosSide:
             self._executor.remove_node(node)
             node.destroy_node()
 
-        self.bench = BenchSession(
-            wheels,
-            DutySchedule(DutyLimits(max_duty=max_duty)),
-            SetpointBook(SetpointLimits(limits["steer_limit"], limits["max_speed"] / radius)),
-            make,
-            drop,
-            WheelText.lines,
-            BenchTimes(),
-            time.monotonic,
-        )
+        self.bench = parts.session(make, drop)
 
         def make_teleop():
             from rover_teleop.keyboard.keyboard_node import KeyboardNode

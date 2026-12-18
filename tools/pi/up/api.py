@@ -55,10 +55,9 @@ class Routes:
             ("POST", "/api/params/save"): lambda q, b: self._results(self._s.page().save, b),
             ("POST", "/api/params/restart"): lambda q, b: self._results(self._s.page().restart, b),
             ("GET", "/api/bench"): lambda q, b: self._s.bench().poll(q.get("mode", "")),
-            ("POST", "/api/bench/duty"): self._duty,
-            ("POST", "/api/bench/setpoint"): self._setpoint,
+            ("POST", "/api/bench/run"): self._run,
             ("POST", "/api/bench/stop"): self._stop,
-            ("POST", "/api/bench/check"): lambda q, b: self._s.check_sensors(b.get("wheel")),
+            ("POST", "/api/bench/check"): lambda q, b: self._s.check_sensors(b.get("board")),
         }
 
     def answer(self, method, path, query, body):
@@ -107,17 +106,17 @@ class Routes:
         boost, stop = self._flag(body, "boost"), self._flag(body, "stop")
         return self._s.drive().hold(body.get("keys"), boost, self._number(body, "scale"), stop)
 
-    def _duty(self, query, body):
-        values = (self._number(body, n) for n in ("drive", "steer", "seconds"))
-        self._s.bench().start_duty(body.get("wheel"), *values)
-
-    def _setpoint(self, query, body):
-        theta, omega = (self._number(body, n, optional=True) for n in ("theta_deg", "omega"))
-        self._s.bench().set_point(body.get("wheel"), theta, omega)
+    def _run(self, query, body):
+        values = body.get("values")
+        if not isinstance(values, dict):
+            raise ValueError("values is the number of each box")
+        numbers = {name: self._number(values, name) for name in values}
+        seconds = self._number(body, "seconds", optional=True)
+        self._s.bench().run(body.get("board"), numbers, seconds)
 
     def _stop(self, query, body):
-        bench, wheel = self._s.bench(), body.get("wheel")
-        bench.stop_all() if wheel is None else bench.stop(wheel)
+        bench, board = self._s.bench(), body.get("board")
+        bench.stop_all() if board is None else bench.stop(board)
 
 
 class ApiServer(ThreadingHTTPServer):

@@ -46,7 +46,6 @@ from params.live_params import LiveParams
 from params.param_page import ParamPage
 
 REPO = Path(__file__).resolve().parents[2]
-WHEELS = ("fl", "fr", "bl", "br")
 MAX_DUTY_CAP = 0.9  # max_duty of configs/mobility/targets/real_drive.yaml
 MEMORY = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "rover" / "pi"
 BRAKE_WAIT = 15.0  # s for the brake node to be heard after a start
@@ -214,13 +213,13 @@ class Services:
     def save_live(self):
         return {"saved": [asdict(change) for change in self.live().save_running()]}
 
-    def check_sensors(self, wheel):
+    def check_sensors(self, board):
         from bench.wheel_frames import SENSOR_CHECK_TYPE
 
         def ask(frames, answer):
             self._sensor_check.start(frames.can_id(SENSOR_CHECK_TYPE), answer)
 
-        self.bench().check(wheel, ask)
+        self.bench().check(board, ask)
 
 
 class UpApp:
@@ -242,12 +241,12 @@ class UpApp:
         parser.add_argument("--headless", action="store_true", help="gazebo: no window")
         parser.add_argument("--pi-repo", default=self._values["pi_repo"], help="checkout on the Pi")
         parser.add_argument("--domain", type=int, help="ROS domain")
-        parser.add_argument("--max-duty", type=float, default=0.4, help="bench: at most 0.9")
+        parser.add_argument("--max-duty", type=float, help="bench, of a wheel: at most 0.9")
         parser.add_argument("--page-port", type=int, default=self._values["page_port"])
         parser.add_argument("--api-port", type=int, default=self._values["api_port"])
         parser.add_argument("--no-browser", action="store_true")
         args = parser.parse_args(argv)
-        if not 0.0 < args.max_duty <= MAX_DUTY_CAP:
+        if args.max_duty is not None and not 0.0 < args.max_duty <= MAX_DUTY_CAP:
             parser.error(f"--max-duty is above 0 and at most {MAX_DUTY_CAP}")
         own = self._values["sim_domain"] if args.sim else self._values["domain"]
         args.domain = own if args.domain is None else args.domain
@@ -310,7 +309,7 @@ class UpApp:
             print(f"No brake button and no bench: {error}. Run `rover build` here first.")
             return NoRos(f"this laptop has no build ({error.name}): run `rover build`")
         settings = REPO / (SIMULATORS[args.sim] if args.sim else REAL_SETTINGS)
-        return RosSide(REPO, WHEELS, args.max_duty, settings, lambda: joystick.running)
+        return RosSide(REPO, args.max_duty, settings, lambda: joystick.running)
 
     @staticmethod
     def _live_params(link, ros, target):

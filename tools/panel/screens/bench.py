@@ -1,11 +1,13 @@
-"""Bench (F3): one wheel by hand, duty or angle and speed, with its readings and its graph."""
+"""Bench (F3): any board by hand with one form, its readings and its graph."""
+
+import time
 
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, Input, Label, Static
 
-from ..data.bench_data import DUTY, LOOPS, WHEELS, BenchControl
+from ..data.bench_data import DUTY, LOOPS, BenchControl, BenchFiles, PlotHistory
 from ..data.snapshot import UP
 from ..widgets.bench_inputs import Field
 from ..widgets.bench_words import BenchWords
@@ -15,31 +17,34 @@ from .base import PanelScreen
 
 GRAPH_EVERY = 3  # updates between two redraws of the graph: it costs the most
 SECONDS = 10  # of the graph
-# keys of this screen that start or stop something: the focus must not be in a box
+# keys of this screen that change or stop something: the focus must not be in a box
 KEYS = {
-    "w": "wheel",
+    "w": "board",
     "m": "mode",
-    "p": "stop_wheel",
+    "p": "stop_board",
     "u": "loops_up",
 }
 BUTTONS = {
-    "b-drive": "drive",
-    "b-steer": "steer",
-    "b-both": "both",
-    "b-stop-duty": "stop_wheel",
-    "b-send": "send",
-    "b-stop-loops": "stop_wheel",
+    "b-first": "first",
+    "b-second": "second",
+    "b-all": "all",
+    "b-stop": "stop_board",
     "bench-stop-all": "stop_all",
     "bench-mode-duty": "duty_mode",
     "bench-mode-loops": "loops_mode",
 }
+BOXES = ("f-first", "f-second")  # a board has one or two motors
+COLOURS = (("cyan", "left"), ("green", "right"))  # of the two readings in the graph
 
 
 class BenchScreen(PanelScreen):
-    """The Bench screen. Polling the hub at the refresh rate is what keeps the wheels running:
+    """The Bench screen. Polling the hub at the refresh rate is what keeps the boards running:
     BenchSession stops them a second after the polls stop. Leaving the screen shuts the bench.
 
-    Space and Escape stop every wheel, also with the cursor in a box. No letter starts a motor, only
+    Every board has the same form: the names in a row, one box per motor, the seconds, a button per
+    motor and one for both. BenchSession says which boxes, from configs/bench/boards.yaml.
+
+    Space and Escape stop every board, also with the cursor in a box. No letter starts a motor, only
     the buttons do: on the Overview W A S D drive, so a habit must not spin a wheel here.
     Capital and small letters do the same.
 
@@ -51,24 +56,21 @@ class BenchScreen(PanelScreen):
     BINDINGS = [
         Binding("space", "stop_all", "STOP", priority=True),
         Binding("escape", "stop_all", "Stop all", show=False, priority=True),
-        Binding("w,W", "key('w')", "Wheel", show=False),
+        Binding("w,W", "key('w')", "Next board", show=False),
         Binding("m,M", "key('m')", "Mode", show=False),
-        Binding("p,P", "key('p')", "Stop wheel", show=False),
+        Binding("p,P", "key('p')", "Stop board", show=False),
         Binding("u,U", "key('u')", "Loops"),
     ]
     DEFAULT_CSS = """
     BenchScreen { layout: vertical; }
     #bench-choose { height: 3; }
-    #bench-choose Label { margin: 0 1 0 0; }
-    #bench-choose Button { margin: 0 1 0 0; width: 8; min-width: 8; }
-    #bench-choose #bench-mode-duty { width: 8; }
-    #bench-choose #bench-mode-loops { width: 17; }
+    #bench-choose Button { margin: 0 1 0 0; width: auto; min-width: 6; }
     #bench-choose #bench-gap { width: 1fr; }
     #bench-main { height: 1fr; }
     #bench-left { width: 42; }
-    #bench-duty-box, #bench-loops-box { height: auto; }
+    #bench-form-box { height: auto; }
     .buttons { height: 1; margin-top: 1; }
-    .buttons Button { margin: 0 1 0 0; min-width: 7; }
+    .buttons Button { margin: 0 1 0 0; width: auto; min-width: 7; }
     .hint { height: 3; color: $text-muted; }
     #bench-readings-box { width: 1fr; }
     #bench-plot-box { height: 1fr; min-height: 6; }
@@ -79,40 +81,34 @@ class BenchScreen(PanelScreen):
 
     def __init__(self, hub, **kwargs):
         super().__init__(hub, **kwargs)
-        self.control = BenchControl(hub)
+        self.control = BenchControl(hub, BenchFiles.boards())
+        self.history = PlotHistory()
         self._message = ""
         self._updates = 0
         self._loops_up = False
         self._labels = {}
+        self._form = None  # (board, its boxes, timed) that the boxes show now
+        self._typed = {}  # the same: the texts left in them
 
     def compose(self) -> ComposeResult:
-        with Box("Wheel (W) and mode (M)", id="bench-choose"), Horizontal():
-            yield Label("wheel")
-            for name in WHEELS:
-                yield Button(name, id=f"bench-wheel-{name}", compact=True)
+        with Box("Board (W) and mode (M)", id="bench-choose"), Horizontal():
+            for name in self.control.boards:
+                yield Button(name, id=f"bench-board-{name}", compact=True)
             yield Static(id="bench-gap")
-            yield Label("mode")
             yield Button("Duty", id="bench-mode-duty", compact=True)
-            yield Button("Angle and speed", id="bench-mode-loops", compact=True)
+            yield Button("Angle+speed", id="bench-mode-loops", compact=True)
         with Horizontal(id="bench-main"):
             with Vertical(id="bench-left"):
-                with Box("Duty", id="bench-duty-box"):
-                    yield Field("drive", "0.20", "f-drive")
-                    yield Field("steer", "0.20", "f-steer")
-                    yield Field("seconds", "2", "f-secs")
+                with Box("Run", id="bench-form-box"):
+                    yield Field("", "", "f-first")
+                    yield Field("", "", "f-second")
+                    yield Field("seconds", "", "f-secs")
                     with Horizontal(classes="buttons"):
-                        yield Button("Drive", id="b-drive", compact=True)
-                        yield Button("Steer", id="b-steer", compact=True)
-                        yield Button("Both", id="b-both", compact=True)
-                        yield Button("Stop", id="b-stop-duty", compact=True, variant="error")
-                    yield Static(id="bench-hint-duty", classes="hint")
-                with Box("Angle and speed", id="bench-loops-box"):
-                    yield Field("angle deg", "0", "f-theta")
-                    yield Field("speed rad/s", "0.0", "f-omega")
-                    with Horizontal(classes="buttons"):
-                        yield Button("Send", id="b-send", compact=True)
-                        yield Button("Stop", id="b-stop-loops", compact=True, variant="error")
-                    yield Static(id="bench-hint-loops", classes="hint")
+                        yield Button("", id="b-first", compact=True)
+                        yield Button("", id="b-second", compact=True)
+                        yield Button("Both", id="b-all", compact=True)
+                        yield Button("Stop", id="b-stop", compact=True, variant="error")
+                    yield Static(id="bench-hint", classes="hint")
                 with Box("Graph", id="bench-plot-box"):
                     yield TracePlot(id="bench-plot")
             with Box("Readings", id="bench-readings-box"):
@@ -122,82 +118,107 @@ class BenchScreen(PanelScreen):
             yield Static(id="bench-reason")
 
     def on_mount(self):
-        self.query_one("#bench-loops-box").display = False
         self._paint_choice()
 
     # -- what the app tells us -----------------------------------------------------------------
     def update_from(self, snap):
         self._updates += 1
+        now = time.monotonic()
         view = self.control.poll()
-        wheel = view.wheel(self.control.wheel)
-        loops_up = any(
-            process.name == "loops" and process.state == UP for process in snap.processes
-        )
-        self.query_one("#bench-readings", Static).update(BenchWords.readings(wheel))
-        self._loops_up = loops_up
-        self._show_reason()
-        self.query_one("#bench-hint-duty", Static).update(BenchWords.limits(view))
-        self.query_one("#bench-hint-loops", Static).update(self._hint(view, loops_up))
-        self._wheel_labels(view)
-        self._boxes()
+        self.history.add(view, now)
+        self._loops_up = any(p.name == "loops" and p.state == UP for p in snap.processes)
+        self._show_board()
+        self._board_labels(view)
         if self._updates % GRAPH_EVERY == 1:
-            self._graph(snap)
+            self._graph(now)
+
+    def _show_board(self):
+        """The readings, the form and the words of the chosen board."""
+        board = self.control.board
+        self.query_one("#bench-readings", Static).update(BenchWords.readings(board))
+        self.query_one("#bench-hint", Static).update(BenchWords.limits(board))
+        self._show_form(board)
+        self._show_reason()
 
     def _show_reason(self):
-        text = BenchWords.reason(self._message, self.control.view, self._loops_up)
+        control = self.control
+        text = BenchWords.reason(self._message, control.view, control.board, self._loops_up)
         self.query_one("#bench-reason", Static).update(text)
 
-    @staticmethod
-    def _hint(view, loops_up) -> str:
-        if view.problem:
-            return ""
-        keys = "keys: P stop" + ("" if loops_up else ", U loops up")
-        return f"{BenchWords.limits(view)}\n{keys}"
+    def _show_form(self, board):
+        """The boxes of the board, each with what was last typed for it, else its start value."""
+        if board is None:
+            return
+        form = (board.name, board.boxes, board.timed)
+        if form == self._form:
+            return
+        if self._form is not None:
+            self._typed[self._form] = self._texts()
+        self._form = form
+        starts = [f"{box.default:g}" for box in board.boxes] + [""] * len(BOXES)
+        texts = self._typed.get(form, (*starts[: len(BOXES)], f"{board.seconds:g}"))
+        for index, field in enumerate(BOXES):
+            box = board.boxes[index] if index < len(board.boxes) else None
+            self._field(field, texts[index], f"{box.name} {box.unit}" if box else "", bool(box))
+            button = self.query_one(f"#b-{field.removeprefix('f-')}", Button)
+            button.label = box.name.capitalize() if box else ""
+            button.display = len(board.boxes) > 1
+            button.refresh(layout=True)  # the width follows the new name
+        self._field("f-secs", texts[-1], "seconds", board.timed)
+        self.query_one("#b-all", Button).label = "Both" if len(board.boxes) > 1 else "Run"
+        self.query_one("#bench-form-box").border_title = f"Run {board.name}"
+        names = [
+            f"{p.name.split('.')[0]} {c}" for p, (c, _) in zip(board.plots, COLOURS, strict=False)
+        ]
+        title = ", ".join(names) or "no reading to draw"
+        self.query_one("#bench-plot-box").border_title = f"{board.name}: {title}"
+        self._has_modes(board.loops)
 
-    def _boxes(self):
-        duty = self.control.mode == DUTY
-        self.query_one("#bench-duty-box").display = duty
-        self.query_one("#bench-loops-box").display = not duty
+    def _texts(self) -> tuple:
+        return tuple(self._value(name) for name in (*BOXES, "f-secs"))
 
-    def _wheel_labels(self, view):
-        """A dot after the name of every wheel that runs."""
-        for name in WHEELS:
-            wheel = view.wheel(name)
-            label = f"{name} ●" if wheel is not None and wheel.active else name
+    def _field(self, name, text, label, shown):
+        box = self.query_one(f"#{name}", Input)
+        box.value = text
+        box.parent.display = shown
+        box.parent.query_one(Label).update(label)
+
+    def _has_modes(self, loops):
+        for name in ("bench-mode-duty", "bench-mode-loops"):
+            self.query_one(f"#{name}", Button).disabled = not loops
+
+    def _board_labels(self, view):
+        """A dot before the name of every board that runs, in the space kept for it."""
+        for name in self.control.boards:
+            board = view.board(name)
+            label = f"●{name}" if board is not None and board.active else f" {name}"
             if self._labels.get(name) != label:
                 self._labels[name] = label
-                self.query_one(f"#bench-wheel-{name}", Button).label = label
+                self.query_one(f"#bench-board-{name}", Button).label = label
 
     def _paint_choice(self):
-        for name in WHEELS:
-            chosen = name == self.control.wheel
-            self.query_one(f"#bench-wheel-{name}", Button).variant = (
-                "primary" if chosen else "default"
-            )
-        for mode, button in ((DUTY, "bench-mode-duty"), (LOOPS, "bench-mode-loops")):
+        for name in self.control.boards:
+            chosen = name == self.control.chosen
+            button = self.query_one(f"#bench-board-{name}", Button)
+            button.variant = "primary" if chosen else "default"
+        for mode, name in ((DUTY, "bench-mode-duty"), (LOOPS, "bench-mode-loops")):
             chosen = mode == self.control.mode
-            self.query_one(f"#{button}", Button).variant = "primary" if chosen else "default"
-        self.query_one(
-            "#bench-plot-box"
-        ).border_title = f"{self.control.wheel}: angle cyan, speed green"
+            self.query_one(f"#{name}", Button).variant = "primary" if chosen else "default"
 
-    def _graph(self, snap):
-        wheel = next((w for w in snap.wheels if w.name == self.control.wheel), None)
-        if wheel is None:
+    def _graph(self, now):
+        board = self.control.board
+        if board is None:
             return
-        self.query_one("#bench-plot", TracePlot).draw(
-            [
-                (wheel.angle_target_trace, "white", "left"),
-                (wheel.angle_trace, "cyan", "left"),
-                (wheel.speed_target_trace, "white", "right"),
-                (wheel.speed_trace, "green", "right"),
-            ],
-            SECONDS,
-        )
+        lines = []
+        for (_, _, trace, target), (colour, side) in zip(
+            self.history.traces(board, now), COLOURS, strict=False
+        ):
+            lines += [(target, "white", side), (trace, colour, side)]
+        self.query_one("#bench-plot", TracePlot).draw(lines, SECONDS)
 
     # -- keys ----------------------------------------------------------------------------------
     def take_key(self, event) -> bool:
-        """Space and Escape stop every wheel, wherever the focus is; the letters of KEYS when the
+        """Space and Escape stop every board, wherever the focus is; the letters of KEYS when the
         cursor is not in a box. True when the key was one of them."""
         key = event.key.lower()
         if key not in KEYS and key not in ("space", "escape"):
@@ -214,9 +235,10 @@ class BenchScreen(PanelScreen):
     def on_button_pressed(self, event):
         event.stop()
         name = event.button.id or ""
-        if name.startswith("bench-wheel-"):
-            self.control.wheel = name.removeprefix("bench-wheel-")
-            self._paint_choice()
+        if name.startswith("bench-board-"):
+            self.control.chosen = name.removeprefix("bench-board-")
+            self._message = ""
+            self._chose()
         else:
             self._act(BUTTONS[name])
 
@@ -229,9 +251,13 @@ class BenchScreen(PanelScreen):
         self._message = method() or ""
         self._show_reason()
 
-    def _do_wheel(self):
-        self.control.next_wheel()
+    def _chose(self):
         self._paint_choice()
+        self._show_board()  # at once: a button must never run the board shown before
+
+    def _do_board(self):
+        self.control.next_board()
+        self._chose()
 
     def _do_mode(self):
         self._set_mode(LOOPS if self.control.mode == DUTY else DUTY)
@@ -244,7 +270,8 @@ class BenchScreen(PanelScreen):
 
     def _set_mode(self, mode):
         self.control.mode = mode
-        self._paint_choice()  # the next update shows the mode's own box
+        self.control.poll()  # the session stops what runs and gives the boxes of the mode
+        self._chose()
 
     def _do_loops_up(self):
         self.hub.process_up("loops")
@@ -252,34 +279,31 @@ class BenchScreen(PanelScreen):
     def _value(self, field):
         return self.query_one(f"#{field}", Input).value
 
-    def _do_drive(self):
-        return self._duty("drive")
+    def _do_first(self):
+        return self._run(BOXES[:1])
 
-    def _do_steer(self):
-        return self._duty("steer")
+    def _do_second(self):
+        return self._run(BOXES[1:])
 
-    def _do_both(self):
-        return self._do_send() if self.control.mode == LOOPS else self._duty("both")
+    def _do_all(self):
+        return self._run(BOXES)
 
-    def _duty(self, what):
-        if self.control.mode != DUTY:
-            return "Duty is not the mode now"
-        return self.control.duty(
-            what, self._value("f-drive"), self._value("f-steer"), self._value("f-secs")
-        )
+    def _run(self, fields):
+        """Run the chosen board with some of its boxes."""
+        board = self.control.board
+        if board is None:
+            return self.control.view.problem or "the bench is not ready"
+        boxes = dict(zip(BOXES, board.boxes, strict=False))
+        texts = {boxes[name].name: self._value(name) for name in fields if name in boxes}
+        return self.control.run(texts, self._value("f-secs") if board.timed else None)
 
-    def _do_send(self):
-        if self.control.mode != LOOPS:
-            return "Angle and speed is not the mode now"
-        return self.control.setpoint("both", self._value("f-theta"), self._value("f-omega"))
-
-    def _do_stop_wheel(self):
-        return self.control.stop_wheel()
+    def _do_stop_board(self):
+        return self.control.stop_board()
 
     def _do_stop_all(self):
         return self.control.stop_all()
 
     def on_leave(self):
-        """Another screen shows now, or the panel ends: every wheel stops and the bench closes."""
+        """Another screen shows now, or the panel ends: every board stops and the bench closes."""
         self._message = ""
         self.hub.bench_leave()

@@ -64,8 +64,8 @@ rover stack joy                # the Logitech F310: Start releases and engages t
 | Right stick, LT and RT, D-pad, X B Y A | arm joints |
 
 Stop with `rover stack stop`. Record with `rover stack record <name>`; the bags stay on the Pi.
-One wheel on the bench, without the drive stack: `rover stack start boards` and `tools/pi/bench_gui.py`
-([section 7](tools/pi/README.md#7-test-one-wheel)).
+One board on the bench, without the drive stack: `rover stack start boards` and `tools/pi/bench_gui.py`
+([section 7](tools/pi/README.md#7-test-one-board)).
 
 ## Development
 

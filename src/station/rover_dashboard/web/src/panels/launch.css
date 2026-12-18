@@ -1,6 +1,7 @@
 .notice { margin: 24px 12px; font-size: 16px; color: var(--warn); }
 button.big { height: 56px; font-size: 18px; font-weight: 700; }
 .job-output { flex: 1; min-height: 120px; margin: 0; overflow: auto; padding: 8px; background: var(--camera); border-radius: 4px; font: 12px var(--mono); white-space: pre-wrap; }
+.bench-top { position: sticky; top: 0; z-index: 1; background: var(--panel); } /* STOP ALL stays in reach */
 .bench-banner { background: #b3141f; padding: 6px 10px; border-radius: 4px; font-weight: 700; }
 .bench-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; overflow: auto; }
 .bench-card { background: var(--bg); border: 2px solid transparent; display: flex; flex-direction: column; gap: 6px; padding-block: 6px; }

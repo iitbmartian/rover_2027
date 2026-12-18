@@ -26,6 +26,7 @@ By default the wheel boards are on `can0` and the arm boards on `can1`. To move 
 | `can/supervisor.yaml`, `can/aggregator.yaml` | settings of `can_supervisor` and `can_doctor`; the groups of `rqt_robot_monitor` | `can.launch.py`, the CAN command line tools |
 | `can/launch.yaml` | what `can.launch.py` itself needs: respawn delay, name of the container | `can.launch.py` through `LaunchFiles` |
 | `arm/boards.yaml` | what the arm decides about its boards: the board motor and sign of each wrist and link base motor, the zero lock, the gear ratio, zero offset and limits of each ODrive axis, and the CANSimple numbers of the start sequence | `arm_boards` |
+| `bench/boards.yaml` | the boards a person may run by hand, in the order of the buttons, and per class the boxes of the form: motor, unit, limit, longest run, start value, readings to draw | the Bench of `rover panel`, of the dashboard and `bench_gui.py` |
 | [`rover_configs`](../src/config/rover_configs/README.md) | the library: `ConfigLoader`, `CanParameters`, `ConsistencyCheck`, wheel board code | launch files, tools, tests |
 
 ## Who owns what

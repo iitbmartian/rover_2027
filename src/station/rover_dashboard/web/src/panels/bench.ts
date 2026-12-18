@@ -1,13 +1,13 @@
-// The wheel bench: duty runs and angle and speed setpoints for each wheel. Polling /api/bench is
-// the deadman, so it runs only while this panel is on screen.
+// The bench: any board by hand, each with the same form, whose boxes the server gives
+// (configs/bench/boards.yaml). Polling /api/bench is the deadman, so it runs only while this panel is
+// on screen.
 import type { App, Panel } from "../app";
-import { type BenchState, NOT_RUNNING, readNumber } from "../data/launcher";
+import { type BenchBoard, type BenchState, NOT_RUNNING, readNumber } from "../data/launcher";
 import { button, el, text } from "../ui/dom";
 import type { Context } from ".";
 import { notice } from "./launch";
 
 type Mode = "duty" | "loops";
-const WHEELS = ["fl", "fr", "bl", "br"];
 const POLL = 200; // ms
 const shown = new Set<() => boolean>();
 /** True while a bench panel is on screen: typing and Space then belong to it, not to driving. */
@@ -21,71 +21,74 @@ export function benchPanel(app: App, { visible }: Context): Panel {
   let busy = false;
   let last = 0, rendered = 0;
 
-  const say = (wheel: string, words: string) => text(cards[wheel].message, words);
-  const send = async (wheel: string | null, path: string, body: object) => {
+  const say = (board: string, words: string) => text(cards[board].message, words);
+  const send = async (board: string | null, path: string, body: object) => {
     try {
       await launcher.post(`/api/bench/${path}`, body);
-      if (wheel) say(wheel, "");
+      if (board) say(board, "");
       return true;
     } catch (error) {
-      if (wheel) say(wheel, (error as Error).message);
+      if (board) say(board, (error as Error).message);
       else store.log((error as Error).message, "warn");
       return false;
     }
   };
-  const stopAll = () => send(null, "stop", { wheel: null });
+  const stopAll = () => send(null, "stop", { board: null });
   /** Plain stops, no automatic brake: for when the operator looks away. */
   const stopActive = () => {
-    for (const [wheel, now] of Object.entries(data?.wheels ?? {})) {
+    for (const [board, now] of Object.entries(data?.boards ?? {})) {
       if (!now.active) continue;
       now.active = false;
-      send(null, "stop", { wheel });
+      send(null, "stop", { board });
     }
   };
 
-  function card(wheel: string) {
+  function card(board: string, first: BenchBoard) {
     const lines = el("pre", { class: "bench-lines" });
     const message = el("span", { class: "bad" });
-    const field = (name: string, value: string) => ({ name, input: el("input", { value, size: "6", "aria-label": `${wheel} ${name}` }) });
-    const row = (fields: ReturnType<typeof field>[], buttons: [string, () => void][], stop: boolean) => {
-      const root = el("div", { class: "bench-row" },
-        ...fields.flatMap((f) => [el("label", {}, f.name, " ", f.input)]),
-        el("div", { class: "buttons" }, ...buttons.map(([label, act]) => button(label, act)),
-          ...(stop ? [button("Stop", () => { send(wheel, "stop", { wheel }); }, "bad")] : [])));
-      return root;
-    };
-    const num = (f: ReturnType<typeof field>) => readNumber(f.name, f.input.value);
-    const drive = field("drive", "0.20"), steer = field("steer", "0.20"), secs = field("s", "2");
-    const theta = field("theta deg", "0"), omega = field("omega rad/s", "0.0");
-    const attempt = (act: () => Promise<unknown> | void) => {
-      try {
-        const done = act();
-        if (done) done.catch(() => undefined);
-      } catch (error) {
-        say(wheel, (error as Error).message);
-      }
-    };
-    const duty = (what: "drive" | "steer" | "both") => attempt(() => {
-      if (data?.blocker) throw new Error(data.blocker);
-      if (data?.brake) throw new Error("the brake is engaged");
-      return send(wheel, "duty", {
-        wheel, drive: what !== "steer" ? num(drive) : 0, steer: what !== "drive" ? num(steer) : 0, seconds: num(secs),
-      });
-    });
-    const setpoint = (what: "angle" | "speed" | "both") => attempt(async () => {
-      if (data?.blocker) throw new Error(data.blocker);
-      const body = { wheel, theta_deg: what !== "speed" ? num(theta) : null, omega: what !== "angle" ? num(omega) : null };
-      if (await send(wheel, "setpoint", body) && data?.brake !== false) say(wheel, "the brake is engaged: the loops hold");
-    });
-    const dutyRow = row([drive, steer, secs], [["Drive", () => duty("drive")], ["Steer", () => duty("steer")], ["Both", () => duty("both")]], true);
-    const loopRow = row([theta, omega], [["Send theta", () => setpoint("angle")], ["Send omega", () => setpoint("speed")], ["Send both", () => setpoint("both")]], true);
+    const form = el("div");
+    let drawn = "";
+
+    /** The boxes and buttons of the form the server describes: one box and button for each motor. */
+    function draw(now: BenchBoard) {
+      const key = JSON.stringify([now.boxes, now.timed, now.seconds]);
+      if (key === drawn) return;
+      drawn = key;
+      const field = (name: string, unit: string, value: number) =>
+        ({ name, unit, input: el("input", { value: String(value), size: "6", "aria-label": `${board} ${name}` }) });
+      const fields = now.boxes.map((b) => field(b.name, b.unit, b.default));
+      const seconds = now.timed ? field("seconds", "", now.seconds) : undefined;
+      const run = (chosen: typeof fields) => {
+        try {
+          const blocker = data?.blocker || data?.boards[board]?.blocker;
+          if (blocker) throw new Error(blocker);
+          if (now.timed && data?.brake) throw new Error("the brake is engaged");
+          const values = Object.fromEntries(chosen.map((f) => [f.name, readNumber(f.name, f.input.value)]));
+          const body = { board, values, seconds: seconds ? readNumber("seconds", seconds.input.value) : null };
+          send(board, "run", body).then((sent) => {
+            if (sent && !now.timed && data?.brake !== false) say(board, "the brake is engaged: the loops hold");
+          });
+        } catch (error) {
+          say(board, (error as Error).message);
+        }
+      };
+      const buttons = fields.length > 1 ? fields.map((f) => button(f.name, () => run([f]))) : [];
+      const limits = now.boxes.map((b) => `${b.name} at most ${Number(b.max.toPrecision(3))} ${b.unit}`).join(", ");
+      form.replaceChildren(el("div", { class: "bench-row" },
+        ...[...fields, ...(seconds ? [seconds] : [])].flatMap((f) => [el("label", {}, `${f.name} ${f.unit}`.trim(), " ", f.input)]),
+        el("div", { class: "buttons" }, ...buttons, button(buttons.length ? "Both" : "Run", () => run(fields)),
+          button("Stop", () => { send(board, "stop", { board }); }, "bad")),
+        el("span", { class: "meta" }, limits)));
+    }
     const root = el("section", { class: "panel bench-card" },
-      el("header", {}, el("h2", {}, wheel)),
-      lines, dutyRow, loopRow,
-      el("div", { class: "buttons" }, button("Check sensors", () => { send(wheel, "check", { wheel }); }), message));
-    return { root, lines, message, dutyRow, loopRow };
+      el("header", {}, el("h2", {}, board)),
+      lines, form,
+      el("div", { class: "buttons" },
+        ...(first.loops ? [button("Check sensors", () => { send(board, "check", { board }); })] : []), message));
+    return { root, lines, message, draw };
   }
-  const cards = Object.fromEntries(WHEELS.map((w) => [w, card(w)]));
+  const cards: Record<string, ReturnType<typeof card>> = {}; // made when the server first names the board
+  const grid = el("div", { class: "bench-grid" });
 
   const stopButton = button("STOP ALL (Space)", () => { stopAll(); }, "bad big");
   const modeButton = (label: string, to: Mode) => button(label, async () => {
@@ -101,16 +104,15 @@ export function benchPanel(app: App, { visible }: Context): Panel {
     }
     launcher.refresh();
   });
-  const duty = modeButton("Duty", "duty"), loops = modeButton("Angle and speed", "loops");
+  const duty = modeButton("Duty", "duty"), loops = modeButton("Wheels by angle and speed", "loops");
   const brakeText = el("b");
-  const limits = el("span", { class: "meta" });
   const banner = el("div", { class: "bench-banner", role: "alert" });
   const body = el("div", { class: "column" },
-    el("div", { class: "buttons" }, stopButton, duty, loops, limits,
+    el("div", { class: "buttons bench-top" }, stopButton, duty, loops,
       el("span", { class: "grow" }),
       brakeText, button("Engage brake", () => brake(true)), button("Release brake", () => brake(false))),
     banner,
-    el("div", { class: "bench-grid" }, ...WHEELS.map((w) => cards[w].root)));
+    grid);
   const missing = notice(app);
   const root = el("section", { class: "panel" }, body, missing);
 
@@ -172,18 +174,15 @@ export function benchPanel(app: App, { visible }: Context): Panel {
     text(brakeText, (b === null ? "brake: not heard" : b ? "BRAKE ENGAGED" : "brake released") +
       (data.brake_answer ? `  (${data.brake_answer})` : ""));
     brakeText.className = b === false ? "ok" : "bad";
-    text(limits, mode === "duty" ? `max duty ${data.max_duty}` : `steer limit ${data.steer_limit_deg} deg, max ${data.max_wheel_speed} rad/s`);
     const words = failure || data.blocker;
     text(banner, words);
     banner.hidden = !words;
-    for (const wheel of WHEELS) {
-      const now = data.wheels[wheel], c = cards[wheel];
-      c.root.hidden = !now;
-      if (!now) continue;
-      text(c.lines, now.lines.join("\n"));
+    for (const [board, now] of Object.entries(data.boards)) {
+      if (!cards[board]) grid.append((cards[board] = card(board, now)).root);
+      const c = cards[board];
+      text(c.lines, [...now.lines, ...(now.blocker && !data.blocker ? [now.blocker] : [])].join("\n"));
       c.root.classList.toggle("active", now.active);
-      c.dutyRow.hidden = mode !== "duty";
-      c.loopRow.hidden = mode !== "loops";
+      c.draw(now);
     }
   }
 

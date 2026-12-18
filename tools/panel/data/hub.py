@@ -110,23 +110,20 @@ class Hub(ABC):
     @abstractmethod
     def bench_poll(self, mode) -> BenchView:
         """The bench now, and the sign that its screen is still open: BenchSession stops every
-        wheel one second after the polls stop. mode is "duty" or "loops"."""
+        board one second after the polls stop. mode is "duty" or "loops"."""
 
     @abstractmethod
-    def bench_duty(self, wheel, drive, steer, seconds):
-        """Run one wheel on a duty for some seconds. ValueError with the reason when refused."""
+    def bench_run(self, board, values, seconds):
+        """Run one board. values: {box: number}; seconds None for the loops, which hold until a
+        stop. ValueError with the reason when refused."""
 
     @abstractmethod
-    def bench_setpoint(self, wheel, theta_deg, omega):
-        """Ask the loops of one wheel for an angle, a speed (None: not asked) or both."""
-
-    @abstractmethod
-    def bench_stop(self, wheel=None):
-        """Stop one wheel, or every wheel when wheel is None. Never engages the brake."""
+    def bench_stop(self, board=None):
+        """Stop one board, or every board when board is None. Never engages the brake."""
 
     @abstractmethod
     def bench_leave(self):
-        """The Bench screen closes: stop every wheel and drop the bench's node."""
+        """The Bench screen closes: stop every board and drop the bench's node."""
 
     # -- end of BENCH ---------------------------------------------------------------------------
     # -- PARAMS: the Params screen's calls, answered by ParamPage (the dashboard's page) ---------
@@ -396,20 +393,16 @@ class FakeHub(Hub):
     def bench_poll(self, mode) -> BenchView:
         return self.bench.poll(mode)
 
-    def bench_duty(self, wheel, drive, steer, seconds):
-        self.calls.append(("bench_duty", wheel, drive, steer, seconds))
-        self.bench.session.start_duty(wheel, drive, steer, seconds)
+    def bench_run(self, board, values, seconds):
+        self.calls.append(("bench_run", board, values, seconds))
+        self.bench.session.run(board, values, seconds)
 
-    def bench_setpoint(self, wheel, theta_deg, omega):
-        self.calls.append(("bench_setpoint", wheel, theta_deg, omega))
-        self.bench.session.set_point(wheel, theta_deg, omega)
-
-    def bench_stop(self, wheel=None):
-        self.calls.append(("bench_stop", wheel))
-        if wheel is None:
+    def bench_stop(self, board=None):
+        self.calls.append(("bench_stop", board))
+        if board is None:
             self.bench.session.stop_all()
         else:
-            self.bench.session.stop(wheel)
+            self.bench.session.stop(board)
 
     def bench_leave(self):
         self.calls.append(("bench_leave",))

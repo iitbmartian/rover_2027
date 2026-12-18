@@ -105,9 +105,7 @@ class RoverHub(Hub):
             self.events.add(self._problem, WARN)
             return
         target = rover_up.SIMULATORS[self._simulator] if self._simulator else rover_up.REAL_SETTINGS
-        self._ros = RosSide(
-            self._repo, rover_up.WHEELS, 0.4, self._repo / target, lambda: self._joystick_on
-        )
+        self._ros = RosSide(self._repo, None, self._repo / target, lambda: self._joystick_on)
         RosLink(self._ros.node, self._readings, self._topics, self._buses)
         self._link_hardware()  # hardware screen
         self._domain = str(domain)
@@ -369,18 +367,15 @@ class RoverHub(Hub):
         except ValueError as error:
             return BenchView.closed(str(error), mode)
 
-    def bench_duty(self, wheel, drive, steer, seconds):
-        self._bench().start_duty(wheel, drive, steer, seconds)
+    def bench_run(self, board, values, seconds):
+        self._bench().run(board, values, seconds)
 
-    def bench_setpoint(self, wheel, theta_deg, omega):
-        self._bench().set_point(wheel, theta_deg, omega)
-
-    def bench_stop(self, wheel=None):
+    def bench_stop(self, board=None):
         bench = self._bench()
-        bench.stop_all() if wheel is None else bench.stop(wheel)
+        bench.stop_all() if board is None else bench.stop(board)
 
     def bench_leave(self):
-        """Stop every wheel and drop the node. Nothing to do without a bench."""
+        """Stop every board and drop the node. Nothing to do without a bench."""
         if self._ros is not None and not self._simulator:
             self._ros.bench.shut()
 

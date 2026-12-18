@@ -2,8 +2,6 @@
 
 from rich.text import Text
 
-from ..data.bench_data import DUTY
-
 LOOPS_NEED = "Angle and speed needs the loops process: press U to start it."
 
 
@@ -11,28 +9,28 @@ class BenchWords:
     """Readings, limits and reasons.
 
     Example:
-        BenchWords.limits(view)  # "max duty 0.4 either way"
+        BenchWords.limits(board)  # "drive at most 0.4 duty"
     """
 
     @staticmethod
-    def limits(view) -> str:
-        if view.mode == DUTY:
-            return (
-                f"max duty {view.max_duty:g} either way\nkeys: P stop. Only the buttons run a motor"
-            )
-        return f"angle at most {view.steer_limit_deg:g} deg, speed {view.max_wheel_speed:g} rad/s"
+    def limits(board) -> str:
+        """The limits of the boxes, as "drive at most 0.4 duty"."""
+        if board is None:
+            return ""
+        return "\n".join(f"{b.name} at most {b.max:.3g} {b.unit}" for b in board.boxes)
 
     @staticmethod
-    def readings(wheel) -> Text:
-        """The lines of the chosen wheel: what is wrong in red, what runs in green."""
+    def readings(board) -> Text:
+        """The lines of the chosen board: what is wrong in red, what runs in green."""
         text = Text()
-        if wheel is None:
-            return text.append("no wheel", "dim")
-        for number, line in enumerate(wheel.lines):
+        if board is None:
+            return text.append("no readings", "dim")
+        for number, line in enumerate(board.lines):
             style = ""
-            if "LIMIT" in line or "OLD" in line or line.startswith(("no ", "board     not")):
+            bad = "LIMIT" in line or "OLD" in line or line.startswith("no ")
+            if bad or (line.startswith("board ") and " not ready" in line):
                 style = "red"
-            elif line.startswith(("running", "setpoint")) and wheel.active:
+            elif line.startswith(("running", "setpoint")) and board.active:
                 style = "green"
             text.append("\n" if number else "")
             text.append(line.replace("  seq", "\n" + " " * 10 + "seq", 1), style)
@@ -51,15 +49,19 @@ class BenchWords:
         return f" ({view.brake_answer})" if view.brake_answer else ""
 
     @staticmethod
-    def reason(message, view, loops_up) -> Text:
+    def reason(message, view, board, loops_up) -> Text:
         """One line, the most important first: a refusal of the last command, why the bench is
         shut, why a command would be refused now, and what the loops mode needs."""
         if message:
             return Text(message, "bold red")
         if view.problem:
             return Text(view.problem, "red")
-        if view.mode != DUTY and not loops_up:
+        looped = board is not None and not board.timed
+        if looped and not loops_up:
             return Text(LOOPS_NEED, "yellow")
-        if view.blocker:
-            return Text(view.blocker, "yellow")
-        return Text("ready. Lift the wheels before the first run.", "dim")
+        blocker = view.blocker or (board.blocker if board is not None else "")
+        if blocker:
+            return Text(blocker, "yellow")
+        if board is not None and board.loops:
+            return Text("ready. Lift the wheels before the first run.", "dim")
+        return Text("ready. Keep clear of the arm: its limits and zeros are not set.", "dim")

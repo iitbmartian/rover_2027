@@ -31,7 +31,7 @@ The page opens on the **Launch** screen.
 | Bench | stops mobility, starts the boards alone | stops the joystick |
 | Stop all | stops the stack and closes a recording | stops the joystick |
 
-- **Bench screen:** what [bench_gui.py](../../../tools/pi/README.md#7-test-one-wheel) does, with the same limits.
+- **Bench screen:** what [bench_gui.py](../../../tools/pi/README.md#7-test-one-board) does, with the same limits.
   Switching to Angle and speed starts the wheel loops on the Pi. Every motor stops when the screen is left or the
   window loses focus, and one second after the page stops answering.
 - **Health screen:** battery, cells, power box and computers, with the verdicts of

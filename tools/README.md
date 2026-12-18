@@ -132,7 +132,7 @@ moving sample data without a rover. The output and `rover help` use `rich` (`pyt
 |---|---|---|
 | F1 Overview | processes, wheels, command, battery, events | W A S D drive, 1-4 mode, + - scale, J joystick |
 | F2 Run | each process with its nodes, and its live log | U up, D down, E restart, L follow, / filter |
-| F3 Bench | one wheel by hand, with the dashboard's limits | Space stops every wheel; only the buttons run a motor |
+| F3 Bench | any board by hand with one form (wheels, wrist, base, shoulder, elbow) | Space stops every board; only the buttons run a motor |
 | F4 Hardware | CAN buses, boards, the verdicts of `rover_health`, battery, power box, computers | G start, K stop, E restart a board, D `rover can doctor`, H health |
 | F5 Params | every value: edited, on the rover, in the file | Enter edit, Ctrl+A apply, Ctrl+S save, Ctrl+E apply and restart, Ctrl+Z revert |
 | F6 Topics | every topic with its true rate; images are only read while selected | / filter, Enter shows the messages |

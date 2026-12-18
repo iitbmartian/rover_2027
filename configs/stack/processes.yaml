@@ -48,7 +48,7 @@ processes:
       - package: rover_can_boards
         file: boards.launch.py
         args: []
-        # all eight boards; only tools/pi/rover.sh starts the four wheel boards (the bench)
+        # all eight boards; tools/pi/rover.sh starts the four wheel boards alone when can1 is down
         nodes: [fr_board, fl_board, br_board, bl_board, wrist_board, shoulder_board, elbow_board, base_board]
         argument: boards
         suffix: _board   # boards:=fr,fl names the boards without this ending
