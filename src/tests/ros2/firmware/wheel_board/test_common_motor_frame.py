@@ -2,11 +2,15 @@
 in counts. The C file is built for the PC and called through ctypes."""
 
 import ctypes
+import sys
+from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from c_library import CLibrary, MotorSample
 
-pytestmark = pytest.mark.unit
+pytestmark = pytest.mark.ros
 
 
 @pytest.fixture(scope="module")

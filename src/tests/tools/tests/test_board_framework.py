@@ -124,3 +124,9 @@ def test_the_packages_to_build_come_from_the_drivers(tmp_path):
 )
 def test_a_row_tells_a_skip_from_a_pass(passed, failed, skipped, row):
     assert board_runner.row_of(passed, failed, skipped).startswith(row)
+
+
+def test_the_folder_of_shared_board_code_is_not_a_board(tmp_path):
+    board_repo(tmp_path)
+    (tmp_path / "firmware" / "stm32" / "common").mkdir()
+    assert Catalogue.of_repository(tmp_path).names() == ["lamp"]

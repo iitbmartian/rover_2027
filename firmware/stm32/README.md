@@ -15,7 +15,7 @@ The projects the rover runs:
 The other folders are older versions, test rigs and other robots, kept as they came. `WHEEL_FIRMWARE_CONTEXT.md`
 describes the protocol 1 wheel projects (`Blackpill_Wheel_Node_*_F401`), which the ROS side no longer accepts.
 
-`common/` holds the C that boards share, free of chip calls, with its tests in `src/tests/unit/firmware/stm32`.
+`common/` holds the C that boards share, free of chip calls, with its tests (`test_common_*.py`) in `src/tests/ros2/firmware/wheel_board`.
 
 Every imported project here is listed in [`imported.txt`](imported.txt): the board rule (a `board.yaml` and four tests,
 [`../README.md`](../README.md)) does not apply to them, and lint and pre-commit skip them. A board written to the

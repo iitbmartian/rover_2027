@@ -2,11 +2,15 @@
 the heartbeat reply bytes. Built for the PC and called through ctypes."""
 
 import ctypes
+import sys
+from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from c_library import CLibrary
 
-pytestmark = pytest.mark.unit
+pytestmark = pytest.mark.ros
 
 
 class CommandRules(ctypes.Structure):
