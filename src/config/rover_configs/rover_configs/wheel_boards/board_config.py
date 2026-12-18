@@ -121,7 +121,6 @@ class BoardConfig:
     crystal_hz: int | None
     invert_drive_motor: bool | None
     invert_steer_motor: bool | None
-    invert_drive_encoder: bool | None
     invert_steer_sensor: bool | None
     steer_zero: float | None  # rad
     drive_current_offset: float | None  # raw ADC counts

@@ -119,7 +119,7 @@ name is refused with its reason and changes nothing.
 
 | Kind | Parameters | What happens |
 |---|---|---|
-| Live | `max_duty`, `deadband`, `joints.<joint>.deadband`, `start_effort`, `stop_effort`, `update_rate`, `min_send_interval`, `repeat_after`, `effort_timeout`, `feedback_max_wait`, `max_stamp_offset`, `drive_rate_window`, `steer_filter.*`, `steer_filter.<wheel>.r_magnet`, `steer_filter.<wheel>.r_rate`, `source_timeout`, `health_timeout`, `restart_delay` | applies at once; the brake, the hysteresis and the pacing keep their state |
+| Live | `max_duty`, `deadband`, `joints.<joint>.deadband`, `start_effort`, `stop_effort`, `update_rate`, `min_send_interval`, `repeat_after`, `effort_timeout`, `feedback_max_wait`, `max_stamp_offset`, `drive_rate_window`, `steer_filter.*`, `steer_filter.<wheel>.r_magnet`, `steer_filter.<wheel>.r_rate`, `source_timeout`, `health_timeout`, `restart_delay`, `calibration.*`, `run.*` | applies at once; the brake, the hysteresis and the pacing keep their state |
 | Restart | `feedback_source`, `send_on_arrival`, `brake_hold`, `require_health`, `feedback_on_complete`, `publish_on_new_data`, `state_depth`, `command_depth`, `topics.*`, `wheel.*`, `joints.<joint>.cmd_sign` | the node rebuilds its parts |
 
 A restart runs once, `restart_delay` (0.5 s) after the first change; changes inside that window share it. The node sends
@@ -127,6 +127,38 @@ every wheel board a zero duty on the topics in use (the old topics when a topic 
 publishers, board gate and timers from the new values, and sends zero duties until a `mobility/effort_cmd` with every
 effort at or below `stop_effort` arrives. A rebuild that fails is logged, the old parts keep running, zeros go on and
 the wait stays. An engaged brake stays engaged.
+
+## Run one wheel motor alone
+
+`wheel_boards` serves `mobility/run_motor` (`rover_msgs/srv/RunMotor`): one motor of one wheel moves, the others are
+held at zero and drive efforts are ignored. It is refused without `confirm`, with the brake engaged, while the rover is
+driven, with a board that is not ready, above `run.max_duty` (0.2) or `run.max_duration` (10 s). It ends by time,
+`stop: true`, a limit switch being pressed, the brake or a lost board, and then holds zeros until a zero effort. The
+samples go to `run.record_folder` as `<time>_<wheel>_motor<n>.csv` with a `.yaml` summary.
+
+**Warning: the motor moves.** Lift the wheels off the ground and keep the power stop in reach.
+
+```bash
+ros2 service call /mobility/run_motor rover_msgs/srv/RunMotor "{wheel: fl, motor: 1, duty: 0.1, duration: 2.0, confirm: true}"
+```
+
+## Calibrate a wheel
+
+`configs/mobility/calibration.yaml` holds each motor's zero, signs, counts per turn and current scale, with a
+`status` (verified or unverified), a date and a method. `wheel_boards` applies them on the real rover. An unverified
+wheel drives, and `mobility/diagnostics` warns. A wheel whose magnet and quadrature move differently has no steering
+angle until it is calibrated again or `wheel_boards` restarts.
+
+With `wheel_boards` running, one value at a time, written only after your yes:
+
+```bash
+rover calibrate wheel fl steer sign                # runs the motor briefly, then asks which way it moved
+rover calibrate wheel fl steer zero                # wheel straight and still; after the sign
+rover calibrate wheel fl drive turns --turns 10    # turn the wheel by hand
+rover calibrate wheel fl steer current --dry-run   # show the value, write nothing
+```
+
+Restart `wheel_boards` to use the file. Backlash is not handled.
 
 ## Settings
 
@@ -140,7 +172,7 @@ file, such as `rover_fakes/config/mock_drive.yaml`, is loaded after these. Speed
 | Symptom | Look at |
 |---|---|
 | a wheel gets no command | `hw/<w>/health` not ready (`require_health`), the brake engaged, or `effort_timeout` passed with no `mobility/effort_cmd` |
-| a wheel turns the wrong way | `joints.<joint>.cmd_sign` in the `wheel_boards` block of the target's file; the board's own inversion is `calibration.invert` in `configs/can/boards.yaml`, applied on the board |
+| a wheel turns the wrong way | `joints.<joint>.cmd_sign` in the `wheel_boards` block of the target's file; the board's motor inversion is `calibration.invert` in `configs/can/boards.yaml`; a sensor that counts backwards is `magnet_sign` or `quad_sign` of `configs/mobility/calibration.yaml` |
 | a small effort does nothing | `deadband` and `start_effort` of the `wheel_boards` block: below them the duty is zero |
 | `mobility/state` names a wheel with no feedback | `hw/<w>/state` is silent: `ros2 topic echo hw/<w>/state`, then the board node's `<w>_board/dump` ([rover_can_boards](../../../hardware/can_bus/rover_can_boards/README.md#debugging)) |
 | commands arrive late or in bursts | `min_send_interval`, `repeat_after` and `update_rate` of the `wheel_boards` block |

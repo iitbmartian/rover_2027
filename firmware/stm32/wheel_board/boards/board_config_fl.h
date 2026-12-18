@@ -1,4 +1,4 @@
-/* Board fl of the wheel_board project, protocol 2: raw sensor frames, no filter on the board.
+/* Board fl of the wheel_board project, protocol 3: raw sensor frames, no filter on the board.
  *
  * board "flashed with another configuration" and does not command it.
  */
@@ -9,8 +9,8 @@
 #define MAGNET_LOST_MS (200)    /* no AS5600 reading for this long: magnet_lost */
 
 #define BOARD_NAME "fl"
-#define CONFIG_HASH (0xc91e)
-#define PROTOCOL_VERSION (2)
+#define CONFIG_HASH (0xda58)
+#define PROTOCOL_VERSION (3)
 #define NODE_ID (2)
 #define ID_SHIFT (5)
 #define BITRATE (500000)
@@ -47,11 +47,10 @@
 #define CRYSTAL_HZ (8000000)
 #define INVERT_DRIVE_MOTOR 0
 #define INVERT_STEER_MOTOR 0
-#define INVERT_DRIVE_ENCODER 0
 #define INVERT_STEER_SENSOR 0
-/* AS5600 counts (0..4095): the angle read with the wheel straight, from the calibration of this wheel
-
- * (0.48934 rad = 319 counts). The board takes it off in count space. */
+/* AS5600 counts (0..4095) read with the wheel straight (0.48934 rad = 319 counts).
+ * Only the steering end limit of the board uses it: the frames carry the raw angle, and ROS takes
+ * its own zero from configs/mobility/calibration.yaml. */
 #define STEER_ZERO_COUNTS (319)
 /* The steering filter runs in ROS (rover_drive_control estimation/); its noise is a parameter. */
 

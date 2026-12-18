@@ -380,8 +380,8 @@ static void frame_set_data(uCAN_MSG *msg, const uint8_t bytes[MOTOR_FRAME_LENGTH
 	msg->frame.data6 = bytes[6]; msg->frame.data7 = bytes[7];
 }
 
-// The sample of one I2C sequence as two frames, 10 ms apart: counts as the sensors give them, the
-// calibration (zero, inverts, current scale) applied in integer counts. TXB0 and TXB1 each hold the
+// The sample of one I2C sequence as two frames, 10 ms apart: counts as the sensors give them; ROS
+// applies the zero and the inverts (only the current is scaled here). TXB0 and TXB1 each hold the
 // newest frame of their motor: one that was never sent is replaced.
 static void sensors_send(uint32_t now){
 	uint16_t enc_steer = (uint16_t)__HAL_TIM_GET_COUNTER(&htim3);
@@ -391,16 +391,15 @@ static void sensors_send(uint32_t now){
 		.board_time = (uint8_t)now, .limit1 = limit_left(), .limit2 = limit_right(),
 		.current = current_counts(adc_buf[0], (float)STEER_CURRENT_OFFSET, (float)STEER_CURRENT_SCALE,
 		                          (float)MOTOR1_SENSORS_CURRENT_SCALE),
-		.encoder = encoder_counts(enc_steer, INVERT_STEER_SENSOR),
-		.magnet = seq_magnet_ok ? magnet_counts(magnet_raw, STEER_ZERO_COUNTS, INVERT_STEER_SENSOR)
-		                        : MOTOR_MAGNET_UNKNOWN,
-		.rate = seq_rate_ok ? rate_counts(gyro_raw, INVERT_STEER_SENSOR) : MOTOR_RATE_UNKNOWN,
+		.encoder = enc_steer,
+		.magnet = seq_magnet_ok ? (uint16_t)(magnet_raw & 0x0FFFu) : MOTOR_MAGNET_UNKNOWN,
+		.rate = seq_rate_ok ? rate_counts(gyro_raw) : MOTOR_RATE_UNKNOWN,
 	};
 	MotorSample drive = {
 		.board_time = (uint8_t)now, .limit1 = false, .limit2 = false,
 		.current = current_counts(adc_buf[1], (float)DRIVE_CURRENT_OFFSET, (float)DRIVE_CURRENT_SCALE,
 		                          (float)MOTOR2_SENSORS_CURRENT_SCALE),
-		.encoder = encoder_counts(enc_drive, INVERT_DRIVE_ENCODER),
+		.encoder = enc_drive,
 		.magnet = MOTOR_MAGNET_UNKNOWN, .rate = MOTOR_RATE_UNKNOWN,
 	};
 	uint8_t bytes[MOTOR_FRAME_LENGTH];

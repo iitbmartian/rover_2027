@@ -5,6 +5,7 @@ from commands.create.package import CreateCommand
 from commands.help import HelpCommand
 from commands.quality.check import CheckCommand
 from commands.quality.test import TestCommand
+from commands.robot.calibrate import CalibrateCommand
 from commands.robot.can import CanCommand
 from commands.robot.sim import SimCommand
 from commands.robot.stack import StackCommand
@@ -25,6 +26,7 @@ COMMANDS = (
     TestCommand,
     SimCommand,
     CanCommand,
+    CalibrateCommand,
     StackCommand,
     Ros2Command,
     LaunchCommand,

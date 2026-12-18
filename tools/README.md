@@ -40,6 +40,7 @@ with Ctrl+C, and start the simulator with `--headless`.
 | `rover sim [world]` | start the Gazebo simulator; `--headless` for no window, `--autonomy` adds the autonomy stack |
 | `rover can start`, `stop`, `restart`, `status [board ...]` | every CAN bus or single boards |
 | `rover can doctor` | checklist of the CAN system, a fix for every WARN and FAIL |
+| `rover calibrate wheel <wheel> steer|drive <step>` | measure a wheel sensor calibration, written after a yes |
 | `rover topics`, `nodes`, `graph` | look at the running system |
 | `rover launch <name>` | start a launch file by its short name |
 | `rover bag record`, `play` | record or replay |
@@ -84,6 +85,7 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 | `sim [world] [--headless] [--autonomy]` | start the simulator |
 | `can start\|stop\|restart\|status [board ...] [--bus <bus>]` | every CAN bus, one bus or single boards |
 | `can doctor` | checklist of the CAN system: PASS, WARN or FAIL, each with a fix |
+| `calibrate wheel <wheel> steer\|drive zero\|current\|sign\|turns [--turns N] [--dry-run]` | measure a wheel's sensor calibration, written only after a yes |
 | `stack start\|stop\|status\|watch\|record\|unrecord\|log\|joy [name]` | the whole rover stack, its recording, or the joystick of another computer |
 
 ### ROS 2

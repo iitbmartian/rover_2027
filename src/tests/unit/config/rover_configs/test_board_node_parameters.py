@@ -68,7 +68,7 @@ def test_a_wheel_is_asked_and_judged_by_its_reply_status_and_ready_rules(nodes, 
     assert found["status.field"] == "heartbeat_reply.state"
     assert found["status.names"][0] == "restarted" and len(found["status.names"]) == 6
     assert found["ready.conditions"] == ["protocol", "configuration", "fresh_start"]
-    assert found["ready.protocol.equals"] == 2
+    assert found["ready.protocol.equals"] == 3
     assert found["ready.fresh_start.status"] == "restarted"
     assert found["ready.fresh_start.clear"] is True
 

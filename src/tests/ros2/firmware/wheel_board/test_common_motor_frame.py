@@ -21,8 +21,6 @@ def lib(tmp_path_factory):
     library.motor_frame_unpack.restype = ctypes.c_bool
     library.magnet_counts.argtypes = [ctypes.c_uint16, ctypes.c_uint16, ctypes.c_bool]
     library.magnet_counts.restype = ctypes.c_uint16
-    library.encoder_counts.argtypes = [ctypes.c_uint16, ctypes.c_bool]
-    library.encoder_counts.restype = ctypes.c_uint16
     library.current_counts.argtypes = [
         ctypes.c_uint16,
         ctypes.c_float,
@@ -30,7 +28,7 @@ def lib(tmp_path_factory):
         ctypes.c_float,
     ]
     library.current_counts.restype = ctypes.c_int8
-    library.rate_counts.argtypes = [ctypes.c_int16, ctypes.c_bool]
+    library.rate_counts.argtypes = [ctypes.c_int16]
     library.rate_counts.restype = ctypes.c_int16
     return library
 
@@ -94,12 +92,6 @@ def test_the_magnet_never_leaves_0_to_4095(lib):
     )
 
 
-def test_an_encoder_count_is_negated_when_inverted(lib):
-    assert lib.encoder_counts(40000, False) == 40000
-    assert lib.encoder_counts(40000, True) == 65536 - 40000
-    assert lib.encoder_counts(0, True) == 0
-
-
 def test_the_current_is_in_frame_counts_and_clamped(lib):
     assert lib.current_counts(2048 + 100, 2048.0, 0.015, 0.1) == 15  # 1.5 A at 0.1 A per count
     assert lib.current_counts(2048 - 100, 2048.0, 0.015, 0.1) == -15
@@ -111,8 +103,6 @@ def test_a_current_without_a_scale_is_unknown(lib):
     assert lib.current_counts(2000, 2048.0, 0.0, 0.1) == -128
 
 
-def test_the_rate_takes_the_sign_of_the_magnet_and_never_reads_as_unknown(lib):
-    assert lib.rate_counts(458, False) == 458
-    assert lib.rate_counts(458, True) == -458
-    assert lib.rate_counts(-32768, True) == 32767
-    assert lib.rate_counts(-32768, False) == -32767
+def test_the_rate_goes_out_as_read_and_never_as_the_unknown_marker(lib):
+    assert lib.rate_counts(458) == 458
+    assert lib.rate_counts(-32768) == -32767

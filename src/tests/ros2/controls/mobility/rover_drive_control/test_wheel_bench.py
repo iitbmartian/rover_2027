@@ -5,9 +5,13 @@ import struct
 from pathlib import Path
 
 import pytest
+import rclpy
 import yaml
 from rover_configs import ConfigFiles
 from rover_drive_control.boards.wheel_boards_node import WheelBoardsNode
+from rover_drive_control.calibration.calibrate_wheel import RoverServices
+from rover_drive_control.calibration.calibration_file import CalibrationFile
+from rover_drive_control.calibration.calibration_session import CalibrationSession, Request
 from rover_msgs.srv import CalibrateWheel, RunMotor
 from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import file_overrides, settle, wait_for
@@ -105,3 +109,27 @@ def test_the_zero_of_a_still_wheel_is_its_magnet_reading_and_nothing_is_written(
     assert yaml.safe_load(answer.values) == {"magnet_zero": 319}
     refused = call(calibrate, CalibrateWheel.Request(wheel="fl", motor=2, step="zero"))
     assert not refused.success and "drive" in refused.message
+
+
+@pytest.mark.limit(60)
+def test_calibrate_wheel_writes_the_zero_the_fake_board_sends_after_a_yes(bench, tmp_path):
+    rig, _, _ = bench
+    for _ in range(5):
+        feed(rig, 1234)
+        settle(0.02)
+    path = tmp_path / "calibration.yaml"
+    path.write_text(ConfigFiles().path("mobility/calibration.yaml").read_text())
+    node = rclpy.create_node("calibrate_wheel")
+    answers = iter(["", "y", "n"])
+    try:
+        session = CalibrationSession(
+            RoverServices(node),
+            CalibrationFile(path),
+            lambda _: next(answers),
+            lambda _: None,
+            "2027-01-02",
+        )
+        assert session.do(Request("fl", "steer", "zero")) == 0
+    finally:
+        node.destroy_node()
+    assert CalibrationFile(path).values("fl", "steer")["magnet_zero"] == 1234
