@@ -17,6 +17,7 @@
 #include "command_rules.h"
 #include "heartbeat_reply.h"
 #include "motor_command.h"
+#include "steer_end.h"
 #include <stdbool.h>
 #include <stdint.h>
 

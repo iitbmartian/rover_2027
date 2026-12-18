@@ -11,6 +11,7 @@ extern "C" {
 #include "../common/heartbeat_reply.h"
 #include "../common/motor_command.h"
 #include "../common/motor_frame.h"
+#include "../common/steer_end.h"
 }
 #include "boards/board_config_fl.h"
 #include "host_abi.h"
@@ -21,6 +22,7 @@ namespace
 struct Host
 {
   CommandRules rules{};
+  SteerEnd end{};
   int16_t drive = 0, steer = 0;
   uint32_t first_reply = 0;
   std::deque<std::vector<uint8_t>> replies;
@@ -77,6 +79,7 @@ void board_start(const char *, uint32_t)
 {
   host = Host{};
   command_rules_init(&host.rules);
+  steer_end_init(&host.end, STEER_ZERO_COUNTS, INVERT_STEER_SENSOR);
 }
 
 void board_receive(uint32_t id, const uint8_t * data, uint32_t length, uint32_t now_ms)
@@ -87,6 +90,8 @@ void board_receive(uint32_t id, const uint8_t * data, uint32_t length, uint32_t 
   const uint32_t type = id & ((1u << ID_SHIFT) - 1u);
   if (type == MOTORS_TYPE) {
     host.motors(data, length, now_ms);
+  } else if (type == STEER_END_TYPE) {
+    (void)steer_end_take(&host.end, data, static_cast<uint8_t>(length));
   } else if (type == HEARTBEAT_TYPE) {
     host.heartbeat(data, length, now_ms);
   }
@@ -151,6 +156,16 @@ int board_decode(const char * message, const uint8_t * data, uint32_t length, do
     values[0] = drive;
     values[1] = steer;
     values[2] = sequence;
+    return 0;
+  }
+  if (std::string(message) == "steer_end") {
+    // the bytes as they arrive: which values the board ignores is test_common_steer_end.py's
+    if (length != STEER_END_LENGTH) {
+      return -1;
+    }
+    values[0] = data[0] | data[1] << 8;
+    values[1] = data[2];
+    values[2] = data[3];
     return 0;
   }
   uint16_t sum = 0;

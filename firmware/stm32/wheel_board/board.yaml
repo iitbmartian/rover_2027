@@ -4,7 +4,8 @@ board: wheel_board
 link: can
 header: boards/board_config_fl.h
 sources: [../common/motor_frame.c, ../common/motor_calibration.c, ../common/command_rules.c,
-          ../common/heartbeat_reply.c, ../common/motor_command.c]
+          ../common/heartbeat_reply.c, ../common/motor_command.c,
+          ../common/steer_end.c]
 build: [make, BOARD=fl, "OUT={out}"]
 driver: []
 can: {device: fl}
@@ -51,6 +52,14 @@ settings:                       # every #define of the header; ros: where ROS ho
   MOTOR2_SENSORS_RATE_SCALE: {value: 0.00109083}
   MOTORS_TYPE: {value: 9}
   MOTORS_LENGTH: {value: 5}
+  STEER_END_TYPE: {value: 10}
+  STEER_END_LENGTH: {value: 4}
+  STEER_END_END_ZERO_OFFSET: {value: 0}
+  STEER_END_END_ZERO_SCALE: {value: 1}
+  STEER_END_END_INVERT_OFFSET: {value: 2}
+  STEER_END_END_INVERT_SCALE: {value: 1}
+  STEER_END_END_LIMIT_OFFSET: {value: 3}
+  STEER_END_END_LIMIT_SCALE: {value: 1}
   HEARTBEAT_TYPE: {value: 2}
   HEARTBEAT_LENGTH: {value: 2}
   HEARTBEAT_REPLY_TYPE: {value: 6}
@@ -77,6 +86,7 @@ messages:                       # to: who receives. The layout is read from the 
   motor1_sensors: {to: ros, file: configs/can/boards.yaml, key: classes.wheel.frames.motor1_sensors}
   motor2_sensors: {to: ros, file: configs/can/boards.yaml, key: classes.wheel.frames.motor2_sensors}
   motors: {to: board, file: configs/can/boards.yaml, key: classes.wheel.frames.motors}
+  steer_end: {to: board, file: configs/can/boards.yaml, key: classes.wheel.frames.steer_end}
   heartbeat: {to: board, file: configs/can/boards.yaml, key: classes.wheel.frames.heartbeat}
   heartbeat_reply: {to: ros, file: configs/can/boards.yaml, key: classes.wheel.frames.heartbeat_reply}
 talk:
