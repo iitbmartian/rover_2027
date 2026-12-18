@@ -54,6 +54,7 @@ wheel_boards:
       max_step: 0.05           # s, the longest predict step over a gap between two frames
     require_health: true
     health_timeout: 2.0
+    steer_end_stop: true
     restart_delay: 0.5          # s from the first change of a restart parameter to the restart
     state_depth: 5
     command_depth: 1

@@ -126,7 +126,7 @@ def test_a_wheel_decodes_its_two_motor_frames_and_leaves_the_heartbeat_reply(nod
 
 def test_a_wheel_encodes_its_motors_frame_with_full_and_a_counter(nodes):
     found = nodes["fr_board"]
-    assert found["tx_frames"] == ["motors"]
+    assert found["tx_frames"] == ["motors", "steer_end"]
     assert found["tx.motors.fields"] == ["motor2.duty", "motor1.duty", "sequence"]
     assert found["tx.motors.safe"] == [0, 0, 0, 0, 0]
     assert found["tx.motors.field.motor2.duty.full"] == 1000.0

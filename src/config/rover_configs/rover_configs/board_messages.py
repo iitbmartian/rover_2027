@@ -36,7 +36,9 @@ STATE = {
 }
 # messages -> the command fields a tx frame field may read
 COMMAND = {
-    "stm32": frozenset(("motor1.duty", "motor2.duty", "request_check")),
+    "stm32": frozenset(
+        ("motor1.duty", "motor2.duty", "request_check", "end_zero", "end_invert", "end_limit")
+    ),
     "odrive": frozenset(
         (
             "estop",

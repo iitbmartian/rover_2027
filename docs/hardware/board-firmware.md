@@ -56,8 +56,19 @@ the channel is `can0` and not the virtual `vcan0`.
 The wheel board sends the magnet count as it reads it. ROS takes the zero off with
 `configs/mobility/calibration.yaml` ([Calibrate a wheel](../../src/controls/mobility/rover_drive_control/README.md#calibrate-a-wheel)).
 
-The board keeps a rough zero of its own (`STEER_ZERO_COUNTS` in its header) for one thing: it stops steering past 130
-degrees either side, also without ROS. After the mechanics change, update both zeros.
+The board stops steering past 130 degrees either side. ROS tells each board where straight ahead is, in the
+`steer_end` frame (type 10), about once a second while it commands the wheel:
+
+| Field | Bytes | Value |
+|---|---|---|
+| `end_zero` | 0, 1 | AS5600 count with the wheel straight; 65535: the board's own |
+| `end_invert` | 2 | 1: that count goes down for a positive command |
+| `end_limit` | 3 | 0: no stop; the limit switches and the ROS limit stay |
+
+The zero is the one of a `verified` calibration, so calibrating a wheel needs no flashing. Until a frame arrives, and
+while the calibration is unverified, the board uses `STEER_ZERO_COUNTS` of its header with the stop on. The parameter
+`steer_end_stop` of `wheel_boards` (default true) switches the stop. A board that restarts goes back to its built in
+zero until the next frame.
 
 ## Protocol 3
 
