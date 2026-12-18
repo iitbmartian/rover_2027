@@ -1,0 +1,4 @@
+.topic { height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 8px; min-height: 0; }
+.topic-bar { display: flex; gap: 6px; }
+.topic-bar select { flex: 1; min-width: 0; }
+.topic-body { flex: 1; min-height: 0; overflow: auto; margin: 0; font: 12px var(--mono); user-select: text; }
