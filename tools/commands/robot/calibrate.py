@@ -7,7 +7,8 @@ class CalibrateCommand(Command):
     name = "calibrate"
     group = "Robot"
     usage = (
-        "calibrate wheel <wheel> steer|drive zero|current|sign|turns|offset [--turns N] [--dry-run]"
+        "calibrate wheel <wheel> steer|drive <step> [--turns N] [--dry-run], "
+        "step: zero|current|sign|turns|offset|backlash"
     )
     description = "measure a wheel's sensor calibration, written only after a yes"
 
@@ -15,7 +16,9 @@ class CalibrateCommand(Command):
         parser.add_argument("part", choices=["wheel"])
         parser.add_argument("wheel", choices=["fr", "fl", "br", "bl"])
         parser.add_argument("motor", choices=["steer", "drive"])
-        parser.add_argument("step", choices=["zero", "current", "sign", "turns", "offset"])
+        parser.add_argument(
+            "step", choices=["zero", "current", "sign", "turns", "offset", "backlash"]
+        )
         parser.add_argument("--turns", help="step turns: output turns made")
         parser.add_argument("--dry-run", action="store_true", help="show the value, write nothing")
 

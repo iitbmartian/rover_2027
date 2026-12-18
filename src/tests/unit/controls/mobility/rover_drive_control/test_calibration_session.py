@@ -43,6 +43,7 @@ class Rover:
     """The two services of wheel_boards, remembering the calls."""
 
     def __init__(self, values=None, refuse=""):
+        self.duties = []
         self.calls, self._values, self._refuse = [], values or {"magnet_zero": 500}, refuse
 
     def calibrate(self, wheel, motor, step, turns=0.0):
@@ -51,7 +52,8 @@ class Rover:
             return True, "collecting", {}
         return (False, self._refuse, {}) if self._refuse else (True, "fitted", self._values)
 
-    def run(self, wheel, motor):
+    def run(self, wheel, motor, duty=0.0):
+        self.duties.append(duty)
         self.calls.append(("run", wheel, motor))
         return True, "running"
 
@@ -120,3 +122,34 @@ def test_the_offset_step_records_what_a_hand_turn_shows(tmp_path):
     assert found.do(Request("fl", "steer", "offset")) == 0
     assert [c[0] for c in rover.calls] == ["mark", "offset"]
     assert motor(path.read_text(), "fl", "steer")["magnet_to_quad_offset"] == 1.5
+
+
+def test_the_backlash_step_asks_then_runs_forward_back_and_forward(tmp_path):
+    rover = Rover({"backlash": 1.8})
+    path = tmp_path / "calibration.yaml"
+    path.write_text(TEXT)
+    replies = iter(["y", "y", "n"])
+    found = CalibrationSession(
+        rover, CalibrationFile(path), lambda _: next(replies), lambda _: None, "2027-01-02"
+    )
+    assert found.do(Request("fl", "steer", "backlash")) == 0
+    assert [c[0] for c in rover.calls] == ["mark", "run", "run", "run", "backlash"]
+    assert [d > 0 for d in rover.duties] == [True, False, True]
+    assert motor(path.read_text(), "fl", "steer")["backlash"] == 1.8
+
+
+def test_the_backlash_step_is_for_the_steering_and_runs_nothing_without_a_yes(tmp_path):
+    rover = Rover()
+    path = tmp_path / "calibration.yaml"
+    path.write_text(TEXT)
+    for name, answers in (("steer", ["n"]), ("drive", [])):
+        replies = iter(answers)
+        found = CalibrationSession(
+            rover,
+            CalibrationFile(path),
+            lambda _, given=replies: next(given),
+            lambda _: None,
+            "2027-01-02",
+        )
+        assert found.do(Request("fl", name, "backlash")) == 1
+    assert rover.calls == [] and path.read_text() == TEXT

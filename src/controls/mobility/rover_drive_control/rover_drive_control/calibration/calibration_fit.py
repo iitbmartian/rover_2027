@@ -5,6 +5,8 @@ import math
 from rover_drive_control.bench.sample_recorder import COUNT_RANGE, MAGNET_COUNTS, Motion
 
 MIN_MOTION = 50  # counts a sensor has to move for its direction or scale to be read
+TURN_BACK = 20  # encoder counts back that are a turn around in a recording
+OUTPUT_MOVED = 3  # magnet counts that show the output moves again
 
 
 class FitError(ValueError):
@@ -61,6 +63,52 @@ class CalibrationFit:
         """Turns the magnet moved more than the quadrature over the samples."""
         magnet = magnet_sign * self._moved("magnet", MAGNET_COUNTS) / MAGNET_COUNTS
         return magnet - quad_sign * self._moved("encoder", COUNT_RANGE) / counts_per_turn
+
+    def backlash(self, magnet_sign, quad_sign, counts_per_turn):
+        """Degrees of play: how far the motor turns back, after each turn around, before the magnet
+        on the output follows. The mean over the turn arounds."""
+        scale = MAGNET_COUNTS / counts_per_turn  # encoder counts to magnet counts
+        path = self._unwrapped(quad_sign, magnet_sign)
+        gaps = [gap for gap in self._gaps(path, scale) if gap is not None]
+        if len(gaps) < 2:
+            raise FitError("the motor has to turn around twice, the magnet following each time")
+        return max(0.0, sum(gaps) / len(gaps)) * 360.0 / MAGNET_COUNTS
+
+    def _unwrapped(self, quad_sign, magnet_sign):
+        """[(encoder, magnet)] as continuous counts in their calibrated directions."""
+        found, last = [], None
+        for s in self._samples:
+            if not (math.isfinite(s.encoder) and math.isfinite(s.magnet)):
+                continue
+            here = (quad_sign * s.encoder, magnet_sign * s.magnet)
+            if last is None:
+                found.append(here)
+            else:
+                steps = zip(found[-1], here, last, (COUNT_RANGE, MAGNET_COUNTS), strict=True)
+                found.append(
+                    tuple(t + (h - p + span / 2) % span - span / 2 for t, h, p, span in steps)
+                )
+            last = here
+        return found
+
+    @staticmethod
+    def _gaps(path, scale):
+        """The play seen at each turn around of the encoder, in magnet counts, None where the
+        magnet did not follow."""
+        direction, peak = 0, 0
+        for i, (encoder, _) in enumerate(path):
+            if direction == 0:
+                if abs(encoder - path[0][0]) >= TURN_BACK:
+                    direction, peak = (1 if encoder > path[0][0] else -1), i
+            elif (encoder - path[peak][0]) * direction > 0:
+                peak = i
+            elif (path[peak][0] - encoder) * direction >= TURN_BACK:
+                direction = -direction
+                turned, output = path[peak]
+                after = ((e, m) for e, m in path[peak:] if (m - output) * direction >= OUTPUT_MOVED)
+                moved = next(after, None)
+                yield None if moved is None else abs(moved[0] - turned) * scale - OUTPUT_MOVED
+                peak = i
 
     def current_offset(self):
         """The mean current, for samples taken at rest."""

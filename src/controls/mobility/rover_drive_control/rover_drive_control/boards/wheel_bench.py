@@ -201,28 +201,32 @@ class WheelBench:
                 magnet_sign, quad_sign = fit.signs(duty)
                 return {"magnet_sign": read_sign * magnet_sign, "quad_sign": read_sign * quad_sign}
             return {"quad_sign": read_sign * fit.quad_sign(duty)}
-        if request.step == "offset":
-            return {"magnet_to_quad_offset": self._offset(key, steer, calibration)}
+        if request.step in ("offset", "backlash"):
+            return self._compare(request.step, key, steer, calibration)
         if request.step == "turns":
             samples = self._marked.get(key) or self._last_run.get(key, ([], 0))[0]
             counts = CalibrationFit(samples).counts_per_turn(request.turns)
             # read_scale multiplies the reading afterwards
             scale = self._node.read_scale[self._motor_joint(*key)]
             return {"quad_counts_per_turn": counts * scale}
-        raise FitError(f"step {request.step!r} is not zero, current, sign, mark, turns or offset")
-
-    def _offset(self, key, steer, calibration):
-        """Degrees the magnet turned further than the quadrature since the mark, else in the last
-        run."""
-        if not steer:
-            raise FitError("the drive has no magnet")
-        samples = self._marked.get(key) or self._last_run.get(key, ([], 0))[0]
-        turns = CalibrationFit(samples).relative_offset(
-            calibration.magnet_sign,
-            calibration.quad_sign,
-            self._node.tracks[key[0]].steer_counts_per_turn,
+        raise FitError(
+            f"step {request.step!r} is not zero, current, sign, mark, turns, offset or backlash"
         )
-        return 360.0 * turns
+
+    def _compare(self, step, key, steer, calibration):
+        """A value of the magnet against the quadrature, which only the steering has.
+        offset: degrees the magnet turned further since the mark, else in the last run.
+        backlash: degrees of gear play, of the runs both ways since the mark."""
+        if not steer:
+            raise FitError("the drive has no magnet, so there is nothing to compare")
+        signs = calibration.magnet_sign, calibration.quad_sign
+        counts = self._node.tracks[key[0]].steer_counts_per_turn
+        if step == "backlash":
+            fit = CalibrationFit(self._marked.get(key, []))
+            return {"backlash": round(fit.backlash(*signs, counts), 2)}
+        samples = self._marked.get(key) or self._last_run.get(key, ([], 0))[0]
+        turns = CalibrationFit(samples).relative_offset(*signs, counts)
+        return {"magnet_to_quad_offset": 360.0 * turns}
 
     def _calibration(self, wheel, steer):
         calibration = self._node.tracks[wheel].calibration

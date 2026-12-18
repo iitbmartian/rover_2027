@@ -1,5 +1,6 @@
 """The parameters of wheel_boards: which change at once, which restart the node, and the checks."""
 
+import math
 from dataclasses import dataclass, replace
 
 from rover_drive_joints.joint_names import JOINTS
@@ -52,7 +53,7 @@ STEER_FILTER = (
 PER_WHEEL = ("r_magnet", "r_rate")
 # calibration.<wheel>.<motor>.<key>: what MotorCalibration takes, then the record of the measurement
 CALIBRATED = {
-    "steer": ("magnet_zero", "magnet_sign", "magnet_to_quad_offset"),
+    "steer": ("magnet_zero", "magnet_sign", "magnet_to_quad_offset", "backlash"),
     "drive": (),
 }
 CALIBRATED_BOTH = ("quad_sign", "quad_counts_per_turn", "current_offset", "current_gain")
@@ -87,6 +88,7 @@ class CalibrationChecks:
             "quad_sign": Checks.sign(name),
             "quad_counts_per_turn": Checks.number(name, at_least=0.0),
             "magnet_to_quad_offset": Checks.number(name),
+            "backlash": Checks.number(name, at_least=0.0, at_most=10.0),
             "current_offset": Checks.number(name),
             "current_gain": Checks.number(name, above=0.0),
             "status": Checks.one_of(name, STATUSES),
@@ -320,6 +322,9 @@ class WheelEstimation:
             steer=WheelEstimation._motor(wheel, "steer", get, has, table),
             drive=WheelEstimation._motor(wheel, "drive", get, has, table),
         )
+        name = calibration_names(wheel, "steer")["backlash"]
+        if has(name):
+            steer = replace(steer, backlash=math.radians(float(get(name))))
         if calibration.steer.quad_counts_per_turn:
             counts = calibration.steer.quad_counts_per_turn
             steer = replace(steer, encoder_counts_per_rev=counts)
@@ -340,7 +345,7 @@ class WheelEstimation:
                 raise ValueError(f"parameter {why}")
             found[key] = value
         status = found.pop("status", "unverified")
-        for key in ("date", "method", "magnet_to_quad_offset"):  # records, not applied
+        for key in ("date", "method", "magnet_to_quad_offset", "backlash"):  # not the sensor's
             found.pop(key, None)
         for key in ("magnet_zero", "magnet_sign", "quad_sign"):
             if key in found:
