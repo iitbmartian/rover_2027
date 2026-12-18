@@ -1,15 +1,17 @@
 """Start the nodes that report the health of the power box and of this computer.
 
-ros2 launch rover_health health.launch.py
+ros2 launch rover_health health.launch.py                                  # the Pi: all four nodes
 ros2 launch rover_health health.launch.py nodes:=power_box_bridge
-ros2 launch rover_health health.launch.py nodes:=computer_monitor computer:=jetson
+ros2 launch rover_health health.launch.py computer:=jetson                 # its monitor only
 
 nodes      the nodes to start, separated by commas: power_box_bridge, computer_monitor,
-           power_health, computer_health, health_summary (all five)
+           power_health, computer_health. Empty (the default): all four on the
+           Pi, computer_monitor alone on another computer
 computer   which computer of configs/health/computers.yaml this one is: pi, jetson or nuc (pi)
 
-The power box bridge runs on the Pi, which the ESP32 reaches by Wi-Fi. A computer monitor runs on
-each computer that is to be watched, with its own `computer`. The arguments params, late_params,
+The Pi runs every node: the power box bridge (the ESP32 reaches the Pi by Wi-Fi), the two verdicts,
+and a monitor of its own. Every other computer runs only its computer_monitor, with
+its own `computer`; asking it for another node is an error. The arguments params, late_params,
 names and use_sim_time are those of NodeSettings in rover_node_kit.
 """
 
@@ -17,16 +19,10 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from rover_health.node_choice import NodeChoice
 from rover_health.settings import PACKAGE, PackageFiles
 from rover_node_kit.launch.node_settings import NodeSettings
 
-NODES = (
-    "power_box_bridge",
-    "computer_monitor",
-    "power_health",
-    "computer_health",
-    "health_summary",
-)
 DEFAULT_COMPUTER_TOPIC = "health/computers/pi"  # the name in config/names.yaml
 
 
@@ -36,7 +32,11 @@ class HealthLaunch:
     def description(self):
         """The nodes and computer arguments, the four NodeSettings arguments, then the nodes."""
         arguments = [
-            DeclareLaunchArgument("nodes", default_value=",".join(NODES), description="nodes"),
+            DeclareLaunchArgument(
+                "nodes",
+                default_value="",
+                description="nodes; empty: all on the Pi, the monitor elsewhere",
+            ),
             DeclareLaunchArgument("computer", default_value="pi", description="this computer"),
         ]
         return LaunchDescription(
@@ -46,11 +46,8 @@ class HealthLaunch:
     @staticmethod
     def _start(context):
         settings = NodeSettings.read(context)
-        wanted = NodeSettings.split(LaunchConfiguration("nodes").perform(context))
-        unknown = [name for name in wanted if name not in NODES]
-        if unknown:
-            raise RuntimeError(f"unknown nodes {unknown}: the nodes are {list(NODES)}")
         computer = LaunchConfiguration("computer").perform(context)
+        wanted = NodeChoice(computer).nodes(LaunchConfiguration("nodes").perform(context))
         files = PackageFiles()
         started = []
         for name in wanted:
