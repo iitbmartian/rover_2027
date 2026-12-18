@@ -46,6 +46,7 @@ Below this package, the real rover runs the board nodes of `rover_can_boards`, a
 | `outputs/` | effort, remote loop settings and enable, diagnostics, drive state |
 | `odometry/` | odometry node and pose integration |
 | `boards/` | `wheel_boards` node, `WheelMap` (which motor steers and drives), `SendPacer`, `WheelTrack`, `RateWindow`, `BoardGate` |
+| `estimation/` | plain classes for the raw sensor frames of the wheel boards, not wired into a node yet: `BoardClock` (sample time from the 6 bit board time), `CountUnwrap` (continuous counts), `SteerFilter` (the steering angle Kalman filter, in rad, ported from the board's `steer_filter.c`), `DriveCounter` (wheel angle and speed) |
 | `model/` | model joint node and its name map |
 | `health/` | health node, diagnostic rows and their publishing; `health/rules/` holds the arrival log, the drive and wheel health rules, the verdict and the limits |
 | `settings.py` | required parameters, and where each node's file and the names are (`PackageFiles`) |
