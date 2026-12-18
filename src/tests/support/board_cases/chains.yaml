@@ -1,30 +1,33 @@
 # Chain cases of today's rover: from the control topics to the CAN frames and back.
 # The data is literal, worked out from configs/mobility/targets/real_drive.yaml (max_duty 0.9,
-# deadband 0.05, start_effort 0.01, stop_effort 0.005, effort_timeout 0.25 s, 100 Hz sending, at
-# least 8 ms between sends, repeat after 20 ms), rover_actuators config (directions.yaml: the steering
-# of fr, fl and bl is inverted) and configs/arm/limits.yaml (arm_speed_scale 0.3).
+# deadband 0.05 for steering and 0.1 for drive, start_effort 0.15, stop_effort 0.12, effort_timeout
+# 0.25 s, 100 Hz sending, at least 8 ms between sends, repeat after 20 ms; cmd_sign inverts bl_drive and
+# bl_steer, read_sign flips the readings of fr_drive, fl_drive, fr_steer and br_drive, read_scale 1.9 makes
+# fr_drive read 1.9 times what its board reports) and configs/arm/limits.yaml
+# (arm_speed_scale 0.3).
 # A duty is shown as the first four bytes of the motors frame: drive int16 x0.001, steer int16 x0.001.
 # effort -> duty: |u| below start_effort (or below stop_effort once on) is 0, else
-#   sign(u) x (0.05 + 0.85 x min(1, |u|)); 1.0 -> 0.9 -> 900, 0.5 -> 0.475 -> 475
+#   sign(u) x (d + (0.9 - d) x min(1, |u|)), d the joint's deadband; drive 1.0 -> 900, 0.5 -> 500;
+#   steering 0.5 -> 475
 
 wheel_command:   # mobility/effort_cmd -> drive_actuator -> hw/drive/<w>/duty -> <w>_actuator -> can/<w>/tx
   steady:
     - id: drive_full_effort
       efforts: {fr_drive: 1.0, fl_drive: 1.0, br_drive: 1.0, bl_drive: 1.0}
-      expect: {fr: "8403 0000", fl: "8403 0000", br: "8403 0000", bl: "8403 0000"}
+      expect: {fr: "8403 0000", fl: "8403 0000", br: "8403 0000", bl: "7cfc 0000"}
     - id: drive_half_effort
       efforts: {fr_drive: 0.5, fl_drive: 0.5, br_drive: 0.5, bl_drive: 0.5}
-      expect: {fr: "db01 0000", fl: "db01 0000", br: "db01 0000", bl: "db01 0000"}
+      expect: {fr: "f401 0000", fl: "f401 0000", br: "f401 0000", bl: "0cfe 0000"}
     - id: drive_reverse_half_effort
       efforts: {fr_drive: -0.5, fl_drive: -0.5, br_drive: -0.5, bl_drive: -0.5}
-      expect: {fr: "25fe 0000", fl: "25fe 0000", br: "25fe 0000", bl: "25fe 0000"}
+      expect: {fr: "0cfe 0000", fl: "0cfe 0000", br: "0cfe 0000", bl: "f401 0000"}
     - id: steer_half_effort_with_the_signs_of_directions_yaml
-      note: "fr, fl and bl have steer invert true, br false"
+      note: "only bl_steer inverts its steering duty (bl_drive inverts its drive duty)"
       efforts: {fr_steer: 0.5, fl_steer: 0.5, br_steer: 0.5, bl_steer: 0.5}
-      expect: {fr: "0000 25fe", fl: "0000 25fe", br: "0000 db01", bl: "0000 25fe"}
+      expect: {fr: "0000 db01", fl: "0000 db01", br: "0000 db01", bl: "0000 25fe"}
     - id: each_wheel_gets_its_own_joints
       efforts: {fr_drive: 1.0, fl_steer: -0.5, br_drive: -0.5, bl_steer: 1.0}
-      expect: {fr: "8403 0000", fl: "0000 db01", br: "25fe 0000", bl: "0000 7cfc"}
+      expect: {fr: "8403 0000", fl: "0000 25fe", br: "0cfe 0000", bl: "0000 7cfc"}
     - id: effort_above_one_is_clamped
       efforts: {fr_drive: 1.5, fl_drive: 0.0, br_drive: 0.0, bl_drive: 0.0}
       expect: {fr: "8403 0000", fl: "0000 0000", br: "0000 0000", bl: "0000 0000"}
@@ -32,22 +35,22 @@ wheel_command:   # mobility/effort_cmd -> drive_actuator -> hw/drive/<w>/duty ->
       efforts: {fr_drive: .nan, fl_drive: 1.0, br_drive: 0.0, bl_drive: 0.0}
       expect: {fr: "0000 0000", fl: "8403 0000", br: "0000 0000", bl: "0000 0000"}
     - id: effort_at_the_start_threshold_gets_the_deadband
-      note: "0.02 -> 0.05 + 0.85 x 0.02 = 0.067 -> 67"
-      efforts: {fr_drive: 0.02, fl_drive: 0.0, br_drive: 0.0, bl_drive: 0.0}
-      expect: {fr: "4300 0000", fl: "0000 0000", br: "0000 0000", bl: "0000 0000"}
+      note: "0.2 -> 0.1 + 0.8 x 0.2 = 0.26 -> 260"
+      efforts: {fr_drive: 0.2, fl_drive: 0.0, br_drive: 0.0, bl_drive: 0.0}
+      expect: {fr: "0401 0000", fl: "0000 0000", br: "0000 0000", bl: "0000 0000"}
     - id: effort_below_the_start_threshold_is_zero
-      efforts: {fr_drive: 0.008, fl_drive: 0.0, br_drive: 0.0, bl_drive: 0.0}
+      efforts: {fr_drive: 0.14, fl_drive: 0.0, br_drive: 0.0, bl_drive: 0.0}
       expect: {fr: "0000 0000", fl: "0000 0000", br: "0000 0000", bl: "0000 0000"}
   hysteresis:   # one joint, efforts one after the other, each held until its duty is on the bus
     - id: effort_between_stop_and_start_holds_what_it_was
       wheel: fr
       joint: fr_drive
       steps:
-        - {effort: 0.02, expect: "4300 0000"}
-        - {effort: 0.008, expect: "3900 0000"}
-        - {effort: 0.004, expect: "0000 0000"}
-        - {effort: 0.008, expect: "0000 0000"}
-        - {effort: 0.02, expect: "4300 0000"}
+        - {effort: 0.2, expect: "0401 0000"}
+        - {effort: 0.13, expect: "cc00 0000"}
+        - {effort: 0.1, expect: "0000 0000"}
+        - {effort: 0.13, expect: "0000 0000"}
+        - {effort: 0.2, expect: "0401 0000"}
   zeros_from_the_start:
     note: "with no effort ever sent the node repeats zero duty at 100 Hz"
     # derive on CI: the count at 100 Hz depends on the machine; 20 in 1 s is a floor, not a measurement
@@ -77,12 +80,12 @@ wheel_command:   # mobility/effort_cmd -> drive_actuator -> hw/drive/<w>/duty ->
     silent: fr
     others: [fl, br, bl]
     efforts: {fr_drive: 1.0, fl_drive: 1.0, br_drive: 1.0, bl_drive: 1.0}
-    expect: "8403 0000"
+    expect: {fr: "8403 0000", fl: "8403 0000", br: "8403 0000", bl: "7cfc 0000"}   # bl_drive inverts its duty
     quiet_for: 0.3
   pacing:
     note: "a new effort goes out at once (at the latest when 8 ms after the last send are over), two different ones at least 8 ms apart; published together the older is dropped, so the second follows the first"
     wheel: fr
-    first: {effort: 0.5, expect: "db01 0000"}
+    first: {effort: 0.5, expect: "f401 0000"}
     second: {effort: 1.0, expect: "8403 0000"}
     # derive on CI: both are timing bounds around the 8 ms min_send_interval, to be tightened from a CI run
     at_once_within: 0.05
@@ -102,8 +105,8 @@ wheel_feedback:   # hw/<w>/state (raw frames of the board nodes) -> wheel_boards
           - {age: 0.04, steer: "00fb 0000 4601 0000", drive: "0004 0000 ffff 0080"}
           - {age: 0.02, steer: "00fb 0000 4601 0000", drive: "0004 4300 ffff 0080"}
           - {age: 0.0, steer: "00fb 0000 4601 0000", drive: "0004 8600 ffff 0080"}
-        steer: 0.50008
-        speed: 1.99287
+        steer: -0.50008   # fr_steer read_sign -1
+        speed: -3.78645   # fr_drive: read_sign -1, read_scale 1.9
         drive_current: 1.0
         steer_current: -0.5
       fl:
@@ -112,7 +115,7 @@ wheel_feedback:   # hw/<w>/state (raw frames of the board nodes) -> wheel_boards
           - {age: 0.02, steer: "00fb 0000 5d0f 0000", drive: "0004 6400 ffff 0080"}
           - {age: 0.0, steer: "00fb 0000 5d0f 0000", drive: "0004 c800 ffff 0080"}
         steer: -0.25004
-        speed: 2.97443
+        speed: -2.97443   # fl_drive read_sign -1
         drive_current: 1.0
         steer_current: -0.5
       br:
@@ -121,7 +124,7 @@ wheel_feedback:   # hw/<w>/state (raw frames of the board nodes) -> wheel_boards
           - {age: 0.02, steer: "00fb 0000 4100 0000", drive: "0004 ceff ffff 0080"}
           - {age: 0.0, steer: "00fb 0000 4100 0000", drive: "0004 9cff ffff 0080"}
         steer: 0.09971
-        speed: -1.48721
+        speed: 1.48721    # br_drive read_sign -1
         drive_current: 1.0
         steer_current: -0.5
       bl:
@@ -134,7 +137,7 @@ wheel_feedback:   # hw/<w>/state (raw frames of the board nodes) -> wheel_boards
         drive_current: 1.0
         steer_current: -0.5
   rates:
-    note: "fr, five frames 20 ms apart: the drive turns 67 counts a frame (1.99 rad/s), the steering magnet rises 65 counts a frame (4.97 rad/s) with its quadrature beside it and the rate sensor says 5.0 rad/s; the filter follows the magnet within its lag"
+    note: "fr, five frames 20 ms apart: the drive turns 67 counts a frame (1.99 rad/s), the steering magnet rises 65 counts a frame (4.97 rad/s) with its quadrature beside it and the rate sensor says 5.0 rad/s; the filter follows the magnet within its lag. Read for fr: steering turned over, drive turned over and x1.9"
     wheel: fr
     frames:
       - {age: 0.08, steer: "0000 0000 6400 e811", drive: "0000 0000 ffff 0080"}
@@ -143,10 +146,10 @@ wheel_feedback:   # hw/<w>/state (raw frames of the board nodes) -> wheel_boards
       - {age: 0.02, steer: "0000 0003 2701 e811", drive: "0000 c900 ffff 0080"}
       - {age: 0.0, steer: "0000 0004 6801 e811", drive: "0000 0c01 ffff 0080"}
     expect:
-      steer_position: {value: 0.55223, abs: 0.02}
-      steer_velocity: {value: 4.97, abs: 0.6}
-      drive_velocity: {value: 1.99287, abs: 0.002}
-      drive_position: {value: 0.15943, abs: 0.0005}
+      steer_position: {value: -0.55223, abs: 0.02}
+      steer_velocity: {value: -4.97, abs: 0.6}
+      drive_velocity: {value: -3.78645, abs: 0.004}
+      drive_position: {value: -0.30292, abs: 0.001}
   gap:
     note: "a pause of 0.3 s between two frames: the counts are lossless, so the motion of the pause is in the wheel angle (the speed is unknown across it)"
     wheel: fr
@@ -155,7 +158,7 @@ wheel_feedback:   # hw/<w>/state (raw frames of the board nodes) -> wheel_boards
       - {age: 0.28, steer: "0000 0000 0000 0000", drive: "0000 0000 ffff 0080"}
       - {age: 0.0, steer: "0000 0000 0000 0000", drive: "0000 6400 ffff 0080"}
     expect:
-      drive_position: {value: 0.05949, abs: 0.0005}
+      drive_position: {value: -0.11303, abs: 0.001}
   not_ready:
     note: "a board with another config hash gives no values: its wheel is not in the feedback"
     wheel: fr

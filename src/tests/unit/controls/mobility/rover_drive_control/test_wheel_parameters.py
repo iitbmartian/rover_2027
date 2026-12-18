@@ -48,6 +48,7 @@ def test_the_duty_pacing_window_and_timeout_values_are_live(name):
         "feedback_on_complete",
         "publish_on_new_data", "state_depth", "command_depth", "topics.command", "topics.state",
         "topics.health", "wheel.steer_motor", "wheel.drive_motor", "joints.fl_drive.cmd_sign",
+        "joints.fl_steer.read_sign", "joints.fr_drive.read_scale",
     ],
 )  # fmt: skip
 def test_the_switches_depths_topics_wheel_map_and_signs_restart_the_node(name):
@@ -102,8 +103,8 @@ def test_a_joint_deadband_is_judged_against_max_duty():
     assert TABLE.refusal({"joints.fl_drive.deadband": 0.3}, CURRENT) == ""
 
 
-def read(**changes):
-    values = {
+def read_values(**changes):
+    return {
         "feedback_source": "real",
         "publish_on_new_data": False,
         "feedback_on_complete": True,
@@ -119,7 +120,10 @@ def read(**changes):
         "wheel.drive_motor": "motor2",
         **changes,
     }
-    return WheelBoardSettings.read(values.__getitem__, {"fr_steer.cmd_sign": -1.0})
+
+
+def read(**changes):
+    return WheelBoardSettings.read(read_values(**changes).__getitem__, {"fr_steer.cmd_sign": -1.0})
 
 
 def test_the_restart_settings_are_read_with_the_signs_of_every_joint():
@@ -149,6 +153,33 @@ def test_the_pacer_takes_new_spacings_and_keeps_its_state():
     pacer.configure(0.004, 0.005, 0.01)
     assert (pacer.min_interval, pacer.period, pacer.repeat_after) == (0.004, 0.005, 0.01)
     assert pacer.last == 1.0
+
+
+@pytest.mark.parametrize("bad", [0.0, 2.0, math.nan])
+def test_a_read_sign_other_than_plus_or_minus_one_is_refused(bad):
+    assert TABLE.refusal({"joints.br_drive.read_sign": bad}, CURRENT)
+
+
+@pytest.mark.parametrize("bad", [0.0, -1.9, math.nan, math.inf])
+def test_a_read_scale_that_is_not_above_zero_is_refused(bad):
+    assert TABLE.refusal({"joints.fr_drive.read_scale": bad}, CURRENT)
+
+
+def test_a_read_scale_above_zero_passes():
+    assert TABLE.refusal({"joints.fr_drive.read_scale": 1.9}, CURRENT) == ""
+
+
+def test_a_joint_with_no_read_scale_reads_as_it_is():
+    settings = read()
+    assert set(settings.read_scale.values()) == {1.0}
+
+
+def test_the_read_scale_of_a_joint_is_read_with_the_others():
+    settings = WheelBoardSettings.read(
+        read_values().__getitem__, {"fr_drive.read_scale": 1.9, "fr_drive.read_sign": -1.0}
+    )
+    assert settings.read_scale["fr_drive"] == 1.9 and settings.read_scale["fl_drive"] == 1.0
+    assert settings.read_sign["fr_drive"] == -1.0
 
 
 ENCODERS = {
