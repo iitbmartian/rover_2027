@@ -16,6 +16,7 @@ The tests of `src/<group>/<package>` are in `src/tests/<layer>/<group>/<package>
 | `tools/live/` | | `live_check.py <target>`: graph, QoS, rates and TF of a running stack against `live_stack.yaml`; `--drive` drives it through `joy` and turns the wheels |
 | `tools/param_dump/` | | `param_dump.py`: dumps the parameters of each drive node per target and compares two dumps ([below](#parameter-dump)) |
 | `tools/tests/` | `unit` | tests of the rules and runners |
+| `tools/panel/` | `unit` | the screens of the terminal panel, run by hand: they need its environment, `~/.rover/venv` |
 
 `ros2/system/<name>/` holds the [system checks](#system-checks) of one launch file.
 
@@ -32,6 +33,7 @@ Run them from the repository root on Ubuntu 24.04 with ROS 2 Jazzy. Test command
 | lint | `rover test lint` or `rover check` | pre-commit hooks, ruff with the rules in `ruff.toml`, and repository rules; `--rules` for the rules alone |
 | lint | `bash src/tests/tools/lint/report_lint.sh <python\|cpp\|manifests\|shell\|workflows>` | extra linters; the C++, manifest, shell and workflow linters block, the pending ruff rules report and pass |
 | unit | `python3 -m pytest src/tests/tools/tests` | tests of the rules and runners |
+| unit | `~/.rover/venv/bin/python -m pytest src/tests/tools/panel` | the screens of the terminal panel |
 | unit | `rover test unit [package ...]` | Python and C++ unit tests |
 | unit | `rover test --layer unit [package ...]` | Python unit tests |
 | unit | `python3 src/tests/tools/run/gtest.py unit [--packages ...]` | C++ unit tests |

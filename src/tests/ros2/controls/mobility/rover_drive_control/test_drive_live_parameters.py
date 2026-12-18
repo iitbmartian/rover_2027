@@ -42,7 +42,7 @@ def test_a_gain_acts_in_the_next_step_and_keeps_the_integrator(loops):
     pid.integral = 0.2
     assert change(loops, drive__ki=2.5, drive__kp=0.11) == (True, "")
     assert (pid.g.ki, pid.g.kp, pid.integral) == (2.5, 0.11, 0.2)
-    assert loops.ctl.pids["fl_steer"].g.angular  # the steering loops still wrap
+    assert loops.ctl.pids["fl_steer"].g.angular is False  # still no wrap through the back
 
 
 def test_a_gain_of_one_joint_is_that_joints_alone(loops):
