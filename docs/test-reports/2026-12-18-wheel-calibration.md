@@ -2,7 +2,7 @@
 
 ## What was tested
 
-Commit 74ce4090, tree ea2e21ce, 2026-12-18, a laptop with Ubuntu 24.04 and ROS 2 Jazzy. Run outside the team's Docker image, with
+Commit 2bb59398, tree 34d46d9a, 2026-12-18, a laptop with Ubuntu 24.04 and ROS 2 Jazzy. Run outside the team's Docker image, with
 a colcon symlink install and pytest, so `rover test` itself did not run.
 
 ## Change areas
@@ -18,11 +18,11 @@ a colcon symlink install and pytest, so `rover test` itself did not run.
 
 | Suite | Result |
 |---|---|
-| unit `rover_drive_control` | 404 passed |
+| unit `rover_drive_control` | 405 passed |
 | unit `rover_bringup` | 87 passed |
 | unit config | 336 passed |
 | unit repository tools | 641 passed, 3 failed, 1 error |
-| ROS `rover_drive_control` | 160 passed |
+| ROS `rover_drive_control` | 161 passed |
 | ROS `rover_drive_adapter_kit` | 49 passed |
 | ROS `rover_fakes` | 27 passed |
 | ROS `rover_gazebo` | 53 passed |
