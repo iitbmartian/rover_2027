@@ -158,7 +158,7 @@ def test_the_drive_bus_carries_the_wheel_frames(config):
     assert driver["devices"] == list(WHEELS)
     assert driver["device"]["bl"] == {"node_id": 4, "class": "wheel", "tx_depth": 4}
     wheel = driver["class"]["wheel"]
-    assert wheel["tx"] == ["motors", "heartbeat"]
+    assert wheel["tx"] == ["motors", "steer_end", "heartbeat"]
     assert wheel["motors"] == {"type": 9, "kind": "command", "length": 5, "safe": [0] * 5}
 
 

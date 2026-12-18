@@ -32,6 +32,7 @@ can_manager_can0:
         - heartbeat_reply
         tx:
         - motors
+        - steer_end
         - heartbeat
         message:
           motor1_sensors:
@@ -43,6 +44,9 @@ can_manager_can0:
           motors:
             type: 9
             length: 5
+          steer_end:
+            type: 10
+            length: 4
           heartbeat:
             type: 2
             length: 2

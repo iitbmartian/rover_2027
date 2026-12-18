@@ -191,3 +191,12 @@ def test_the_backlash_is_fitted_from_the_samples_and_becomes_a_live_value(bench)
     assert yaml.safe_load(answer.values)["backlash"] == pytest.approx(4.5, abs=2.5)
     drive = call(calibrate, CalibrateWheel.Request(wheel="fl", motor=2, step="backlash"))
     assert not drive.success and "drive" in drive.message
+
+
+@pytest.mark.limit(60)
+def test_every_board_is_told_its_steering_end_stop_without_any_duty(bench):
+    rig, _, _ = bench
+    wait_for(lambda: all(any(e[1] == 1 for e in rig.end_stops(w)) for w in WHEELS), 5, "told")
+    zero, _, duty = [e for e in rig.end_stops("fl") if e[1] == 1][-1]
+    assert zero == 65535 and duty == 0.0  # fl's calibration is not verified: the board's own zero
+    wait_for(lambda: any(e[1] == -1 for e in rig.end_stops("fl")), 5, "a command without it")

@@ -349,3 +349,15 @@ def test_an_odrive_brake_sends_the_zero_velocity_only_after_a_velocity_was_sent(
         wait_for(lambda: len(side.sent({13})) == 1, 5.0, "the velocity")
         side.brake.publish(Bool(data=True))
         wait_for(lambda: side.sent({13})[1:] == zero, 5.0, "the zero velocity at the brake")
+
+
+@pytest.mark.limit(60)
+def test_the_steering_end_stop_of_a_wheel_goes_out_as_its_own_frame(ros, tmp_path):
+    side, node = started("fr", tmp_path)
+    command = Stm32BoardCommand(end_zero=3000, end_invert=1, end_limit=0)
+    command.motor1.duty = command.motor2.duty = math.nan
+    with ros.running(side), node:
+        wait_for(side.ready, 10.0, "the node")
+        side.command.publish(command)
+        wait_for(lambda: side.sent((10,)), 5.0, "the steer_end frame")
+        assert side.sent((10, 9)) == [(10, bytes.fromhex("b80b0100"))]
