@@ -35,8 +35,8 @@ class WheelParameterTable:
     the windows (feedback_max_wait, max_stamp_offset, steer_rate_window) and the timeouts
     (source_timeout, health_timeout), and restart_delay.
     Restart, rebuilt restart_delay after the first change: feedback_source, the switches, the
-    depths, the topics, the wheel map and the signs (joints.<joint>.cmd_sign and
-    read_sign).
+    depths, the topics, the wheel map, the signs (joints.<joint>.cmd_sign and
+    read_sign) and the read scales (joints.<joint>.read_scale).
 
     Example:
         table = WheelParameterTable.build()
@@ -70,6 +70,8 @@ class WheelParameterTable:
             rows[name] = (RESTART, Checks.sign(name))
             name = f"joints.{joint}.read_sign"
             rows[name] = (RESTART, Checks.sign(name))
+            name = f"joints.{joint}.read_scale"
+            rows[name] = (RESTART, Checks.number(name, above=0.0))
         return ParameterTable(rows, WheelParameterTable.problem)
 
     @staticmethod
@@ -135,6 +137,7 @@ class WheelBoardSettings:
     drive_motor: str
     cmd_sign: dict
     read_sign: dict
+    read_scale: dict
 
     @classmethod
     def read(cls, get, joints):
@@ -155,6 +158,8 @@ class WheelBoardSettings:
         values.update({f"joints.{j}.cmd_sign": s for j, s in signs.items()})
         reads = {j: joints.get(f"{j}.read_sign", 1.0) for j in JOINTS}
         values.update({f"joints.{j}.read_sign": s for j, s in reads.items()})
+        scales = {j: joints.get(f"{j}.read_scale", 1.0) for j in JOINTS}
+        values.update({f"joints.{j}.read_scale": s for j, s in scales.items()})
         for name, value in values.items():
             why = table.rows[name][1](value)
             if why:
@@ -176,4 +181,5 @@ class WheelBoardSettings:
             drive_motor=values["wheel.drive_motor"],
             cmd_sign={j: float(s) for j, s in signs.items()},
             read_sign={j: float(s) for j, s in reads.items()},
+            read_scale={j: float(s) for j, s in scales.items()},
         )
