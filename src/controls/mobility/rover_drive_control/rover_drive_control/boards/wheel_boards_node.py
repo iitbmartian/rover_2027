@@ -5,7 +5,8 @@ and signed, stamped like the effort they come from) and reads the Stm32BoardStat
 and the BoardHeartbeat on hw/<w>/health. The board is the real board node or, on a simulated target,
 the simulator's WheelBoardEmulator. mobility/effort_cmd becomes the duties: EffortIntake of the kit
 clamps it, applies the deadband, max_duty and hysteresis, and cmd_sign of each joint flips it
-(read_sign flips what is read). All eight duties are checked before any is sent (DutyCheck). With
+(read_sign flips what is read, and read_scale corrects a joint that turns faster or slower than its
+board reports). All eight duties are checked before any is sent (DutyCheck). With
 send_on_arrival a new effort is sent at once, two sends at least min_send_interval apart, and the
 last effort is repeated at update_rate once none arrived for repeat_after; zeros go out from the
 start and after effort_timeout of silence. A brake that engages is sent at once, as zero duty or,
@@ -71,7 +72,7 @@ class WheelBoardsNode(AdapterNode):
     """
 
     SETTINGS_FILE = "the wheel_boards block of the target's file"
-    JOINT_KEYS = (*AdapterNode.JOINT_KEYS, "read_sign")
+    JOINT_KEYS = (*AdapterNode.JOINT_KEYS, "read_sign", "read_scale")
     TAKES_CHANGES = True  # every parameter is live or restart, see WheelParameterTable
 
     def __init__(self, **node_kwargs):
@@ -123,6 +124,7 @@ class WheelBoardsNode(AdapterNode):
         self.publish_on_new_data = settings.publish_on_new_data
         self.cmd_sign = settings.cmd_sign
         self.read_sign = settings.read_sign
+        self.read_scale = settings.read_scale
         self.wheels = WheelMap(settings.steer_motor, settings.drive_motor)
 
     def _make_timers(self):
@@ -420,17 +422,21 @@ class WheelBoardsNode(AdapterNode):
             steer, drive = f"{wheel}_steer", f"{wheel}_drive"
             usable = self.gate.open(wheel, now)
             if usable and track.angle is not None:
-                self.pos[steer] = self.read_sign[steer] * track.angle
-                self.vel[steer] = self.read_sign[steer] * track.angle_rate
+                self.pos[steer] = self.reading(steer, track.angle)
+                self.vel[steer] = self.reading(steer, track.angle_rate)
             else:
                 self.pos.pop(steer, None)
                 self.vel.pop(steer, None)
             speed = track.speed
             if usable and speed is not None and abs(speed) <= self.max_speed:
-                self.vel[drive] = self.read_sign[drive] * speed
+                self.vel[drive] = self.reading(drive, speed)
             else:
                 self.vel.pop(drive, None)  # never an old or implausible speed as fresh
-            self.drive_pos[drive] = self.read_sign[drive] * track.position
+            self.drive_pos[drive] = self.reading(drive, track.position)
+
+    def reading(self, joint, value):
+        """A board's value as the joint's own: turned by read_sign, made true by read_scale."""
+        return self.read_sign[joint] * self.read_scale[joint] * value
 
     def publish_feedback(self):
         """The usable wheels, with the effort last sent while it is still fresh."""
