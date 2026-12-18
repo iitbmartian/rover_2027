@@ -3,7 +3,7 @@
 Reports the health of the battery, the power box and the computers: readers publish readings, managers judge them
 against limits and publish a verdict for each domain, power and computers. The verdicts are only reported, nothing acts
 on them. The states and their rules are in [HEALTH.md](docs/HEALTH.md). The ESP32 sketch of the power box is in
-[firmware/esp32/power_box](../../../firmware/esp32/power_box/README.md).
+[firmware/esp32/power_box](../../../firmware/esp32/power_box/power_box.ino).
 
 ## Nodes
 
