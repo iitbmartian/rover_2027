@@ -131,10 +131,12 @@ class WheelGui(Node):
             if on
         ]
         running = f"{self.held[0]} {self.held[1] * self.power.get():+.2f}" if self.held else "off"
+        angle = self.signs.reading(f"{self.wheel}_steer", s.motor1.angle)
+        speed = self.signs.reading(f"{self.wheel}_drive", s.motor2.velocity)
         self.info.set(
             f"motor        {running}\n"
-            f"steer angle  {math.degrees(s.motor1.angle):7.1f} deg  (+ left)\n"
-            f"drive speed  {s.motor2.velocity:7.3f} rad/s (+ forward)\n"
+            f"steer angle  {math.degrees(angle):7.1f} deg  (+ left)\n"
+            f"drive speed  {speed:7.3f} rad/s (+ forward)\n"
             f"board        {', '.join(flags) or 'not ready'}"
             + ("\nBRAKE ENGAGED" if self.brake else "")
         )

@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
 # Start, check and stop the rover stack on the Pi. Needs no internet.
-#   ~/rover.sh start [full|boards|loops] | stop | status | watch | brake | log | record [name] | unrecord
-# start full (the default): the whole stack. boards: the CAN buses and the board nodes only, for duty tests
+#   ~/rover.sh start [full|boards|loops|health] | stop | status | watch | brake | log | record [name] | unrecord
+# start full (the default): the whole stack. boards: the CAN buses and the board nodes only (the arm boards too when
+# can1 is up), for duty tests
 # (bench_gui.py, wheel_gui.py). loops: boards plus the adapter and the wheel loops with no
-# swerve_kinematics, for wheel setpoints from bench_gui.py.
+# swerve_kinematics, for wheel setpoints from bench_gui.py. Each of them also starts health.
+# health: battery, power box and computer readings alone (rover_health). It only reads.
 # record: every topic but the raw CAN frame topics (rosbag), and every CAN frame of each bus that is up
 # (candump), into ~/bags/<date>_<name>/.
 # stop closes a running recording first.
-# REPO=<folder> picks another checkout. The brake is engaged right after the start: Start on the gamepad releases it.
+# REPO=<folder> picks another checkout. Nothing engages the brake but a person: the stack starts released.
+# ARM=false leaves the arm boards and the arm controls out of full.
 # INPUT=none runs no input on the Pi, for a joystick on another computer (teleop.launch.py input:=joy there).
 
 REPO=${REPO:-$HOME/rover_2027_main}
 INPUT=${INPUT:-joy}
+ARM=${ARM:-true} # full: also the arm boards and the arm controls
 BOARDS=fr,fl,br,bl
 export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-10}
 
@@ -35,12 +39,24 @@ launch() { # package, launch file and arguments; the log is ~/rover_<launch file
     sleep 6
 }
 
-start() { # full | boards | loops
+start_health() { # it only reads, so a rover without it still starts
+    if ros2 pkg prefix rover_health >/dev/null 2>&1; then
+        launch rover_bringup health.launch.py computer:=pi
+    else
+        echo "health: rover_health is not built here, left out"
+    fi
+}
+
+start() { # full | boards | loops | health
     local part=${1:-full}
     case "$part" in
     full | boards | loops) ;;
+    health)
+        start_health
+        return
+        ;;
     *)
-        echo "use: $0 start [full|boards|loops]"
+        echo "use: $0 start [full|boards|loops|health]"
         exit 1
         ;;
     esac
@@ -48,19 +64,41 @@ start() { # full | boards | loops
         echo "can0 is down. Run: sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh"
         exit 1
     fi
-    launch rover_bringup hardware.launch.py boards:=$BOARDS
+    if [ "$ARM" = true ] && { [ "$part" = full ] || ip link show can1 2>/dev/null | grep -q "state UP"; }; then
+        launch rover_bringup hardware.launch.py buses:= # every board; boards and loops: when can1 is up
+    else
+        launch rover_bringup hardware.launch.py boards:=$BOARDS
+    fi
     case "$part" in
-    full) launch rover_bringup mobility.launch.py domain:=real input:="$INPUT" ;;
+    full) launch rover_bringup mobility.launch.py domain:=real input:="$INPUT" arm:="$ARM" ;;
     loops)
         launch rover_bringup mobility.launch.py domain:=real input:=none \
             drive_nodes:=wheel_controller,mobility_health
         ;;
     esac
-    [ "$part" = boards ] || engage_brake
+    start_health
     [ "$part" != full ] || [ "$INPUT" != joy ] || [ -e /dev/input/js0 ] ||
         echo "WARNING: no gamepad at /dev/input/js0"
     sleep 6
     status
+}
+
+# the CAN ids and frames are written into the node files when rover_configs is built
+restart_can() {
+    local pid group words
+    pid=$(pgrep -f "[r]os2 launch rover_bringup hardware.launch.py " | head -1)
+    colcon build --symlink-install --cmake-args -DBUILD_TESTING=OFF --packages-select rover_configs ||
+        { echo "rover_configs does not build"; exit 1; }
+    [ -z "$pid" ] && { echo "the CAN system was not running: the new values count from the next start"; return; }
+    mapfile -d '' -t words <"/proc/$pid/cmdline" # python3 ros2 launch package file arguments
+    group=$(ps -o pgid= -p "$pid" | tr -d ' ')
+    kill -INT -- "-$group"
+    for _ in $(seq 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
+    kill -KILL -- "-$group" 2>/dev/null
+    # shellcheck source=/dev/null
+    source install/setup.bash
+    launch "${words[@]:3}"
+    running rover_bringup hardware.launch.py || { echo "hardware did not start again"; exit 1; }
 }
 
 record() {
@@ -90,20 +128,6 @@ unrecord() {
     pgrep -f "[r]ecord_bag.py" >/dev/null && echo "the bag is still closing, check again" || echo "recording closed"
 }
 
-# the brake node always starts released: stop the rover as soon as it answers
-engage_brake() {
-    local _
-    for _ in $(seq 30); do
-        if timeout 5 ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}" 2>/dev/null |
-            grep -q "success=True"; then
-            echo "brake: engaged"
-            return
-        fi
-        sleep 1
-    done
-    echo "WARNING: could not engage the brake, run: $0 brake"
-}
-
 stop() {
     unrecord
     local groups
@@ -118,7 +142,7 @@ stop() {
 status() {
     local p
     local f
-    for f in hardware mobility; do
+    for f in hardware mobility health; do
         if running rover_bringup "$f.launch.py"; then
             echo "$f: running"
         else
@@ -132,6 +156,7 @@ status() {
 case "$1" in
 start) start "$2" ;;
 stop) stop ;;
+restart-can) restart_can ;;
 status) status ;;
 watch)
     echo "motor frames: 029 fr, 049 fl, 069 br, 089 bl. All zeros = stop. Ctrl+C to leave."
@@ -142,7 +167,7 @@ record) record "$2" ;;
 unrecord) unrecord ;;
 log) grep -hE "ERROR|Traceback|process has died" "$HOME"/rover_*.log | tail -20 ;;
 *)
-    echo "use: $0 start [full|boards|loops] | stop | status | watch | brake | log | record [name] | unrecord"
+    echo "use: $0 start [full|boards|loops|health] | stop | restart-can | status | watch | brake | log | record [name] | unrecord"
     exit 1
     ;;
 esac
