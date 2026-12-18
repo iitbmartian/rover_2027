@@ -79,6 +79,8 @@ class MockAdapterNode(WheelBoardEmulator):
                 resolution = 2 * math.pi / self.counts / self.dt  # one count per period
                 speed = round(speed / resolution) * resolution
             self.vel[joint] = speed
+            # the angle the board's quadrature counts, with the noise of the speed in it
+            self.drive_pos[joint] = self.drive_pos.get(joint, 0.0) + speed * self.dt
         now = self.get_clock().now()
         self.src_time = dict.fromkeys(self.plants, now)
         self.mark_new(self.plants)  # every tick is a new simulated measurement

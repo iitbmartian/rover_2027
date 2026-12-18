@@ -34,7 +34,7 @@ import dep_lint
 from build_scope import BuildScope
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support" / "boards"))
-from board_tests.manifest import Catalogue
+from board_tests.manifest import SHARED, Catalogue
 
 REPO = Path(__file__).resolve().parents[4]
 LAYERS = ("unit", "ros2", "sim")
@@ -137,7 +137,7 @@ def classify(path, packages, boards):
     if _is_text(path):
         return "nothing", None
     if parts[0] == "firmware":
-        board = parts[2] if len(parts) > 3 else None
+        board = parts[2] if len(parts) > 3 and parts[2] != SHARED else None
         return ("board", board) if board else ("boards", None)
     if parts[:4] == ("src", "tests", "ros2", "system") and len(parts) > 5:
         # the suite runs when its launch package is selected (run_layer.system_suites)

@@ -1,6 +1,7 @@
 """The mock wheel board emulator: contract entries (by: mock), keys of mock_drive.yaml, bad values,
 exit, board states from the motor model and the 200 ms timeout."""
 
+import math
 import signal
 from pathlib import Path
 
@@ -93,6 +94,16 @@ def test_the_adapter_stops_cleanly_even_with_a_stopped_clock(ros, sig, tmp_path)
     assert_clean_exit(code, node.output())
 
 
+def speed(states, over=5):
+    """rad/s of the drive over the last `over` states, from the counts; 0 with fewer states."""
+    if len(states) <= over:
+        return 0.0
+    first, last = states[-over - 1].motor2, states[-1].motor2
+    seconds = (last.stamp.sec - first.stamp.sec) + (last.stamp.nanosec - first.stamp.nanosec) * 1e-9
+    counts = (last.encoder - first.encoder + 32768) % 65536 - 32768
+    return counts / 10562 * 2.0 * math.pi / seconds if seconds > 0 else 0.0
+
+
 def test_a_drive_duty_turns_that_wheel_forward_in_its_board_state(ros):
     node, side = mock(), EmulatorSide("drive_side")
     with ros.running(node, side.probe):
@@ -101,10 +112,10 @@ def test_a_drive_duty_turns_that_wheel_forward_in_its_board_state(ros):
 
         def turning():
             states = side.states("fl")
-            return bool(states) and states[-1].motor2.velocity > 1.0
+            return speed(states) > 1.0
 
         wait_for(turning, 10, "the front left wheel to turn")
-        others = [side.states(w)[-1].motor2.velocity for w in WHEELS[1:]]
+        others = [side.states(w)[-1].motor2.encoder for w in WHEELS[1:]]
     assert others == [0.0] * 3
 
 
@@ -124,10 +135,8 @@ def test_a_command_older_than_the_timeout_stops_the_wheel(ros):
     with ros.running(node, side.probe):
         wait_for(side.peers, 10, "the mock adapter")
         timer = side.keep_commanding(drive=0.8)
-        wait_for(
-            lambda: side.states("fl") and side.states("fl")[-1].motor2.velocity > 1.0, 10, "turn"
-        )
+        wait_for(lambda: speed(side.states("fl")) > 1.0, 10, "turn")
         side.probe.destroy_timer(timer)
-        peak = max(s.motor2.velocity for s in side.states("fl"))
+        peak = speed(side.states("fl"))
         # the duty counts as zero 0.2 s after the last command, so the wheel slows down
-        wait_for(lambda: side.states("fl")[-1].motor2.velocity < 0.9 * peak, 10, "slowing down")
+        wait_for(lambda: speed(side.states("fl")) < 0.9 * peak, 10, "slowing down")

@@ -174,4 +174,67 @@ TEST(FrameDecoder, AFloatThatIsNotANumberRefusesTheFrame)
   EXPECT_TRUE(found.values.empty());
 }
 
+// The motor sensor frame of issue 164 (byte 0: 6 bit board time, two limit bits), example A and B.
+FrameRule motor_sensors(const std::string & motor, double current_scale)
+{
+  FrameRule rule;
+  rule.name = motor + "_sensors";
+  rule.type = 12;
+  rule.length = 8;
+  rule.fields = {
+    field(motor + ".board_time", 0, Type::kUint8), field(motor + ".limit1", 0, Type::kUint8),
+    field(motor + ".limit2", 0, Type::kUint8),
+    field(motor + ".current", 1, Type::kInt8, current_scale),
+    field(motor + ".encoder", 2, Type::kUint16), field(motor + ".magnet", 4, Type::kUint16),
+    field(motor + ".rate", 6, Type::kInt16, 0.00109083078)};
+  rule.fields[0].field.mask = 0x3F;
+  rule.fields[1].field.mask = 0x40;
+  rule.fields[2].field.mask = 0x80;
+  rule.fields[3].invalid = -128;
+  rule.fields[5].invalid = 65535;
+  rule.fields[6].invalid = -32768;
+  return rule;
+}
+
+TEST(FrameDecoder, ExampleAFieldsShareByteZeroByTheirMasks)
+{
+  const FrameDecoder decoder({motor_sensors("motor1", 0.1)});
+  const Decoding found = decoder.take(
+    12, bytes({0xa5, 0x0f, 0x40, 0x9c, 0x00, 0x04, 0xca, 0x01}), 8);
+  ASSERT_TRUE(found.refusal.empty());
+  EXPECT_EQ(value_of(found, "motor1.board_time"), 37.0);
+  EXPECT_EQ(value_of(found, "motor1.limit1"), 0.0);
+  EXPECT_EQ(value_of(found, "motor1.limit2"), 1.0);
+  EXPECT_NEAR(value_of(found, "motor1.current"), 1.5, 1e-9);
+  EXPECT_EQ(value_of(found, "motor1.encoder"), 40000.0);
+  EXPECT_EQ(value_of(found, "motor1.magnet"), 1024.0);
+  EXPECT_NEAR(value_of(found, "motor1.rate"), 0.4996, 1e-4);
+}
+
+TEST(FrameDecoder, ExampleBGivesNanForTheMarkersOfAMissingSensor)
+{
+  const FrameDecoder decoder({motor_sensors("motor2", 0.25)});
+  const Decoding found = decoder.take(
+    12, bytes({0x26, 0xe3, 0xfa, 0xff, 0xff, 0xff, 0x00, 0x80}), 8);
+  EXPECT_EQ(value_of(found, "motor2.board_time"), 38.0);
+  EXPECT_NEAR(value_of(found, "motor2.current"), -7.25, 1e-9);
+  EXPECT_EQ(value_of(found, "motor2.encoder"), 65530.0);
+  EXPECT_TRUE(std::isnan(value_of(found, "motor2.magnet")));
+  EXPECT_TRUE(std::isnan(value_of(found, "motor2.rate")));
+}
+
+TEST(FrameDecoder, TheMarkerIsComparedAfterTheMask)
+{
+  FrameRule rule;
+  rule.name = "flags";
+  rule.type = 3;
+  rule.length = 1;
+  rule.fields = {field("count", 0, Type::kUint8)};
+  rule.fields[0].field.mask = 0xF0;
+  rule.fields[0].invalid = 0;
+  const FrameDecoder decoder({rule});
+  EXPECT_TRUE(std::isnan(value_of(decoder.take(3, bytes({0x0f}), 1), "count")));
+  EXPECT_EQ(value_of(decoder.take(3, bytes({0x10}), 1), "count"), 1.0);
+}
+
 }  // namespace

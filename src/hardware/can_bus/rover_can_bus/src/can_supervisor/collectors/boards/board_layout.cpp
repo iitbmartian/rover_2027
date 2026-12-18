@@ -1,4 +1,4 @@
-// BoardLayout: field values out of frame bytes, with the unknown marker and the mask.
+// BoardLayout: field values out of frame bytes, with the mask and then the unknown marker.
 #include "rover_can_bus/can_supervisor/collectors/boards/board_layout.hpp"
 
 #include <algorithm>
@@ -25,14 +25,14 @@ std::optional<double> FieldLayout::read(const std::vector<uint8_t> & data) const
   codec::Data bytes{};
   const std::size_t length = std::min(data.size(), bytes.size());
   std::copy(data.begin(), data.begin() + static_cast<std::ptrdiff_t>(length), bytes.begin());
-  // the raw value first: the marker is compared before the mask, as the class files mean it
-  const codec::Field whole{offset, type, 1.0, 0xFFFFFFFF};
-  const std::optional<double> raw = codec::decode(bytes, static_cast<int>(length), whole);
+  // the bits of the mask, shifted down, then the marker is compared with that count
+  codec::Field counted{offset, type, 1.0, 0xFFFFFFFF};
+  if (mask && type != codec::Type::kFloat32) {
+    counted.mask = static_cast<uint32_t>(*mask);
+  }
+  const std::optional<double> raw = codec::decode(bytes, static_cast<int>(length), counted);
   if (!raw || (invalid && *raw == static_cast<double>(*invalid))) {
     return std::nullopt;
-  }
-  if (mask && type != codec::Type::kFloat32) {
-    return static_cast<double>(static_cast<int64_t>(*raw) & *mask) * scale;
   }
   return *raw * scale;
 }

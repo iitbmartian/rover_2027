@@ -55,25 +55,49 @@ class FieldLayout:
             return 0, (1 << bits) - 1
         return -(1 << (bits - 1)), (1 << (bits - 1)) - 1
 
+    @property
+    def shift(self):
+        """Bits a masked value sits above bit 0 of the raw value: the mask's lowest set bit."""
+        return 0 if not self.mask else (self.mask & -self.mask).bit_length() - 1
+
     def write(self, data, value):
-        """Put `value` into `data`; None writes the marker. ValueError if it does not fit."""
+        """Put `value` into `data`; None writes the marker. ValueError if it does not fit.
+
+        A masked field changes only the bits of its mask and keeps the others of its bytes.
+        """
         if value is None and self.invalid is None:
             raise ValueError(f"{self.name} has no marker for an unknown value")
         raw = self.invalid if value is None else value / self.scale
         if self.type != "float32":
             raw = round(raw)
+        if self.mask is not None:
+            self._write_masked(data, raw)
+            return
         try:
             struct.pack_into(FORMATS[self.type], data, self.offset, raw)
         except struct.error as error:
             raise ValueError(f"{self.name}: {value} does not fit {self.type}") from error
 
+    def _write_masked(self, data, counted):
+        """OR the counted value, shifted up into the mask, over the bits of the mask in `data`."""
+        if not 0 <= counted <= self.mask >> self.shift:
+            raise ValueError(f"{self.name}: {counted} does not fit the mask {self.mask:#x}")
+        unsigned = "<" + FORMATS[self.type][1].upper()
+        whole = struct.unpack_from(unsigned, data, self.offset)[0]
+        whole = (whole & ~self.mask) | (counted << self.shift)
+        struct.pack_into(unsigned, data, self.offset, whole)
+
     def read(self, data):
-        """The value in `data`, or None for the unknown marker."""
+        """The value in `data`, or None for the unknown marker.
+
+        A masked field counts only the bits of its mask, shifted down to bit 0; the marker is
+        compared with that count.
+        """
         raw = struct.unpack_from(FORMATS[self.type], data, self.offset)[0]
+        if self.mask is not None:
+            raw = (raw & self.mask) >> self.shift
         if raw == self.invalid:
             return None
-        if self.mask is not None:
-            raw &= self.mask
         return raw * self.scale
 
 

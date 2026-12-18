@@ -70,7 +70,7 @@ def test_shipped_files_load_with_unknowns_as_none():
     for name in ("fl", "fr", "bl", "br"):  # from the team's wheel firmware
         board = config.board(name)
         assert (board.chip, board.crystal_hz) == ("stm32f401ccu", 8000000)
-    assert len(config.unconfirmed_for("fr")) == 12
+    assert len(config.unconfirmed_for("fr")) == 11
     assert config.gear_ratio == 377.2
 
 
@@ -81,7 +81,7 @@ def test_config_is_frozen():
 
 def test_missing_key_names_key_and_file(copied):
     boards = copied / "can" / "boards.yaml"
-    boards.write_text(boards.read_text().replace("      board_period: 0.02", ""))
+    boards.write_text(boards.read_text().replace("      board_period: 0.01", ""))
     match = r"boards.yaml: classes.wheel.settings.board_period is missing"
     with pytest.raises(ConfigError, match=match):
         loader(copied).load()
@@ -94,7 +94,7 @@ def test_wrong_type_is_refused(copied):
 
 
 def test_field_leaving_frame_is_refused(copied):
-    replace_in(copied, "motor1.angle: {offset: 6", "motor1.angle: {offset: 7")
+    replace_in(copied, "motor1.rate: {offset: 6", "motor1.rate: {offset: 7")
     with pytest.raises(ConfigError, match="leaves the frame"):
         loader(copied).load()
 
@@ -138,9 +138,9 @@ def test_unknown_without_marker_and_wrong_length_are_refused():
     with pytest.raises(ValueError, match="no marker"):
         config.frame("motors").encode(drive=None, steer=0.0, sequence=1)
     with pytest.raises(ValueError, match="has 8 bytes"):
-        config.frame("sensors").decode(bytes(7))
+        config.frame("motor1_sensors").decode(bytes(7))
     with pytest.raises(ValueError, match="takes"):
-        config.frame("limit").encode(left=1)
+        config.frame("motor2_sensors").encode(board_time=1)
 
 
 def test_composed_parameters():
@@ -186,9 +186,10 @@ def test_header_compiles_with_gcc(filled, tmp_path):
     main = header.parent / "main.c"
     main.write_text(
         '#include "board_config.h"\n#include "board_config.h"\n'
-        "int main(void) { float f = SENSORS_STEER_ANGLE_SCALE * DRIVE_GEAR_RATIO;\n"
+        "int main(void) { float f = MOTOR1_SENSORS_RATE_SCALE * DRIVE_GEAR_RATIO;\n"
         "  return !(f > 0 && NODE_ID == 4 && CHIP_STM32F401CCU && LIMIT_SWAP == 0\n"
-        "    && SENSORS_DRIVE_CURRENT_INVALID == -32768 && BOARD_NAME[0] == 'b'); }\n"
+        "    && MOTOR2_SENSORS_CURRENT_INVALID == -128 && MOTOR1_SENSORS_BOARD_TIME_MASK == 63\n"
+        "    && BOARD_NAME[0] == 'b'); }\n"
     )
     flags = ["-std=c11", "-Wall", "-Wextra", "-Werror"]
     subprocess.run(["gcc", *flags, str(main), "-o", str(tmp_path / "m")], check=True)

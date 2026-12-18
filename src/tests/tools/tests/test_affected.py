@@ -120,6 +120,7 @@ def test_a_run_without_a_base_selects_all(repo):
         ("firmware/esp32/wrist/board.yaml", ["wrist"]),
         ("src/tests/ros2/firmware/wheel/test_wheel.py", ["wheel"]),
         ("firmware/esp32/common.h", ["wheel", "wrist"]),
+        ("firmware/stm32/common/frame.c", ["wheel", "wrist"]),
     ],
 )
 def test_firmware_selects_boards(repo, changed, boards):

@@ -2,7 +2,6 @@ board fr: still to be confirmed:
   can/boards.yaml: classes.wheel.settings.drive_counts_per_motor_rev
   can/boards.yaml: boards.fr.calibration.invert.drive_motor
   can/boards.yaml: boards.fr.calibration.invert.steer_motor
-  can/boards.yaml: boards.fr.calibration.invert.drive_encoder
   can/boards.yaml: boards.fr.calibration.invert.steer_sensor
   can/boards.yaml: boards.fr.calibration.steer_zero
   can/boards.yaml: boards.fr.calibration.current.drive_offset
@@ -15,7 +14,6 @@ board fl: still to be confirmed:
   can/boards.yaml: classes.wheel.settings.drive_counts_per_motor_rev
   can/boards.yaml: boards.fl.calibration.invert.drive_motor
   can/boards.yaml: boards.fl.calibration.invert.steer_motor
-  can/boards.yaml: boards.fl.calibration.invert.drive_encoder
   can/boards.yaml: boards.fl.calibration.invert.steer_sensor
   can/boards.yaml: boards.fl.calibration.steer_zero
   can/boards.yaml: boards.fl.calibration.current.drive_offset
@@ -28,7 +26,6 @@ board br: still to be confirmed:
   can/boards.yaml: classes.wheel.settings.drive_counts_per_motor_rev
   can/boards.yaml: boards.br.calibration.invert.drive_motor
   can/boards.yaml: boards.br.calibration.invert.steer_motor
-  can/boards.yaml: boards.br.calibration.invert.drive_encoder
   can/boards.yaml: boards.br.calibration.invert.steer_sensor
   can/boards.yaml: boards.br.calibration.steer_zero
   can/boards.yaml: boards.br.calibration.current.drive_offset
@@ -41,7 +38,6 @@ board bl: still to be confirmed:
   can/boards.yaml: classes.wheel.settings.drive_counts_per_motor_rev
   can/boards.yaml: boards.bl.calibration.invert.drive_motor
   can/boards.yaml: boards.bl.calibration.invert.steer_motor
-  can/boards.yaml: boards.bl.calibration.invert.drive_encoder
   can/boards.yaml: boards.bl.calibration.invert.steer_sensor
   can/boards.yaml: boards.bl.calibration.steer_zero
   can/boards.yaml: boards.bl.calibration.current.drive_offset
