@@ -2,9 +2,9 @@
 
 ## What was tested
 
-Commit 3c4b6674, tree ef0bbf1f, 2026-12-18, a laptop with Ubuntu 24.04 and ROS 2 Jazzy. Run outside the team's Docker image, with
+Commit afe04f92, tree 2ba57257, 2026-12-18, a laptop with Ubuntu 24.04 and ROS 2 Jazzy. Run outside the team's Docker image, with
 a colcon symlink install and pytest, so `rover test` itself did not run. The suites ran just before the commit, and
-only the unit tests of `rover_drive_control` again after a last change to one test's layout.
+and the unit tests of `rover_drive_control` and the repository tools ran again after the last small changes.
 
 ## Change areas
 
