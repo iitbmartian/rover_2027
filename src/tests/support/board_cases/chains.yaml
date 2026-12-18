@@ -134,14 +134,14 @@ wheel_feedback:   # hw/<w>/state (raw frames of the board nodes) -> wheel_boards
         drive_current: 1.0
         steer_current: -0.5
   rates:
-    note: "fr, five frames 20 ms apart: the drive turns 67 counts a frame (1.99 rad/s), the steering magnet rises 65 counts a frame (4.97 rad/s) and the rate sensor says 5.0 rad/s; the filter follows the magnet within its lag"
+    note: "fr, five frames 20 ms apart: the drive turns 67 counts a frame (1.99 rad/s), the steering magnet rises 65 counts a frame (4.97 rad/s) with its quadrature beside it and the rate sensor says 5.0 rad/s; the filter follows the magnet within its lag"
     wheel: fr
     frames:
       - {age: 0.08, steer: "0000 0000 6400 e811", drive: "0000 0000 ffff 0080"}
-      - {age: 0.06, steer: "0000 0000 a500 e811", drive: "0000 4300 ffff 0080"}
-      - {age: 0.04, steer: "0000 0000 e600 e811", drive: "0000 8600 ffff 0080"}
-      - {age: 0.02, steer: "0000 0000 2701 e811", drive: "0000 c900 ffff 0080"}
-      - {age: 0.0, steer: "0000 0000 6801 e811", drive: "0000 0c01 ffff 0080"}
+      - {age: 0.06, steer: "0000 0001 a500 e811", drive: "0000 4300 ffff 0080"}
+      - {age: 0.04, steer: "0000 0002 e600 e811", drive: "0000 8600 ffff 0080"}
+      - {age: 0.02, steer: "0000 0003 2701 e811", drive: "0000 c900 ffff 0080"}
+      - {age: 0.0, steer: "0000 0004 6801 e811", drive: "0000 0c01 ffff 0080"}
     expect:
       steer_position: {value: 0.55223, abs: 0.02}
       steer_velocity: {value: 4.97, abs: 0.6}

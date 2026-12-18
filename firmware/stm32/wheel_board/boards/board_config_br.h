@@ -33,6 +33,8 @@
 #define MOTOR2_SENSORS_LENGTH (8)
 #define MOTOR1_SENSORS_CURRENT_SCALE (0.1f)   /* A per count of the frame, steering */
 #define MOTOR2_SENSORS_CURRENT_SCALE (0.25f)  /* A per count of the frame, drive */
+#define MOTOR1_SENSORS_RATE_SCALE (0.00109083f)  /* rad/s per count, 1/16 deg/s */
+#define MOTOR2_SENSORS_RATE_SCALE (0.00109083f)
 #define MOTORS_TYPE (9)
 #define MOTORS_LENGTH (5)
 #define HEARTBEAT_TYPE (2)

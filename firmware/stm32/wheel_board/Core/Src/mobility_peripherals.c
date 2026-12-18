@@ -458,17 +458,19 @@ static void heartbeat_led_pulse(uint32_t now); // heartbeat LED, below CAN_Heart
 void CAN_Heartbeat(void){
 	uint32_t now = HAL_GetTick();
 	if (first_reply_tick == 0) first_reply_tick = now ? now : 1;
-	uint8_t state = 0;
-	if (now - first_reply_tick < RESTARTED_HOLD_MS) state |= 1u << STATE_BIT_RESTARTED;
-	if (limit_left()) state |= 1u << STATE_BIT_LIMIT_LEFT;
-	if (limit_right()) state |= 1u << STATE_BIT_LIMIT_RIGHT;
-	if (!magnet_fresh(now)) state |= 1u << STATE_BIT_MAGNET_LOST;
-	if (steer_soft_cut) state |= 1u << STATE_BIT_STEER_CUT;
-	if (command_rules.timed_out) state |= 1u << STATE_BIT_MOTORS_TIMED_OUT;
+	const HeartbeatState found = {
+	    .restarted = now - first_reply_tick < RESTARTED_HOLD_MS,
+	    .limit_left = limit_left(),
+	    .limit_right = limit_right(),
+	    .steer_cut = steer_soft_cut,
+	    .magnet_lost = !magnet_fresh(now),
+	    .motors_timed_out = command_rules.timed_out,
+	};
+	uint8_t state = heartbeat_state_byte(&found);
 
 	uint8_t bytes[HEARTBEAT_REPLY_LENGTH_BYTES];
 	heartbeat_reply_pack(bytes, heartbeater, state, PROTOCOL_VERSION, (uint16_t)CONFIG_HASH,
-	                     command_rules.last_sequence);
+	                     command_rules.last_sequence, 0);
 	tx_heartbeat.frame.idType = dSTANDARD_CAN_MSG_ID_2_0B;
 	tx_heartbeat.frame.id = heartbeated_msg;
 	tx_heartbeat.frame.dlc = HEARTBEAT_REPLY_LENGTH;
@@ -622,20 +624,21 @@ void CAN_ProcessRx(void){
 		}
 		// frames shorter than the bytes they use are dropped: the missing bytes would be stale
 		// register contents from an earlier frame in that MCP2515 RX buffer
+		const uint8_t data[MOTOR_COMMAND_LENGTH] = {rx.frame.data0, rx.frame.data1, rx.frame.data2,
+		                                            rx.frame.data3, rx.frame.data4};
 		if (rx.frame.id == motors_msg){
-			if (rx.frame.dlc != 5) continue;
-			int16_t d = (int16_t)(rx.frame.data0 | (rx.frame.data1 << 8));
-			int16_t s = (int16_t)(rx.frame.data2 | (rx.frame.data3 << 8));
-			if (d > MOTORS_RAW_MAX || d < -MOTORS_RAW_MAX ||
-			    s > MOTORS_RAW_MAX || s < -MOTORS_RAW_MAX) continue; // out of range: ignore
+			int16_t d, s;
+			uint8_t seq;
+			if (!motor_command_unpack(data, rx.frame.dlc, MOTORS_RAW_MAX, &d, &s, &seq)) continue;
 			have_motors = true;
 			m_drive = d;
 			m_steer = s;
-			m_seq = rx.frame.data4;
+			m_seq = seq;
 		}
 		else if (rx.frame.id == heartbeat_msg){
-			if (rx.frame.dlc < 2) continue;
-			heartbeater = (uint16_t)rx.frame.data0 + rx.frame.data1;
+			uint16_t sum;
+			if (!heartbeat_request_sum(data, rx.frame.dlc, &sum)) continue;
+			heartbeater = sum;
 			CAN_Heartbeat();
 		}
 		else if (rx.frame.id == sensor_check_msg){

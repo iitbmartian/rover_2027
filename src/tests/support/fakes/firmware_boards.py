@@ -14,7 +14,7 @@ WRIST, BASE = node_id("wrist"), node_id("base")
 PERIODS = {  # s between readings
     board: CONFIG.can_class(name).frame(frame).period
     for board, name, frame in (
-        ("wheel", "wheel", "sensors"),
+        ("wheel", "wheel", "motor1_sensors"),
         ("wrist", "wrist", "feedback"),
         ("base", "base", "feedback"),
     )
@@ -81,8 +81,10 @@ class FirmwareBoards(Boards):
 
     def _readings(self, board):
         if board == "wheel":
+            now = time.monotonic()
             for node, wheel in self.wheels.items():
-                self._put(node, *wheel.sensors())
+                for frame_type, data in wheel.sensors(now):
+                    self._put(node, frame_type, data)
         elif board == "wrist":
             self._put(
                 WRIST, kind("wrist", "feedback"), struct.pack("<HHHH", 0x1234, 0xFFFF, 4095, 513)

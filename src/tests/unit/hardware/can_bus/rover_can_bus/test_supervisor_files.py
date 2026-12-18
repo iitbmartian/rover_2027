@@ -109,8 +109,8 @@ def test_the_layouts_of_the_classes_are_written_for_the_board_collector():
     wheel = written["class"]["wheel"]
     assert wheel["heartbeat"] == "heartbeat_reply"
     assert wheel["restarted_bit"] == 0
-    sensors = wheel["frame"]["sensors"]
-    assert sensors["direction"] == "rx" and "sensors" in wheel["frames"]
+    sensors = wheel["frame"]["motor1_sensors"]
+    assert sensors["direction"] == "rx" and "motor1_sensors" in wheel["frames"]
     # one flat key per value, field.<name>.<key>, so a dot in a field name stays in its key
     assert all(f"field.{name}.offset" in sensors for name in sensors["fields"])
     assert all(isinstance(sensors[f"field.{name}.scale"], float) for name in sensors["fields"])

@@ -164,33 +164,36 @@ def test_a_silent_board_sends_nothing(ros):
         request(node, "fr")
         node.send_sensors()
         assert node.frames_out["fr"].msgs == []
-        assert [len(s.msgs) for w, s in node.frames_out.items() if w != "fr"] == [1, 1, 1]
+        assert [len(s.msgs) for w, s in node.frames_out.items() if w != "fr"] == [2, 2, 2]
     finally:
         node.destroy_node()
 
 
-def test_the_sensors_frame_comes_from_every_board(ros):
+def test_the_two_sensor_frames_come_from_every_board(ros):
     node = clocked(fake_wheels())
     try:
         node.send_sensors()
         for wheel, sink in node.frames_out.items():
             board = node.boards[wheel]
-            (frame,) = sink.msgs
-            assert (frame.node_id, frame.type) == (board.node_id, board.type_of("sensors"))
+            assert [(f.node_id, f.type) for f in sink.msgs] == [
+                (board.node_id, board.type_of("motor1_sensors")),
+                (board.node_id, board.type_of("motor2_sensors")),
+            ]
     finally:
         node.destroy_node()
 
 
-def test_a_steering_angle_at_the_end_sends_a_limit_frame(ros):
+def test_a_steering_angle_at_the_end_shows_in_the_steering_frame(ros):
     node = clocked(fake_wheels())
     try:
         board = node.boards["fr"]
         board.steer.pos = board.limit_angle + 0.001
         node.simulate()
-        limit = board.can.frame("limit")
-        (frame,) = (m for m in node.frames_out["fr"].msgs if m.type == limit.type)
-        assert limit.decode(bytes(frame.data[: frame.length])) == {"left": 1, "right": 0}
-        node.simulate()  # no change, no frame
-        assert len(node.frames_out["fr"].msgs) == 1
+        assert node.frames_out["fr"].msgs == []  # no frame of its own
+        node.send_sensors()
+        steering = board.can.frame("motor1_sensors")
+        frame = node.frames_out["fr"].msgs[0]
+        values = steering.decode(bytes(frame.data[: frame.length]))
+        assert (values["limit1"], values["limit2"]) == (1, 0)
     finally:
         node.destroy_node()

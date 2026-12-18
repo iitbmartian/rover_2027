@@ -20,7 +20,7 @@ pytestmark = pytest.mark.unit
 WHEELS = ("fr", "fl", "br", "bl")
 CONFIG = ConfigLoader(REPO / "configs").load()
 FLAG_VIEWS = "WheelBoardState.flags"
-VALUES = ("drive_current", "steer_current", "drive_velocity", "steer_angle")
+SENSOR_FRAMES = ("motor1_sensors", "motor2_sensors")
 
 
 def sent(book):
@@ -55,18 +55,22 @@ def test_every_value_that_a_case_expects_has_a_view(board):
 
 
 @pytest.mark.parametrize("wheel", WHEELS)
-def test_the_sensors_frames_decode_to_the_values_of_the_book_with_the_layouts_of_configs(wheel):
-    layout = CONFIG.frame("sensors")
+def test_the_sensor_frames_decode_to_the_values_of_the_book_with_the_layouts_of_configs(wheel):
+    layouts = {CONFIG.frame(name).type: CONFIG.frame(name) for name in SENSOR_FRAMES}
+    checked = 0
     for case in BoardCaseBook.of(wheel).rx:
-        if case.type != layout.type or len(case.data) != layout.length:
+        layout = layouts.get(case.type)
+        if layout is None or len(case.data) != layout.length:
             continue
         found = layout.decode(case.data)
-        for message in case.expect.get("WheelBoardState", []):
-            for name in VALUES:
-                if math.isnan(message[name]):
+        for values in case.expect["MotorSensors"]:
+            checked += 1
+            for name, value in values.items():
+                if math.isnan(value):
                     assert found[name] is None, case.id
                 else:
-                    assert found[name] == pytest.approx(message[name], abs=1e-9), case.id
+                    assert found[name] == pytest.approx(value, abs=1e-6), case.id
+    assert checked == 6
 
 
 @pytest.mark.parametrize("wheel", WHEELS)

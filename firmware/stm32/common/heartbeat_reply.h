@@ -6,6 +6,7 @@
 #ifndef HEARTBEAT_REPLY_H
 #define HEARTBEAT_REPLY_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define HEARTBEAT_REPLY_LENGTH_BYTES 8
@@ -18,8 +19,15 @@
 #define REPLY_BIT_MAGNET_LOST 4
 #define REPLY_BIT_MOTORS_TIMED_OUT 5
 
-// byte 0,1 sum (LE), 2 state, 3 version, 4,5 hash (LE), 6 last sequence, 7 overflows (0)
+// What the state byte reports, one bool per bit.
+typedef struct {
+    bool restarted, limit_left, limit_right, steer_cut, magnet_lost, motors_timed_out;
+} HeartbeatState;
+
+// The state byte, bit numbers as above.
+uint8_t heartbeat_state_byte(const HeartbeatState *state);
+// byte 0,1 sum (LE), 2 state, 3 version, 4,5 hash (LE), 6 last sequence, 7 overflows
 void heartbeat_reply_pack(uint8_t out[HEARTBEAT_REPLY_LENGTH_BYTES], uint16_t sum, uint8_t state,
-                          uint8_t version, uint16_t hash, uint8_t last_sequence);
+                          uint8_t version, uint16_t hash, uint8_t last_sequence, uint8_t overflows);
 
 #endif /* HEARTBEAT_REPLY_H */

@@ -16,6 +16,7 @@
 #include "motor_calibration.h"
 #include "command_rules.h"
 #include "heartbeat_reply.h"
+#include "motor_command.h"
 #include <stdbool.h>
 #include <stdint.h>
 

@@ -35,6 +35,7 @@ def lib(tmp_path_factory):
         ctypes.c_uint8,
         ctypes.c_uint16,
         ctypes.c_uint8,
+        ctypes.c_uint8,
     ]
     return library
 
@@ -102,5 +103,28 @@ def test_f3_the_timer_survives_the_tick_counter_wrap(lib, rules):
 
 def test_f5_the_heartbeat_reply_bytes(lib):
     out = ctypes.create_string_buffer(8)
-    lib.heartbeat_reply_pack(out, 300, 0b100001, 2, 0xBEEF, 7)
+    lib.heartbeat_reply_pack(out, 300, 0b100001, 2, 0xBEEF, 7, 0)
     assert out.raw.hex() == "2c0121" + "02" + "efbe" + "0700"
+
+
+class HeartbeatState(ctypes.Structure):
+    """HeartbeatState of heartbeat_reply.h."""
+
+    _fields_ = [
+        (name, ctypes.c_bool)
+        for name in (
+            "restarted",
+            "limit_left",
+            "limit_right",
+            "steer_cut",
+            "magnet_lost",
+            "motors_timed_out",
+        )
+    ]
+
+
+@pytest.mark.parametrize("bit", range(6))
+def test_each_part_of_the_state_has_the_bit_of_configs(lib, bit):
+    lib.heartbeat_state_byte.restype = ctypes.c_uint8
+    state = HeartbeatState(*[i == bit for i in range(6)])
+    assert lib.heartbeat_state_byte(ctypes.byref(state)) == 1 << bit

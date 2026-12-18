@@ -4,5 +4,5 @@
 board: fl
 class: wheel
 node_id: 2
-config_hash: 39859
+config_hash: 51486
 steer_invert: true
