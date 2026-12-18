@@ -63,7 +63,10 @@ def test_the_sensor_frames_decode_to_the_values_of_the_book_with_the_layouts_of_
         if layout is None or len(case.data) != layout.length:
             continue
         found = layout.decode(case.data)
-        for values in case.expect["MotorSensors"]:
+        rows = [
+            row for name in ("Motor1Sensors", "Motor2Sensors") for row in case.expect.get(name, [])
+        ]
+        for values in rows:
             checked += 1
             for name, value in values.items():
                 if math.isnan(value):

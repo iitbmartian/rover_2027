@@ -13,13 +13,20 @@ class: wheel
 
 # the value of a case -> the field of Stm32BoardState / Stm32BoardCommand it is
 views:
-  MotorSensors.board_time: motor.board_time
-  MotorSensors.limit1: motor1.limit1
-  MotorSensors.limit2: motor1.limit2
-  MotorSensors.current: motor.current
-  MotorSensors.encoder: motor.encoder
-  MotorSensors.magnet: motor.magnet
-  MotorSensors.rate: motor.rate
+  Motor1Sensors.board_time: motor1.board_time
+  Motor1Sensors.limit1: motor1.limit1
+  Motor1Sensors.limit2: motor1.limit2
+  Motor1Sensors.current: motor1.current
+  Motor1Sensors.encoder: motor1.encoder
+  Motor1Sensors.magnet: motor1.magnet
+  Motor1Sensors.rate: motor1.rate
+  Motor2Sensors.board_time: motor2.board_time
+  Motor2Sensors.limit1: motor2.limit1
+  Motor2Sensors.limit2: motor2.limit2
+  Motor2Sensors.current: motor2.current
+  Motor2Sensors.encoder: motor2.encoder
+  Motor2Sensors.magnet: motor2.magnet
+  Motor2Sensors.rate: motor2.rate
   WheelDuty.drive: motor2.duty
   WheelDuty.steer: motor1.duty
 
@@ -30,40 +37,40 @@ rx:
     data: "a50f 409c 0004 ca01"
     stamp: [7, 3]
     expect:
-      MotorSensors:
+      Motor1Sensors:
         - {board_time: 37, limit1: 0, limit2: 1, current: 1.5, encoder: 40000, magnet: 1024, rate: 0.49960014}
   - id: drive_frame
     note: "example B: the drive has no magnet and no rate"
     type: 13
     data: "26e3 faff ffff 0080"
     expect:
-      MotorSensors:
+      Motor2Sensors:
         - {board_time: 38, limit1: 0, limit2: 0, current: -7.25, encoder: 65530, magnet: .nan, rate: .nan}
   - id: drive_frame_wrapped
     note: example C
     type: 13
     data: "30e4 5200 ffff 0080"
     expect:
-      MotorSensors:
+      Motor2Sensors:
         - {board_time: 48, limit1: 0, limit2: 0, current: -7.0, encoder: 82, magnet: .nan, rate: .nan}
   - id: steering_every_value_unknown
     type: 12
     data: "0080 0000 ffff 0080"
     expect:
-      MotorSensors:
+      Motor1Sensors:
         - {board_time: 0, limit1: 0, limit2: 0, current: .nan, encoder: 0, magnet: .nan, rate: .nan}
   - id: steering_both_limits
     note: the limit switches ride in every steering frame
     type: 12
     data: "c000 0000 0000 0000"
     expect:
-      MotorSensors:
+      Motor1Sensors:
         - {board_time: 0, limit1: 1, limit2: 1, current: 0.0, encoder: 0, magnet: 0, rate: 0.0}
   - id: steering_left_limit
     type: 12
     data: "4000 0000 0000 0000"
     expect:
-      MotorSensors:
+      Motor1Sensors:
         - {board_time: 0, limit1: 1, limit2: 0, current: 0.0, encoder: 0, magnet: 0, rate: 0.0}
   - id: steering_short_frame
     note: 7 bytes are refused, no state
@@ -86,52 +93,52 @@ rx:
   - id: reply_ready
     note: a reply publishes nothing, it only changes the flags of the next state
     type: 6
-    data: "0500 0002 $hash 0300"
+    data: "0500 0003 $hash 0300"
     expect: {}
   - id: reply_restarted
     note: bit 0 of the state byte, the node follows the bit (the 1 s hold is the board's)
     type: 6
-    data: "0500 0102 $hash 0300"
+    data: "0500 0103 $hash 0300"
     expect: {}
   - id: reply_ready_again
     type: 6
-    data: "0500 0002 $hash 0300"
+    data: "0500 0003 $hash 0300"
     expect: {}
   - id: reply_limit_bits
     note: bits 1 and 2 are the limit switches
     type: 6
-    data: "0500 0602 $hash 0300"
+    data: "0500 0603 $hash 0300"
     expect: {}
   - id: reply_steer_cut
     type: 6
-    data: "0500 0802 $hash 0300"
+    data: "0500 0803 $hash 0300"
     expect: {}
   - id: reply_magnet_lost
     type: 6
-    data: "0500 1002 $hash 0300"
+    data: "0500 1003 $hash 0300"
     expect: {}
   - id: reply_motors_timed_out
     note: bit 5, the motors timed out
     type: 6
-    data: "0500 2002 $hash 0300"
+    data: "0500 2003 $hash 0300"
     expect: {}
   - id: reply_other_config_hash
     note: the board was flashed with another configuration
     type: 6
-    data: "0500 0002 $hash1 0300"
+    data: "0500 0003 $hash1 0300"
     expect: {}
   - id: reply_other_protocol_version
     type: 6
-    data: "0500 0001 $hash 0300"
+    data: "0500 0002 $hash 0300"
     expect: {}
   - id: reply_ready_before_a_short_one
     type: 6
-    data: "0500 0002 $hash 0300"
+    data: "0500 0003 $hash 0300"
     expect: {}
   - id: reply_short_frame_is_ignored
     note: 7 bytes are refused, a restarted bit in them changes nothing
     type: 6
-    data: "0500 0102 $hash 03"
+    data: "0500 0103 $hash 03"
     expect: {}
 
 tx:

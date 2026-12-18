@@ -96,7 +96,7 @@ wheel_feedback:   # hw/<w>/state (raw frames of the board nodes) -> wheel_boards
   # (limits in bits 6 and 7; the rig puts its board clock in the low 6 bits), int8 current, uint16
   # encoder, uint16 magnet, int16 rate. Steering: 0.1 A per count, 1/16 deg/s per rate count, 4096
   # magnet counts per turn. Drive: 0.25 A per count, 10562 counts per wheel turn, 20 ms between frames.
-  # reply ready: sum 5, state 0, protocol 2, config_hash of the wheel.
+  # reply ready: sum 5, state 0, protocol 3, config_hash of the wheel.
   complete_set:
     note: "every wheel ready and healthy, three frames each 20 ms apart; the set is published at once"
     wheels:
