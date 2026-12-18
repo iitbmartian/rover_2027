@@ -38,8 +38,10 @@ def test_the_shipped_rules_are_sound():
 
 
 def test_a_field_that_is_no_message_field_is_found(problems):
-    found = problems("motor2.velocity:", "motor2.speed:")
-    assert any("wheel.sensors.motor2.speed" in p and "no stm32 message field" in p for p in found)
+    found = problems("motor2.encoder:", "motor2.speed:")
+    assert any(
+        "wheel.motor2_sensors.motor2.speed" in p and "no stm32 message field" in p for p in found
+    )
 
 
 def test_a_command_field_that_is_no_command_field_is_found(problems):
@@ -51,7 +53,7 @@ def test_a_command_field_that_is_no_command_field_is_found(problems):
 
 def test_a_state_field_without_a_unit_is_found(problems):
     found = problems(", unit: rad/s}", "}")
-    assert any("wheel.sensors.motor2.velocity" in p and "needs a unit" in p for p in found)
+    assert any("wheel.motor1_sensors.motor1.rate" in p and "needs a unit" in p for p in found)
 
 
 def test_a_frame_only_field_of_the_heartbeat_needs_no_unit_or_message_field(problems):
@@ -63,10 +65,8 @@ def test_a_frame_only_field_of_the_heartbeat_needs_no_unit_or_message_field(prob
 
 
 def test_two_fields_on_the_same_byte_are_found(problems):
-    found = problems(
-        "motor1.angle: {offset: 6, type: int16", "motor1.angle: {offset: 5, type: int16"
-    )
-    assert any("motor1.angle" in p and "byte 5 is also used by" in p for p in found)
+    found = problems("motor1.rate: {offset: 6, type: int16", "motor1.rate: {offset: 5, type: int16")
+    assert any("motor1.rate" in p and "byte 5 is also used by" in p for p in found)
 
 
 def test_the_sign_byte_counts_as_a_byte(problems):
@@ -85,7 +85,7 @@ def test_a_range_belongs_to_an_angle(problems):
         "motor1.current: {offset: 4, type: uint16, unit: adc, range: 9}",
     )
     assert any(
-        "base.feedback.motor1.current" in p and "range belongs to an angle" in p for p in found
+        "base.feedback.motor1.current" in p and "range belongs to a count" in p for p in found
     )
 
 

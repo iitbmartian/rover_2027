@@ -26,6 +26,15 @@ TEST(Stm32Fields, ABlankStateHasNanFloatsAndMinusOneIntegers)
   EXPECT_EQ(state.sensors.magnetic_encoder_status, -1);
   EXPECT_EQ(state.sensors.imu_ok, -1);
   EXPECT_EQ(state.sensors.i2c_errors, -1);
+  for (const auto * motor : {&state.motor1, &state.motor2}) {
+    EXPECT_TRUE(std::isnan(motor->board_time));
+    EXPECT_TRUE(std::isnan(motor->board_time_range));
+    EXPECT_TRUE(std::isnan(motor->encoder));
+    EXPECT_TRUE(std::isnan(motor->encoder_range));
+    EXPECT_TRUE(std::isnan(motor->magnet));
+    EXPECT_TRUE(std::isnan(motor->magnet_range));
+    EXPECT_TRUE(std::isnan(motor->rate));
+  }
 }
 
 TEST(Stm32Fields, EveryStateFieldCanBeSetByNameAndLandsInItsField)
@@ -48,6 +57,34 @@ TEST(Stm32Fields, EveryStateFieldCanBeSetByNameAndLandsInItsField)
   EXPECT_EQ(state.sensors.i2c_errors, 1);
   EXPECT_EQ(state.motor1.stamp.sec, 7);
   EXPECT_EQ(state.sensors.stamp.sec, 7);
+  EXPECT_EQ(state.motor1.board_time, 1.0);
+  EXPECT_EQ(state.motor1.board_time_range, 1.0);
+  EXPECT_EQ(state.motor2.encoder, 1.0);
+  EXPECT_EQ(state.motor2.encoder_range, 1.0);
+  EXPECT_EQ(state.motor1.magnet, 1.0);
+  EXPECT_EQ(state.motor2.magnet_range, 1.0);
+  EXPECT_EQ(state.motor1.rate, 1.0);
+}
+
+TEST(Stm32Fields, TheSensorFieldsAreNamedPerMotorAndKeepTheirNan)
+{
+  auto state = Stm32Fields::blank_state();
+  EXPECT_TRUE(Stm32Fields::set_state(state, "motor2.magnet", 1024.0, {}));
+  EXPECT_EQ(state.motor2.magnet, 1024.0);
+  EXPECT_TRUE(std::isnan(state.motor1.magnet));
+  Stm32Fields::set_state(state, "motor2.magnet", std::nan(""), {});
+  EXPECT_TRUE(std::isnan(state.motor2.magnet));
+}
+
+TEST(Stm32Fields, ASensorValueMovesTheStampButARangeDoesNot)
+{
+  auto state = Stm32Fields::blank_state();
+  builtin_interfaces::msg::Time stamp;
+  stamp.sec = 5;
+  Stm32Fields::set_state(state, "motor1.encoder_range", 65536.0, stamp);
+  EXPECT_EQ(state.motor1.stamp.sec, 0);
+  Stm32Fields::set_state(state, "motor1.encoder", 12.0, stamp);
+  EXPECT_EQ(state.motor1.stamp.sec, 5);
 }
 
 TEST(Stm32Fields, ALimitIsOneForAnyValueButZeroAndMinusOneForNan)

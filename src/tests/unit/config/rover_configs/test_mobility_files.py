@@ -113,7 +113,7 @@ def test_the_real_target_is_one_file_with_a_block_per_node():
     real = blocks("mobility/targets/real_drive.yaml")
     assert sorted(real) == ["wheel_boards", "wheel_controller", "wheel_odometry"]
     given = real["wheel_boards"]["ros__parameters"]
-    assert {"source_timeout", "feedback_max_wait", "steer_rate_window"} <= set(given)
+    assert {"source_timeout", "feedback_max_wait", "drive_rate_window"} <= set(given)
     assert {"update_rate", "command_depth", "brake_hold", "max_duty"} <= set(given)
 
 

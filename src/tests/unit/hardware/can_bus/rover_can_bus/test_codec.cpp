@@ -72,10 +72,50 @@ TEST(Codec, NeverWraps)
   EXPECT_TRUE(encode(data, {0, Type::kUint32}, 4294967295.0));
 }
 
-TEST(Codec, AMaskKeepsOnlyItsBitsOfTheRawBytes)
+TEST(Codec, AMaskKeepsOnlyItsBitsAndShiftsThemDown)
 {
   const Data data{0xFF, 0xAB};
   EXPECT_EQ(decode(data, 2, {0, Type::kUint16, 1.0, 0x0FFF}), 0x0BFF);
-  EXPECT_EQ(decode(data, 2, {1, Type::kUint8, 1.0, 0x20}), 0x20);
+  EXPECT_EQ(decode(data, 2, {1, Type::kUint8, 1.0, 0x20}), 1);
   EXPECT_EQ(decode(data, 2, {1, Type::kUint8, 1.0, 0x04}), 0);
+  EXPECT_EQ(decode(data, 2, {1, Type::kUint8, 1.0, 0xF0}), 0x0A);
+  EXPECT_EQ(decode(data, 2, {0, Type::kUint16, 1.0, 0x0FF0}), 0xBF);
+}
+
+TEST(Codec, TheShiftIsTheLowestSetBitOfTheMask)
+{
+  EXPECT_EQ(rover_can_bus::codec::shift_of(0xFFFFFFFF), 0);
+  EXPECT_EQ(rover_can_bus::codec::shift_of(0x3F), 0);
+  EXPECT_EQ(rover_can_bus::codec::shift_of(0x40), 6);
+  EXPECT_EQ(rover_can_bus::codec::shift_of(0x0FF0), 4);
+}
+
+TEST(Codec, AMaskedFieldWritesItsBitsAndKeepsTheOthers)
+{
+  Data data{0x0F};
+  EXPECT_TRUE(encode(data, {0, Type::kUint8, 1.0, 0x80}, 1));
+  EXPECT_EQ(data[0], 0x8F);
+  EXPECT_TRUE(encode(data, {0, Type::kUint8, 1.0, 0x3F}, 37));
+  EXPECT_EQ(data[0], 0xA5);
+  EXPECT_TRUE(encode(data, {0, Type::kUint8, 1.0, 0x80}, 0));
+  EXPECT_EQ(data[0], 0x25);
+}
+
+TEST(Codec, AMaskedFieldRefusesAValueOutsideItsMask)
+{
+  Data data{0x11};
+  EXPECT_FALSE(encode(data, {0, Type::kUint8, 1.0, 0x3F}, 64));
+  EXPECT_FALSE(encode(data, {0, Type::kUint8, 1.0, 0x3F}, -1));
+  EXPECT_FALSE(encode(data, {0, Type::kUint8, 1.0, 0x80}, 2));
+  EXPECT_EQ(data[0], 0x11);
+}
+
+TEST(Codec, AMaskedFieldOverTwoBytesRoundTrips)
+{
+  Data data{0x00, 0xF0};
+  const Field field{0, Type::kUint16, 1.0, 0x0FF0};
+  EXPECT_TRUE(encode(data, field, 0xAF));
+  EXPECT_EQ(data[0], 0xF0);
+  EXPECT_EQ(data[1], 0xFA);
+  EXPECT_EQ(decode(data, 2, field), 0xAF);
 }

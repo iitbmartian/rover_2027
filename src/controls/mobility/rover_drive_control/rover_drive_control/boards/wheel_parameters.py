@@ -1,9 +1,16 @@
 """The parameters of wheel_boards: which change at once, which restart the node, and the checks."""
 
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, replace
 
 from rover_drive_joints.joint_names import JOINTS
 from rover_node_kit.node.live_changes import LIVE, RESTART, Checks, ParameterTable
+from rover_node_kit.values.wheels import WHEELS
+
+from rover_drive_control.boards.wheel_track import WheelTrackSettings
+from rover_drive_control.calibration.wheel_calibration import MotorCalibration, WheelCalibration
+from rover_drive_control.estimation.drive_counter import DriveCounterSettings
+from rover_drive_control.estimation.steer_filter import SteerFilterNoise, SteerFilterSettings
 
 TARGETS = ("mock", "gazebo", "unity", "real")
 MOTORS = ("motor1", "motor2")
@@ -20,10 +27,81 @@ POSITIVE = (
     "feedback_max_wait",
     "max_stamp_offset",
     "source_timeout",
-    "steer_rate_window",
+    "drive_rate_window",
     "health_timeout",
     "restart_delay",
+    "run.default_duty",
+    "run.max_duty",
+    "run.default_duration",
+    "run.max_duration",
 )
+# the steering filter's values, each above zero; the first five are the noise (rad units)
+STEER_FILTER = (
+    "q_angle",
+    "q_rate",
+    "r_encoder",
+    "r_magnet",
+    "r_rate",
+    "motor_time_constant",
+    "slip_limit",
+    "slip_hold",
+    "magnet_timeout",
+    "encoder_stall",
+    "max_step",
+)
+# a wheel's own value of these replaces the common one: its sensors differ
+PER_WHEEL = ("r_magnet", "r_rate")
+# calibration.<wheel>.<motor>.<key>: what MotorCalibration takes, then the record of the measurement
+CALIBRATED = {
+    "steer": ("magnet_zero", "magnet_sign", "magnet_to_quad_offset", "backlash"),
+    "drive": (),
+}
+CALIBRATED_BOTH = ("quad_sign", "quad_counts_per_turn", "current_offset", "current_gain")
+RECORD = ("status", "date", "method")
+STATUSES = ("verified", "unverified")
+
+
+def calibration_names(wheel, motor):
+    """The parameter names of one motor's calibration."""
+    keys = (*CALIBRATED[motor], *CALIBRATED_BOTH, *RECORD)
+    return {key: f"calibration.{wheel}.{motor}.{key}" for key in keys}
+
+
+class CalibrationChecks:
+    """The check of each calibration parameter."""
+
+    @staticmethod
+    def rows():
+        """{parameter name: (LIVE, its check)} of every motor's calibration."""
+        return {
+            name: (LIVE, CalibrationChecks.of(name, key))
+            for wheel in WHEELS
+            for motor in CALIBRATED
+            for key, name in calibration_names(wheel, motor).items()
+        }
+
+    @staticmethod
+    def of(name, key):
+        return {
+            "magnet_zero": Checks.whole(name, 0, 4095),
+            "magnet_sign": Checks.sign(name),
+            "quad_sign": Checks.sign(name),
+            "quad_counts_per_turn": Checks.number(name, at_least=0.0),
+            "magnet_to_quad_offset": Checks.number(name),
+            "backlash": Checks.number(name, at_least=0.0, at_most=10.0),
+            "current_offset": Checks.number(name),
+            "current_gain": Checks.number(name, above=0.0),
+            "status": Checks.one_of(name, STATUSES),
+            "date": CalibrationChecks.text(name),
+            "method": CalibrationChecks.text(name),
+        }[key]
+
+    @staticmethod
+    def text(name):
+        def check(value):
+            return "" if isinstance(value, str) else f"{name}: {value!r} is not text"
+
+        return check
 
 
 class WheelParameterTable:
@@ -32,8 +110,9 @@ class WheelParameterTable:
     Live, applied at once: the duty values (max_duty, deadband, start_effort, stop_effort, the
     joints' own deadband), the pacing (update_rate, min_send_interval, repeat_after),
     effort_timeout,
-    the windows (feedback_max_wait, max_stamp_offset, steer_rate_window) and the timeouts
-    (source_timeout, health_timeout), and restart_delay.
+    the windows (feedback_max_wait, max_stamp_offset, drive_rate_window) and the timeouts
+    (source_timeout, health_timeout), restart_delay, and every steer_filter.<value> with the
+    steer_filter.<wheel>.r_magnet and r_rate of each wheel.
     Restart, rebuilt restart_delay after the first change: feedback_source, the switches, the
     depths, the topics, the wheel map, the signs (joints.<joint>.cmd_sign and
     read_sign) and the read scales (joints.<joint>.read_scale).
@@ -49,6 +128,7 @@ class WheelParameterTable:
         rows = {}
         for name in POSITIVE:
             rows[name] = (LIVE, Checks.number(name, above=0.0))
+        rows["run.record_folder"] = (LIVE, CalibrationChecks.text("run.record_folder"))
         rows["max_duty"] = (LIVE, Checks.number("max_duty", above=0.0, at_most=1.0))
         rows["deadband"] = (LIVE, Checks.number("deadband", at_least=0.0, below=1.0))
         rows["start_effort"] = (LIVE, Checks.number("start_effort", at_least=0.0, below=1.0))
@@ -63,6 +143,14 @@ class WheelParameterTable:
             rows[f"topics.{key}"] = (RESTART, Checks.topic(f"topics.{key}", needs="{w}"))
         for key in ("steer_motor", "drive_motor"):
             rows[f"wheel.{key}"] = (RESTART, Checks.one_of(f"wheel.{key}", MOTORS))
+        for key in STEER_FILTER:
+            name = f"steer_filter.{key}"
+            rows[name] = (LIVE, Checks.number(name, above=0.0))
+        for wheel in WHEELS:
+            for key in PER_WHEEL:
+                name = f"steer_filter.{wheel}.{key}"
+                rows[name] = (LIVE, Checks.number(name, above=0.0))
+        rows.update(CalibrationChecks.rows())
         for joint in JOINTS:
             name = f"joints.{joint}.deadband"
             rows[name] = (LIVE, Checks.number(name, at_least=0.0, below=1.0))
@@ -183,3 +271,83 @@ class WheelBoardSettings:
             read_sign={j: float(s) for j, s in reads.items()},
             read_scale={j: float(s) for j, s in scales.items()},
         )
+
+
+class WheelEstimation:
+    """The settings of every wheel's estimators, from the live values and the encoders' counts.
+
+    Example:
+        settings = WheelEstimation.read(node.get_parameter_value, node.has_parameter, encoders)
+        settings["fr"].steer.noise.r_magnet
+    """
+
+    @staticmethod
+    def names():
+        """The values that must be set: the common steering filter values and drive_rate_window."""
+        return ["drive_rate_window", *(f"steer_filter.{k}" for k in STEER_FILTER)]
+
+    @staticmethod
+    def read(get, has, encoders):
+        """{wheel: WheelTrackSettings}. get(name) is a value that must be set, has(name) tells
+        whether a wheel's own value is set, encoders is the encoders block of rover_motors.yaml.
+        Raises ValueError that names the parameter."""
+        table = WheelParameterTable.build()
+        common = {name: float(get(name)) for name in WheelEstimation.names()}
+        for name, value in common.items():
+            why = table.rows[name][1](value)
+            if why:
+                raise ValueError(f"parameter {why}")
+        return {w: WheelEstimation._wheel(w, common, get, has, encoders, table) for w in WHEELS}
+
+    @staticmethod
+    def _wheel(wheel, common, get, has, encoders, table):
+        values = {k: common[f"steer_filter.{k}"] for k in STEER_FILTER}
+        for key in PER_WHEEL:
+            name = f"steer_filter.{wheel}.{key}"
+            if has(name):
+                values[key] = float(get(name))
+                why = table.rows[name][1](values[key])
+                if why:
+                    raise ValueError(f"parameter {why}")
+        noise = SteerFilterNoise(
+            **{k: values[k] for k in ("q_angle", "q_rate", "r_encoder", "r_magnet", "r_rate")}
+        )
+        steer = SteerFilterSettings(
+            noise=noise,
+            magnet_counts_per_rev=float(encoders["steer_mag_counts_per_rev"]),
+            encoder_counts_per_rev=float(encoders["steer_quad_counts_per_rev"]),
+            **{k: values[k] for k in STEER_FILTER[5:]},
+        )
+        calibration = WheelCalibration(
+            steer=WheelEstimation._motor(wheel, "steer", get, has, table),
+            drive=WheelEstimation._motor(wheel, "drive", get, has, table),
+        )
+        name = calibration_names(wheel, "steer")["backlash"]
+        if has(name):
+            steer = replace(steer, backlash=math.radians(float(get(name))))
+        if calibration.steer.quad_counts_per_turn:
+            counts = calibration.steer.quad_counts_per_turn
+            steer = replace(steer, encoder_counts_per_rev=counts)
+        ticks = calibration.drive.quad_counts_per_turn or float(encoders["drive_ticks_per_rev"])
+        drive = DriveCounterSettings(ticks_per_rev=ticks, rate_window=common["drive_rate_window"])
+        return WheelTrackSettings(drive=drive, steer=steer, calibration=calibration)
+
+    @staticmethod
+    def _motor(wheel, motor, get, has, table):
+        """The MotorCalibration of the values that are set; a value left out changes nothing."""
+        found = {}
+        for key, name in calibration_names(wheel, motor).items():
+            if not has(name):
+                continue
+            value = get(name)
+            why = table.rows[name][1](value)
+            if why:
+                raise ValueError(f"parameter {why}")
+            found[key] = value
+        status = found.pop("status", "unverified")
+        for key in ("date", "method", "magnet_to_quad_offset", "backlash"):  # not the sensor's
+            found.pop(key, None)
+        for key in ("magnet_zero", "magnet_sign", "quad_sign"):
+            if key in found:
+                found[key] = int(found[key])
+        return MotorCalibration(verified=status == "verified", **found)

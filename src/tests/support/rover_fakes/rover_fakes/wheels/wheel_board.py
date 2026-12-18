@@ -1,9 +1,12 @@
 """One wheel board as its firmware is meant to behave, without a bus or ROS.
 
 The frames are those of class wheel in configs/. The motors are the model of
-rover_motor_model; the limit switches sit at the ends of the steering range.
+rover_motor_model; the limit switches sit at the ends of the steering range. Like the firmware
+the board sends counts, not angles: the magnet angle, the steering and drive quadrature counts, the
+rate and its own clock in milliseconds modulo 64, in the two motor sensor frames.
 """
 
+import math
 import struct
 from dataclasses import replace
 
@@ -28,8 +31,8 @@ class FakeWheelBoard:
     Example:
         board = FakeWheelBoard("fl")
         replies = board.receive(board.type_of("heartbeat"), bytes([3, 4]), now)
-        events = board.step(0.005, now)       # limit frames after a change
-        frame_type, data = board.sensors()    # every board_period
+        board.step(0.005, now)                # moves the motors and the limit switches
+        (type1, data1), (type2, data2) = board.sensors(now)    # every board_period
     """
 
     def __init__(self, wheel, initial_steer=0.0):
@@ -40,6 +43,7 @@ class FakeWheelBoard:
         self.settings = self.can.settings
         self.hash = config_hash(WheelConfigLoader().load(), wheel)
         self.limit_angle = RoverValues.limits()["steer_limit"]
+        self.encoders = RoverValues.motors()["encoders"]
         end = self.limit_angle + 0.01
         self.steer = JointPlant(STEER_MOTOR, replace(STEER_PLANT, pos_min=-end, pos_max=end))
         self.drive = JointPlant(DRIVE_MOTOR, DRIVE_PLANT)
@@ -102,6 +106,7 @@ class FakeWheelBoard:
             "limit_left": left,
             "limit_right": right,
             "steer_cut": self._blocked(self.duty[1]),
+            "magnet_lost": False,
             "motors_timed_out": self._timed_out(now),
         }
         return sum(1 << bit for name, bit in self.settings["state_bits"].items() if on.get(name))
@@ -115,32 +120,45 @@ class FakeWheelBoard:
         return (left and steer > 0.0) or (right and steer < 0.0)
 
     def step(self, dt, now):
-        """Move the motors; the limit frames to send."""
+        """Move the motors and the limit switches. The switches ride in every sensor frame."""
         drive, steer = (0.0, 0.0) if self._timed_out(now) else self.duty
         if self._blocked(steer):
             steer = 0.0
             self.steer.vel = 0.0  # the board cuts the motor at once
         self.drive.step(drive, dt)
         self.steer.step(steer, dt)
-        limits = (self.steer.pos >= self.limit_angle, self.steer.pos <= -self.limit_angle)
-        if limits == self.limits:
-            return []
-        self.limits = limits
-        if self.silent:
-            return []
-        frame = self.can.frame("limit")
-        return [(frame.type, frame.encode(left=int(limits[0]), right=int(limits[1])))]
+        self.limits = (self.steer.pos >= self.limit_angle, self.steer.pos <= -self.limit_angle)
 
-    def sensors(self):
-        """(type, data) of one sensor frame."""
-        frame = self.can.frame("sensors")
-        data = frame.encode(
-            drive_current=0.0,
-            steer_current=0.0,
-            drive_velocity=self.drive.vel,
-            steer_angle=self.steer.pos,
+    def sensors(self, now):
+        """[(type, data) of motor1_sensors, (type, data) of motor2_sensors] at `now` seconds."""
+        turn = 2.0 * math.pi
+        steer_frame, drive_frame = (
+            self.can.frame("motor1_sensors"),
+            self.can.frame("motor2_sensors"),
         )
-        return frame.type, data
+        clock = int(round(now * 1000.0)) % 64
+        magnet_turn = self.encoders["steer_mag_counts_per_rev"]
+        left, right = self.limits
+        steer = steer_frame.encode(
+            board_time=clock,
+            limit1=int(left),
+            limit2=int(right),
+            current=0.0,
+            encoder=round(self.steer.pos / turn * self.encoders["steer_quad_counts_per_rev"])
+            % 65536,
+            magnet=round(self.steer.pos / turn * magnet_turn) % magnet_turn,
+            rate=self.steer.vel,
+        )
+        drive = drive_frame.encode(
+            board_time=clock,
+            limit1=0,
+            limit2=0,
+            current=0.0,
+            encoder=round(self.drive.pos / turn * self.encoders["drive_ticks_per_rev"]) % 65536,
+            magnet=None,
+            rate=None,
+        )
+        return [(steer_frame.type, steer), (drive_frame.type, drive)]
 
     @staticmethod
     def request(first, second):
