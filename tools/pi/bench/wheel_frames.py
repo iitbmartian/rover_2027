@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 # frames of the wheel class that the window reads: configs/can/boards.yaml (class wheel)
-REPLY, MOTORS, LIMIT = "heartbeat_reply", "motors", "limit"
+REPLY, MOTORS, STEER = "heartbeat_reply", "motors", "motor1_sensors"  # STEER: with the limits
 SENSOR_CHECK_TYPE = 3  # firmware SENSORS_CHECK: not in the class, so not on ROS
 SENSOR_CHECK_BYTES = 4  # firmware CAN_Send_SensorCheck
 MAGNET_DETECTED, MAGNET_TOO_WEAK, MAGNET_TOO_STRONG = 0x20, 0x10, 0x08  # AS5600 STATUS bits
@@ -113,7 +113,7 @@ class WheelFrames:
         self.node_id = node.node_id
         self._shift = config.id_shift
         self._layouts = {
-            can_class.frame(n).type: can_class.frame(n) for n in (REPLY, MOTORS, LIMIT)
+            can_class.frame(n).type: can_class.frame(n) for n in (REPLY, MOTORS, STEER)
         }
         bits = can_class.settings["state_bits"]
         self._bits = sorted((int(bit), name) for name, bit in bits.items())
@@ -145,4 +145,4 @@ class WheelFrames:
                 steer=round(values["steer"], 3),
                 sequence=int(values["sequence"]),
             )
-        return LimitState(left=bool(values["left"]), right=bool(values["right"]))
+        return LimitState(left=bool(values["limit1"]), right=bool(values["limit2"]))

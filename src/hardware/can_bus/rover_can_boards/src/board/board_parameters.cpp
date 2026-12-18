@@ -259,6 +259,14 @@ NamedField BoardParameters::read_field(const std::string & prefix, const std::st
     refuse(key + ".type", "unknown type " + type);
   }
   found.field.type = *kind;
+  if (const auto mask = optional<int64_t>(key + ".mask", "bits of the raw value that count")) {
+    if (*kind == codec::Type::kFloat32 || *mask < 1 ||
+      *mask >= (int64_t{1} << (8 * codec::size_of(*kind))))
+    {
+      refuse(key + ".mask", "must be 1 and up and fit the type, and not a float32");
+    }
+    found.field.mask = static_cast<uint32_t>(*mask);
+  }
   return found;
 }
 

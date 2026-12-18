@@ -7,7 +7,11 @@
 # (rx) or reads (tx), such as motor2.velocity; a key without such a name belongs to the frame alone.
 #   offset, type   first byte and number type, little endian
 #   scale          value = raw * scale (default 1).  full: the raw value at 1.0, so raw = value * full
-#   invalid        the raw value that means unknown; it decodes to NaN
+#   invalid        the raw value that means unknown; it decodes to NaN. With a mask it is compared with the
+#                  counted bits, after the shift
+#   mask           the bits of the raw value that count, an unsigned type only: they are shifted down to bit 0
+#                  (0x40 reads 0 or 1) and encoding ORs them back in. Fields share a byte when their masks
+#                  share no bit
 #   unit           the unit as the board reports it; every rx field that fills a message has one
 #   sign           a separate direction byte for a value sent as magnitude: 1 for positive, 0 else
 #   range          a count wraps at this value; the type width is the default
@@ -171,23 +175,42 @@ classes:
       timeout: 0.2                # latest reply after a request
       value_max: 252              # random numbers up to this, plus 0..3 for the wheel
     ready:                        # all hold; the first that fails is the reason
-      protocol: {field: heartbeat_reply.protocol_version, equals: 1, reason: "protocol version {value}"}
+      protocol: {field: heartbeat_reply.protocol_version, equals: 3, reason: "protocol version {value}"}
       configuration: {field: heartbeat_reply.config_hash, equals: $config_hash, reason: flashed with another configuration}
       fresh_start: {status: restarted, clear: true, reason: restarted}
     status:
       field: heartbeat_reply.state
-      bits: {restarted: 0, limit_left: 1, limit_right: 2, steer_cut: 3, filter_fault: 4, motors_timed_out: 5}
+      bits: {restarted: 0, limit_left: 1, limit_right: 2, steer_cut: 3, magnet_lost: 4, motors_timed_out: 5}
     frames:
-      sensors:
+      # The generic motor sensor frame (issue 164): counts as the board reads them, one frame per motor,
+      # both sent together every board_period. The board applies the zero and the inverts, in counts.
+      motor1_sensors:                 # the steering
         direction: rx
-        type: 4
+        type: 12
         length: 8
-        period: 0.02
+        period: 0.01
         fields:
-          motor2.current: {offset: 0, type: int16, scale: 0.01, invalid: -32768, unit: A}
-          motor1.current: {offset: 2, type: int16, scale: 0.01, invalid: -32768, unit: A}
-          motor2.velocity: {offset: 4, type: int16, scale: 0.001, invalid: -32768, unit: rad/s}   # quadrature 2, at the wheel
-          motor1.angle: {offset: 6, type: int16, scale: 0.0001, invalid: -32768, unit: rad}       # fused angle
+          motor1.board_time: {offset: 0, type: uint8, mask: 0x3F, unit: count, range: 64}   # ms on the board's clock, modulo 64
+          motor1.limit1: {offset: 0, type: uint8, mask: 0x40, unit: pressed}   # PB2, stops the steering in direction 0; 1: pressed
+          motor1.limit2: {offset: 0, type: uint8, mask: 0x80, unit: pressed}   # PB10, direction 1
+          motor1.current: {offset: 1, type: int8, scale: 0.1, invalid: -128, unit: A}
+          motor1.encoder: {offset: 2, type: uint16, unit: count}                # TIM3 quadrature, inverted by the board when set
+          motor1.magnet: {offset: 4, type: uint16, invalid: 65535, unit: count, range: 4096}   # AS5600 from the front, 0xFFFF unknown
+          motor1.rate: {offset: 6, type: int16, scale: 0.00109083, invalid: -32768, unit: rad/s}   # BNO055 gyro X, 1/16 deg/s per count
+      motor2_sensors:                 # the drive
+        direction: rx
+        type: 13
+        length: 8
+        period: 0.01
+        fields:
+          motor2.board_time: {offset: 0, type: uint8, mask: 0x3F, unit: count, range: 64}
+          motor2.limit1: {offset: 0, type: uint8, mask: 0x40, unit: pressed}   # the drive has no switches: always 0
+          motor2.limit2: {offset: 0, type: uint8, mask: 0x80, unit: pressed}
+          motor2.current: {offset: 1, type: int8, scale: 0.25, invalid: -128, unit: A}
+          motor2.encoder: {offset: 2, type: uint16, unit: count}                # TIM2 quadrature at the motor
+          # the drive has no magnet and no rate sensor: the board sends the unknown markers, as the layout is the same
+          motor2.magnet: {offset: 4, type: uint16, invalid: 65535, unit: count, range: 4096}
+          motor2.rate: {offset: 6, type: int16, scale: 0.00109083, invalid: -32768, unit: rad/s}
       motors:
         direction: tx
         type: 9
@@ -219,15 +242,8 @@ classes:
           config_hash: {offset: 4, type: uint16, unit: count}
           last_sequence: {offset: 6, type: uint8, unit: count}      # of motors
           overflows: {offset: 7, type: uint8, unit: count}          # receive overflows
-      limit:
-        direction: rx
-        type: 10
-        length: 2
-        fields:
-          motor1.limit1: {offset: 0, type: uint8, unit: pressed}   # PB2, stops the steering in direction 0; 1: pressed
-          motor1.limit2: {offset: 1, type: uint8, unit: pressed}   # PB10, direction 1
     settings:                     # values the wheel firmware and the wheel nodes share
-      board_period: 0.02          # s, sensor frames and the velocity measurement
+      board_period: 0.01          # s, sensor frames
       restarted_hold: 1.0         # s after the first reply during which restarted stays set
       watchdog_timeout: 0.5       # s, the board's independent watchdog
       motors_raw_max: 1000        # largest raw duty either way
@@ -291,9 +307,8 @@ boards:
       invert:                       # true or false
         drive_motor: to_be_confirmed
         steer_motor: to_be_confirmed
-        drive_encoder: to_be_confirmed
         steer_sensor: to_be_confirmed
-      steer_zero: to_be_confirmed     # rad, the angle read with the wheel straight
+      steer_zero: to_be_confirmed     # rad with the wheel straight, for the board's end limit
       current:                        # A = (reading - offset) * scale. Sensor part unknown.
         drive_offset: to_be_confirmed # raw ADC counts
         drive_scale: to_be_confirmed  # A per count
@@ -312,7 +327,6 @@ boards:
       invert:
         drive_motor: to_be_confirmed
         steer_motor: to_be_confirmed
-        drive_encoder: to_be_confirmed
         steer_sensor: to_be_confirmed
       steer_zero: to_be_confirmed
       current:
@@ -333,7 +347,6 @@ boards:
       invert:
         drive_motor: to_be_confirmed
         steer_motor: to_be_confirmed
-        drive_encoder: to_be_confirmed
         steer_sensor: to_be_confirmed
       steer_zero: to_be_confirmed
       current:
@@ -354,7 +367,6 @@ boards:
       invert:
         drive_motor: to_be_confirmed
         steer_motor: to_be_confirmed
-        drive_encoder: to_be_confirmed
         steer_sensor: to_be_confirmed
       steer_zero: to_be_confirmed
       current:

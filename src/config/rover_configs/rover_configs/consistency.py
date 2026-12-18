@@ -149,6 +149,8 @@ class ConsistencyCheck:
         low, high = bounds
         if field.invalid is not None and not low <= field.invalid <= high:
             found.append(f"{name}: invalid {field.invalid} is outside {low}..{high}")
-        if field.mask is not None and not 0 < field.mask <= high - low:
+        if field.mask is not None and low < 0:
+            found.append(f"{name}: mask needs an unsigned type, not {field.type}")
+        elif field.mask is not None and not 0 < field.mask <= high - low:
             found.append(f"{name}: mask {field.mask} does not fit {field.type}")
         return found

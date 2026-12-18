@@ -30,7 +30,7 @@ def emulator(**values):
 
 
 def joint_message(probe, angle, speed):
-    position = [angle] * 4 + [0.0] * 4
+    position = [angle] * 4 + [1.0] * 4  # steering angle, then the drive wheels' angle
     velocity = [0.0] * 4 + [speed] * 4
     return JointStateMsg.make(
         probe.get_clock().now().to_msg(), JOINTS, position=position, velocity=velocity
@@ -46,8 +46,11 @@ def test_one_joint_message_gives_a_state_for_each_of_the_four_wheels(ros):
         wait_for(side.all_states, 10, "a state of every wheel")
         states = [side.states(w)[0] for w in WHEELS]
     assert [s.board for s in states] == list(WHEELS)
-    assert [s.motor1.angle for s in states] == pytest.approx([0.3] * 4)
-    assert [s.motor2.velocity for s in states] == pytest.approx([4.0] * 4)
+    turn = 2.0 * math.pi
+    assert [s.motor1.magnet for s in states] == [round(0.3 / turn * 4096)] * 4
+    assert [s.motor1.encoder for s in states] == [round(0.3 / turn * 16128)] * 4
+    assert [s.motor2.encoder for s in states] == [round(1.0 / turn * 10562)] * 4
+    assert all(math.isnan(s.motor1.angle) and math.isnan(s.motor2.velocity) for s in states)
     assert len({(s.header.stamp.sec, s.header.stamp.nanosec) for s in states}) == 1
     assert all(math.isnan(s.motor2.current) and s.motor1.limit2 == 0 for s in states)
 

@@ -173,9 +173,10 @@ the frame alone. Table~\ref{tab:rules} lists the keys.
 \midrule
 \tp{type}, \tp{length} & both & the message type in the id, and the number of data bytes\\
 \tp{offset}, \tp{type} & both & of a field: its first byte and its number type, little endian\\
+\tp{mask} & both & the bits of an unsigned raw value that count: receive shifts them down to bit 0, send ORs them back in. Fields share a byte when their masks share no bit\\
 \tp{scale} & both & receive: value = raw $\times$ scale; send: raw = value / scale. The default is 1\\
-\tp{invalid} & receive & the raw value that means unknown; it decodes to NaN\\
-\tp{range} & receive & the value wraps at this number; the state gets it as \tp{<field>_range}\\
+\tp{invalid} & receive & the raw value that means unknown, compared after the mask; it decodes to NaN\\
+\tp{range} & receive & a count or an angle that wraps at this number; the state gets it as \tp{<field>_range}\\
 \tp{unit} & both & the unit as the board reports it, for the trace and the diagnostics\\
 \tp{full} & send & raw = value $\times$ full, so 1.0 is the full raw value; replaces scale\\
 \tp{sign_offset} & send & the byte of the direction of a value sent as magnitude: 1 positive, 0 otherwise\\
@@ -254,7 +255,7 @@ is one of two kinds:
 \item a field rule: a reply field equals a value, for example the protocol version or the configuration hash;
 \item a status rule: a named status bit of the reply is clear, or set.
 \end{itemize}
-The wheel class, for example, needs protocol version 1, its own configuration hash and a clear \tp{restarted} bit.
+The wheel class, for example, needs protocol version 3, its own configuration hash and a clear \tp{restarted} bit.
 Figure~\ref{fig:readiness} shows the verdicts and the reasons.
 
 \diagram{H}{readiness}{The verdicts of the heartbeat check and how a board moves between them.}
