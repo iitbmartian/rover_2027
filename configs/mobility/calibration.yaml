@@ -2,6 +2,7 @@
 # `rover calibrate wheel` writes it after a person says yes; a value nobody measured stays unverified.
 #   magnet_zero           AS5600 count (0 to 4095) with the wheel straight, after magnet_sign
 #   magnet_sign, quad_sign  1 or -1: the sensor counts up (1) or down with a positive command
+#   magnet_to_quad_offset  degrees the magnet turned further than the quadrature, a record only
 #   quad_counts_per_turn  counts per turn of the wheel or steering; 0: rover_motors.yaml
 #   current_offset (A), current_gain  the board's current is read as (value - offset) * gain
 # The zeros are those the wheel firmware had before. Backlash is not handled yet (issue 172).
@@ -12,6 +13,7 @@ wheel_boards:
         steer:
           magnet_zero: 1724
           magnet_sign: 1
+          magnet_to_quad_offset: 0.0
           quad_sign: 1
           quad_counts_per_turn: 0.0
           current_offset: 0.0
@@ -31,6 +33,7 @@ wheel_boards:
         steer:
           magnet_zero: 319
           magnet_sign: 1
+          magnet_to_quad_offset: 0.0
           quad_sign: 1
           quad_counts_per_turn: 0.0
           current_offset: 0.0
@@ -50,6 +53,7 @@ wheel_boards:
         steer:
           magnet_zero: 3589
           magnet_sign: 1
+          magnet_to_quad_offset: 0.0
           quad_sign: 1
           quad_counts_per_turn: 0.0
           current_offset: 0.0
@@ -69,6 +73,7 @@ wheel_boards:
         steer:
           magnet_zero: 3292
           magnet_sign: 1
+          magnet_to_quad_offset: 0.0
           quad_sign: 1
           quad_counts_per_turn: 0.0
           current_offset: 0.0

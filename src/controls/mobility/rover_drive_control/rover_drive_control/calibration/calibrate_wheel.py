@@ -13,7 +13,7 @@ from rover_node_kit.values.wheels import WHEELS
 from rover_drive_control.calibration.calibration_file import CalibrationFile
 from rover_drive_control.calibration.calibration_session import CalibrationSession, Request
 
-STEPS = ("zero", "current", "sign", "turns")
+STEPS = ("zero", "current", "sign", "turns", "offset")
 MOTORS = {"steer": 1, "drive": 2}  # wheel.steer_motor and wheel.drive_motor of the target's file
 RUN_SECONDS = 2.0
 TIMEOUT = 10.0  # s for a service to answer

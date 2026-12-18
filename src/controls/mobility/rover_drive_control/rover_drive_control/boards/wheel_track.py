@@ -100,6 +100,11 @@ class WheelTrack:
             self.magnet_ok = self.slip = self.disagrees = False
 
     @property
+    def steer_counts_per_turn(self):
+        """Quadrature counts of one steering turn: the calibrated value or the motor's."""
+        return self._settings.steer.encoder_counts_per_rev
+
+    @property
     def calibration(self):
         return self._settings.calibration
 

@@ -158,3 +158,19 @@ def test_counts_per_turn_leave_the_targets_read_scale_to_be_applied_once(bench):
         settle(0.02)
     answer = call(calibrate, CalibrateWheel.Request(wheel="fr", motor=2, step="turns", turns=1.0))
     assert yaml.safe_load(answer.values) == {"quad_counts_per_turn": pytest.approx(1900.0)}
+
+
+@pytest.mark.limit(60)
+def test_the_offset_is_how_much_further_the_magnet_turned_than_the_quadrature(bench):
+    rig, _, calibrate = bench
+    ask = CalibrateWheel.Request(wheel="fr", motor=1, step="mark")
+    assert call(calibrate, ask).success
+    for i in range(11):  # 1000 magnet counts beside 0.9 of the same turn in quadrature
+        feed_fr(rig, 100 * i, round(90 * i * 16128 / 4096), 0)
+        settle(0.02)
+    answer = call(calibrate, CalibrateWheel.Request(wheel="fr", motor=1, step="offset"))
+    assert answer.success, answer.message
+    found = yaml.safe_load(answer.values)["magnet_to_quad_offset"]
+    assert found == pytest.approx(100 * 360 / 4096, abs=0.1)
+    drive = call(calibrate, CalibrateWheel.Request(wheel="fr", motor=2, step="offset"))
+    assert not drive.success and "drive" in drive.message

@@ -8,6 +8,7 @@ PREPARE = {
     "zero": "Point the {wheel} wheel straight ahead and keep it still.",
     "current": "Keep the {wheel} {motor} motor at rest.",
     "turns": "Mark the {wheel} {motor} output. Press Enter, then turn it {turns} turns by hand.",
+    "offset": "Press Enter, then turn the {wheel} steering by hand, as far as it goes one way.",
 }
 
 
@@ -15,7 +16,7 @@ PREPARE = {
 class Request:
     wheel: str
     motor: str  # steer or drive
-    step: str  # zero, current, sign or turns
+    step: str  # zero, current, sign, turns or offset
     turns: float = 0.0
     dry_run: bool = False
 
@@ -55,10 +56,10 @@ class CalibrationSession:
         if request.step == "sign":
             return self._run(request)
         self._ask(PREPARE[request.step].format(**vars(request)) + " Press Enter. ")
-        if request.step == "turns":
+        if request.step in ("turns", "offset"):
             ok, why, _ = self._rover.calibrate(request.wheel, request.motor, "mark")
             if ok:
-                self._ask("Press Enter when the turns are done. ")
+                self._ask("Press Enter when the turning is done. ")
             return ok, why
         return True, ""
 

@@ -155,11 +155,13 @@ With `wheel_boards` running, one value at a time, written only after your yes:
 rover calibrate wheel fl steer sign                # runs the motor briefly, then asks which way it moved
 rover calibrate wheel fl steer zero                # wheel straight and still; after the sign
 rover calibrate wheel fl drive turns --turns 10    # turn the wheel by hand
+rover calibrate wheel fl steer offset              # turn the steering by hand; after the sign
 rover calibrate wheel fl steer current --dry-run   # show the value, write nothing
 ```
 
 The fitted signs and counts per turn leave out the target's `read_sign` and `read_scale`, which `wheel_boards`
-applies on top. Restart `wheel_boards` to use the file. Backlash is not handled.
+applies on top. Restart `wheel_boards` to use the file. `offset` records `magnet_to_quad_offset`, the degrees the magnet turned further than the quadrature over that motion.
+It is a record only: the steering filter does not use it. Backlash is not handled.
 
 ## Settings
 

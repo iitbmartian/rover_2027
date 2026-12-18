@@ -107,3 +107,16 @@ def test_the_sign_step_runs_the_motor_only_after_a_yes(tmp_path):
     assert found.do(Request("fl", "steer", "sign")) == 0
     assert [c[0] for c in rover.calls] == ["run", "sign"]
     assert motor(path.read_text(), "fl", "steer")["magnet_sign"] == -1
+
+
+def test_the_offset_step_records_what_a_hand_turn_shows(tmp_path):
+    rover = Rover({"magnet_to_quad_offset": 1.5})
+    path = tmp_path / "calibration.yaml"
+    path.write_text(TEXT)
+    replies = iter(["", "", "y", "n"])
+    found = CalibrationSession(
+        rover, CalibrationFile(path), lambda _: next(replies), lambda _: None, "2027-01-02"
+    )
+    assert found.do(Request("fl", "steer", "offset")) == 0
+    assert [c[0] for c in rover.calls] == ["mark", "offset"]
+    assert motor(path.read_text(), "fl", "steer")["magnet_to_quad_offset"] == 1.5

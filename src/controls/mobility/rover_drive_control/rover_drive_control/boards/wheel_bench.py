@@ -201,13 +201,28 @@ class WheelBench:
                 magnet_sign, quad_sign = fit.signs(duty)
                 return {"magnet_sign": read_sign * magnet_sign, "quad_sign": read_sign * quad_sign}
             return {"quad_sign": read_sign * fit.quad_sign(duty)}
+        if request.step == "offset":
+            return {"magnet_to_quad_offset": self._offset(key, steer, calibration)}
         if request.step == "turns":
             samples = self._marked.get(key) or self._last_run.get(key, ([], 0))[0]
             counts = CalibrationFit(samples).counts_per_turn(request.turns)
             # read_scale multiplies the reading afterwards
             scale = self._node.read_scale[self._motor_joint(*key)]
             return {"quad_counts_per_turn": counts * scale}
-        raise FitError(f"step {request.step!r} is not zero, current, sign, mark or turns")
+        raise FitError(f"step {request.step!r} is not zero, current, sign, mark, turns or offset")
+
+    def _offset(self, key, steer, calibration):
+        """Degrees the magnet turned further than the quadrature since the mark, else in the last
+        run."""
+        if not steer:
+            raise FitError("the drive has no magnet")
+        samples = self._marked.get(key) or self._last_run.get(key, ([], 0))[0]
+        turns = CalibrationFit(samples).relative_offset(
+            calibration.magnet_sign,
+            calibration.quad_sign,
+            self._node.tracks[key[0]].steer_counts_per_turn,
+        )
+        return 360.0 * turns
 
     def _calibration(self, wheel, steer):
         calibration = self._node.tracks[wheel].calibration

@@ -52,7 +52,7 @@ STEER_FILTER = (
 PER_WHEEL = ("r_magnet", "r_rate")
 # calibration.<wheel>.<motor>.<key>: what MotorCalibration takes, then the record of the measurement
 CALIBRATED = {
-    "steer": ("magnet_zero", "magnet_sign"),
+    "steer": ("magnet_zero", "magnet_sign", "magnet_to_quad_offset"),
     "drive": (),
 }
 CALIBRATED_BOTH = ("quad_sign", "quad_counts_per_turn", "current_offset", "current_gain")
@@ -86,6 +86,7 @@ class CalibrationChecks:
             "magnet_sign": Checks.sign(name),
             "quad_sign": Checks.sign(name),
             "quad_counts_per_turn": Checks.number(name, at_least=0.0),
+            "magnet_to_quad_offset": Checks.number(name),
             "current_offset": Checks.number(name),
             "current_gain": Checks.number(name, above=0.0),
             "status": Checks.one_of(name, STATUSES),
@@ -339,7 +340,7 @@ class WheelEstimation:
                 raise ValueError(f"parameter {why}")
             found[key] = value
         status = found.pop("status", "unverified")
-        for key in ("date", "method"):
+        for key in ("date", "method", "magnet_to_quad_offset"):  # records, not applied
             found.pop(key, None)
         for key in ("magnet_zero", "magnet_sign", "quad_sign"):
             if key in found:
