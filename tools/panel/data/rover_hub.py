@@ -18,10 +18,12 @@ from .events import EventLog
 from .hardware_data import HardwareBook  # hardware screen
 from .hardware_tool import CanTool  # hardware screen
 from .hub import SETS, Hub
+from .params_data import ParamsDesk, ParamsView
 from .quiet import EventOutput, QuietShell
 from .readings import Readings
 from .recorder import Recorder
 from .snapshot import BAD, INFO, OK, UP, WARN, LevelView, RecordingView, Snapshot
+from .topics_ros import RosTopics
 
 LOOK = 2.0  # s between two looks at the levels and the recording
 WHEEL_RADIUS = 0.15  # m, when the geometry cannot be read (as the dashboard shows)
@@ -30,6 +32,12 @@ STEP = 0.1  # of the speed scale, from dashboard.yaml when it says
 
 class Busy(Exception):
     """A level action runs already."""
+
+
+class _NoJoystick:
+    """The panel starts no joystick of its own: the Restarter has none to restart."""
+
+    running = False
 
 
 class RoverHub(Hub):
@@ -74,6 +82,7 @@ class RoverHub(Hub):
             "",
         )
         self._held, self._domain = (), ""
+        self._desk, self._topics_ros = None, None  # PARAMS, TOPICS
         self._ended = threading.Event()
         self._start_ros(settings)
         if self._built.error:
@@ -376,8 +385,101 @@ class RoverHub(Hub):
             self._ros.bench.shut()
 
     # -- end of BENCH ---------------------------------------------------------------------------
+    # -- PARAMS: ParamPage of rover_up, with its own Restarter ----------------------------------
+    def _page(self):
+        """The ParamsDesk, made at the first use; ValueError with why there is none."""
+        if self._desk is None:
+            if self._ros is None or self._ros.params is None:
+                raise ValueError(self._problem or "no ROS: run `rover build`")
+            self._desk = ParamsDesk(self._param_page(), self.events)
+        return self._desk
+
+    def _param_page(self):
+        import rover_up
+        from up.restarter import Restarter
+
+        from params.file_values import FileValues
+        from params.file_watch import FileWatch
+        from params.live_params import LiveParams
+        from params.param_page import ParamPage
+
+        link = self._pi_link(rover_up)
+        target = self._simulator or "real"
+        keep = link.store if link else None
+        live = LiveParams(
+            self._repo,
+            FileValues(self._repo, target),
+            FileWatch(self._repo),
+            self._ros.params,
+            keep,
+        )
+        if link is None:
+            end, can = self._no_pi_end, self._no_pi
+        else:
+            end, can = link.restart_nodes, link.restart_can
+        restart = Restarter(
+            self._ros.params.running, end, _NoJoystick(), self._ros.drive.shut, lambda: None
+        )
+        return ParamPage(self._repo, live, live.files, self._ros.params, restart, can)
+
+    def _pi_link(self, rover_up):
+        """The Pi that `rover up` used last, None without one (a simulator, or no Pi yet)."""
+        if self._simulator or not rover_up.MEMORY.is_file():
+            return None
+        from up.pi_link import LinkError, PiLink
+
+        values = {
+            **yaml.safe_load((self._repo / "tools" / "config.yaml").read_text("utf-8"))["up"][
+                "server"
+            ],
+            "domain": self._domain or 10,
+        }
+        try:
+            return PiLink(rover_up.MEMORY.read_text("utf-8").strip(), values)
+        except LinkError:
+            return None
+
+    def _no_pi_end(self, nodes):
+        raise ValueError(self._no_pi())
+
+    def _no_pi(self):
+        return "no Pi is known here: start `rover up <user>@<pi>` once, or restart by hand"
+
+    def params_view(self) -> ParamsView:
+        try:
+            return self._page().view()
+        except ValueError as error:
+            return ParamsView(str(error))
+
+    def params_apply(self, changes):
+        return self._page().apply(changes)
+
+    def params_save(self, changes):
+        return self._page().save(changes)
+
+    def params_restart(self, changes):
+        return self._page().restart(changes)
+
+    # -- end of PARAMS --------------------------------------------------------------------------
+    # -- TOPICS: one generic subscription per topic, only while the screen shows ----------------
+    def topics_watch(self, on):
+        if self._ros is None:
+            return
+        if self._topics_ros is None:
+            self._topics_ros = RosTopics(self._ros.node)
+        self._topics_ros.watch(on)
+
+    def topics_list(self) -> tuple:
+        return self._topics_ros.list() if self._topics_ros else ()
+
+    def topics_message(self, name) -> str:
+        return self._topics_ros.message(name) if self._topics_ros else ""
+
+    # -- end of TOPICS --------------------------------------------------------------------------
     def close(self):
         """End the readings and the keys. Levels, brake and recording stay as they are."""
         self._ended.set()
+        if self._topics_ros is not None:
+            self._topics_ros.watch(False)
         if self._ros is not None:
             self._ros.close()

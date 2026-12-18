@@ -9,6 +9,8 @@ from pathlib import Path
 from .bench_data import BenchView, FakeBench
 from .events import EventLog
 from .hardware_fake import FakeHardware
+from .params_data import ParamsDesk, ParamsView
+from .params_fake import FakeParamPage
 from .readings import WHEELS
 from .series import Series
 from .snapshot import (
@@ -28,6 +30,7 @@ from .snapshot import (
     Trace,
     WheelView,
 )
+from .topics_data import FakeTopics
 
 SETS = {
     "full": "the full set: CAN, boards, wheel loops, drive, arm and the joystick",
@@ -126,6 +129,39 @@ class Hub(ABC):
         """The Bench screen closes: stop every wheel and drop the bench's node."""
 
     # -- end of BENCH ---------------------------------------------------------------------------
+    # -- PARAMS: the Params screen's calls, answered by ParamPage (the dashboard's page) ---------
+    @abstractmethod
+    def params_view(self) -> ParamsView:
+        """Every row of the tree with its value on the rover and in the file."""
+
+    @abstractmethod
+    def params_apply(self, changes):
+        """[{"id", "value"}]: the running nodes take the values, the files stay. Returns the
+        ParamResult of each row; ValueError with the reason when refused."""
+
+    @abstractmethod
+    def params_save(self, changes):
+        """Apply, and write the values into the files. As params_apply."""
+
+    @abstractmethod
+    def params_restart(self, changes):
+        """Write the values and restart what reads them when it starts. The screen asked first."""
+
+    # -- end of PARAMS --------------------------------------------------------------------------
+    # -- TOPICS: the Topics screen's calls ------------------------------------------------------
+    @abstractmethod
+    def topics_watch(self, on):
+        """True: subscribe to the topics (the Topics screen shows). False: drop every one."""
+
+    @abstractmethod
+    def topics_list(self) -> tuple:
+        """TopicView of every topic: type, rate, rate history."""
+
+    @abstractmethod
+    def topics_message(self, name) -> str:
+        """The latest message of a topic as YAML-like text, "" when none came."""
+
+    # -- end of TOPICS --------------------------------------------------------------------------
     @abstractmethod
     def close(self):
         """End the panel's own work. Nothing that runs on the rover stops."""
@@ -167,6 +203,9 @@ class FakeHub(Hub):
         self.bench = FakeBench(clock, lambda: self.brake, lambda: self._level_state("loops") == UP)
         self.held = ()
         self.hardware = FakeHardware()  # hardware screen
+        self.page = FakeParamPage()  # PARAMS
+        self._params = ParamsDesk(self.page, self.events)
+        self.topics = FakeTopics(clock)  # TOPICS
         self.levels = [
             ("can", 0, UP, "pi", "2 buses"),
             ("boards", 1, UP, "pi", "8 of 8"),
@@ -375,7 +414,37 @@ class FakeHub(Hub):
         self.bench.session.shut()
 
     # -- end of BENCH ---------------------------------------------------------------------------
+    # -- PARAMS ---------------------------------------------------------------------------------
+    def params_view(self) -> ParamsView:
+        return self._params.view()
+
+    def params_apply(self, changes):
+        self.calls.append(("params_apply", changes))
+        return self._params.apply(changes)
+
+    def params_save(self, changes):
+        self.calls.append(("params_save", changes))
+        return self._params.save(changes)
+
+    def params_restart(self, changes):
+        self.calls.append(("params_restart", changes))
+        return self._params.restart(changes)
+
+    # -- end of PARAMS --------------------------------------------------------------------------
+    # -- TOPICS ---------------------------------------------------------------------------------
+    def topics_watch(self, on):
+        self.calls.append(("topics_watch", on))
+        self.topics.watch(on)
+
+    def topics_list(self) -> tuple:
+        return self.topics.list()
+
+    def topics_message(self, name) -> str:
+        return self.topics.message(name)
+
+    # -- end of TOPICS --------------------------------------------------------------------------
     def close(self):
         self.calls.append(("close",))
+        self.topics.watch(False)
         self.bench.session.shut()
         self.closed = True
