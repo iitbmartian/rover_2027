@@ -30,15 +30,17 @@ class AdapterNode(EffortIntake, FeedbackNode):
                 self.publish_feedback()
     """
 
+    JOINT_KEYS = JOINT_KEYS  # a node that reads more settings of a joint adds them here
+
     def __init__(self, name, **kwargs):
         super().__init__(name, **kwargs)
         joints = {}
         for joint in JOINTS:
             joints[joint] = NodeParameters.group(self, f"joints.{joint}")
             for key in joints[joint]:
-                if key not in JOINT_KEYS:
+                if key not in self.JOINT_KEYS:
                     raise ValueError(
-                        f"parameter joints.{joint}.{key}: only {', '.join(JOINT_KEYS)} apply "
+                        f"parameter joints.{joint}.{key}: only {', '.join(self.JOINT_KEYS)} apply "
                         "here, the joint mapping belongs to the simulator's adapter"
                     )
         self.cmd_sign = self.init_effort(joints, dict.fromkeys(JOINTS, 1.0))

@@ -2,12 +2,14 @@
 
 Inputs and outputs are dicts by joint name, "fl_steer" or "fl_drive". The Unity project holds a
 line for line port of this file and pid/pid.py.
+
+A steering error is the plain difference of target and angle, never wrapped: the steering joints
+have hard limits (the boards stop near +-130 deg), so the short way round through +-180 deg would
+drive a wheel into its limit and hold it there. Both angles are within [-pi, pi].
 """
 
 import math
 from dataclasses import replace
-
-from rover_drive_kinematics.angles.wrap import Angles
 
 from rover_drive_control.pid.pid import Pid
 
@@ -43,7 +45,8 @@ class WheelController:
         """{joint: its gains}."""
         own, out = per_joint or {}, {}
         for w in self.wheels:
-            out[f"{w}_steer"] = replace(own.get(f"{w}_steer", steer), angular=True)
+            # not angular: the error must not wrap through the back (module docstring)
+            out[f"{w}_steer"] = replace(own.get(f"{w}_steer", steer), angular=False)
             out[f"{w}_drive"] = own.get(f"{w}_drive", drive)
         return out
 
@@ -81,7 +84,7 @@ class WheelController:
                 measured_rate=velocities.get(s),
                 setpoint_rate=rates.get(s, 0.0),
             )
-            error = Angles.wrap(setpoints[s] - positions[s])
+            error = setpoints[s] - positions[s]  # not wrapped (module docstring)
             if not math.isfinite(error):
                 out[d] = 0.0
                 continue
