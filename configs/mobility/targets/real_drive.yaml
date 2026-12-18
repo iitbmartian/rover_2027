@@ -92,6 +92,7 @@ wheel_boards:
       bl: {r_magnet: 2.955e-05, r_rate: 2.259e-06}
     require_health: true       # a wheel counts and is commanded only while hw/<w>/health is ready
     health_timeout: 2.0        # s, an older hw/<w>/health counts as none
+    steer_end_stop: true       # each board stops its steering 130 degrees from the calibrated front
     restart_delay: 0.5         # s from the first change of a restart parameter to the restart (switches, depths, topics, wheel map, signs); changes inside it share it
     # history of each hw/<w>/state subscription: kept short, so a busy computer skips old samples and
     # reads the newest instead of working through a backlog that is all too late

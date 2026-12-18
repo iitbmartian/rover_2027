@@ -119,7 +119,7 @@ name is refused with its reason and changes nothing.
 
 | Kind | Parameters | What happens |
 |---|---|---|
-| Live | `max_duty`, `deadband`, `joints.<joint>.deadband`, `start_effort`, `stop_effort`, `update_rate`, `min_send_interval`, `repeat_after`, `effort_timeout`, `feedback_max_wait`, `max_stamp_offset`, `drive_rate_window`, `steer_filter.*`, `steer_filter.<wheel>.r_magnet`, `steer_filter.<wheel>.r_rate`, `source_timeout`, `health_timeout`, `restart_delay`, `calibration.*`, `run.*` | applies at once; the brake, the hysteresis and the pacing keep their state |
+| Live | `max_duty`, `deadband`, `joints.<joint>.deadband`, `start_effort`, `stop_effort`, `update_rate`, `min_send_interval`, `repeat_after`, `effort_timeout`, `feedback_max_wait`, `max_stamp_offset`, `drive_rate_window`, `steer_filter.*`, `steer_filter.<wheel>.r_magnet`, `steer_filter.<wheel>.r_rate`, `source_timeout`, `health_timeout`, `restart_delay`, `steer_end_stop`, `calibration.*`, `run.*` | applies at once; the brake, the hysteresis and the pacing keep their state |
 | Restart | `feedback_source`, `send_on_arrival`, `brake_hold`, `require_health`, `feedback_on_complete`, `publish_on_new_data`, `state_depth`, `command_depth`, `topics.*`, `wheel.*`, `joints.<joint>.cmd_sign` | the node rebuilds its parts |
 
 A restart runs once, `restart_delay` (0.5 s) after the first change; changes inside that window share it. The node sends
@@ -168,6 +168,10 @@ It is a record only: the steering filter does not use it.
 leaves the encoder out until the motor has turned that far, then anchors it to the magnet again. This takes the
 magnet to sit on the output and the encoder on the motor, which nobody has confirmed: if it is wrong, the fit comes out
 near 0. The drive has no magnet, and motor control does not compensate the play.
+
+The boards' own 130 degree steering stop takes the zero of a `verified` calibration from `wheel_boards`, and
+`ros2 param set /wheel_boards steer_end_stop false` switches it off
+([the frame](../../../../docs/hardware/board-firmware.md)).
 
 ## Settings
 

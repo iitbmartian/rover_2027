@@ -64,6 +64,7 @@ from rover_drive_control.boards.wheel_parameters import (
     WheelParameterTable,
 )
 from rover_drive_control.boards.wheel_track import WheelTrack
+from rover_drive_control.calibration.board_end_stop import BoardEndStop
 
 SOURCES = {
     "mock": WheelFeedback.SOURCE_MOCK,
@@ -72,6 +73,7 @@ SOURCES = {
     "real": WheelFeedback.SOURCE_REAL,
 }
 NUMBERS = ("feedback_max_wait", "max_stamp_offset", "drive_rate_window", "health_timeout")
+END_STOP_PERIOD = 1.0  # s, how often a board is told where its steering end stop is
 RUN_NUMBERS = ("default_duty", "max_duty", "default_duration", "max_duration")
 
 
@@ -102,6 +104,8 @@ class WheelBoardsNode(AdapterNode):
         estimation = WheelEstimation.read(p, self.has_parameter, self.encoders)
         self.tracks = {w: WheelTrack(estimation[w]) for w in WHEELS}
         self.gate = BoardGate(settings.require_health, float(values["health_timeout"]))
+        self.end_stop = bool(p("steer_end_stop"))  # the boards' 130 degree steering stop
+        self.end_told = {}  # wheel -> when its board was last told where the stop is
         self.brake = False
         self.effort_stamp = None  # of the newest effort message, which the commands carry
         self.stopped = False  # exiting: nothing but zeros from now on
@@ -272,7 +276,7 @@ class WheelBoardsNode(AdapterNode):
         for wheel in WHEELS:
             if self.gate.open(wheel, now):
                 command = self.wheels.command(stamp, duty[f"{wheel}_steer"], duty[f"{wheel}_drive"])
-                self.command_pubs[wheel].publish(command)
+                self.command_pubs[wheel].publish(self._with_end_stop(command, wheel, now))
 
     def _send_bench(self, u):
         """The duties of a bench run in place of the efforts."""
@@ -281,7 +285,19 @@ class WheelBoardsNode(AdapterNode):
         for wheel, (steer, drive) in self.bench.duties().items():
             if self.gate.open(wheel, now):
                 stamp = self.sent_time.to_msg()
-                self.command_pubs[wheel].publish(self.wheels.command(stamp, steer, drive))
+                command = self.wheels.command(stamp, steer, drive)
+                self.command_pubs[wheel].publish(self._with_end_stop(command, wheel, now))
+
+    def _with_end_stop(self, command, wheel, now):
+        """Once every END_STOP_PERIOD a command also says where the board's end stop is, so a
+        board that restarted or missed it gets it again."""
+        if now - self.end_told.get(wheel, -END_STOP_PERIOD) < END_STOP_PERIOD:
+            return command
+        self.end_told[wheel] = now
+        steer = f"{wheel}_steer"
+        signs = self.cmd_sign[steer], self.read_sign[steer]
+        calibration = self.tracks[wheel].calibration.steer
+        return BoardEndStop.of(calibration, *signs, self.end_stop).put(command)
 
     def _command_stamp(self):
         """The stamp of the effort the duties come from; the time of the send for an unstamped one.
@@ -330,6 +346,8 @@ class WheelBoardsNode(AdapterNode):
         self.max_wait = float(value("feedback_max_wait"))
         self.max_stamp_offset = float(value("max_stamp_offset"))
         self.source_timeout = float(value("source_timeout"))
+        self.end_stop = bool(value("steer_end_stop"))
+        self.end_told.clear()  # a new calibration or switch goes out with the next command
         estimation = WheelEstimation.read(value, self.has_parameter, self.encoders)
         for wheel, track in self.tracks.items():
             track.configure(estimation[wheel])
