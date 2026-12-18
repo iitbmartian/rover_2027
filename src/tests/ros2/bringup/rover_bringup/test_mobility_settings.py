@@ -7,6 +7,7 @@ from ament_index_python.packages import get_package_share_directory
 from rover_configs import ConfigFiles
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.settings import PackageFiles
+from rover_drive_joints.joint_names import JOINTS
 from rover_test_utils import yaml_parameters
 
 pytestmark = pytest.mark.ros
@@ -34,7 +35,9 @@ def test_the_controller_reads_every_setting(ros, package, name):
     node = WheelControllerNode(cli_args=PackageFiles().cli_args("wheel_controller"))
     try:
         declared = set(node.get_parameters_by_prefix(""))
-        known = declared | {f"{kind}.{gain}" for kind in ("steer", "drive") for gain in GAINS}
+        # the shared groups, and one joint's own gains over them
+        groups = ("steer", "drive", *JOINTS)
+        known = declared | {f"{group}.{gain}" for group in groups for gain in GAINS}
         given = yaml_parameters(path(package, name), "wheel_controller")
         loops = ConfigFiles().path("mobility/nodes/loops.yaml")
         given.update(yaml_parameters(loops, "wheel_controller"))
