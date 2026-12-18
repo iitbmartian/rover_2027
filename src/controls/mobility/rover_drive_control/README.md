@@ -46,7 +46,7 @@ Below this package, the real rover runs the board nodes of `rover_can_boards`, a
 | `outputs/` | effort, remote loop settings and enable, diagnostics, drive state |
 | `odometry/` | odometry node and pose integration |
 | `boards/` | `wheel_boards` node, `WheelMap` (which motor steers and drives), `SendPacer`, `WheelTrack`, `RateWindow`, `BoardGate` |
-| `estimation/` | plain classes for the raw sensor frames of the wheel boards, not wired into a node yet: `BoardClock` (sample time from the 6 bit board time), `CountUnwrap` (continuous counts), `SteerFilter` (the steering angle Kalman filter, in rad, ported from the board's `steer_filter.c`), `DriveCounter` (wheel angle and speed) |
+| `estimation/` | plain classes `WheelTrack` runs on the raw sensor frames of the wheel boards: `BoardClock` (sample time from the 6 bit board time), `CountUnwrap` (continuous counts), `SteerFilter` (the steering angle Kalman filter, in rad, ported from the board's `steer_filter.c`), `DriveCounter` (wheel angle and speed) |
 | `model/` | model joint node and its name map |
 | `health/` | health node, diagnostic rows and their publishing; `health/rules/` holds the arrival log, the drive and wheel health rules, the verdict and the limits |
 | `settings.py` | required parameters, and where each node's file and the names are (`PackageFiles`) |
@@ -119,7 +119,7 @@ name is refused with its reason and changes nothing.
 
 | Kind | Parameters | What happens |
 |---|---|---|
-| Live | `max_duty`, `deadband`, `joints.<joint>.deadband`, `start_effort`, `stop_effort`, `update_rate`, `min_send_interval`, `repeat_after`, `effort_timeout`, `feedback_max_wait`, `max_stamp_offset`, `steer_rate_window`, `source_timeout`, `health_timeout`, `restart_delay` | applies at once; the brake, the hysteresis and the pacing keep their state |
+| Live | `max_duty`, `deadband`, `joints.<joint>.deadband`, `start_effort`, `stop_effort`, `update_rate`, `min_send_interval`, `repeat_after`, `effort_timeout`, `feedback_max_wait`, `max_stamp_offset`, `drive_rate_window`, `steer_filter.*`, `steer_filter.<wheel>.r_magnet`, `steer_filter.<wheel>.r_rate`, `source_timeout`, `health_timeout`, `restart_delay` | applies at once; the brake, the hysteresis and the pacing keep their state |
 | Restart | `feedback_source`, `send_on_arrival`, `brake_hold`, `require_health`, `feedback_on_complete`, `publish_on_new_data`, `state_depth`, `command_depth`, `topics.*`, `wheel.*`, `joints.<joint>.cmd_sign` | the node rebuilds its parts |
 
 A restart runs once, `restart_delay` (0.5 s) after the first change; changes inside that window share it. The node sends

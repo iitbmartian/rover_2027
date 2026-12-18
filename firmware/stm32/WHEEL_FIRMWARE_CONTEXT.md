@@ -1,5 +1,8 @@
 # Wheel node firmware: context handoff (state 2026-12-10)
 
+> Describes the protocol 1 wheel projects. The wheels now use [`wheel_board`](wheel_board) and protocol 2
+> ([frames](../../docs/hardware/boards.md#the-motor-sensor-frame)).
+
 Read this first. It is dense on purpose. Paths are relative to `Desktop/STM32` unless stated.
 
 ## 1. What and where
