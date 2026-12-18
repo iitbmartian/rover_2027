@@ -87,7 +87,7 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 | `stack start\|stop\|status\|watch\|record\|unrecord\|log\|joy [name]` | the whole rover stack, its recording, or the joystick of another computer |
 | `panel [--sim gazebo\|unity] [--computer <name>] [--demo]` | the rover in one terminal screen: processes, wheels, battery, brake, driving |
 | `up [user@pi] [--setup] [--sim [gazebo\|unity]]` | the whole rover from the laptop: dashboard, the Pi's stack, joystick and bench |
-| `up <process ...> [name=value] [--sim gazebo\|unity] [--here]` | start processes, each only where nodes are missing, on their computers |
+| `up <process ...> [name=value] [--sim gazebo\|unity] [--here]` | start processes, only where nodes are missing, on their computers |
 | `down [process ...] [--sim gazebo\|unity] [--here]` | stop processes; the processes above keep running and report it |
 | `restart <process ...> [--sim gazebo\|unity] [--here]` | stop and start processes again |
 | `status [-v] [--watch] [--sim gazebo\|unity]` | the processes of the rover and their state; -v lists the nodes |
