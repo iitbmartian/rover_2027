@@ -58,8 +58,8 @@ std::optional<Values> reading(
   const Message & message, const Data & data, int length, int32_t max);
 
 // False, leaving data alone, when the value is not finite or does not fit the field: never wrapped.
-  uint32_t mask = 0xFFFFFFFF;  // bits of the raw bytes that count, decoded down to bit 0
-// down, and only the bits of its mask change in data: the others are kept.
+// Integer fields are rounded to the nearest raw value. A masked field takes 0 up to the mask
+// shifted down, and only the bits of its mask change in data: the others are kept.
 bool encode(Data & data, const Field & field, double value);
 
 }  // namespace rover_can_bus::codec
