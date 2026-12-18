@@ -16,6 +16,15 @@ class BagCommand(Ros2Command):
     group = "ROS 2"
     usage = "bag record [topic ...] | bag play <bag> [options]"
     description = "record and play bags"
+    see_also = ("topics", "nodes")
+    summaries = {
+        "bag record [topic ...]": "record into bags/",
+        "bag play <bag> [options]": "play a bag",
+    }
+    form_examples = {
+        "bag record [topic ...]": ("rover bag record /odom /cmd_vel",),
+        "bag play <bag> [options]": ("rover bag play bags/20261217-101500",),
+    }
 
     @property
     def forms(self) -> tuple:

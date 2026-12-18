@@ -14,6 +14,7 @@ from shell.host import Shell
 from shell.ros import RosShell
 
 from .command_index import CommandIndex
+from .errors import ErrorReport, RoverParser
 from .settings import Settings, SettingsError
 
 
@@ -33,7 +34,10 @@ class App:
 
     def run(self, argv) -> int:
         context = self._context(self._dry_run(argv))
-        commands = CommandIndex(context).commands
+        index = CommandIndex(context)
+        commands = index.commands
+        if not argv and self._panel_wanted():
+            return commands["panel"].run(self._parse(commands, ["panel"]))
         if all(word in ("--dry-run", "-h", "--help") for word in argv):
             argv = ["help"]
         args = self._parse(commands, argv)
@@ -42,6 +46,10 @@ class App:
             words = argv[argv.index(args.command) :]
             return self._docker(context).forward(words)
         return command.run(args)
+
+    def _panel_wanted(self):
+        """The panel opens on a posix terminal; elsewhere `rover` prints the help."""
+        return self._platform == "posix" and sys.stdin.isatty() and sys.stdout.isatty()
 
     def _docker(self, context):
         settings = self._settings
@@ -64,7 +72,7 @@ class App:
 
     @staticmethod
     def _parse(commands, argv):
-        parser = argparse.ArgumentParser(
+        parser = RoverParser(
             prog="rover", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
         )
         parser.add_argument("--dry-run", action="store_true", help="print the commands only")
@@ -99,3 +107,8 @@ def main(repo) -> int:
         sys.exit(str(error))
     except KeyboardInterrupt:
         return 130
+    except SystemExit as stop:
+        if not isinstance(stop.code, str) or not ErrorReport.wanted():
+            raise
+        ErrorReport().message(stop.code)
+        return 1

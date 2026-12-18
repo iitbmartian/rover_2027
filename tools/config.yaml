@@ -32,6 +32,8 @@ setup:
     - python3-pytest-cov
     - python3-coverage
     - python3-yaml
+    - python3-rich
+    - python3-venv  # for the venv of the panel
   developer_apt: [pipx]  # left out with --ci
   rosdep_list: /etc/ros/rosdep/sources.list.d/20-default.list
   link_dir: ~/.local/bin  # where setup links the rover command
@@ -122,9 +124,45 @@ bag:
   play_options: []
 
 stack:
-  script: tools/pi/rover.sh  # runs on the rover computer: CAN, the board nodes and mobility, with the brake on
+  script: tools/pi/rover.sh  # runs on the rover computer: CAN, the board nodes and mobility
   actions: [start, stop, status, watch, record, unrecord, log]
   joy_package: rover_teleop  # `rover stack joy`: the joystick of an operator computer, same settings as the rover
   joy_launch: teleop.launch.py
   joy_files:
     - configs/mobility/targets/real_drive.yaml
+
+params:
+  script: tools/params/rover_params.py
+
+up:
+  script: tools/pi/rover_up.py  # runs on the laptop, reaches the Pi over SSH
+  server:
+    dashboard: src/station/rover_dashboard/start.sh
+    page_port: 5173  # of the dashboard page
+    api_port: 8766  # on 127.0.0.1 only: the buttons of the Launch and Bench screens
+    domain: 10  # ROS domain of the rover
+    sim_domain: 42  # of `rover up --sim`, never the rover's
+    pi_repo: rover_2027_main  # checkout on the Pi, from its home folder
+    can_service: rover-can.service  # installed by tools/pi/install_can_service.sh
+    poll: 2.0  # s between looks at what runs on the Pi
+    files: 0.3  # s between looks at the YAML files, for live parameters
+    can: [can0, can1]
+    parts:  # what rover.sh starts: the words after `ros2 launch`
+      hardware: rover_bringup hardware.launch.py
+      mobility: rover_bringup mobility.launch.py
+      health: rover_bringup health.launch.py  # only reads: the stack counts as running without it
+
+processes:  # rover up|down|restart|status|logs
+  processes: configs/stack/processes.yaml
+  computers: configs/stack/computers.yaml
+  state: ~/.rover  # processes/<process>.pid, logs/<process>.log and lock
+
+panel:  # rover panel, and rover alone on a terminal
+  venv: ~/.rover/venv  # made by rover setup, with the system packages visible (rclpy, rich)
+  packages: [textual==8.2.8, textual-plotext==1.0.1, plotext==5.3.2]
+  theme: flexoki  # black and high contrast; t cycles the others
+  dashboard: src/station/rover_dashboard/config/dashboard.yaml  # topic names, modes and speed scale
+  sets:  # the processes that Full set and Bench start, each with the processes it needs
+    full: [drive, arm, teleop]
+    bench: [boards]
+  joystick: teleop  # the process whose nodes are the joystick

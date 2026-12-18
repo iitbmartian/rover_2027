@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(
-    0, str(Path(__file__).resolve().parents[2] / "support/rover_test_utils/rover_test_utils")
+sys.path.append(  # last: its params.py would hide tools/params
+    str(Path(__file__).resolve().parents[2] / "support/rover_test_utils/rover_test_utils")
 )
 from name_pattern import NamePattern
 
