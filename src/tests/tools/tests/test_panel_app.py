@@ -166,11 +166,11 @@ def test_mode_scale_joystick_and_space_go_to_the_hub():
     run(check)
 
 
-def test_enter_on_a_level_starts_or_stops_it():
+def test_enter_on_a_process_starts_or_stops_it():
     async def check(app, pilot, hub, clock):
-        await pilot.press("enter")  # the first level, can, is up
+        await pilot.press("enter")  # the first process, can, is up
         assert hub.calls == [("down", "can")]
-        table = app.query_one("#levels", DataTable)
+        table = app.query_one("#processes", DataTable)
         table.move_cursor(row=4)  # teleop is down
         await pilot.press("enter")
         assert hub.calls[-1] == ("up", "teleop")
@@ -239,6 +239,6 @@ def test_stop_all_works_on_every_screen():
 
 def test_the_overview_has_the_focus_at_the_start():
     async def check(app, pilot, hub, clock):
-        assert app.focused is not None and app.focused.id == "levels"  # no hidden screen took it
+        assert app.focused is not None and app.focused.id == "processes"  # no hidden screen took it
 
     run(check)

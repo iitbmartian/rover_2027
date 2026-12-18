@@ -41,7 +41,7 @@ class LogView(RichLog):
 
 
 class FilterInput(Input):
-    """The filter line. Esc clears it, Enter keeps it and gives the keys back to the levels."""
+    """The filter line. Esc clears it, Enter keeps it and gives the keys back to the processes."""
 
     DEFAULT_CSS = """
     FilterInput { height: 1; border: none; padding: 0 1; background: $boost; }

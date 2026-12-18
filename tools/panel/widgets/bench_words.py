@@ -4,7 +4,7 @@ from rich.text import Text
 
 from ..data.bench_data import DUTY
 
-LOOPS_NEED = "Angle and speed needs the loops level: press U to start it."
+LOOPS_NEED = "Angle and speed needs the loops process: press U to start it."
 
 
 class BenchWords:

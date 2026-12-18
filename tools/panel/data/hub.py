@@ -24,7 +24,7 @@ from .snapshot import (
     BatteryView,
     BusView,
     CommandView,
-    LevelView,
+    ProcessView,
     RecordingView,
     Snapshot,
     Trace,
@@ -35,13 +35,13 @@ from .topics_data import FakeTopics
 SETS = {
     "full": "the full set: CAN, boards, wheel loops, drive, arm and the joystick",
     "bench": "the bench set: CAN and the boards, nothing that drives",
-    "stop": "stop all: every level goes down",
+    "stop": "stop all: every process goes down",
 }
 
 
 class Hub(ABC):
     """The one object the screens know. Every action returns at once: its words and its end
-    come back as events, and `busy` names the level action that still runs.
+    come back as events, and `busy` names the process action that still runs.
 
     A screen reads snapshot() at most 10 times a second and never keeps a reference to ROS.
     """
@@ -59,20 +59,20 @@ class Hub(ABC):
         """Start or stop the recording of the rover computer."""
 
     @abstractmethod
-    def level_up(self, name):
-        """Start a level, and the levels it needs."""
+    def process_up(self, name):
+        """Start a process, and the processes it needs."""
 
     @abstractmethod
-    def level_down(self, name):
-        """Stop a level only."""
+    def process_down(self, name):
+        """Stop a process only."""
 
     @abstractmethod
-    def level_restart(self, name):
-        """Stop a level and start it again."""
+    def process_restart(self, name):
+        """Stop a process and start it again."""
 
     @abstractmethod
     def log_path(self, name):  # run screen
-        """The log file of a level on this computer, or None when there is none here."""
+        """The log file of a process on this computer, or None when there is none here."""
 
     @abstractmethod
     def run_set(self, name):
@@ -179,7 +179,7 @@ class FakeHub(Hub):
 
     MODES = ("ackermann", "crab", "spot", "explicit")
 
-    NODES = {  # the nodes of a level, for the run screen
+    NODES = {  # the nodes of a process, for the run screen
         "can": ("can0_bridge", "can1_bridge"),
         "boards": ("fl_board", "fr_board", "bl_board", "br_board"),
         "loops": ("wheel_loops", "swerve_kinematics"),
@@ -200,13 +200,15 @@ class FakeHub(Hub):
         self.recording_since = None
         self.closed = False
         self.scale, self.mode, self.joystick = 0.5, 0, False
-        self.bench = FakeBench(clock, lambda: self.brake, lambda: self._level_state("loops") == UP)
+        self.bench = FakeBench(
+            clock, lambda: self.brake, lambda: self._process_state("loops") == UP
+        )
         self.held = ()
         self.hardware = FakeHardware()  # hardware screen
         self.page = FakeParamPage()  # PARAMS
         self._params = ParamsDesk(self.page, self.events)
         self.topics = FakeTopics(clock)  # TOPICS
-        self.levels = [
+        self.processes = [
             ("can", 0, UP, "pi", "2 buses"),
             ("boards", 1, UP, "pi", "8 of 8"),
             ("loops", 2, PARTLY, "nuc", "swerve_kinematics missing"),
@@ -232,9 +234,9 @@ class FakeHub(Hub):
             brake=self.brake,
             battery=self._battery(t, volts, amps),
             buses=(BusView("can0", "up"), BusView("can1", "down", "bus off")),
-            levels=tuple(
-                LevelView(n, d, s, c, x, "3 min" if s == UP else "", self._nodes(n, s))
-                for n, d, s, c, x in self.levels
+            processes=tuple(
+                ProcessView(n, d, s, c, x, "3 min" if s == UP else "", self._nodes(n, s))
+                for n, d, s, c, x in self.processes
             ),
             wheels=tuple(self._wheel(w, i, t) for i, w in enumerate(WHEELS)),
             command=CommandView(
@@ -322,22 +324,22 @@ class FakeHub(Hub):
         self.recording_since = self._clock() if on else None
         self.events.add("recording started" if on else "recording closed", OK)
 
-    def level_up(self, name):
+    def process_up(self, name):
         self.calls.append(("up", name))
         self._set(name, UP)
 
-    def level_down(self, name):
+    def process_down(self, name):
         self.calls.append(("down", name))
         self._set(name, DOWN)
 
-    def level_restart(self, name):
+    def process_restart(self, name):
         self.calls.append(("restart", name))
         self.events.add(f"{name} restarted", OK)
 
     def _set(self, name, state):
-        self.levels = [
+        self.processes = [
             (n, d, state if n == name else s, c, "" if n == name else x)
-            for n, d, s, c, x in self.levels
+            for n, d, s, c, x in self.processes
         ]
         self.events.add(f"{name} is {state}", OK)
 
@@ -353,8 +355,8 @@ class FakeHub(Hub):
             )
         return path
 
-    def _level_state(self, name):
-        return next((s for n, _, s, _, _ in self.levels if n == name), DOWN)
+    def _process_state(self, name):
+        return next((s for n, _, s, _, _ in self.processes if n == name), DOWN)
 
     def run_set(self, name):
         self.calls.append(("set", name))

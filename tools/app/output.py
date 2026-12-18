@@ -1,4 +1,4 @@
-"""What the rover commands print: steps, the level tree, errors and plain lines.
+"""What the rover commands print: steps, the process tree, errors and plain lines.
 
 Every command prints through Output, so all of them look the same. This is the plain form, for
 CI, Windows and a pipe. A form on `rich` takes the same calls.
@@ -13,17 +13,17 @@ import sys
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
-# the states of a step and of a level; each form gives each its own mark and colour
+# the states of a step and of a process; each form gives each its own mark and colour
 DONE, SKIPPED, STARTING, WAITING, FAILED = "done", "skipped", "starting", "waiting", "failed"
 UP, PARTLY, DOWN = "up", "partly", "down"
 
 
 @dataclass(frozen=True)
-class LevelRow:
+class ProcessRow:
     """One line of the status tree."""
 
     name: str
-    depth: int  # 0 for a level that needs nothing, +1 below the level it needs
+    depth: int  # 0 for a process that needs nothing, +1 below the process it needs
     state: str  # UP, PARTLY, WAITING or DOWN
     computer: str = ""
     detail: str = ""  # "6 of 6", "swerve_kinematics missing", "waits for loops"
@@ -58,7 +58,7 @@ class PlainOutput:
         print(text)
 
     def step(self, name, state, note="", seconds=None):
-        """One level or task: started, done, skipped, waiting or failed."""
+        """One process or task: started, done, skipped, waiting or failed."""
         took = f"  {seconds:.1f} s" if seconds is not None else ""
         print(f" {self.MARKS[state]}  {name:<8} {note}{took}".rstrip())
 
@@ -89,7 +89,7 @@ class PlainOutput:
         print()
 
     def tree(self, title, rows, verbose=False, simulator=""):
-        """The levels as a tree: title, then one line per LevelRow."""
+        """The processes as a tree: title, then one line per ProcessRow."""
         print(title)
         for row in rows:
             parts = [row.state, row.computer, row.detail, row.since]

@@ -18,8 +18,8 @@ from app.output import (
     STARTING,
     UP,
     WAITING,
-    LevelRow,
     PlainOutput,
+    ProcessRow,
     make_output,
 )
 from app.rich_help import RichHelp
@@ -58,12 +58,12 @@ def after(lines, needle):
 
 
 ROWS = [
-    LevelRow("can", 0, UP, "pi", "2 of 2", "3 min", (("can_bus", True),)),
-    LevelRow("boards", 1, UP, "pi", "6 of 6", "3 min"),
-    LevelRow("loops", 2, PARTLY, "nuc", "swerve_kinematics missing", "", (("odom", False),)),
-    LevelRow("drive", 3, DOWN, "nuc"),
-    LevelRow("arm", 2, WAITING, "nuc", "waits for loops"),
-    LevelRow("health", 0, DOWN, "pi"),
+    ProcessRow("can", 0, UP, "pi", "2 of 2", "3 min", (("can_bus", True),)),
+    ProcessRow("boards", 1, UP, "pi", "6 of 6", "3 min"),
+    ProcessRow("loops", 2, PARTLY, "nuc", "swerve_kinematics missing", "", (("odom", False),)),
+    ProcessRow("drive", 3, DOWN, "nuc"),
+    ProcessRow("arm", 2, WAITING, "nuc", "waits for loops"),
+    ProcessRow("health", 0, DOWN, "pi"),
 ]
 
 
@@ -82,7 +82,7 @@ def test_plain_progress_prints_each_step(capsys):
 def test_the_help_keeps_the_brackets_of_optional_arguments(console, index):
     RichHelp(index, console).index()
     text = console.export_text()
-    for usage in ("build [package ...]", "sim [world]", "can doctor", "logs <level> [-f]"):
+    for usage in ("build [package ...]", "sim [world]", "can doctor", "logs <process> [-f]"):
         assert usage in text
     RichHelp(index, console).command(index.commands["up"])
     assert "[user@pi]" in console.export_text()
@@ -113,7 +113,7 @@ def test_every_form_of_every_command_has_a_place(index):
 def test_each_form_has_its_own_examples(wide, index):
     RichHelp(index, wide).index()
     lines = lines_of(wide)
-    assert after(lines, "up <level ...> [name=value] [--here]").strip() == "$ rover up drive"
+    assert after(lines, "up <process ...> [name=value] [--here]").strip() == "$ rover up drive"
     assert after(lines, "bag record [topic ...]").strip() == "$ rover bag record /odom /cmd_vel"
     assert after(lines, "bag play <bag>").strip().startswith("$ rover bag play")
     assert after(lines, "can doctor").strip() == "$ rover can doctor"
@@ -122,9 +122,9 @@ def test_each_form_has_its_own_examples(wide, index):
 def test_the_page_of_a_command_puts_examples_under_their_form(wide, index):
     RichHelp(index, wide).command(index.commands["up"])
     text = wide.export_text()
-    dashboard, levels = text.index("[user@pi]"), text.index("<level ...>")
-    assert dashboard < text.index("$ rover up pi@192.168.1.5") < levels
-    assert levels < text.index("$ rover up drive --sim gazebo")
+    dashboard, processes = text.index("[user@pi]"), text.index("<process ...>")
+    assert dashboard < text.index("$ rover up pi@192.168.1.5") < processes
+    assert processes < text.index("$ rover up drive --sim gazebo")
     assert "Arguments" in text and "see also" in text and "rover down" in text
 
 
@@ -155,9 +155,9 @@ def test_the_status_says_what_to_start_next(wide):
     RichOutput(wide).tree("rover", ROWS)
     assert "start them: rover up drive arm health" in wide.export_text()
     again = Console(record=True, width=100, force_terminal=True)
-    RichOutput(again).tree("rover", [LevelRow("can", 0, UP, "pi")], simulator="gazebo")
+    RichOutput(again).tree("rover", [ProcessRow("can", 0, UP, "pi")], simulator="gazebo")
     assert "start them" not in again.export_text()
-    RichOutput(again).tree("rover", [LevelRow("can", 0, DOWN, "pi")], simulator="gazebo")
+    RichOutput(again).tree("rover", [ProcessRow("can", 0, DOWN, "pi")], simulator="gazebo")
     assert "start them: rover up can --sim gazebo" in again.export_text()
 
 
@@ -244,7 +244,7 @@ def test_rich_progress_shows_every_name_with_its_mark_and_note(wide):
     assert "✓" in text and "✗" in text and "3.1 s" in text and "no answer" in text
 
 
-def test_a_dry_run_command_shows_dim_under_its_level(wide):
+def test_a_dry_run_command_shows_dim_under_its_process(wide):
     with RichOutput(wide).progress(["can", "boards"]) as progress:
         assert progress.command("can", "ros2 launch rover_can_bus can.launch.py") is True
         progress.set("can", DONE, "dry run")
@@ -275,11 +275,11 @@ def test_no_colour_is_respected(monkeypatch):
 
 
 def test_a_usage_is_styled_without_changing_its_words():
-    text = Theme.usage("up <level ...> [name=value] [--sim [gazebo|unity]] [--here]")
-    assert text.plain == "up <level ...> [name=value] [--sim [gazebo|unity]] [--here]"
+    text = Theme.usage("up <process ...> [name=value] [--sim [gazebo|unity]] [--here]")
+    assert text.plain == "up <process ...> [name=value] [--sim [gazebo|unity]] [--here]"
     spans = {text.plain[s.start : s.end]: str(s.style) for s in text.spans}
     assert spans["up"] == Theme.NAME and spans["--sim"] == Theme.OPTION
-    assert spans["<level ...>"] == Theme.PLACEHOLDER
+    assert spans["<process ...>"] == Theme.PLACEHOLDER
 
 
 def test_a_long_command_ends_with_a_tick_or_a_cross_and_the_seconds(monkeypatch):
@@ -301,7 +301,7 @@ def test_examples_come_from_the_docstring_for_a_command_with_one_form(index):
     assert "rover up pi@192.168.1.5" in up[0].examples and "rover up drive" in up[1].examples
 
 
-def test_the_seconds_of_a_level_that_starts_keep_counting(wide):
+def test_the_seconds_of_a_process_that_starts_keep_counting(wide):
     now = [10.0]
     table = ProgressTable(["can"], clock=lambda: now[0])
     table.set("can", STARTING, "starting")

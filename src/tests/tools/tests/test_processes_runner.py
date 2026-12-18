@@ -1,9 +1,9 @@
-"""The runner: no node starts twice, down stops the level named only, one `rover up` at a time."""
+"""The runner: no node starts twice, down stops the process named only, one `rover up` at a time."""
 
 import fcntl
 
 import pytest
-from levels_fakes import Rig
+from processes_fakes import Rig
 
 from app.output import DONE, FAILED, SKIPPED
 from stack.state import RunLock
@@ -16,7 +16,7 @@ def rig(tmp_path):
     return Rig(tmp_path)
 
 
-def test_a_level_starts_with_its_launch_file_and_waits_for_its_nodes(rig):
+def test_a_process_starts_with_its_launch_file_and_waits_for_its_nodes(rig):
     assert rig.runner.up(["can"]) == 0
     assert rig.world.started == [["ros2", "launch", "rover_can_bus", "can.launch.py"]]
     assert rig.states() == {"can": DONE}
@@ -31,7 +31,7 @@ def test_the_loops_start_only_the_wheel_nodes_of_the_drive_stack(rig):
     assert "drive_nodes:=wheel_controller,mobility_health" in words
 
 
-def test_a_level_that_runs_is_skipped_and_nothing_starts(rig):
+def test_a_process_that_runs_is_skipped_and_nothing_starts(rig):
     rig.runner.up(["can"])
     rig.world.started.clear()
     assert rig.runner.up(["can"]) == 0
@@ -41,7 +41,7 @@ def test_a_level_that_runs_is_skipped_and_nothing_starts(rig):
 
 
 def test_nodes_started_by_hand_count_as_running(rig):
-    rig.world.nodes += rig.levels.get("can").nodes
+    rig.world.nodes += rig.processes.get("can").nodes
     rig.runner.up(["can", "boards"])
     assert [w[2] for w in rig.world.started] == ["rover_can_boards"]
 
@@ -51,11 +51,11 @@ def test_only_the_missing_boards_start_when_some_run(rig):
     assert rig.runner.up(["boards"]) == 0
     words = rig.world.started[-1]
     assert "boards:=br,bl,wrist,shoulder,elbow,base" in words
-    assert sorted(set(rig.world.nodes)) == sorted(rig.levels.get("boards").nodes)
+    assert sorted(set(rig.world.nodes)) == sorted(rig.processes.get("boards").nodes)
     assert len(rig.world.nodes) == 8
 
 
-def test_a_level_partly_up_without_a_way_to_start_the_rest_is_refused(rig):
+def test_a_process_partly_up_without_a_way_to_start_the_rest_is_refused(rig):
     rig.world.nodes += ["can_supervisor", "can_bus_can0"]
     assert rig.runner.up(["can"]) == 1
     assert rig.world.started == []
@@ -83,7 +83,7 @@ def test_loops_and_drive_in_one_command_share_one_launch(rig):
     assert len(rig.world.nodes) == len(set(rig.world.nodes))
 
 
-def test_a_level_that_was_started_and_is_still_coming_up_is_not_started_again(rig):
+def test_a_process_that_was_started_and_is_still_coming_up_is_not_started_again(rig):
     rig.world.dead_on_start = False
     rig.runner.up(["can"])
     for node in list(rig.world.nodes):
@@ -128,7 +128,7 @@ def test_the_lock_is_an_flock_of_the_state_folder(rig):
         other.close()
 
 
-def test_down_stops_the_named_level_and_leaves_the_others(rig):
+def test_down_stops_the_named_process_and_leaves_the_others(rig):
     rig.runner.up(["can", "boards"])
     rig.out.steps.clear()
     assert rig.runner.down(["boards"]) == 0
@@ -146,19 +146,19 @@ def test_down_goes_on_to_sigterm_when_sigint_is_not_enough(rig):
     assert rig.world.signals == [(pid, 2), (pid, 15)]
 
 
-def test_a_level_that_is_down_is_skipped(rig):
+def test_a_process_that_is_down_is_skipped(rig):
     assert rig.runner.down(["arm"]) == 0
     assert rig.states() == {"arm": SKIPPED}
 
 
-def test_a_level_started_by_hand_is_reported_not_killed(rig):
-    rig.world.nodes += rig.levels.get("can").nodes
+def test_a_process_started_by_hand_is_reported_not_killed(rig):
+    rig.world.nodes += rig.processes.get("can").nodes
     assert rig.runner.down(["can"]) == 1
     assert "not started by rover" in rig.out.errors[0][0]
     assert rig.world.signals == []
 
 
-def test_levels_that_share_a_launch_do_not_stop_alone(rig):
+def test_processes_that_share_a_launch_do_not_stop_alone(rig):
     rig.runner.up(["can", "boards", "loops", "drive"])
     assert rig.runner.down(["drive"]) == 1
     assert "cannot stop alone" in rig.out.errors[0][0] and "loops" in rig.out.errors[0][0]
@@ -167,22 +167,22 @@ def test_levels_that_share_a_launch_do_not_stop_alone(rig):
     assert "wheel_controller" not in rig.world.nodes and "fr_board" in rig.world.nodes
 
 
-def test_a_level_above_waits_when_the_one_below_goes_down(rig):
+def test_a_process_above_waits_when_the_one_below_goes_down(rig):
     from stack.graph import Classifier
 
     rig.runner.up(["can", "boards", "arm"])
     rig.runner.down(["boards"])
     rig.world.nodes += ["arm_mode", "arm_joint_control", "arm_ik", "arm_boards"]
-    states = Classifier(rig.levels).all(rig.world.snapshot())
+    states = Classifier(rig.processes).all(rig.world.snapshot())
     assert states["arm"].state == "waiting" and states["arm"].waits_for == ("boards",)
     assert states["boards"].state == "down"
 
 
-def test_a_partly_up_level_shows_its_missing_node(rig):
+def test_a_partly_up_process_shows_its_missing_node(rig):
     from stack.graph import Classifier
 
     rig.world.nodes += ["swerve_kinematics"]
-    state = Classifier(rig.levels).all(rig.world.snapshot())["drive"]
+    state = Classifier(rig.processes).all(rig.world.snapshot())["drive"]
     assert (state.state, state.missing, state.detail) == (
         "partly", ("wheel_odometry",), "wheel_odometry missing"
     )  # fmt: skip

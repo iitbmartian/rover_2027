@@ -1,26 +1,26 @@
-"""Fakes for the level tests: a ROS graph that launches fill, processes, a shell and an output."""
+"""Fakes for the process tests: a ROS graph that launches fill, programs, a shell and an output."""
 
 from pathlib import Path
 
 from app.output import PlainOutput
-from stack.levels import Levels
+from stack.processes import Processes
 from stack.runner import Runner, RunnerParts
 from stack.state import StateFolder
 
 REPO = Path(__file__).resolve().parents[4]
 
 
-def load_levels() -> Levels:
-    return Levels.load(REPO / "configs/stack/levels.yaml")
+def load_processes() -> Processes:
+    return Processes.load(REPO / "configs/stack/processes.yaml")
 
 
 class World:
-    """The graph and the processes together: a launch that starts adds its nodes to the graph."""
+    """The graph and the programs together: a launch that starts adds its nodes to the graph."""
 
     INTERRUPT, TERMINATE = 2, 15
 
-    def __init__(self, levels, simulator=""):
-        self._levels = levels
+    def __init__(self, processes, simulator=""):
+        self._processes = processes
         self._simulator = simulator
         self.nodes = []  # the graph, duplicates kept
         self.started = []  # the words of each launch
@@ -36,7 +36,7 @@ class World:
 
         return Snapshot(f"/{n}" for n in self.nodes)
 
-    # processes
+    # programs
     def start(self, words, log, env, cwd):
         self.started.append(list(words))
         self.next_pid += 1
@@ -49,8 +49,8 @@ class World:
 
     def _nodes_of(self, words):
         package, file, *args = words[2:]
-        for level in self._levels.names:
-            for launch in self._levels.get(level).launches_for(self._simulator):
+        for process in self._processes.names:
+            for launch in self._processes.get(process).launches_for(self._simulator):
                 if (launch.package, launch.file) != (package, file):
                     continue
                 chosen = [a.split(":=", 1)[1] for a in args if a.startswith(f"{launch.argument}:=")]
@@ -127,15 +127,15 @@ class Rig:
     """A Runner with its fakes, state in a temporary folder."""
 
     def __init__(self, tmp_path, simulator="", dry_run=False, computer="pi"):
-        self.levels = load_levels().placed(lambda _: (computer,))
-        self.world = World(self.levels, simulator)
+        self.processes = load_processes().placed(lambda _: (computer,))
+        self.world = World(self.processes, simulator)
         self.out = Records()
         self.ros = FakeRos()
         self.shell = FakeShell(dry_run)
         self.state = StateFolder(tmp_path / "state")
         self.now = [0.0]
         parts = RunnerParts(
-            self.levels,
+            self.processes,
             self.state,
             self.world,
             FakeGraph(self.world),

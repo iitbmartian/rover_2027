@@ -130,7 +130,9 @@ class BenchScreen(PanelScreen):
         self._updates += 1
         view = self.control.poll()
         wheel = view.wheel(self.control.wheel)
-        loops_up = any(level.name == "loops" and level.state == UP for level in snap.levels)
+        loops_up = any(
+            process.name == "loops" and process.state == UP for process in snap.processes
+        )
         self.query_one("#bench-readings", Static).update(BenchWords.readings(wheel))
         self._loops_up = loops_up
         self._show_reason()
@@ -245,7 +247,7 @@ class BenchScreen(PanelScreen):
         self._paint_choice()  # the next update shows the mode's own box
 
     def _do_loops_up(self):
-        self.hub.level_up("loops")
+        self.hub.process_up("loops")
 
     def _value(self, field):
         return self.query_one(f"#{field}", Input).value

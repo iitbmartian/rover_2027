@@ -12,7 +12,7 @@ from textual.widgets import Input, Tabs  # noqa: E402
 from panel.app import PanelApp  # noqa: E402
 from panel.data.hub import FakeHub  # noqa: E402
 from panel.data.run_data import FIRST, LogLines, LogPlace, LogTail, RunTree  # noqa: E402
-from panel.data.snapshot import UP, LevelView  # noqa: E402
+from panel.data.snapshot import UP, ProcessView  # noqa: E402
 from panel.screens.run import RunScreen  # noqa: E402
 from panel.widgets.modals import Confirm  # noqa: E402
 from panel.widgets.run_log import LogView  # noqa: E402
@@ -46,7 +46,7 @@ def select(app, name):
 
 
 async def goto(app, pilot, name):
-    """Press down until the level is selected: the cursor walks through the nodes of a level."""
+    """Press down until the process is selected: the cursor walks through the nodes of a process."""
     for _ in range(30):
         if select(app, name) and app.query_one(RunTable).cursor_key.startswith("L|"):
             return
@@ -56,23 +56,26 @@ async def goto(app, pilot, name):
 
 
 # -- plain classes -----------------------------------------------------------------------------
-def level(name, computer="pi", nodes=()):
-    return LevelView(name, 0, UP, computer, nodes=nodes)
+def process(name, computer="pi", nodes=()):
+    return ProcessView(name, 0, UP, computer, nodes=nodes)
 
 
-def test_the_tree_shows_the_nodes_of_the_selected_level_and_enter_flips_it():
-    levels = (level("a", nodes=(("n1", True),)), level("b", nodes=(("n2", False), ("n3", True))))
+def test_the_tree_shows_the_nodes_of_the_selected_process_and_enter_flips_it():
+    processes = (
+        process("a", nodes=(("n1", True),)),
+        process("b", nodes=(("n2", False), ("n3", True))),
+    )
     tree = RunTree()
-    assert [r.key for r in tree.rows(levels, "b@pi")] == [
+    assert [r.key for r in tree.rows(processes, "b@pi")] == [
         "L|a@pi",
         "L|b@pi",
         "N|b@pi|n2",
         "N|b@pi|n3",
     ]
     tree.flip("b@pi")
-    assert [r.key for r in tree.rows(levels, "b@pi")] == ["L|a@pi", "L|b@pi"]
-    tree.flip("a@pi")  # a level that is not selected opens by it
-    assert "N|a@pi|n1" in [r.key for r in tree.rows(levels, "b@pi")]
+    assert [r.key for r in tree.rows(processes, "b@pi")] == ["L|a@pi", "L|b@pi"]
+    tree.flip("a@pi")  # a process that is not selected opens by it
+    assert "N|a@pi|n1" in [r.key for r in tree.rows(processes, "b@pi")]
 
 
 def test_the_tail_reads_the_end_then_new_lines_and_copes_with_truncation(tmp_path):
@@ -110,15 +113,15 @@ def test_the_filter_keeps_the_lines_with_the_words_whatever_the_case():
     assert lines.apply(LogChange(False, ("c error", "d ok"))) == ["c error"]
 
 
-def test_a_level_on_another_computer_names_the_command():
-    here, there = level("boards", "laptop"), level("loops", "nuc")
+def test_a_process_on_another_computer_names_the_command():
+    here, there = process("boards", "laptop"), process("loops", "nuc")
     assert not LogPlace.elsewhere(here, "laptop") and LogPlace.elsewhere(there, "laptop")
-    assert not LogPlace.elsewhere(level("health", "pi,laptop"), "laptop")
+    assert not LogPlace.elsewhere(process("health", "pi,laptop"), "laptop")
     assert LogPlace.note(there) == "log on nuc: rover logs loops"
 
 
 # -- the screen --------------------------------------------------------------------------------
-def test_selecting_a_level_shows_its_nodes_and_its_log(tmp_path):
+def test_selecting_a_process_shows_its_nodes_and_its_log(tmp_path):
     (tmp_path / "teleop.log").write_text("[INFO] teleop hello\n", encoding="utf-8")
 
     async def check(app, pilot, hub):
@@ -126,7 +129,7 @@ def test_selecting_a_level_shows_its_nodes_and_its_log(tmp_path):
         await goto(app, pilot, "boards")
         assert "N|boards@pi|fl_board" in keys_of(app)
         assert not any(k.startswith("N|can") for k in keys_of(app))
-        await goto(app, pilot, "teleop")  # the one level that runs on this computer
+        await goto(app, pilot, "teleop")  # the one process that runs on this computer
         assert "N|teleop@laptop|joy_node" in keys_of(app)
         assert app.query_one(LogView).shown == ["[INFO] teleop hello"]
         assert app.query_one("#run-log").border_title == "Log: teleop"
@@ -134,7 +137,7 @@ def test_selecting_a_level_shows_its_nodes_and_its_log(tmp_path):
     run(check, tmp_path)
 
 
-def test_a_level_on_another_computer_says_where_its_log_is(tmp_path):
+def test_a_process_on_another_computer_says_where_its_log_is(tmp_path):
     async def check(app, pilot, hub):
         await goto(app, pilot, "loops")  # it runs on the nuc, the panel on the laptop
         note = app.query_one("#run-note")

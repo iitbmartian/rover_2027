@@ -15,35 +15,38 @@ class UpCommand(Command):
     group = "Robot"
     usage = "up [user@pi] [--setup] [--sim [gazebo|unity]]"
     description = "the whole rover from the laptop: dashboard, the Pi's stack, joystick and bench"
-    LEVELS = "up <level ...> [name=value] [--sim gazebo|unity] [--here]"
+    PROCESSES = "up <process ...> [name=value] [--sim gazebo|unity] [--here]"
     passthrough = True
     see_also = ("down", "status", "logs")
     summaries = {
         usage: "the dashboard: the Pi's stack, joystick and bench",
-        LEVELS: "start levels and what they need",
+        PROCESSES: "start processes and what they need",
     }
     form_examples = {
         usage: ("rover up pi@192.168.1.5", "rover up --setup"),
-        LEVELS: ("rover up drive", "rover up drive --sim gazebo"),
+        PROCESSES: ("rover up drive", "rover up drive --sim gazebo"),
     }
 
     def documented(self, parser):
-        from .levels import LevelArguments
+        from .processes import ProcessArguments
 
-        parser.add_argument("levels", nargs="*", help="levels, and name=value for their launch")
-        LevelArguments.add(parser)
+        parser.add_argument("processes", nargs="*", help="processes, and name=value for the launch")
+        ProcessArguments.add(parser)
 
     @property
     def forms(self) -> tuple:
         return (
             (self.usage, self.description),
-            (self.LEVELS, "start levels, each only where nodes are missing, on their computers"),
+            (
+                self.PROCESSES,
+                "start processes, only where nodes are missing, on their computers",
+            ),
         )
 
     def run(self, args) -> int:
-        from .levels import UpLevels
+        from .processes import UpProcesses
 
-        if UpLevels.wanted(args.words):
-            return UpLevels(self._context).run(args.words)
+        if UpProcesses.wanted(args.words):
+            return UpProcesses(self._context).run(args.words)
         script = self._context.repo / self._context.settings.up.script
         return self._context.ros.run(["python3", script, *args.words])

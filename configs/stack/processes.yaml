@@ -1,34 +1,34 @@
-# The levels of the rover, bottom first. `rover up <level>` starts the level and the levels it needs;
-# `rover down <level>` stops that level only. Read by tools/stack/levels.py; the code holds no list.
+# The processes of the rover, bottom first. `rover up <process>` starts the process and the processes it needs;
+# `rover down <process>` stops that process only. Read by tools/stack/processes.py; the code holds no list.
 #
-# Each level has:
-#   needs        levels that must be up before it starts
+# Each process has:
+#   needs        processes that must be up before it starts
 #   launch       the ros2 launch files that start it (one entry each), with
 #     package, file   the launch file
-#     args            launch arguments that start this level only; {repo} is the checkout and
+#     args            launch arguments that start this process only; {repo} is the checkout and
 #                     {computer} the computer that runs it
-#     nodes           the nodes the level must have on the ROS graph (names, no namespace). A name
-#                     with {computer} is one node for each computer that runs the level
+#     nodes           the nodes the process must have on the ROS graph (names, no namespace). A name
+#                     with {computer} is one node for each computer that runs the process
 #     once_on         the computer that runs the nodes without {computer} in their name (any when
 #                     empty; on a simulator the one computer runs them all)
 #     argument        the launch argument that chooses which nodes start, "" when there is none.
-#                     With it only the missing nodes start when part of the level runs
+#                     With it only the missing nodes start when part of the process runs
 #     selects         the nodes `argument` can choose (default: nodes)
-#     also            nodes the launch starts always, which belong to another level. When one of
+#     also            nodes the launch starts always, which belong to another process. When one of
 #                     them already runs, the launch cannot start again without a copy
 #     only            gazebo or unity: the entry is for that simulator only
 #     suffix          the ending of a node name that `argument` leaves out (fr_board: fr)
-#     requires        a ROS package that must be installed, else the level is refused
+#     requires        a ROS package that must be installed, else the process is refused
 #     sim             per simulator: args (replace an argument of the same name, add the others),
 #                     nodes and also (replace the lists)
-#   stands_in_for  (sim only) levels the simulator replaces when --sim is given
+#   stands_in_for  (sim only) processes the simulator replaces when --sim is given
 
-start_wait: 40   # s a level has to show all its nodes on the graph after its launch starts
-stop_wait: 10    # s between SIGINT and SIGTERM when a level stops
+start_wait: 40   # s a process has to show all its nodes on the graph after its launch starts
+stop_wait: 10    # s between SIGINT and SIGTERM when a process stops
 poll: 1.5        # s between two looks at the graph while waiting
 default: [drive, arm, teleop]   # what a plain `rover up` will start (used from phase C)
 
-levels:
+processes:
   can:  # CAN driver, manager and supervisor of each bus
     description: CAN buses
     needs: []
@@ -184,7 +184,7 @@ levels:
       - package: rover_bringup
         file: sim.launch.py
         only: gazebo
-        # the drive stack and the teleop are the levels above, so the simulator starts neither
+        # the drive stack and the teleop are the processes above, so the simulator starts neither
         args: ["world:=flat.sdf", "gui:=true", "drive_stack:=false", "teleop:=false", "teleop_gui:=false"]
         # the bridge node is named ros_gz_bridge (parameter_bridge is its executable); the spawned
         # controllers are nodes too

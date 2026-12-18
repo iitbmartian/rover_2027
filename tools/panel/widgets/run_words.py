@@ -2,7 +2,7 @@
 
 from rich.text import Text
 
-from .words import LevelWords
+from .words import ProcessWords
 
 NAME_WIDTH = 22
 LOG_STYLES = (("error", "red"), ("fatal", "bold red"), ("warn", "yellow"))
@@ -18,7 +18,7 @@ class RunWords:
     @classmethod
     def cells(cls, row) -> tuple:
         """name, state, computer and time up of a row."""
-        level = row.level
+        process = row.process
         if row.node:
             mark, word, colour = (
                 ("●", "running", "green") if row.running else ("✗", "missing", "red")
@@ -27,17 +27,17 @@ class RunWords:
             name.append(mark + " ", colour)
             name.append(cls.cut(row.node, NAME_WIDTH - 5))
             return name, Text(word, colour), "", ""
-        fold = " " if not level.nodes else "▸" if row.folded else "▾"
-        name = Text(" " * level.depth + fold + " ", "dim", no_wrap=True)
-        name.append(cls.cut(level.name, NAME_WIDTH - level.depth - 2), "bold")
-        return name, LevelWords.state(level), LevelWords.computer(level), level.since
+        fold = " " if not process.nodes else "▸" if row.folded else "▾"
+        name = Text(" " * process.depth + fold + " ", "dim", no_wrap=True)
+        name.append(cls.cut(process.name, NAME_WIDTH - process.depth - 2), "bold")
+        return name, ProcessWords.state(process), ProcessWords.computer(process), process.since
 
     @staticmethod
-    def detail(level) -> str:
-        if level is None:
+    def detail(process) -> str:
+        if process is None:
             return ""
-        up = sum(1 for _, running in level.nodes if running)
-        parts = [f"{up} of {len(level.nodes)} nodes" if level.nodes else "", level.detail]
+        up = sum(1 for _, running in process.nodes if running)
+        parts = [f"{up} of {len(process.nodes)} nodes" if process.nodes else "", process.detail]
         return "  ".join(p for p in parts if p)
 
     @staticmethod

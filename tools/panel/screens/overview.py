@@ -1,4 +1,4 @@
-"""Overview (F1): levels, the four wheels, the command, the battery and the events."""
+"""Overview (F1): processes, the four wheels, the command, the battery and the events."""
 
 import time
 
@@ -18,7 +18,7 @@ from ..widgets.words import (
     EVENT_STYLES,
     BatteryWords,
     CommandWords,
-    LevelWords,
+    ProcessWords,
     WheelWords,
 )
 from .base import PanelScreen
@@ -82,17 +82,17 @@ class OverviewScreen(PanelScreen):
     BINDINGS = [
         Binding("f,F", "ask('full')", "Full set"),
         Binding("b,B", "ask('bench')", "Bench set"),
-        Binding("enter", "toggle_level", "Level up/down", show=True),
+        Binding("enter", "toggle_process", "Process up/down", show=True),
     ]
     DEFAULT_CSS = """
     OverviewScreen { layout: vertical; }
     #top { height: 3fr; }
     #bottom { height: 2fr; }
-    #levels-box { width: 38; }
+    #processes-box { width: 38; }
     #wheels { grid-size: 2 2; grid-gutter: 0; width: 1fr; height: 100%; }
     #command-box { width: 38; }
     #detail { height: 1; color: $text-muted; }
-    #levels { height: 1fr; }
+    #processes { height: 1fr; }
     DataTable { background: transparent; overflow-x: hidden; }
     #events { height: 1fr; text-wrap: nowrap; text-overflow: ellipsis; }
     """
@@ -100,15 +100,15 @@ class OverviewScreen(PanelScreen):
     def __init__(self, hub, clock=time.monotonic, **kwargs):
         super().__init__(hub, **kwargs)
         self._keys = DriveKeys(hub.hold, clock)
-        self._levels_seen = ()
+        self._processes_seen = ()
         self._events_seen, self._room = (), 0
-        self._levels = {}
+        self._processes = {}
         self._updates = 0
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="top"):
-            with Box("Levels", id="levels-box"):
-                yield DataTable(id="levels", cursor_type="row", zebra_stripes=False)
+            with Box("Processes", id="processes-box"):
+                yield DataTable(id="processes", cursor_type="row", zebra_stripes=False)
                 yield Static(id="detail")
             with Grid(id="wheels"):
                 for name in WHEEL_NAMES:
@@ -123,8 +123,8 @@ class OverviewScreen(PanelScreen):
                 yield Static(id="events")
 
     def on_mount(self):
-        table = self.query_one("#levels", DataTable)
-        table.add_column("level", key="level", width=12)
+        table = self.query_one("#processes", DataTable)
+        table.add_column("process", key="process", width=12)
         table.add_column("state", key="state", width=9)
         table.add_column("on", key="on")
         table.focus()
@@ -134,7 +134,7 @@ class OverviewScreen(PanelScreen):
     def update_from(self, snap):
         self._updates += 1
         graphs = self._updates % GRAPH_EVERY == 1
-        self._levels_table(snap.levels)
+        self._processes_table(snap.processes)
         self._events(snap.events)
         for box, wheel in zip(self.query(WheelBox), snap.wheels, strict=False):
             box.update_from(wheel, graphs)
@@ -150,28 +150,28 @@ class OverviewScreen(PanelScreen):
         self.query_one("#charge", Static).update(BatteryWords.lines(battery, width))
         self.query_one("#battery-plot", BatteryPlots).update_from(battery, graphs)
 
-    def _levels_table(self, levels):
-        table = self.query_one("#levels", DataTable)
-        keys = tuple((v.name, v.computer, v.depth) for v in levels)
-        if keys != self._levels_seen:
+    def _processes_table(self, processes):
+        table = self.query_one("#processes", DataTable)
+        keys = tuple((v.name, v.computer, v.depth) for v in processes)
+        if keys != self._processes_seen:
             row = table.cursor_row
             table.clear()
-            for index, level in enumerate(levels):
+            for index, process in enumerate(processes):
                 table.add_row(
-                    LevelWords.name(level),
-                    LevelWords.state(level),
-                    LevelWords.computer(level),
+                    ProcessWords.name(process),
+                    ProcessWords.state(process),
+                    ProcessWords.computer(process),
                     key=str(index),
                 )
-            self._levels_seen = keys
-            if levels:
-                table.move_cursor(row=min(row, len(levels) - 1))
+            self._processes_seen = keys
+            if processes:
+                table.move_cursor(row=min(row, len(processes) - 1))
         else:
-            for index, level in enumerate(levels):
-                table.update_cell(str(index), "state", LevelWords.state(level))
-        self._levels = dict(enumerate(levels))
+            for index, process in enumerate(processes):
+                table.update_cell(str(index), "state", ProcessWords.state(process))
+        self._processes = dict(enumerate(processes))
         row = table.cursor_row
-        detail = LevelWords.detail(levels[row]) if levels and row < len(levels) else ""
+        detail = ProcessWords.detail(processes[row]) if processes and row < len(processes) else ""
         self.query_one("#detail", Static).update(detail)
 
     def _events(self, events):
@@ -231,20 +231,20 @@ class OverviewScreen(PanelScreen):
 
         self.app.push_screen(Confirm(ASK[name]), answer)
 
-    def action_toggle_level(self):
-        table = self.query_one("#levels", DataTable)
-        level = self._levels.get(table.cursor_row)
-        if level is None:
+    def action_toggle_process(self):
+        table = self.query_one("#processes", DataTable)
+        process = self._processes.get(table.cursor_row)
+        if process is None:
             return
-        if level.state == UP:
-            self.hub.level_down(level.name)
+        if process.state == UP:
+            self.hub.process_down(process.name)
         else:
-            self.hub.level_up(level.name)
+            self.hub.process_up(process.name)
 
     def on_data_table_row_selected(self, event):
         event.stop()
-        self.action_toggle_level()
+        self.action_toggle_process()
 
     def on_data_table_row_highlighted(self, event):
-        level = self._levels.get(event.cursor_row)
-        self.query_one("#detail", Static).update(LevelWords.detail(level) if level else "")
+        process = self._processes.get(event.cursor_row)
+        self.query_one("#detail", Static).update(ProcessWords.detail(process) if process else "")

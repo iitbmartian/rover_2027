@@ -1,4 +1,4 @@
-"""The status table: levels with tree guides, their state, computer, detail and since.
+"""The status table: processes with tree guides, their state, computer, detail and since.
 
 Example:
     >>> console.print(StatusTable(rows, verbose=True).render())
@@ -17,7 +17,7 @@ SMALL = ("├ ", "└ ", "│ ", "  ")  # for a narrow terminal
 
 
 class Entry:
-    """One line of the table: a level, or a node under it."""
+    """One line of the table: a process, or a node under it."""
 
     def __init__(self, depth, row, node="", running=False):
         self.depth, self.row, self.node, self.running = depth, row, node, running
@@ -40,7 +40,7 @@ class StatusTable:
         return found
 
     def prefixes(self, entries) -> list:
-        """The guide text before each entry: ├── └── and │ for the levels that go on."""
+        """The guide text before each entry: ├── └── and │ for the processes that go on."""
         branch, last, bar, blank = self._guides
         going, found = {}, []
         for number, entry in enumerate(entries):
@@ -64,8 +64,8 @@ class StatusTable:
         table = Table(box=None, padding=(0, 2), pad_edge=False, header_style=Theme.DIM)
         entries = self.entries()
         cells = [self._cells(e, p) for e, p in zip(entries, self.prefixes(entries), strict=True)]
-        heads = ["level", "state", "on" if self._narrow else "computer", "detail", "since"]
-        # level, state and computer always; detail and since only when some row has them
+        heads = ["process", "state", "on" if self._narrow else "computer", "detail", "since"]
+        # process, state and computer always; detail and since only when some row has them
         shown = [0, 1, 2] + [c for c in (3, 4) if any(len(r) > c and r[c].plain for r in cells)]
         for column in shown:
             table.add_column(
@@ -104,9 +104,9 @@ class StatusTable:
             text.append(f"{count} {Theme.WORDS[state]}", Theme.style(state))
         return text
 
-    def next_levels(self) -> list:
-        """The levels that are not up and have none below them that is not: starting one starts
-        what it needs. A level no computer runs is left out, except in a simulator."""
+    def next_processes(self) -> list:
+        """The processes that are not up and have none below them that is not: starting one starts
+        what it needs. A process no computer runs is left out, except in a simulator."""
         found = []
         for number, row in enumerate(self._rows):
             if row.state == UP or not (row.computer or self._simulator):
@@ -122,7 +122,7 @@ class StatusTable:
         return found
 
     def hint(self):
-        names = self.next_levels()
+        names = self.next_processes()
         if not names:
             return None
         sim = f" --sim {self._simulator}" if self._simulator else ""

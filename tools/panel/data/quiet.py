@@ -1,4 +1,4 @@
-"""The tools of the levels without a terminal of their own: what they print becomes events."""
+"""The tools of the processes without a terminal of their own: what they print becomes events."""
 
 import subprocess
 

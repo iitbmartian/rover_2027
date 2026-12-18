@@ -1,11 +1,11 @@
-# The computers of the rover and the levels each runs. `rover up nav` on the laptop starts every
-# needed level on its computer over SSH, bottom first. --sim puts every level on the laptop and
+# The computers of the rover and the processes each runs. `rover up nav` on the laptop starts every
+# needed process on its computer over SSH, bottom first. --sim puts every process on the laptop and
 # ignores this file. Addresses and users are placeholders until the computers are set up.
 computers:
-  pi:     {address: <pi-address>,     user: <user>, levels: [can, boards, health]}
-  jetson: {address: <jetson-address>, user: <user>, levels: [camera, health]}   # the ZED 2i only
-  nuc:    {address: <nuc-address>,    user: <user>, levels: [loops, drive, arm, localization, nav, health]}
-  laptop: {levels: [teleop]}   # this computer
+  pi:     {address: <pi-address>,     user: <user>, processes: [can, boards, health]}
+  jetson: {address: <jetson-address>, user: <user>, processes: [camera, health]}   # the ZED 2i only
+  nuc:    {address: <nuc-address>,    user: <user>, processes: [loops, drive, arm, localization, nav, health]}
+  laptop: {processes: [teleop]}   # this computer
 domain: 10        # ROS domain of the rover
 sim_domain: 42    # ROS domain of a simulator, never the rover's
 sim_computer: pi  # on a simulator the laptop stands for this computer: the health monitor is named after it

@@ -6,7 +6,7 @@ from .words import TopBarText
 
 
 class TopBar(Static):
-    """Brake, battery, CAN buses, levels, recording and the clock."""
+    """Brake, battery, CAN buses, processes, recording and the clock."""
 
     DEFAULT_CSS = """
     TopBar { height: 1; background: $panel; width: 100%; }

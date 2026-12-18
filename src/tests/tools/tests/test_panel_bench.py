@@ -76,7 +76,7 @@ def test_the_inputs_reach_the_hub_with_their_numbers():
 
 def test_the_angle_and_speed_mode_sends_both_numbers():
     async def check(app, pilot, hub, clock):
-        hub.level_up("loops")
+        hub.process_up("loops")
         await pilot.press("m")
         await pilot.pause(0.2)
         await type_into(app, pilot, "f-theta", "-20")
@@ -92,7 +92,7 @@ def test_the_angle_and_speed_mode_sends_both_numbers():
     run(check)
 
 
-def test_loops_need_the_level_and_u_starts_it():
+def test_loops_need_the_process_and_u_starts_it():
     async def check(app, pilot, hub, clock):
         await pilot.click("#bench-mode-loops")
         await pilot.pause(0.2)
@@ -206,7 +206,7 @@ def test_the_rover_hub_stops_the_bench_before_a_set(name):
     hub._simulator = ""
     hub._ros = SimpleNamespace(bench=SimpleNamespace(shut=lambda: order.append("shut")))
     hub._settings = SimpleNamespace(sets={"full": [], "bench": []})
-    hub._levels_action = lambda *args: order.append("set")
+    hub._processes_action = lambda *args: order.append("set")
     hub.run_set(name)
     assert order == ["shut", "set"]
 

@@ -152,17 +152,17 @@ up:
       mobility: rover_bringup mobility.launch.py
       health: rover_bringup health.launch.py  # only reads: the stack counts as running without it
 
-levels:  # rover up|down|restart|status|logs
-  levels: configs/stack/levels.yaml
+processes:  # rover up|down|restart|status|logs
+  processes: configs/stack/processes.yaml
   computers: configs/stack/computers.yaml
-  state: ~/.rover  # levels/<level>.pid, logs/<level>.log and lock
+  state: ~/.rover  # processes/<process>.pid, logs/<process>.log and lock
 
 panel:  # rover panel, and rover alone on a terminal
   venv: ~/.rover/venv  # made by rover setup, with the system packages visible (rclpy, rich)
   packages: [textual==8.2.8, textual-plotext==1.0.1, plotext==5.3.2]
   theme: flexoki  # black and high contrast; t cycles the others
   dashboard: src/station/rover_dashboard/config/dashboard.yaml  # topic names, modes and speed scale
-  sets:  # the levels that Full set and Bench start, each with the levels it needs
+  sets:  # the processes that Full set and Bench start, each with the processes it needs
     full: [drive, arm, teleop]
     bench: [boards]
-  joystick: teleop  # the level whose nodes are the joystick
+  joystick: teleop  # the process whose nodes are the joystick

@@ -1,4 +1,4 @@
-"""The levels with their nodes, as a table whose rows are the tree."""
+"""The processes with their nodes, as a table whose rows are the tree."""
 
 from textual.widgets import DataTable
 
@@ -6,11 +6,11 @@ from .run_words import RunWords
 
 
 class RunTable(DataTable):
-    """One row per level and, under the selected level, one per node. `tree_rows` are the TreeRow
+    """One row per process and, under the selected one, one per node. `tree_rows` are the TreeRow
     now drawn; show() draws again and keeps the cursor on the row it was on.
 
     Example:
-        table.show(tree.rows(levels, selected), keep="L|boards@pi")
+        table.show(tree.rows(processes, selected), keep="L|boards@pi")
     """
 
     DEFAULT_CSS = """
@@ -26,7 +26,7 @@ class RunTable(DataTable):
         )
 
     def on_mount(self):
-        self.add_column("level", width=22)
+        self.add_column("process", width=22)
         self.add_column("state", width=9)
         self.add_column("on", width=7)
         self.add_column("up")

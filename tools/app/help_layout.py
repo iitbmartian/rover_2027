@@ -1,7 +1,7 @@
 """How `rover help` groups the commands: by what a person wants to do.
 
 The index of command_index.py keeps the groups of the code; this is the view for a person. The
-commands the levels replace sit in a last group, each with what to use now.
+commands the processes replace sit in a last group, each with what to use now.
 
 Example:
     >>> [group.title for group in HelpLayout(index).groups()][0]
@@ -64,7 +64,7 @@ class Group:
 
 RUN, TOOLS, SIM = "Run the rover", "Rover tools", "Simulator"
 BUILD, ROS2, HELP = "Build and test", "ROS 2", "Help"
-OLDER = "Older, replaced by the levels"
+OLDER = "Older, replaced by the processes"
 ORDER = (RUN, TOOLS, SIM, BUILD, ROS2, HELP, OLDER)
 FALLBACK = {"Workspace": BUILD, "Quality": BUILD, "Robot": TOOLS, "ROS 2": ROS2, "Help": HELP}
 
@@ -78,9 +78,9 @@ PLACEMENTS = (
         "open the dashboard: the rover from this laptop",
         examples=("rover up pi@192.168.1.5", "rover up --setup"),
     ),
-    Placement(RUN, "up", 1, "up <level ...> [name=value] [--here]"),
-    Placement(RUN, "down", 0, "down [level ...] [--here]"),
-    Placement(RUN, "restart", 0, "restart <level ...> [--here]"),
+    Placement(RUN, "up", 1, "up <process ...> [name=value] [--here]"),
+    Placement(RUN, "down", 0, "down [process ...] [--here]"),
+    Placement(RUN, "restart", 0, "restart <process ...> [--here]"),
     Placement(RUN, "status", 0, "status [-v] [--watch]"),
     Placement(RUN, "logs"),
     Placement(
@@ -93,15 +93,15 @@ PLACEMENTS = (
         SIM,
         "up",
         1,
-        "up <level ...> --sim gazebo|unity",
-        "start levels in a simulator",
+        "up <process ...> --sim gazebo|unity",
+        "start processes in a simulator",
         examples=("rover up drive --sim gazebo",),
     ),
     Placement(
         SIM,
         "restart",
         0,
-        "restart <level ...> --sim gazebo|unity",
+        "restart <process ...> --sim gazebo|unity",
         "stop and start again",
         examples=("rover restart drive --sim gazebo",),
     ),
@@ -110,7 +110,7 @@ PLACEMENTS = (
         "status",
         0,
         "status --sim gazebo|unity",
-        "the levels of a simulator",
+        "the processes of a simulator",
         examples=("rover status --sim unity",),
     ),
     Placement(
@@ -118,7 +118,7 @@ PLACEMENTS = (
         "down",
         0,
         "down --sim gazebo|unity",
-        "stop the levels of a simulator",
+        "stop the processes of a simulator",
         examples=("rover down --sim gazebo",),
     ),
     Placement(BUILD, "setup"),

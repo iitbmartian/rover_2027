@@ -23,7 +23,7 @@ TAIL = 10  # the lines of the log shown
 
 
 class ErrorPanel:
-    """What failed (title), the reasons, the command that fixes it and the log of the level."""
+    """What failed (title), the reasons, the command that fixes it and the log of the process."""
 
     def __init__(self, title, lines=(), fix="", log=""):
         self._title, self._lines, self._fix, self._log = title, list(lines), fix, log

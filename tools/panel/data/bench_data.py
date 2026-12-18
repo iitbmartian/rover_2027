@@ -164,7 +164,7 @@ class BenchControl:
 class FakeBench:
     """The dashboard's BenchSession on a node that only pretends, for FakeHub and its tests.
 
-    brake(): what the brake says now; loops_up(): True when the loops level runs (without it the
+    brake(): what the brake says now; loops_up(): True when the loops process runs (without it the
     setpoints are refused as the real node refuses them). Sent frames are kept in `duties` and
     `setpoints`.
 

@@ -14,7 +14,7 @@ class Header:
     """rover · <branch> · <this computer> · ROS domain <n>, each part found when asked for.
 
     Example:
-        >>> Header(repo, settings.levels).text().plain
+        >>> Header(repo, settings.processes).text().plain
         'rover · main · laptop · ROS domain 10'
     """
 

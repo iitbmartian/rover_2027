@@ -11,7 +11,7 @@ SIMULATORS = ("gazebo", "unity")
 
 
 class PanelCommand(Command):
-    """Opens the panel: levels, wheels, command, battery and events on one screen.
+    """Opens the panel: processes, wheels, command, battery and events on one screen.
 
     It needs the Textual environment that `rover setup` makes. `rover` alone opens it too.
 
@@ -21,7 +21,7 @@ class PanelCommand(Command):
     name = "panel"
     group = "Robot"
     usage = "panel [--sim gazebo|unity] [--computer <name>] [--demo]"
-    description = "the rover in one terminal screen: levels, wheels, battery, brake, driving"
+    description = "the rover in one terminal screen: processes, wheels, battery, brake, driving"
     summary = "the rover in one terminal screen"
     see_also = ("up", "status", "setup")
     form_examples = {usage: ("rover panel", "rover panel --sim gazebo", "rover panel --demo")}

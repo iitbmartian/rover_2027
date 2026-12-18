@@ -1,4 +1,4 @@
-"""rover up|down|restart|status|logs: the levels of the rover, each on its computer."""
+"""rover up|down|restart|status|logs: the processes of the rover, each on its computer."""
 
 import argparse
 import socket
@@ -9,11 +9,11 @@ from app.header import Header
 from app.output import make_output
 from stack.computers import Computers, ComputersError
 from stack.graph import Graph
-from stack.levels import Levels, LevelsError
+from stack.processes import Processes, ProcessesError
 from stack.remote import Remote
 from stack.runner import Runner, RunnerParts
 from stack.session import Session
-from stack.state import Processes, StateFolder
+from stack.state import Programs, StateFolder
 
 from ..base import Command
 from .up import UpCommand
@@ -21,11 +21,11 @@ from .up import UpCommand
 SIMULATORS = ("gazebo", "unity")
 
 
-class LevelSession:
+class ProcessSession:
     """Builds the Session of one command line from the context and the arguments.
 
     Example:
-        >>> LevelSession(context, plain=True).session.status()
+        >>> ProcessSession(context, plain=True).session.status()
     """
 
     def __init__(self, context, sim="", computer="", plain=False, out=None):
@@ -34,12 +34,12 @@ class LevelSession:
         self.out.dry_run = context.shell.dry_run
         self.error = None
         self.session = None
-        self.this = ""  # the name of this computer, once the levels are read
-        settings = context.settings.levels
+        self.this = ""  # the name of this computer, once the processes are read
+        settings = context.settings.processes
         try:
-            levels = Levels.load(context.repo / settings.levels)
+            processes = Processes.load(context.repo / settings.processes)
             computers = Computers.load(context.repo / settings.computers)
-        except (LevelsError, ComputersError) as error:
+        except (ProcessesError, ComputersError) as error:
             self.error = str(error)
             return
         sim = sim or ""
@@ -55,9 +55,9 @@ class LevelSession:
         named = computers.sim_computer if sim else (this or socket.gethostname())
         fields = {"repo": context.repo, "computer": named}
         parts = RunnerParts(
-            levels,
+            processes,
             StateFolder(Path(settings.state).expanduser()),
-            Processes(),
+            Programs(),
             Graph(context.ros, domain),
             context.ros,
             shell,
@@ -68,7 +68,7 @@ class LevelSession:
         )
         runner = Runner(parts)
         self.session = Session(
-            levels,
+            processes,
             computers,
             this,
             sim,
@@ -77,15 +77,15 @@ class LevelSession:
             parts.graph,
             self.out,
         )
-        self.levels, self.runner, self.parts = levels, runner, parts
+        self.processes, self.runner, self.parts = processes, runner, parts
 
     def fail(self) -> int:
         self.out.error(self.error, fix="check configs/stack and tools/config.yaml")
         return 1
 
 
-class LevelArguments:
-    """The options the level commands share."""
+class ProcessArguments:
+    """The options the process commands share."""
 
     @staticmethod
     def add(parser, sim=True):
@@ -99,16 +99,16 @@ class LevelArguments:
                 help="run in a simulator instead of on the rover; gazebo when none is named",
             )
         parser.add_argument(
-            "--here", action="store_true", help="only these levels, on this computer"
+            "--here", action="store_true", help="only these processes, on this computer"
         )
         parser.add_argument("--computer", default="", help="the name of this computer")
         parser.add_argument("--plain", action="store_true", help="plain lines, for scripts")
 
     @staticmethod
     def split(words):
-        """(level names, {level: launch arguments}) of words like boards wheels=fr. The levels
+        """(process names, {process: launch arguments}) of words like boards wheels=fr. Those
         named get each argument; under "*" it replaces the same argument of every other launch,
-        as gui=false does for the simulator that a level needs."""
+        as gui=false does for the simulator that a process needs."""
         names = [w for w in words if "=" not in w]
         given = [f"{k}:={v}" for k, v in (w.split("=", 1) for w in words if "=" in w)]
         if not given:
@@ -116,12 +116,12 @@ class LevelArguments:
         return names, {**{name: tuple(given) for name in names}, "*": tuple(given)}
 
 
-class UpLevels:
-    """`rover up` with level names. Without a name, or with user@pi, it is the dashboard."""
+class UpProcesses:
+    """`rover up` with process names. Without a name, or with user@pi, it is the dashboard."""
 
     @staticmethod
     def wanted(words) -> bool:
-        """True when the words name levels: the first is not an option and holds no @."""
+        """True when the words name processes: the first is not an option and holds no @."""
         return bool(words) and not words[0].startswith("-") and "@" not in words[0]
 
     def __init__(self, context):
@@ -129,77 +129,77 @@ class UpLevels:
 
     def run(self, words) -> int:
         parser = argparse.ArgumentParser(prog="rover up", description=UpCommand.__doc__)
-        parser.add_argument("levels", nargs="*", help="levels, and name=value for their launch")
-        LevelArguments.add(parser)
+        parser.add_argument("processes", nargs="*", help="processes, and name=value for the launch")
+        ProcessArguments.add(parser)
         args = parser.parse_intermixed_args(words)  # name=value may follow an option
-        names, extra = LevelArguments.split(args.levels)
-        built = LevelSession(self._context, args.sim, args.computer, args.plain)
+        names, extra = ProcessArguments.split(args.processes)
+        built = ProcessSession(self._context, args.sim, args.computer, args.plain)
         if built.session is None:
             return built.fail()
         return built.session.up(names, extra, args.here)
 
 
 class DownCommand(Command):
-    """Stops the levels named, and only those. No name: every level."""
+    """Stops the processes named, and only those. No name: every process."""
 
     name = "down"
     group = "Robot"
-    usage = "down [level ...] [--sim gazebo|unity] [--here]"
-    description = "stop levels; the levels above keep running and report it"
-    summary = "stop levels; none named: every level"
+    usage = "down [process ...] [--sim gazebo|unity] [--here]"
+    description = "stop processes; the processes above keep running and report it"
+    summary = "stop processes; none named: every process"
     see_also = ("up", "restart", "status")
     form_examples = {usage: ("rover down drive", "rover down")}
 
     def arguments(self, parser):
-        parser.add_argument("levels", nargs="*", help="none: every level")
-        LevelArguments.add(parser)
+        parser.add_argument("processes", nargs="*", help="none: every process")
+        ProcessArguments.add(parser)
 
     def run(self, args) -> int:
-        built = LevelSession(self._context, args.sim, args.computer, args.plain)
+        built = ProcessSession(self._context, args.sim, args.computer, args.plain)
         if built.session is None:
             return built.fail()
-        return built.session.down(args.levels, args.here)
+        return built.session.down(args.processes, args.here)
 
 
 class RestartCommand(Command):
-    """Stops the levels named, then starts them again. Only those."""
+    """Stops the processes named, then starts them again. Only those."""
 
     name = "restart"
     group = "Robot"
-    usage = "restart <level ...> [--sim gazebo|unity] [--here]"
-    description = "stop and start levels again"
+    usage = "restart <process ...> [--sim gazebo|unity] [--here]"
+    description = "stop and start processes again"
     see_also = ("up", "down", "status")
     form_examples = {usage: ("rover restart drive",)}
 
     def arguments(self, parser):
-        parser.add_argument("levels", nargs="+")
-        LevelArguments.add(parser)
+        parser.add_argument("processes", nargs="+")
+        ProcessArguments.add(parser)
 
     def run(self, args) -> int:
-        built = LevelSession(self._context, args.sim, args.computer, args.plain)
+        built = ProcessSession(self._context, args.sim, args.computer, args.plain)
         if built.session is None:
             return built.fail()
-        return built.session.restart(args.levels, args.here)
+        return built.session.restart(args.processes, args.here)
 
 
 class StatusCommand(Command):
-    """The levels as a tree: up, partly up, waiting for a lower level, or down."""
+    """The processes as a tree: up, partly up, waiting for a lower process, or down."""
 
     name = "status"
     group = "Robot"
     usage = "status [-v] [--watch] [--sim gazebo|unity]"
-    description = "the levels of the rover and their state; -v lists the nodes"
-    summary = "the levels and their state"
+    description = "the processes of the rover and their state; -v lists the nodes"
+    summary = "the processes and their state"
     see_also = ("up", "down", "logs")
     form_examples = {usage: ("rover status -v", "rover status --watch")}
 
     def arguments(self, parser):
         parser.add_argument("-v", "--verbose", action="store_true", help="list the nodes")
         parser.add_argument("--watch", action="store_true", help="look again every few seconds")
-        LevelArguments.add(parser)
+        ProcessArguments.add(parser)
 
     def run(self, args) -> int:
-        built = LevelSession(self._context, args.sim, args.computer, args.plain)
+        built = ProcessSession(self._context, args.sim, args.computer, args.plain)
         if built.session is None:
             return built.fail()
         watch = args.watch and not self._context.shell.dry_run
@@ -209,30 +209,30 @@ class StatusCommand(Command):
                     built.session.status(args.verbose)
                     if not watch:
                         return 0
-                    time.sleep(built.levels.timing.poll * 2)
+                    time.sleep(built.processes.timing.poll * 2)
                     built.out.again()
         except KeyboardInterrupt:
             return 0  # Ctrl+C is how --watch ends
 
 
 class LogsCommand(Command):
-    """The log of a level started by rover: the last lines, or follow it."""
+    """The log of a process started by rover: the last lines, or follow it."""
 
     name = "logs"
     group = "Robot"
-    usage = "logs <level> [-f]"
-    description = "the log of a level, on the computer that runs it"
-    summary = "the log of a level"
+    usage = "logs <process> [-f]"
+    description = "the log of a process, on the computer that runs it"
+    summary = "the log of a process"
     see_also = ("status", "up")
     form_examples = {usage: ("rover logs boards", "rover logs boards -f")}
 
     def arguments(self, parser):
-        parser.add_argument("level")
+        parser.add_argument("process")
         parser.add_argument("-f", "--follow", action="store_true")
-        LevelArguments.add(parser, sim=False)
+        ProcessArguments.add(parser, sim=False)
 
     def run(self, args) -> int:
-        built = LevelSession(self._context, "", args.computer, args.plain)
+        built = ProcessSession(self._context, "", args.computer, args.plain)
         if built.session is None:
             return built.fail()
         return self._show(built, args)
@@ -240,18 +240,18 @@ class LogsCommand(Command):
     def _show(self, built, args) -> int:
         session, out = built.session, built.out
         try:
-            built.levels.get(args.level)
-        except LevelsError as error:
+            built.processes.get(args.process)
+        except ProcessesError as error:
             out.error(str(error))
             return 1
-        code = session.logs_elsewhere(args.level, args.follow, args.here)
+        code = session.logs_elsewhere(args.process, args.follow, args.here)
         if code is not None:
             return code
-        log = session.log_file(args.level)
+        log = session.log_file(args.process)
         if not log.exists() and not self._context.shell.dry_run:
             out.error(
-                f"no log of {args.level} on this computer",
-                fix=f"rover up {args.level}, or look on the computer that runs it",
+                f"no log of {args.process} on this computer",
+                fix=f"rover up {args.process}, or look on the computer that runs it",
             )
             return 1
         words = ["tail", "-n", "40", *(["-f"] if args.follow else []), str(log)]

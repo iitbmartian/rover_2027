@@ -1,4 +1,4 @@
-"""configs/stack/computers.yaml: the computers and the levels each runs."""
+"""configs/stack/computers.yaml: the computers and the processes each runs."""
 
 import os
 import socket
@@ -15,7 +15,7 @@ class ComputersError(Exception):
 @dataclass(frozen=True)
 class Computer:
     name: str
-    levels: tuple
+    processes: tuple
     address: str = ""  # empty for the computer the command runs on
     user: str = ""
 
@@ -26,14 +26,14 @@ class Computer:
 
 @dataclass(frozen=True)
 class Step:
-    """Levels that start together on one computer."""
+    """Processes that start together on one computer."""
 
     computer: str
-    levels: tuple
+    processes: tuple
 
 
 class Computers:
-    """Which computer runs a level, and which computer this is.
+    """Which computer runs a process, and which computer this is.
 
     Example:
         >>> computers = Computers.load(path)
@@ -57,7 +57,7 @@ class Computers:
             found = [
                 Computer(
                     name,
-                    tuple(body["levels"]),
+                    tuple(body["processes"]),
                     str(body.get("address", "")),
                     str(body.get("user", "")),
                 )
@@ -95,25 +95,25 @@ class Computers:
             f"({', '.join(self.names)})"
         )
 
-    def runs(self, level) -> tuple:
-        """The computers that run a level, in the file's order."""
-        return tuple(c.name for c in self._computers.values() if level in c.levels)
+    def runs(self, process) -> tuple:
+        """The computers that run a process, in the file's order."""
+        return tuple(c.name for c in self._computers.values() if process in c.processes)
 
     def steps(self, ordered, this, simulator="") -> list:
-        """The levels in start order as steps: one per run of levels on the same computer.
+        """The processes in start order as steps: one per run of processes on the same computer.
 
-        A simulator puts every level on this computer. A level no computer runs is refused;
+        A simulator puts every process on this computer. A process no computer runs is refused;
         one that several run (health) is a step for each of them."""
         steps = []
-        for level in ordered:
-            places = (this,) if simulator else self.runs(level)
+        for process in ordered:
+            places = (this,) if simulator else self.runs(process)
             if not places:
-                raise ComputersError(f"no computer runs {level}: add it to computers.yaml")
+                raise ComputersError(f"no computer runs {process}: add it to computers.yaml")
             for place in places:
                 if steps and steps[-1].computer == place:
-                    steps[-1] = Step(place, (*steps[-1].levels, level))
+                    steps[-1] = Step(place, (*steps[-1].processes, process))
                 else:
-                    steps.append(Step(place, (level,)))
+                    steps.append(Step(place, (process,)))
         return steps
 
     def domain_for(self, simulator="") -> int:

@@ -1,7 +1,7 @@
 """What `rover up` will do, decided before anything starts: skip, start, or refuse.
 
-The rule behind it is that no node ever runs twice: a level whose nodes all run is skipped, a
-level that is partly up starts only its missing nodes, and a launch that would start a node that
+The rule behind it is that no node ever runs twice: a process whose nodes all run is skipped, a
+process that is partly up starts only its missing nodes, and a launch that would start a node that
 already runs is refused.
 """
 
@@ -11,7 +11,7 @@ from app.output import UP, WAITING
 
 
 class PlanError(Exception):
-    """A level cannot start without a copy, or the start is refused for another reason."""
+    """A process cannot start without a copy, or the start is refused for another reason."""
 
     def __init__(self, title, lines=(), fix=""):
         super().__init__(title)
@@ -20,28 +20,28 @@ class PlanError(Exception):
 
 @dataclass(frozen=True)
 class Skip:
-    level: str
+    process: str
     note: str
 
 
 @dataclass(frozen=True)
 class Merged:
-    """A level whose launch is one with an earlier level: it starts with it."""
+    """A process whose launch is one with an earlier process: it starts with it."""
 
-    level: str
+    process: str
     into: str
 
 
 @dataclass
 class Launching:
-    """One ros2 launch to start, for one level or for several that share the launch."""
+    """One ros2 launch to start, for one process or for several that share the launch."""
 
-    levels: list
+    processes: list
     launch: object
     chosen: list = field(default_factory=list)  # the nodes the launch argument is asked for
     extra: list = field(default_factory=list)
     overrides: list = field(default_factory=list)  # name:=value that replace an argument only
-    joined: list = field(default_factory=list)  # nodes of the levels that share the launch
+    joined: list = field(default_factory=list)  # nodes of the processes that share the launch
 
     @property
     def owned(self) -> tuple:
@@ -63,7 +63,7 @@ class Launching:
 
 @dataclass(frozen=True)
 class Plan:
-    steps: tuple  # Skip, Merged or the Launching of the level, in start order
+    steps: tuple  # Skip, Merged or the Launching of the process, in start order
 
     @property
     def launchings(self) -> list:
@@ -71,13 +71,13 @@ class Plan:
 
 
 class Planner:
-    """Decides the steps for the levels in start order.
+    """Decides the steps for the processes in start order.
 
-    alive(level) tells whether a launch of rover is still running for that level.
+    alive(process) tells whether a launch of rover is still running for that process.
     """
 
-    def __init__(self, levels, simulator, alive):
-        self._levels = levels
+    def __init__(self, processes, simulator, alive):
+        self._processes = processes
         self._simulator = simulator
         self._alive = alive
 
@@ -94,23 +94,23 @@ class Planner:
                     ["a second start would run its nodes twice"],
                     f"wait for it, or stop it: rover down {name}",
                 )
-            steps += self._level(name, snapshot, pending, extra.get(name, ()))
+            steps += self._process(name, snapshot, pending, extra.get(name, ()))
         overrides = list(extra.get("*", ()))
         for step in steps:
             if isinstance(step, Launching):
                 step.overrides = overrides
         return Plan(tuple(steps))
 
-    def _level(self, name, snapshot, pending, extra):
+    def _process(self, name, snapshot, pending, extra):
         found = []
-        for launch in self._levels.get(name).launches_for(self._simulator):
+        for launch in self._processes.get(name).launches_for(self._simulator):
             missing = [n for n in launch.nodes if not snapshot.has(n)]
             if not missing:
                 continue
             if launch.key in pending:
                 joined = pending[launch.key]
                 self._join(joined, name, launch, missing, extra)
-                found.append(Merged(name, joined.levels[0]))
+                found.append(Merged(name, joined.processes[0]))
                 continue
             starting = self._launching(name, launch, missing, snapshot, extra)
             pending[launch.key] = starting
@@ -119,7 +119,7 @@ class Planner:
 
     @staticmethod
     def _join(joined, name, launch, missing, extra):
-        joined.levels.append(name)
+        joined.processes.append(name)
         joined.joined += [n for n in launch.nodes if n not in joined.joined]
         chosen = [n for n in launch.selects if n in missing]
         joined.chosen = list(dict.fromkeys([*joined.chosen, *chosen]))
@@ -132,9 +132,9 @@ class Planner:
                 f"{name}: {launch.file} also starts {', '.join(running)}, which already run",
                 [
                     "that launch file cannot leave them out, so it would start a copy",
-                    "this holds until the launch files are split, one for each level",
+                    "this holds until the launch files are split, one for each process",
                 ],
-                "stop the level that owns them first, then start both levels in one command",
+                "stop the process that owns them first, then start both processes in one command",
             )
         partly = len(missing) < len(launch.nodes)
         if launch.argument and any(a.startswith(f"{launch.argument}:=") for a in extra):

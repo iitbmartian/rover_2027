@@ -34,9 +34,9 @@ class Entry:
 
 
 class ProgressTable:
-    """One row per level: a spinner while it starts, then a mark, a note and the seconds.
+    """One row per process: a spinner while it starts, then a mark, a note and the seconds.
 
-    It is drawn again on each refresh, so the seconds of a level that starts keep counting.
+    It is drawn again on each refresh, so the seconds of a process that starts keep counting.
     """
 
     def __init__(self, names, clock=time.monotonic):
@@ -92,7 +92,7 @@ class RichProgress:
         self._live.refresh()
 
     def command(self, name, text) -> bool:
-        """Shown dim under its level. True: the caller need not print it."""
+        """Shown dim under its process. True: the caller need not print it."""
         self._table.command(name, text)
         self._live.refresh()
         return True
@@ -122,7 +122,7 @@ class RichOutput:
         return text
 
     def step(self, name, state, note="", seconds=None):
-        """One level or task: started, done, skipped, waiting or failed."""
+        """One process or task: started, done, skipped, waiting or failed."""
         self.console.print(self.step_text(name, state, note, seconds))
 
     @contextmanager
@@ -146,7 +146,7 @@ class RichOutput:
         self.console.print(panel.render(self.console.width))
 
     def tree(self, title, rows, verbose=False, simulator=""):
-        """The levels as a table with tree guides, a summary and the next command."""
+        """The processes as a table with tree guides, a summary and the next command."""
         table = StatusTable(rows, verbose, simulator, Theme.narrow(self.console))
         head = self.header if self.header is not None else Text(title, Theme.TITLE)
         parts = [head, Text(""), table.render()]

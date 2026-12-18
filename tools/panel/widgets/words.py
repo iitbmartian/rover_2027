@@ -69,7 +69,7 @@ class TopBarText:
         text.append_text(cls.buses(snap))
         text.append_text(cls.health(snap.hardware.health))
         text.append("  ")
-        text.append_text(cls.levels(snap))
+        text.append_text(cls.processes(snap))
         text.append("  ")
         text.append_text(cls.recording(snap))
         text.append(f"  {snap.clock}", "bold")
@@ -112,12 +112,12 @@ class TopBarText:
         return Text("♥", colours.get(health.level, "grey50") if known else "grey50")
 
     @staticmethod
-    def levels(snap) -> Text:
+    def processes(snap) -> Text:
         text = Text()
-        for level in snap.levels:
-            mark, colour = MARKS[level.state]
+        for process in snap.processes:
+            mark, colour = MARKS[process.state]
             text.append(mark, colour)
-        return text if snap.levels else Text("-", "grey50")
+        return text if snap.processes else Text("-", "grey50")
 
     @staticmethod
     def recording(snap) -> Text:
@@ -126,26 +126,26 @@ class TopBarText:
         return Text("○ rec", "grey50")
 
 
-class LevelWords:
-    """A level as the cells of a table row."""
+class ProcessWords:
+    """A process as the cells of a table row."""
 
     @staticmethod
-    def name(level) -> Text:
-        return Text(" " * level.depth + level.name)
+    def name(process) -> Text:
+        return Text(" " * process.depth + process.name)
 
     @staticmethod
-    def state(level) -> Text:
-        mark, colour = MARKS[level.state]
-        return Text(f"{mark} {STATE_WORDS[level.state]}", colour)
+    def state(process) -> Text:
+        mark, colour = MARKS[process.state]
+        return Text(f"{mark} {STATE_WORDS[process.state]}", colour)
 
     @staticmethod
-    def computer(level) -> str:
+    def computer(process) -> str:
         """Where it runs, cut to fit the narrow column."""
-        return level.computer if len(level.computer) <= 7 else level.computer[:6] + "…"
+        return process.computer if len(process.computer) <= 7 else process.computer[:6] + "…"
 
     @staticmethod
-    def detail(level) -> str:
-        parts = [level.computer, level.detail, level.since]
+    def detail(process) -> str:
+        parts = [process.computer, process.detail, process.since]
         return "  ".join(p for p in parts if p)
 
 

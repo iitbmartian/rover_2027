@@ -1,4 +1,4 @@
-"""What this computer remembers of the levels it started: pid files, logs and the lock."""
+"""What this computer remembers of the processes it started: pid files, logs and the lock."""
 
 import fcntl
 import os
@@ -10,36 +10,36 @@ from pathlib import Path
 
 
 class LockHeld(Exception):
-    """Another `rover up` is starting levels here."""
+    """Another `rover up` is starting processes here."""
 
 
 @dataclass(frozen=True)
 class StateFolder:
-    """~/.rover: levels/<level>.pid, logs/<level>.log and lock."""
+    """~/.rover: processes/<process>.pid, logs/<process>.log and lock."""
 
     root: Path
 
-    def pid_file(self, level) -> Path:
-        return self.root / "levels" / f"{level}.pid"
+    def pid_file(self, process) -> Path:
+        return self.root / "processes" / f"{process}.pid"
 
-    def log_file(self, level) -> Path:
-        return self.root / "logs" / f"{level}.log"
+    def log_file(self, process) -> Path:
+        return self.root / "logs" / f"{process}.log"
 
     @property
     def lock_file(self) -> Path:
         return self.root / "lock"
 
     def prepare(self):
-        for folder in ("levels", "logs"):
+        for folder in ("processes", "logs"):
             (self.root / folder).mkdir(parents=True, exist_ok=True)
 
 
 class RunLock:
-    """An exclusive lock on ~/.rover/lock while this program starts levels.
+    """An exclusive lock on ~/.rover/lock while this program starts processes.
 
     Example:
         >>> with RunLock(state.lock_file):
-        ...     start_levels()
+        ...     start_processes()
     """
 
     def __init__(self, path: Path):
@@ -53,7 +53,7 @@ class RunLock:
             fcntl.flock(self._file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as error:
             self._file.close()
-            raise LockHeld("another `rover up` is starting levels on this computer") from error
+            raise LockHeld("another `rover up` is starting processes on this computer") from error
         return self
 
     def __exit__(self, *_):
@@ -61,8 +61,8 @@ class RunLock:
         self._file.close()
 
 
-class Processes:
-    """Starts a detached process group and ends it. The one place that touches processes."""
+class Programs:
+    """Starts a detached program group and ends it. The one place that touches programs."""
 
     def start(self, words, log: Path, env, cwd) -> int:
         """Run words in a new session, its output into log; the pid is the group's id."""
@@ -86,7 +86,7 @@ class Processes:
             return False
         except PermissionError:
             return True
-        return not Processes._zombie(pid)
+        return not Programs._zombie(pid)
 
     @staticmethod
     def _zombie(pid) -> bool:
@@ -97,7 +97,7 @@ class Processes:
 
     @staticmethod
     def send(pid, number):
-        """A signal to the whole process group of pid."""
+        """A signal to the whole program group of pid."""
         try:
             os.killpg(pid, number)
         except ProcessLookupError:
@@ -107,55 +107,55 @@ class Processes:
 
 
 class Pids:
-    """The pid files of the levels: the pid, then the log, one per line."""
+    """The pid files of the processes: the pid, then the log, one per line."""
 
-    def __init__(self, state: StateFolder, processes, clock=time.time):
+    def __init__(self, state: StateFolder, programs, clock=time.time):
         self._state = state
-        self._processes = processes
+        self._programs = programs
         self._clock = clock
 
-    def write(self, level, pid, log):
+    def write(self, process, pid, log):
         self._state.prepare()
-        self._state.pid_file(level).write_text(f"{pid}\n{log}\n", encoding="utf-8")
+        self._state.pid_file(process).write_text(f"{pid}\n{log}\n", encoding="utf-8")
 
-    def read(self, level):
-        """(pid, log path) of the level, None without a pid file."""
-        path = self._state.pid_file(level)
+    def read(self, process):
+        """(pid, log path) of the process, None without a pid file."""
+        path = self._state.pid_file(process)
         try:
             pid, log = path.read_text(encoding="utf-8").split("\n")[:2]
             return int(pid), Path(log)
         except (OSError, ValueError):
             return None
 
-    def alive(self, level) -> bool:
-        found = self.read(level)
-        return bool(found) and self._processes.alive(found[0])
+    def alive(self, process) -> bool:
+        found = self.read(process)
+        return bool(found) and self._programs.alive(found[0])
 
-    def forget(self, level):
-        self._state.pid_file(level).unlink(missing_ok=True)
+    def forget(self, process):
+        self._state.pid_file(process).unlink(missing_ok=True)
 
-    def log(self, level) -> Path:
-        found = self.read(level)
-        return found[1] if found else self._state.log_file(level)
+    def log(self, process) -> Path:
+        found = self.read(process)
+        return found[1] if found else self._state.log_file(process)
 
-    def since(self, level) -> str:
-        """How long the level has run, as "12 min"; empty when it was not started here."""
-        if not self.alive(level):
+    def since(self, process) -> str:
+        """How long the process has run, as "12 min"; empty when it was not started here."""
+        if not self.alive(process):
             return ""
-        seconds = max(0, self._clock() - self._state.pid_file(level).stat().st_mtime)
+        seconds = max(0, self._clock() - self._state.pid_file(process).stat().st_mtime)
         for unit, size in (("d", 86400), ("h", 3600), ("min", 60)):
             if seconds >= size:
                 return f"{int(seconds // size)} {unit}"
         return f"{int(seconds)} s"
 
-    def sharing(self, level) -> list:
-        """The other levels with the same pid file content: they share one launch."""
-        found = self.read(level)
+    def sharing(self, process) -> list:
+        """The other processes with the same pid file content: they share one launch."""
+        found = self.read(process)
         if not found:
             return []
-        folder = self._state.pid_file(level).parent
+        folder = self._state.pid_file(process).parent
         return [
             p.stem
             for p in sorted(folder.glob("*.pid"))
-            if p.stem != level and self.read(p.stem) and self.read(p.stem)[0] == found[0]
+            if p.stem != process and self.read(p.stem) and self.read(p.stem)[0] == found[0]
         ]

@@ -4,12 +4,12 @@ from dataclasses import dataclass, field
 
 from .hardware_data import HardwareView  # hardware screen
 
-UP, PARTLY, WAITING, DOWN = "up", "partly", "waiting", "down"  # the states of a level
+UP, PARTLY, WAITING, DOWN = "up", "partly", "waiting", "down"  # the states of a process
 OK, WARN, BAD, INFO = "ok", "warn", "bad", "info"  # the kinds of an event
 
 
 @dataclass(frozen=True)
-class LevelView:
+class ProcessView:
     name: str
     depth: int
     state: str  # UP, PARTLY, WAITING or DOWN
@@ -93,7 +93,7 @@ class Snapshot:
     brake: bool | None = None
     battery: BatteryView = field(default_factory=BatteryView)
     buses: tuple = ()
-    levels: tuple = ()
+    processes: tuple = ()
     wheels: tuple = ()
     command: CommandView = field(default_factory=CommandView)
     recording: RecordingView = field(default_factory=RecordingView)

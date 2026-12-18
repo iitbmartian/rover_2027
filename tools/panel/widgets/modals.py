@@ -14,7 +14,7 @@ HELP = """\
   Capital and small letters do the same.
 
 [b]Overview[/b]
-  Enter   level up or down F   full set      B   bench set
+  Enter   process up or down F   full set      B   bench set
   W A S D drive while a key repeats, the rover stops 0.3 s after the last repeat
   1-4     steering mode    + -  speed scale   J   keys or joystick   Space  stop driving
 
@@ -27,7 +27,7 @@ HELP = """\
   ♥ at the top is the verdict of the health nodes: green, yellow, red, grey when not heard
 
 Nothing engages the brake by itself: only you, with X.
-[b]Quitting the panel stops nothing on the rover[/b]: levels, brake and recording stay."""
+[b]Quitting the panel stops nothing on the rover[/b]: processes, brake and recording stay."""
 
 
 class Confirm(ModalScreen):

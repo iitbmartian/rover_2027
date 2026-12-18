@@ -1,4 +1,4 @@
-"""The hub of a real rover: RosSide for the ROS thread, tools/stack for the levels."""
+"""The hub of a real rover: RosSide for the ROS thread, tools/stack for the processes."""
 
 import os
 import sys
@@ -10,7 +10,7 @@ import yaml
 
 from app.settings import Settings
 from commands.base import Context
-from commands.robot.levels import LevelSession
+from commands.robot.processes import ProcessSession
 from shell.ros import RosShell
 
 from .bench_data import BenchView
@@ -22,16 +22,16 @@ from .params_data import ParamsDesk, ParamsView
 from .quiet import EventOutput, QuietShell
 from .readings import Readings
 from .recorder import Recorder
-from .snapshot import BAD, INFO, OK, UP, WARN, LevelView, RecordingView, Snapshot
+from .snapshot import BAD, INFO, OK, UP, WARN, ProcessView, RecordingView, Snapshot
 from .topics_ros import RosTopics
 
-LOOK = 2.0  # s between two looks at the levels and the recording
+LOOK = 2.0  # s between two looks at the processes and the recording
 WHEEL_RADIUS = 0.15  # m, when the geometry cannot be read (as the dashboard shows)
 STEP = 0.1  # of the speed scale, from dashboard.yaml when it says
 
 
 class Busy(Exception):
-    """A level action runs already."""
+    """A process action runs already."""
 
 
 class _NoJoystick:
@@ -42,7 +42,7 @@ class _NoJoystick:
 
 class RoverHub(Hub):
     """Everything a real rover shows and does. Needs a ROS build for the readings and the keys; the
-    levels work without one.
+    processes work without one.
 
     Example:
         hub = RoverHub(repo, simulator="gazebo")
@@ -62,7 +62,7 @@ class RoverHub(Hub):
         )
         shell = QuietShell(self._repo, self.events)
         context = Context(self._repo, settings, shell, RosShell(shell, settings.ros), "python3")
-        self._built = LevelSession(context, simulator, computer, out=EventOutput(self.events))
+        self._built = ProcessSession(context, simulator, computer, out=EventOutput(self.events))
         self._recorder = Recorder(self._repo, settings.stack.script)
         self._buses = tuple(settings.up.server["can"])
         self._readings = Readings(clock, WHEEL_RADIUS)
@@ -74,7 +74,7 @@ class RoverHub(Hub):
         self._can = CanTool(self._repo)  # hardware screen
         self._computer_names = ()  # hardware screen
         self._lock = threading.Lock()
-        self._levels, self._recording_since, self._busy, self._ros, self._problem = (
+        self._processes, self._recording_since, self._busy, self._ros, self._problem = (
             (),
             None,
             "",
@@ -91,7 +91,7 @@ class RoverHub(Hub):
 
     # -- start ---------------------------------------------------------------------------------
     def _start_ros(self, settings):
-        """RosSide and the readings, or the reason there is none: levels still work."""
+        """RosSide and the readings, or the reason there is none: processes still work."""
         sys.path.insert(1, str(self._repo / "tools" / "pi"))
         domain = self._built.parts.domain if self._built.session else settings.up.server["domain"]
         os.environ["ROS_DOMAIN_ID"] = str(domain)
@@ -170,18 +170,18 @@ class RoverHub(Hub):
 
     @property
     def _joystick_on(self):
-        return any(r.name == self._settings.joystick and r.state == UP for r in self._levels)
+        return any(r.name == self._settings.joystick and r.state == UP for r in self._processes)
 
     # -- reading -------------------------------------------------------------------------------
     def _watch(self):
-        """Look at the levels and at the recording, over and over. For a thread of its own."""
+        """Look at the processes and at the recording, over and over. For a thread of its own."""
         while not self._ended.is_set():
             try:
                 rows = self._built.session.rows() if self._built.session else []
-                self._levels = tuple(rows)
+                self._processes = tuple(rows)
                 self._look_at_recording()
             except Exception as error:  # the next look may work
-                self.events.add(f"looking at the levels: {error}", WARN)
+                self.events.add(f"looking at the processes: {error}", WARN)
             self._ended.wait(LOOK)
 
     def _look_at_recording(self):
@@ -196,11 +196,11 @@ class RoverHub(Hub):
         brake = self._ros.brake if self._ros else None
         since = self._recording_since
         source = "joystick" if self._joystick_on else "keys"
-        levels = tuple(
-            LevelView(
+        processes = tuple(
+            ProcessView(
                 r.name, r.depth, r.state, r.computer, r.detail, r.since, r.nodes
             )  # run screen
-            for r in self._levels
+            for r in self._processes
         )
         hardware = self._hardware.view(self._computer_names)  # hardware screen
         self._say_health(hardware.health)
@@ -211,7 +211,7 @@ class RoverHub(Hub):
             brake=brake,
             battery=readings.battery_view(),
             buses=readings.bus_views(self._buses),
-            levels=levels,
+            processes=processes,
             wheels=readings.wheel_views(),
             command=readings.command_view(self._scale, source, self._modes, self._held),
             recording=RecordingView(since is not None, self._clock() - since if since else 0.0),
@@ -225,7 +225,7 @@ class RoverHub(Hub):
 
     # -- actions that take time ----------------------------------------------------------------
     def _job(self, name, work):
-        """Run work() in a thread; one level action at a time."""
+        """Run work() in a thread; one process action at a time."""
         with self._lock:
             if self._busy:
                 self.events.add(f"{self._busy} is still running", WARN)
@@ -242,24 +242,24 @@ class RoverHub(Hub):
 
         threading.Thread(target=run, daemon=True).start()
 
-    def _levels_action(self, name, method, *args):
+    def _processes_action(self, name, method, *args):
         session = self._built.session
         if session is None:
-            self.events.add(self._built.error or "no levels", BAD)
+            self.events.add(self._built.error or "no processes", BAD)
             return
         self._job(name, lambda: getattr(session, method)(*args))
 
-    def level_up(self, name):
-        self._levels_action(f"up {name}", "up", [name])
+    def process_up(self, name):
+        self._processes_action(f"up {name}", "up", [name])
 
-    def level_down(self, name):
-        self._levels_action(f"down {name}", "down", [name])
+    def process_down(self, name):
+        self._processes_action(f"down {name}", "down", [name])
 
-    def level_restart(self, name):
-        self._levels_action(f"restart {name}", "restart", [name])
+    def process_restart(self, name):
+        self._processes_action(f"restart {name}", "restart", [name])
 
     def log_path(self, name):  # run screen
-        """The log file of a level on this computer, None when there is none here."""
+        """The log file of a process on this computer, None when there is none here."""
         session = self._built.session
         if session is None:
             return None
@@ -293,9 +293,9 @@ class RoverHub(Hub):
     def run_set(self, name):
         self.bench_leave()  # a set takes the wheels over: the bench goes first, as in Controller
         if name == "stop":
-            self._levels_action("stop all", "down", [])
+            self._processes_action("stop all", "down", [])
         else:
-            self._levels_action(SETS[name].split(":")[0], "up", list(self._settings.sets[name]))
+            self._processes_action(SETS[name].split(":")[0], "up", list(self._settings.sets[name]))
 
     def request_brake(self, engage):
         """The brake node answers in up to 3 s: asked in a thread of its own, not as a job."""
@@ -339,9 +339,9 @@ class RoverHub(Hub):
         name = self._settings.joystick
         if self._joystick_on:
             self.stop_driving()
-            self.level_down(name)
+            self.process_down(name)
         else:
-            self.level_up(name)
+            self.process_up(name)
 
     def _drive(self, work):
         if self._ros is None:
@@ -482,7 +482,7 @@ class RoverHub(Hub):
 
     # -- end of TOPICS --------------------------------------------------------------------------
     def close(self):
-        """End the readings and the keys. Levels, brake and recording stay as they are."""
+        """End the readings and the keys. Processes, brake and recording stay as they are."""
         self._ended.set()
         if self._topics_ros is not None:
             self._topics_ros.watch(False)

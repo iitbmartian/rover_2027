@@ -1,4 +1,4 @@
-"""What runs: the nodes of the ROS graph, and the state of each level against its node list."""
+"""What runs: the nodes of the ROS graph, and the state of each process against its node list."""
 
 from dataclasses import dataclass
 
@@ -6,14 +6,14 @@ from app.output import DOWN, PARTLY, UP, WAITING
 
 
 @dataclass(frozen=True)
-class LevelState:
-    """One level against the graph. state is UP, PARTLY, WAITING or DOWN."""
+class ProcessState:
+    """One process against the graph. state is UP, PARTLY, WAITING or DOWN."""
 
     name: str
     state: str
     running: tuple  # of its nodes
     missing: tuple
-    waits_for: tuple = ()  # lower levels that are not up
+    waits_for: tuple = ()  # lower processes that are not up
 
     @property
     def detail(self) -> str:
@@ -73,32 +73,32 @@ class Graph:
 
 
 class Classifier:
-    """The state of each level: up, partly up, waiting for a lower level, or down."""
+    """The state of each process: up, partly up, waiting for a lower process, or down."""
 
-    def __init__(self, levels, simulator=""):
-        self._levels = levels
+    def __init__(self, processes, simulator=""):
+        self._processes = processes
         self._simulator = simulator
 
     def all(self, snapshot) -> dict:
-        """{level name: LevelState} for every level, lower levels first."""
+        """{process name: ProcessState} for every process, lower processes first."""
         found = {}
-        for name in self._levels.start_order(list(self._levels.names)):
+        for name in self._processes.start_order(list(self._processes.names)):
             found[name] = self._one(name, snapshot, found)
         return found
 
-    def _one(self, name, snapshot, found) -> LevelState:
-        wanted = self._levels.get(name).nodes_for(self._simulator)
+    def _one(self, name, snapshot, found) -> ProcessState:
+        wanted = self._processes.get(name).nodes_for(self._simulator)
         running = tuple(n for n in wanted if snapshot.has(n))
         missing = tuple(n for n in wanted if n not in running)
         if not running:
-            return LevelState(name, DOWN, (), missing)
+            return ProcessState(name, DOWN, (), missing)
         if missing:
-            return LevelState(name, PARTLY, running, missing)
+            return ProcessState(name, PARTLY, running, missing)
         below = tuple(
             n
-            for n in self._levels.needs_of(name, self._simulator)
+            for n in self._processes.needs_of(name, self._simulator)
             if found.get(n) and found[n].state != UP
         )
         if below:
-            return LevelState(name, WAITING, running, (), below)
-        return LevelState(name, UP, running, ())
+            return ProcessState(name, WAITING, running, (), below)
+        return ProcessState(name, UP, running, ())

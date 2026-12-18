@@ -149,10 +149,10 @@ class Up:
 
 
 @dataclass(frozen=True)
-class Levels:
-    levels: str  # the levels, their launch files and nodes
-    computers: str  # the computers and the levels each runs
-    state: str  # pid files, logs and the lock of the levels started here, from the home folder
+class Processes:
+    processes: str  # the processes, their launch files and nodes
+    computers: str  # the computers and the processes each runs
+    state: str  # pid files, logs and the lock of the processes started here, from the home folder
 
 
 @dataclass(frozen=True)
@@ -161,8 +161,8 @@ class PanelSettings:
     packages: tuple  # what setup installs into it, versions pinned
     theme: str  # the colours the panel starts with
     dashboard: str  # the dashboard's settings: the panel reads the same topic names
-    sets: Mapping  # the levels each set of the Overview starts: full, bench
-    joystick: str  # the level that is the joystick
+    sets: Mapping  # the processes each set of the Overview starts: full, bench
+    joystick: str  # the process that is the joystick
 
 
 @dataclass(frozen=True)
@@ -190,7 +190,7 @@ class Settings:
     stack: Stack
     up: Up
     params: Params
-    levels: Levels
+    processes: Processes
     panel: PanelSettings
 
     @classmethod

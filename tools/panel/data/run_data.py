@@ -1,4 +1,4 @@
-"""What the Run screen works on, without a terminal: the tree of levels and their nodes, the
+"""What the Run screen works on, without a terminal: the tree of processes and their nodes, the
 tail of a log file and the filter. Plain classes, tested on their own."""
 
 from collections import deque
@@ -11,22 +11,22 @@ KEEP = 2000  # lines kept of a log
 
 @dataclass(frozen=True)
 class TreeRow:
-    """One line of the tree: a level, or one of its nodes (node is "" for a level)."""
+    """One line of the tree: a process, or one of its nodes (node is "" for a process)."""
 
     key: str
-    level_key: str
-    level: object  # the LevelView
+    process_key: str
+    process: object  # the ProcessView
     node: str = ""
     running: bool = False
-    folded: bool = False  # a level row only: its nodes are hidden
+    folded: bool = False  # a process row only: its nodes are hidden
 
 
 class RunTree:
-    """The rows of the tree. The selected level shows its nodes; Enter flips that for a level.
+    """The rows of the tree. The selected process shows its nodes; Enter flips that for a process.
 
     Example:
         >>> tree = RunTree()
-        >>> [r.key for r in tree.rows(levels, "boards@pi")]
+        >>> [r.key for r in tree.rows(processes, "boards@pi")]
         ['L|can@pi', 'L|boards@pi', 'N|boards@pi|fl_board', ...]
     """
 
@@ -34,22 +34,22 @@ class RunTree:
         self._flipped = set()
 
     @staticmethod
-    def level_key(level) -> str:
-        return f"{level.name}@{level.computer}"
+    def process_key(process) -> str:
+        return f"{process.name}@{process.computer}"
 
-    def flip(self, level_key):
-        self._flipped ^= {level_key}
+    def flip(self, process_key):
+        self._flipped ^= {process_key}
 
-    def rows(self, levels, selected) -> tuple:
+    def rows(self, processes, selected) -> tuple:
         rows = []
-        for level in levels:
-            key = self.level_key(level)
+        for process in processes:
+            key = self.process_key(process)
             shown = (key == selected) != (key in self._flipped)
-            rows.append(TreeRow(f"L|{key}", key, level, folded=bool(level.nodes) and not shown))
+            rows.append(TreeRow(f"L|{key}", key, process, folded=bool(process.nodes) and not shown))
             if shown:
                 rows.extend(
-                    TreeRow(f"N|{key}|{name}", key, level, name, running)
-                    for name, running in level.nodes
+                    TreeRow(f"N|{key}|{name}", key, process, name, running)
+                    for name, running in process.nodes
                 )
         return tuple(rows)
 
@@ -154,13 +154,13 @@ class LogLines:
 
 
 class LogPlace:
-    """Where the log of a level can be read: here, or on the computer that runs it."""
+    """Where the log of a process can be read: here, or on the computer that runs it."""
 
     @staticmethod
-    def elsewhere(level, this) -> bool:
-        places = [p for p in level.computer.split(",") if p]
+    def elsewhere(process, this) -> bool:
+        places = [p for p in process.computer.split(",") if p]
         return bool(this and places and this not in places)
 
     @staticmethod
-    def note(level) -> str:
-        return f"log on {level.computer}: rover logs {level.name}"
+    def note(process) -> str:
+        return f"log on {process.computer}: rover logs {process.name}"

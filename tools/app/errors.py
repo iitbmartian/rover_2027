@@ -23,7 +23,7 @@ FIX = re.compile(r"(?:`(rover [^`]+)`|: (rover [\w <>|.=-]+)$)")
 
 
 class ErrorReport:
-    """Prints errors that are not the work of a level: a bad word, a missing argument."""
+    """Prints errors that are not the work of a process: a bad word, a missing argument."""
 
     def __init__(self, console=None):
         self._console = console or Theme.console(stderr=True)

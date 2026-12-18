@@ -158,16 +158,16 @@ def test_the_fake_hub_gives_a_full_snapshot_and_keeps_the_calls():
     hub = FakeHub(clock)
     snap = hub.snapshot()
     assert isinstance(snap, Snapshot) and snap.brake is True
-    assert len(snap.wheels) == 4 and len(snap.levels) > 3 and snap.battery.known
+    assert len(snap.wheels) == 4 and len(snap.processes) > 3 and snap.battery.known
     hub.request_brake(False)
-    hub.level_down("can")
+    hub.process_down("can")
     assert hub.calls == [("brake", False), ("down", "can")]
     assert hub.snapshot().brake is False
-    assert hub.snapshot().levels[0].state == DOWN
+    assert hub.snapshot().processes[0].state == DOWN
     assert UP == "up"
 
 
-def test_the_top_bar_says_brake_battery_buses_levels_recording_and_clock():
+def test_the_top_bar_says_brake_battery_buses_processes_recording_and_clock():
     hub = FakeHub(FakeClock())
     text = TopBarText.line(hub.snapshot()).plain
     assert "BRAKE ON" in text and " V " in text and "%" in text and "rec" in text

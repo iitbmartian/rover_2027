@@ -190,7 +190,7 @@ class HealthWords:
     @classmethod
     def lines(cls, health) -> Text:
         if not health.level:
-            return Text("no health verdict heard: start the health level (F2)", GREY)
+            return Text("no health verdict heard: start the health process (F2)", GREY)
         text = Text(no_wrap=True, overflow="ellipsis")
         rows = [
             ("rover", health.level, health.reason),

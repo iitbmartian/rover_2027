@@ -1,12 +1,12 @@
 """The health nodes carry the name of their computer, so three computers share one ROS domain."""
 
 import pytest
-from levels_fakes import REPO, Rig, load_levels
+from processes_fakes import REPO, Rig, load_processes
 
 from app.output import DOWN, PARTLY, UP
 from stack.computers import Computers
 from stack.graph import Snapshot
-from stack.levels import Launch
+from stack.processes import Launch
 from stack.session import Session
 
 pytestmark = pytest.mark.unit
@@ -34,15 +34,17 @@ def test_a_simulator_runs_every_node_on_the_one_computer():
     assert launch.placed(("laptop",), "gazebo").nodes == ("a", "m_laptop")
 
 
-def test_the_health_level_expects_a_monitor_for_each_computer_that_runs_it():
-    levels = load_levels().placed(computers().runs)
-    assert sorted(levels.get("health").nodes) == sorted([*ONCE, *MONITORS])
+def test_the_health_process_expects_a_monitor_for_each_computer_that_runs_it():
+    processes = load_processes().placed(computers().runs)
+    assert sorted(processes.get("health").nodes) == sorted([*ONCE, *MONITORS])
 
 
 def test_each_computer_starts_only_its_own_monitor_and_the_pi_the_four_others():
-    levels = load_levels()
-    assert levels.placed(lambda _: ("jetson",)).get("health").nodes == ("computer_monitor_jetson",)
-    assert levels.placed(lambda _: ("pi",)).get("health").nodes == (
+    processes = load_processes()
+    assert processes.placed(lambda _: ("jetson",)).get("health").nodes == (
+        "computer_monitor_jetson",
+    )
+    assert processes.placed(lambda _: ("pi",)).get("health").nodes == (
         "power_box_bridge", "computer_monitor_pi", "power_health", "computer_health",
         "health_summary",
     )  # fmt: skip
@@ -72,7 +74,7 @@ def test_status_on_the_laptop_has_a_row_for_each_computer(tmp_path):
     world = rig.world
     world.nodes += [*ONCE, "computer_monitor_pi", "computer_monitor_jetson"]
     session = Session(
-        load_levels(), computers(), "laptop", "", rig.runner, None, rig.parts.graph, rig.out
+        load_processes(), computers(), "laptop", "", rig.runner, None, rig.parts.graph, rig.out
     )
     health = {r.computer: r for r in session.rows() if r.name == "health"}
     assert list(health) == ["pi", "jetson", "nuc"]
@@ -85,7 +87,7 @@ def test_a_pi_without_its_monitor_is_partly_up(tmp_path):
     rig = Rig(tmp_path)
     rig.world.nodes += ONCE
     session = Session(
-        load_levels(), computers(), "laptop", "", rig.runner, None, rig.parts.graph, rig.out
+        load_processes(), computers(), "laptop", "", rig.runner, None, rig.parts.graph, rig.out
     )
     pi = next(r for r in session.rows() if r.name == "health" and r.computer == "pi")
     assert pi.state == PARTLY and pi.detail == "computer_monitor_pi missing"
