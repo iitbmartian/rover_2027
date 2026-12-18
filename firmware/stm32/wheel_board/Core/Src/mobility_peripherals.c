@@ -75,6 +75,7 @@ uint16_t motor1_sensors_msg = MAKE_ARBITRATION_ID(NODE_ID, MOTOR1_SENSORS_TYPE);
 uint16_t motor2_sensors_msg = MAKE_ARBITRATION_ID(NODE_ID, MOTOR2_SENSORS_TYPE);
 uint16_t sensor_check_msg = MAKE_ARBITRATION_ID(NODE_ID, SENSORS_CHECK);
 uint16_t heartbeat_msg = MAKE_ARBITRATION_ID(NODE_ID, HEARTBEAT_TYPE);
+uint16_t steer_end_msg = MAKE_ARBITRATION_ID(NODE_ID, STEER_END_TYPE);
 uint16_t heartbeated_msg = MAKE_ARBITRATION_ID(NODE_ID, HEARTBEAT_REPLY_TYPE);
 
 // per-switch tick of the last accepted EXTI edge (uint32_t to match HAL_GetTick)
@@ -305,7 +306,7 @@ void i2c_poll(void){
 
 // IMU and AS5600 values as text on USART1. Example:
 // IMU ok=1 sys=5 gx_raw=-12 gx_mdps=-750 | AS ok=1 st=0x20 ang=1234 | MAG ok=1 cnt=1234 | i2c_err=0
-// (cnt: the raw AS5600 angle before STEER_ZERO_COUNTS; ok=0 after MAGNET_LOST_MS without a reading)
+// (cnt: the raw AS5600 angle before any zero; ok=0 after MAGNET_LOST_MS without a reading)
 void uart_dbg_poll(void){
 	if (uart_dbg_pos < uart_dbg_len){
 		if (__HAL_UART_GET_FLAG(&huart1, UART_FLAG_TXE)) huart1.Instance->DR = uart_dbg_buf[uart_dbg_pos++];
@@ -337,27 +338,20 @@ static bool magnet_fresh(uint32_t now){
 }
 
 // the steering angle in AS5600 counts from the calibrated front, -2048..2047, + = left
-static bool steer_angle_counts(int16_t *out){
-	if (!magnet_fresh(HAL_GetTick())) return false;
-	uint16_t counts = magnet_counts(magnet_raw, STEER_ZERO_COUNTS, INVERT_STEER_SENSOR);
-	*out = (int16_t)(counts >= MAGNET_COUNTS_PER_REV / 2u ? (int32_t)counts - (int32_t)MAGNET_COUNTS_PER_REV
-	                                                       : (int32_t)counts);
-	return true;
-}
-
-// Software steering limit: +-STEER_SOFT_LIMIT_DEG from the calibrated front (STEER_ZERO_COUNTS), on
-// the magnet angle. A steering command (contract sign, + = left) that would take the wheel further
+// Software steering limit: +-STEER_SOFT_LIMIT_DEG from the front of steer_end (STEER_ZERO_COUNTS until
+// ROS sends its own, or off when ROS says so), on the magnet angle. A steering command (contract sign, + = left) that would take the wheel further
 // past the limit is applied as 0; turning back toward the front is always allowed. While the angle
 // is unknown (no recent AS5600 reading) the soft limit can't act; the limit switches still do.
 static int8_t steer_cmd_sign = 0;          // sign of the last applied steering command (0 = stopped)
 volatile bool steer_soft_cut = false;      // the soft limit is holding the steering at 0
 volatile uint32_t steer_soft_stops = 0;    // times the soft limit cut the steering (Live Expressions)
 
+static SteerEnd steer_end;   // the built in zero until ROS sends its own (steer_end message)
+
 static bool steer_soft_limit_hit(int16_t steer){
-	int16_t a;
-	if (steer == 0 || !steer_angle_counts(&a)) return false;
+	if (!magnet_fresh(HAL_GetTick())) return false;
 	const int16_t lim = (int16_t)(STEER_SOFT_LIMIT_DEG * ((float)MAGNET_COUNTS_PER_REV / 360.0f));
-	return (steer > 0 && a >= lim) || (steer < 0 && a <= -lim);
+	return steer_end_hit(&steer_end, magnet_raw, steer, lim);
 }
 
 // every main-loop pass: stop the steering the moment it reaches the limit while still driving into it
@@ -552,8 +546,9 @@ void uart_dbg_boot(bool can_ok){
 // MCP2515 hardware acceptance filters: only the frames CAN_ProcessRx() handles reach
 // the RX buffers. Motor commands first (they get RXB0). Call before CANSPI_Initialize().
 void CAN_ConfigFilters(void){
-	// RXF0/1 (RXB0) = MOTORS + HEARTBEAT, RXF2 (RXB1) = sensor check (unused slots repeat the last id)
-	const uint16_t ids[] = { motors_msg, heartbeat_msg, sensor_check_msg };
+	// RXF0/1 (RXB0) = MOTORS + HEARTBEAT, RXF2, RXF3 (RXB1) = sensor check, steer end (unused slots repeat the last id)
+	steer_end_init(&steer_end, STEER_ZERO_COUNTS, INVERT_STEER_SENSOR);
+	const uint16_t ids[] = { motors_msg, heartbeat_msg, sensor_check_msg, steer_end_msg };
 	CANSPI_SetRxFilters(ids, sizeof(ids) / sizeof(ids[0]));
 }
 
@@ -639,6 +634,9 @@ void CAN_ProcessRx(void){
 			if (!heartbeat_request_sum(data, rx.frame.dlc, &sum)) continue;
 			heartbeater = sum;
 			CAN_Heartbeat();
+		}
+		else if (rx.frame.id == steer_end_msg){
+			(void)steer_end_take(&steer_end, data, rx.frame.dlc);
 		}
 		else if (rx.frame.id == sensor_check_msg){
 			CAN_Send_SensorCheck();

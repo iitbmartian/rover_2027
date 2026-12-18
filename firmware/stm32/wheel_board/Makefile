@@ -21,7 +21,7 @@ COMMON := ../common
 
 C_SOURCES := $(wildcard Core/Src/*.c) $(wildcard $(HAL)/Src/stm32f4xx_hal*.c) \
   $(COMMON)/motor_frame.c $(COMMON)/motor_calibration.c $(COMMON)/command_rules.c \
-  $(COMMON)/heartbeat_reply.c $(COMMON)/motor_command.c
+  $(COMMON)/heartbeat_reply.c $(COMMON)/motor_command.c $(COMMON)/steer_end.c
 # CubeMX templates the HAL drivers that are not in use as _template files: leave them out
 C_SOURCES := $(filter-out %_template.c,$(C_SOURCES))
 ASM_SOURCES := Core/Startup/startup_stm32f401ceux.s
