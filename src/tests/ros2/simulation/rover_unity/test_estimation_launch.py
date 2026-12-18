@@ -54,6 +54,8 @@ class TestUnityEstimation(unittest.TestCase):
             latched,
         )
 
+        began = time.monotonic()
+
         def send():
             imu = Imu()
             imu.header.frame_id = "imu_link"
@@ -61,7 +63,8 @@ class TestUnityEstimation(unittest.TestCase):
             imu.linear_acceleration.z = 9.81
             imu_pub.publish(imu)
             speed = [0.0] * 4 + [2.0] * 4
-            joint_pub.publish(JointState(name=list(JOINTS), position=[0.0] * 8, velocity=speed))
+            turned = [v * (time.monotonic() - began) for v in speed]  # the speed is read from it
+            joint_pub.publish(JointState(name=list(JOINTS), position=turned, velocity=speed))
 
         node.create_timer(0.02, send)
         end = time.monotonic() + 40.0

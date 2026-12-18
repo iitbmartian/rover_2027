@@ -3,12 +3,14 @@ exit, board states from the motor model and the 200 ms timeout."""
 
 import math
 import signal
+import time
 from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from emulator_side import EmulatorSide
 from rover_fakes.mock.mock_adapter_node import MockAdapterNode
+from rover_msgs.msg import Stm32BoardCommand
 from rover_node_kit.node.parameters import OVERRIDABLE
 from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import (
@@ -140,3 +142,25 @@ def test_a_command_older_than_the_timeout_stops_the_wheel(ros):
         peak = speed(side.states("fl"))
         # the duty counts as zero 0.2 s after the last command, so the wheel slows down
         wait_for(lambda: speed(side.states("fl")) < 0.9 * peak, 10, "slowing down")
+
+
+def test_a_late_step_moves_the_counts_by_the_time_that_really_passed(ros):
+    node = mock()
+    command = Stm32BoardCommand()
+    command.motor2.duty = 0.3
+
+    def step_after(wait):
+        settle(wait)
+        node._take_command(command, "fr")  # stays fresh, as the controller keeps it
+        node.step()
+
+    try:
+        for _ in range(60):
+            step_after(0.02)  # up to a steady speed
+        before, began = node.drive_pos["fr_drive"], time.monotonic()
+        for _ in range(5):
+            step_after(0.05)  # ten times slower than update_rate asks
+        moved = node.drive_pos["fr_drive"] - before
+        assert moved == pytest.approx(node.vel["fr_drive"] * (time.monotonic() - began), rel=0.1)
+    finally:
+        node.destroy_node()
