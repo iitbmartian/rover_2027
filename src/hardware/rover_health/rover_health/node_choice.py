@@ -17,6 +17,7 @@ class NodeChoice:
         NodeChoice("pi").nodes("")                   # all four
         NodeChoice("jetson").nodes("")               # ("computer_monitor",)
         NodeChoice("jetson").nodes("power_health")   # RuntimeError: the Pi runs it
+        NodeChoice("jetson").graph_name(MONITOR)     # "computer_monitor_jetson"
     """
 
     def __init__(self, computer):
@@ -27,13 +28,15 @@ class NodeChoice:
         return NODES if self.computer == HUB else (MONITOR,)
 
     def nodes(self, text):
-        """The nodes named in a comma separated list, the default for an empty one.
+        """The nodes named in a comma separated list, the default for an empty one. The monitor
+        may also be written as it is named on the graph, computer_monitor_<computer>.
 
         RuntimeError for an unknown name, and for any node besides the monitor on a computer
         other than the Pi.
         """
         named = [word.strip() for word in text.split(",") if word.strip()]
-        wanted = named or list(self.default())
+        monitor = self.graph_name(MONITOR)
+        wanted = [MONITOR if n == monitor else n for n in named] or list(self.default())
         unknown = [name for name in wanted if name not in NODES]
         if unknown:
             raise RuntimeError(f"unknown nodes {unknown}: the nodes are {list(NODES)}")
@@ -43,3 +46,8 @@ class NodeChoice:
                 f"computer {self.computer} runs only {MONITOR}: {others} run on {HUB}"
             )
         return tuple(wanted)
+
+    def graph_name(self, name):
+        """The name of the node on the ROS graph. Only the monitor runs on several computers, so
+        only it ends with the computer's name: three nodes of one name would collide."""
+        return f"{name}_{self.computer}" if name == MONITOR else name

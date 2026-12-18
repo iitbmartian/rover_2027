@@ -138,6 +138,34 @@ class Stack:
 
 
 @dataclass(frozen=True)
+class Params:
+    script: str  # sends the values of the YAML files to the running nodes
+
+
+@dataclass(frozen=True)
+class Up:
+    script: str  # the laptop's server, which reads the table below by itself
+    server: Mapping
+
+
+@dataclass(frozen=True)
+class Processes:
+    processes: str  # the processes, their launch files and nodes
+    computers: str  # the computers and the processes each runs
+    state: str  # pid files, logs and the lock of the processes started here, from the home folder
+
+
+@dataclass(frozen=True)
+class PanelSettings:
+    venv: str  # python environment of the panel, from the home folder; made by rover setup
+    packages: tuple  # what setup installs into it, versions pinned
+    theme: str  # the colours the panel starts with
+    dashboard: str  # the dashboard's settings: the panel reads the same topic names
+    sets: Mapping  # the processes each set of the Overview starts: full, bench
+    joystick: str  # the process that is the joystick
+
+
+@dataclass(frozen=True)
 class Settings:
     """Every value of the command.
 
@@ -160,6 +188,10 @@ class Settings:
     launch: Launch
     bag: Bag
     stack: Stack
+    up: Up
+    params: Params
+    processes: Processes
+    panel: PanelSettings
 
     @classmethod
     def load(cls, path: Path):

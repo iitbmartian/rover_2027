@@ -26,6 +26,7 @@ By default the wheel boards are on `can0` and the arm boards on `can1`. To move 
 | `can/supervisor.yaml`, `can/aggregator.yaml` | settings of `can_supervisor` and `can_doctor`; the groups of `rqt_robot_monitor` | `can.launch.py`, the CAN command line tools |
 | `can/launch.yaml` | what `can.launch.py` itself needs: respawn delay, name of the container | `can.launch.py` through `LaunchFiles` |
 | `arm/boards.yaml` | what the arm decides about its boards: the board motor and sign of each wrist and link base motor, the zero lock, the gear ratio, zero offset and limits of each ODrive axis, and the CANSimple numbers of the start sequence | `arm_boards` |
+| `bench/boards.yaml` | the boards a person may run by hand, in the order of the buttons, and per class the boxes of the form: motor, unit, limit, longest run, start value, readings to draw | the Bench of `rover panel`, of the dashboard and `bench_gui.py` |
 | [`rover_configs`](../src/config/rover_configs/README.md) | the library: `ConfigLoader`, `CanParameters`, `ConsistencyCheck`, wheel board code | launch files, tools, tests |
 
 ## Who owns what
@@ -123,8 +124,8 @@ parameter files. Like `arm/`, they are not CAN data. Every value has its unit an
 |---|---|---|
 | `health/power_box.yaml` | the UDP port, the packet layout (`field_names`, `field_kinds`, `field_scales`), the rails, `zero_volts` and `sensitivity` of the current sensor | `power_box_bridge`, `fake_power_box` |
 | `health/nodes/power_box_bridge.yaml` | poll rate, loss and rate windows, QoS | `power_box_bridge` |
-| `health/computers.yaml` | the computers and the CPU sensor pattern of each, the command timeout | `computer_monitor` |
-| `health/nodes/computer_monitor.yaml` | rate, log period, QoS | `computer_monitor` |
+| `health/computers.yaml` | the computers and the CPU sensor pattern of each, the command timeout | `computer_monitor_<computer>` (key `/**`) |
+| `health/nodes/computer_monitor.yaml` | rate, log period, QoS | `computer_monitor_<computer>` (key `/**`) |
 | `health/limits.yaml` | warn, error and margin of every limit, and the timeouts of the verdicts (all placeholders until the bench test) | `power_health`, `computer_health` |
 | `health/nodes/power_health.yaml`, `computer_health.yaml` | rate, QoS, the watched computers | the manager of that name |
 

@@ -11,7 +11,8 @@ computer   which computer of configs/health/computers.yaml this one is: pi, jets
 
 The Pi runs every node: the power box bridge (the ESP32 reaches the Pi by Wi-Fi), the two verdicts,
 and a monitor of its own. Every other computer runs only its computer_monitor, with
-its own `computer`; asking it for another node is an error. The arguments params, late_params,
+its own `computer`; asking it for another node is an error. A monitor is named after its computer,
+computer_monitor_<computer>, so that they share one ROS domain. The arguments params, late_params,
 names and use_sim_time are those of NodeSettings in rover_node_kit.
 """
 
@@ -47,7 +48,8 @@ class HealthLaunch:
     def _start(context):
         settings = NodeSettings.read(context)
         computer = LaunchConfiguration("computer").perform(context)
-        wanted = NodeChoice(computer).nodes(LaunchConfiguration("nodes").perform(context))
+        choice = NodeChoice(computer)
+        wanted = choice.nodes(LaunchConfiguration("nodes").perform(context))
         files = PackageFiles()
         started = []
         for name in wanted:
@@ -60,7 +62,7 @@ class HealthLaunch:
                 Node(
                     package=PACKAGE,
                     executable=name,
-                    name=name,
+                    name=choice.graph_name(name),
                     output="screen",
                     parameters=settings.parameters(own),
                     remappings=files.remappings(name, renames),

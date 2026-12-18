@@ -3,7 +3,12 @@
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
+
+from app.output import rich_wanted
+
+from .echo import Echo
 
 
 class Shell:
@@ -39,14 +44,20 @@ class Shell:
         return self.run(command if root else ["sudo", *command])
 
     def show(self, text):
-        print(f"$ {text}", flush=True)
+        print(Echo.command(text), flush=True)
 
-    def execute(self, command, check=True, stdin=None, cwd=None) -> int:
-        """Run without printing. A failure ends the program when check is set."""
+    def execute(self, command, check=True, stdin=None, cwd=None, timed=False) -> int:
+        """Run without printing. A failure ends the program when check is set.
+
+        timed: on a terminal with rich, say after the command how it ended and how long it took.
+        Its output is not captured."""
         if self._dry_run:
             return 0
         words = [str(c) for c in command]
+        began = time.monotonic()
         code = subprocess.run(words, cwd=cwd or self._repo, stdin=stdin).returncode
+        if timed and rich_wanted():
+            print(Echo.finish(code, time.monotonic() - began), flush=True)
         if check and code != 0:
             sys.exit(code)
         return code

@@ -2,6 +2,9 @@
 
 How to set up the Pi, check the four wheel boards, drive, test one wheel and record.
 
+**From the laptop, in one command:** [`rover up`](../../src/station/rover_dashboard/README.md#the-whole-rover-from-the-laptop)
+does sections 2, 5 and 7 from the dashboard. The rest of this page is the same work by hand.
+
 ## Safety first
 
 - Lift all wheels off the ground for any first test.
@@ -104,13 +107,14 @@ Then move each wheel by hand and watch `/hw/<w>/state` (section 5):
 
 ## 5. Run the stack
 
-`rover stack` starts CAN, the board nodes and mobility for all four wheels. The brake node always starts
-released, so the script engages the brake as soon as it answers. Start the stack on the Pi and the joystick on the
+`rover stack` starts CAN, the board nodes and mobility for all four wheels. The brake starts
+released, and only a person engages it: **the sticks move the rover as soon as the stack is up.** Start the stack on the Pi and the joystick on the
 operator computer (the same domain on both, `export ROS_DOMAIN_ID=10`):
 
 ```bash
 rover stack start input=none     # on the Pi; input=joy when the gamepad is on the Pi (the default)
 rover stack start boards         # or loops: a part of the stack for the bench window (section 7)
+rover stack start health         # battery, power box and computer readings alone; every start includes them
 rover stack joy                  # on the operator computer: the F310 with the settings of the real rover
 rover stack status               # also: watch, brake, log, record [name], unrecord, stop
 ```
@@ -151,36 +155,44 @@ cd ~/rover_2027_main && source install/setup.bash
 ros2 launch rover_teleop teleop.launch.py input:=keyboard      # X brake, W S drive, A D steer, 1-4 mode
 ```
 
-## 7. Test one wheel
+## 7. Test one board
 
-Works for any of `fr`, `fl`, `br`, `bl`. Lift the wheel and unplug the other motors.
+Lift the wheel and unplug the other motors; for the arm, keep clear of it.
 
-**Window for all four wheels**, on your computer in the Pi's domain (`export ROS_DOMAIN_ID=10`), from this
-checkout with `install/setup.bash` sourced:
+**The Bench runs any board by hand with one form**: `fl fr bl br wrist base shoulder elbow`. It is F3 of `rover panel`,
+the Bench screen of the dashboard, and this window, on your computer in the Pi's domain (`export ROS_DOMAIN_ID=10`),
+from this checkout with `install/setup.bash` sourced:
 
 ```bash
-python3 tools/pi/bench_gui.py --pi <user>@<pi-address>        # --wheels br,fl  --max-duty 0.4 (at most 0.9)
+python3 tools/pi/bench_gui.py --pi <user>@<pi-address>        # --boards br,wrist  --max-duty 0.4 (wheels, at most 0.9)
 ```
 
-| Mode | Start on the Pi | Per wheel |
+| Boards | Start on the Pi | Boxes |
 |---|---|---|
-| Duty | `~/rover.sh start boards`: CAN and the board nodes | drive, steer and seconds, then **Drive**, **Steer** or **Both** |
-| Angle and speed | `~/rover.sh start loops`: boards, `wheel_boards`, `wheel_controller` | theta (deg, + left) and omega (wheel rad/s, + forward), then **Send** |
+| wheels, duty | `~/rover.sh start boards`: CAN and the board nodes | drive, steer (duty) and seconds |
+| wheels, angle and speed | `~/rover.sh start loops`: boards, `wheel_boards`, `wheel_controller` | angle (deg, + left) and speed (wheel rad/s, + forward), no seconds |
+| wrist, base | `~/rover.sh start boards`, with `can1` up | motor1, motor2 (duty) and seconds |
+| shoulder, elbow | the same | speed (motor turn/s) and seconds |
 
-- Every panel shows the steering angle, wheel speed, both currents and the board flags. Below them are the heartbeat
-  reply (config hash, state bits, last sequence, overflows), the limit switches and the motors frame to the board.
-- **Check sensors** asks the board for its AS5600 magnet, IMU and I2C state. It runs `cansend` and `candump` on the
-  Pi over SSH, because rover_can_bus carries only the frames of the wheel class. It needs `--pi` and an SSH key.
-- A duty run stops after its seconds, at most 5 s with steering, 600 s drive only. A setpoint holds until **Stop**.
-  A stopped wheel gets zero effort while another wheel still has a setpoint. Once the last one stops, the loops
-  hold the wheels still (`stale_brake`). **STOP ALL**, Space or Escape stops every wheel, and with setpoints it
-  also engages the brake, which cuts the loops' effort on the real rover.
-- In angle and speed mode the loops of `wheel_controller` drive the wheel, so release the brake first. Omega alone
-  holds the angle measured at Send. The loops give a wheel with an unknown steering angle zero effort on both motors,
-  so the window refuses it. The real-rover steering gains are still to be checked (Safety first): start with one
-  wheel, lifted.
-- The window refuses to send while another node sends the same topic (mobility in duty mode, `swerve_kinematics` in
-  angle and speed mode). On a lost link the board stops its motors 200 ms after the last motors frame, and the
+- The boxes, limits, start values and readings to draw are in [configs/bench/boards.yaml](../../configs/bench/boards.yaml),
+  per board class. A new board of a known class needs only its name there. The signs are not: they stay in
+  `real_drive.yaml` (wheels) and `configs/arm/boards.yaml` (arm).
+- Every board shows its readings and whether it is ready. A wheel also shows its heartbeat reply (config hash, state
+  bits, last sequence, overflows), limit switches and motors frame. The ODrive boards report state and errors but no
+  position, because the CAN configuration has no encoder frame for them.
+- **Check sensors** (wheels) asks the board for its AS5600 magnet, IMU and I2C state. It runs `cansend` and `candump`
+  on the Pi over SSH, because rover_can_bus carries only the frames of the wheel class. It needs `--pi` and an SSH key.
+- A run stops after its seconds. A setpoint holds until **Stop**: a stopped wheel gets zero effort while another wheel
+  still has a setpoint. Once the last one stops, the loops hold the wheels still (`stale_brake`). **STOP ALL**, Space or
+  Escape stops every board. Only the brake cuts the effort with which the loops hold the wheels, and only a person
+  engages it.
+- Shoulder and elbow start in closed loop at zero speed, then turn. After the run they **hold** (zero speed, still in
+  closed loop). The arm's signs, zeros and limits are not verified yet: start low, one motor at a time.
+- In angle and speed the loops of `wheel_controller` drive the wheel, so release the brake first. Speed alone holds the
+  angle measured when it is sent. The loops give a wheel with an unknown steering angle zero effort on both motors, so
+  the Bench refuses it. The real-rover steering gains are still to be checked (Safety first): start with one wheel, lifted.
+- The Bench refuses a board that another node commands (`wheel_boards`, `arm_boards`), and setpoints while
+  `swerve_kinematics` runs. On a lost link a wheel board stops its motors 200 ms after the last motors frame, and the
   loops hold the wheels still 0.3 s after the last setpoint.
 
 **Window with sensors** (CAN and the board nodes running, mobility stopped, because both publish

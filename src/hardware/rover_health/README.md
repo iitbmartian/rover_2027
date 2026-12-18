@@ -16,7 +16,9 @@ on them. The states and their rules are in [HEALTH.md](docs/HEALTH.md). The ESP3
 
 The Pi runs all four nodes. Every other computer (the Jetson, the NUC) runs only its `computer_monitor`, and the
 verdicts on the Pi read its readings from `health/computers/<name>` over the shared ROS domain. The launch file
-enforces this: on another computer it starts the monitor alone, and refuses any other node.
+enforces this: on another computer it starts the monitor alone, and refuses any other node. The monitor is named after
+its computer (`computer_monitor_pi`, `computer_monitor_jetson`, `computer_monitor_nuc`), as three nodes of one name on
+one domain would collide.
 
 Topic names are relative and listed in [contract.yaml](contract.yaml); [config/names.yaml](config/names.yaml) holds
 the exact name behind each placeholder.

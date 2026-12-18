@@ -60,6 +60,26 @@ velocity on the topics in use, the node then refuses motion until a zero command
 effort at or below `stop_effort`; `arm_boards`: every `arm/motor_command` value zero), and a rebuild that fails keeps
 the old parts, the stops and the wait. A brake stays engaged across it.
 
+These nodes take their live values at once and refuse the ones they use at start only, with the words "read at start":
+
+| Node | Live | At start only |
+|---|---|---|
+| `wheel_controller` (`LoopParameterTable`) | every gain, the rates, the timeouts, `steer_release`, `cos_scaling`, `brake_hold`, `stale_brake` | `remote`, `remote_config_period`, `sync_to_feedback`, `feedback_msg` |
+| `swerve_kinematics` (`SteeringParameterTable`) | the limits, the ramps, the timeouts, the rates | the steering modes, `kinematics_file`, the message types, `seed_from_feedback` |
+| `mobility_health` | the timeouts, `zero_command` | `rate_window`, `publish_rate`, the message types, `remote` |
+| `arm_joint_control` (`JointParameterTable`) | the tops, `arm_speed_scale`, the ramps, `jog_timeout` | `update_rate`, `idle_zeros`, `pitch_same_way` |
+| `teleop_joy` | the ramps, `deadband`, `expo`, `joy_timeout`, the axes and buttons, the dead man | the names, `update_rate`, `speed_scale`, `idle_zeros` |
+
+A change never makes a step in motion by itself: the wheel loops keep their integrators, a lower speed limit and a
+higher arm top are reached by the ramps, and a moved joystick control waits until the sticks are centred.
+
+The launches of the drive and arm nodes use `RestartableNode` (`rover_node_kit`): a node that ends after a SIGINT is
+started again and reads its files, which is how the Parameters screen restarts one. A node that crashes stays down.
+The screen takes the kinds from the tables above through `tools/params/page.yaml`: a new node gets a line there.
+
+`rover params watch` sends the values of a saved YAML file to these nodes; `rover up` does the same and copies the file
+to the Pi. Files that the boards are compiled from (`configs/can/boards.yaml`) are never sent.
+
 `ros2 param set <bus node> command_timeout 0.2` takes effect at once. `ros2 param set <bus node> channel can1`
 restarts the bus after `restart_delay`. The lists for the driver and the manager are in
 [driver](../can/driver.md#live-parameters) and [manager](../can/manager.md#live-parameters). A new node that takes

@@ -1,0 +1,258 @@
+"""rover up|down|restart|status|logs: the processes of the rover, each on its computer."""
+
+import argparse
+import socket
+import time
+from pathlib import Path
+
+from app.header import Header
+from app.output import make_output
+from stack.computers import Computers, ComputersError
+from stack.graph import Graph
+from stack.processes import Processes, ProcessesError
+from stack.remote import Remote
+from stack.runner import Runner, RunnerParts
+from stack.session import Session
+from stack.state import Programs, StateFolder
+
+from ..base import Command
+from .up import UpCommand
+
+SIMULATORS = ("gazebo", "unity")
+
+
+class ProcessSession:
+    """Builds the Session of one command line from the context and the arguments.
+
+    Example:
+        >>> ProcessSession(context, plain=True).session.status()
+    """
+
+    def __init__(self, context, sim="", computer="", plain=False, out=None):
+        """out: another Output, such as the events of the panel; plain and rich pick one without."""
+        self.out = out or make_output(plain)
+        self.out.dry_run = context.shell.dry_run
+        self.error = None
+        self.session = None
+        self.this = ""  # the name of this computer, once the processes are read
+        settings = context.settings.processes
+        try:
+            processes = Processes.load(context.repo / settings.processes)
+            computers = Computers.load(context.repo / settings.computers)
+        except (ProcessesError, ComputersError) as error:
+            self.error = str(error)
+            return
+        sim = sim or ""
+        try:
+            this = computers.this(computer)
+        except ComputersError:
+            this = ""
+        self.this = this
+        domain = computers.domain_for(sim)
+        if self.out.rich:
+            self.out.header = Header(context.repo, settings, this, sim).text()
+        shell = context.shell
+        named = computers.sim_computer if sim else (this or socket.gethostname())
+        fields = {"repo": context.repo, "computer": named}
+        parts = RunnerParts(
+            processes,
+            StateFolder(Path(settings.state).expanduser()),
+            Programs(),
+            Graph(context.ros, domain),
+            context.ros,
+            shell,
+            self.out,
+            domain,
+            sim,
+            fields,
+        )
+        runner = Runner(parts)
+        self.session = Session(
+            processes,
+            computers,
+            this,
+            sim,
+            runner,
+            Remote(shell, computers),
+            parts.graph,
+            self.out,
+        )
+        self.processes, self.runner, self.parts = processes, runner, parts
+
+    def fail(self) -> int:
+        self.out.error(self.error, fix="check configs/stack and tools/config.yaml")
+        return 1
+
+
+class ProcessArguments:
+    """The options the process commands share."""
+
+    @staticmethod
+    def add(parser, sim=True):
+        if sim:
+            parser.add_argument(
+                "--sim",
+                nargs="?",
+                const="gazebo",
+                choices=SIMULATORS,
+                default="",
+                help="run in a simulator instead of on the rover; gazebo when none is named",
+            )
+        parser.add_argument(
+            "--here", action="store_true", help="only these processes, on this computer"
+        )
+        parser.add_argument("--computer", default="", help="the name of this computer")
+        parser.add_argument("--plain", action="store_true", help="plain lines, for scripts")
+
+    @staticmethod
+    def split(words):
+        """(process names, {process: launch arguments}) of words like boards wheels=fr. Those
+        named get each argument; under "*" it replaces the same argument of every other launch,
+        as gui=false does for the simulator that a process needs."""
+        names = [w for w in words if "=" not in w]
+        given = [f"{k}:={v}" for k, v in (w.split("=", 1) for w in words if "=" in w)]
+        if not given:
+            return names, {}
+        return names, {**{name: tuple(given) for name in names}, "*": tuple(given)}
+
+
+class UpProcesses:
+    """`rover up` with process names. Without a name, or with user@pi, it is the dashboard."""
+
+    @staticmethod
+    def wanted(words) -> bool:
+        """True when the words name processes: the first is not an option and holds no @."""
+        return bool(words) and not words[0].startswith("-") and "@" not in words[0]
+
+    def __init__(self, context):
+        self._context = context
+
+    def run(self, words) -> int:
+        parser = argparse.ArgumentParser(prog="rover up", description=UpCommand.__doc__)
+        parser.add_argument("processes", nargs="*", help="processes, and name=value for the launch")
+        ProcessArguments.add(parser)
+        args = parser.parse_intermixed_args(words)  # name=value may follow an option
+        names, extra = ProcessArguments.split(args.processes)
+        built = ProcessSession(self._context, args.sim, args.computer, args.plain)
+        if built.session is None:
+            return built.fail()
+        return built.session.up(names, extra, args.here)
+
+
+class DownCommand(Command):
+    """Stops the processes named, and only those. No name: every process."""
+
+    name = "down"
+    group = "Robot"
+    usage = "down [process ...] [--sim gazebo|unity] [--here]"
+    description = "stop processes; the processes above keep running and report it"
+    summary = "stop processes; none named: every process"
+    see_also = ("up", "restart", "status")
+    form_examples = {usage: ("rover down drive", "rover down")}
+
+    def arguments(self, parser):
+        parser.add_argument("processes", nargs="*", help="none: every process")
+        ProcessArguments.add(parser)
+
+    def run(self, args) -> int:
+        built = ProcessSession(self._context, args.sim, args.computer, args.plain)
+        if built.session is None:
+            return built.fail()
+        return built.session.down(args.processes, args.here)
+
+
+class RestartCommand(Command):
+    """Stops the processes named, then starts them again. Only those."""
+
+    name = "restart"
+    group = "Robot"
+    usage = "restart <process ...> [--sim gazebo|unity] [--here]"
+    description = "stop and start processes again"
+    see_also = ("up", "down", "status")
+    form_examples = {usage: ("rover restart drive",)}
+
+    def arguments(self, parser):
+        parser.add_argument("processes", nargs="+")
+        ProcessArguments.add(parser)
+
+    def run(self, args) -> int:
+        built = ProcessSession(self._context, args.sim, args.computer, args.plain)
+        if built.session is None:
+            return built.fail()
+        return built.session.restart(args.processes, args.here)
+
+
+class StatusCommand(Command):
+    """The processes as a tree: up, partly up, waiting for a lower process, or down."""
+
+    name = "status"
+    group = "Robot"
+    usage = "status [-v] [--watch] [--sim gazebo|unity]"
+    description = "the processes of the rover and their state; -v lists the nodes"
+    summary = "the processes and their state"
+    see_also = ("up", "down", "logs")
+    form_examples = {usage: ("rover status -v", "rover status --watch")}
+
+    def arguments(self, parser):
+        parser.add_argument("-v", "--verbose", action="store_true", help="list the nodes")
+        parser.add_argument("--watch", action="store_true", help="look again every few seconds")
+        ProcessArguments.add(parser)
+
+    def run(self, args) -> int:
+        built = ProcessSession(self._context, args.sim, args.computer, args.plain)
+        if built.session is None:
+            return built.fail()
+        watch = args.watch and not self._context.shell.dry_run
+        try:
+            with built.out.watching(watch):
+                while True:
+                    built.session.status(args.verbose)
+                    if not watch:
+                        return 0
+                    time.sleep(built.processes.timing.poll * 2)
+                    built.out.again()
+        except KeyboardInterrupt:
+            return 0  # Ctrl+C is how --watch ends
+
+
+class LogsCommand(Command):
+    """The log of a process started by rover: the last lines, or follow it."""
+
+    name = "logs"
+    group = "Robot"
+    usage = "logs <process> [-f]"
+    description = "the log of a process, on the computer that runs it"
+    summary = "the log of a process"
+    see_also = ("status", "up")
+    form_examples = {usage: ("rover logs boards", "rover logs boards -f")}
+
+    def arguments(self, parser):
+        parser.add_argument("process")
+        parser.add_argument("-f", "--follow", action="store_true")
+        ProcessArguments.add(parser, sim=False)
+
+    def run(self, args) -> int:
+        built = ProcessSession(self._context, "", args.computer, args.plain)
+        if built.session is None:
+            return built.fail()
+        return self._show(built, args)
+
+    def _show(self, built, args) -> int:
+        session, out = built.session, built.out
+        try:
+            built.processes.get(args.process)
+        except ProcessesError as error:
+            out.error(str(error))
+            return 1
+        code = session.logs_elsewhere(args.process, args.follow, args.here)
+        if code is not None:
+            return code
+        log = session.log_file(args.process)
+        if not log.exists() and not self._context.shell.dry_run:
+            out.error(
+                f"no log of {args.process} on this computer",
+                fix=f"rover up {args.process}, or look on the computer that runs it",
+            )
+            return 1
+        words = ["tail", "-n", "40", *(["-f"] if args.follow else []), str(log)]
+        return self._context.shell.run(words, check=False)
