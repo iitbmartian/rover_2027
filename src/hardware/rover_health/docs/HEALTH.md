@@ -53,7 +53,8 @@ The box temperature and humidity still are. If the box's buzzer sounds, the mess
 
 ## Computers: `health/computers`
 
-One status for each computer in `watched` of
+The Pi runs this node and reads the monitors of every computer over the shared ROS domain. One status for each
+computer in `watched` of
 [computer_health.yaml](../../../../configs/health/nodes/computer_health.yaml).
 
 | State | Level | Reads as | Order |

@@ -1,8 +1,7 @@
 """The health reporting of the rover: the power box bridge, the computer monitor and the verdicts.
 
-    ros2 launch rover_bringup health.launch.py
-    ros2 launch rover_bringup health.launch.py nodes:=computer_monitor,computer_health \
-        computer:=jetson
+    ros2 launch rover_bringup health.launch.py                         # the Pi: all five nodes
+    ros2 launch rover_bringup health.launch.py computer:=jetson        # its monitor only
 
 It only includes health.launch.py of rover_health, which owns the nodes, and passes its arguments
 on: nodes, computer and the four of NodeSettings (params, late_params, names, use_sim_time).
@@ -16,14 +15,15 @@ from launch.substitutions import LaunchConfiguration
 from rover_node_kit.launch.node_settings import NodeSettings
 
 PASSED_ON = ("nodes", "computer", "params", "late_params", "names", "use_sim_time")
-NODES = "power_box_bridge,computer_monitor,power_health,computer_health,health_summary"
 
 
 def generate_launch_description():
     """Entry point of ros2 launch."""
     declared = [
         DeclareLaunchArgument(
-            "nodes", default_value=NODES, description="the health nodes to start"
+            "nodes",
+            default_value="",
+            description="nodes to start; empty: all five on the Pi, the monitor elsewhere",
         ),
         DeclareLaunchArgument("computer", default_value="pi", description="this computer"),
     ]
