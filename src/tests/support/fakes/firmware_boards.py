@@ -105,9 +105,8 @@ class FirmwareBoards(Boards):
             for _, ident, data in rows:
                 self._answer(ident, data)
             now = time.monotonic()
-            for node, wheel in self.wheels.items():
-                for frame in wheel.step(min(now - last, 0.02), now):
-                    self._put(node, *frame)
+            for wheel in self.wheels.values():
+                wheel.step(min(now - last, 0.02), now)
             last = now
             for board, period in PERIODS.items():
                 if now >= due[board]:
