@@ -14,7 +14,7 @@ them. The states and their rules are in [HEALTH.md](docs/HEALTH.md). The ESP32 s
 
 | `power_health` | any computer | `health/battery`, `health/power_box` | `health/power` (DiagnosticArray) |
 | `computer_health` | any computer | `health/computers/<name>` of each watched computer | `health/computers` (DiagnosticArray) |
-| `health_summary` | any computer | `health/power`, `health/computers`, `mobility/health`, `can/can0/health`, `can/can1/health` | `health/summary` (DiagnosticArray) |
+| `health_summary` | any computer | `health/power`, `health/computers`, `mobility/health`, `can/*/health` | `health/summary` (DiagnosticArray) |
 
 Topic names are relative and listed in [contract.yaml](contract.yaml); [config/names.yaml](config/names.yaml) holds
 the exact name behind each placeholder.
