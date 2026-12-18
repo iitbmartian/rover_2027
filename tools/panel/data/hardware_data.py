@@ -1,0 +1,292 @@
+"""The Hardware screen's readings: CAN buses, boards, cells, power box and computers.
+
+Plain classes and frozen dataclasses, no ROS: HardwareLink (ROS) writes into a HardwareBook, the
+hub reads a HardwareView from it. A value that is older than its stale time is kept but marked
+stale, and the screen greys it.
+"""
+
+import math
+import threading
+from dataclasses import dataclass, field
+
+BOARD_STATES = ("unknown", "healthy", "unhealthy", "lost", "stopped")  # BoardHealth.state
+ALARMS = ("off", "under-voltage", "BMS silent")  # PowerBoxReadings.buzzer_alarm
+DOCTOR_LEVELS = ("PASS", "WARN", "FAIL")
+
+
+@dataclass(frozen=True)
+class HardwareTimes:
+    """Seconds without a message before a value is stale: the dashboard's can_stale_after and
+    health_stale_after.
+
+    Example:
+        HardwareTimes(bus=3.0, health=4.0)
+    """
+
+    bus: float = 3.0  # the CAN health comes twice a second
+    health: float = 4.0  # the health nodes report once a second
+
+
+@dataclass(frozen=True)
+class BusRow:
+    name: str
+    state: str  # ok, error warning, error passive, bus off, disconnected or not heard
+    bitrate: int = 0  # bit/s, from configs/can/buses.yaml
+    load: float = 0.0  # 0 to 1
+    errors: int = 0  # error frames
+    send_failed: int = 0
+    dropped: int = 0
+    boards: tuple = ()
+    stale: bool = False
+
+
+@dataclass(frozen=True)
+class BoardRow:
+    name: str
+    bus: str
+    state: str  # one of BOARD_STATES
+    age: float | None = None  # s since the newest right reply of the board
+    hash_ok: bool | None = None  # None: the board reports no hash, or none is expected
+    bits: tuple = ()  # the board's status bits in words
+    sensors: str = ""
+    reason: str = ""
+    stale: bool = False
+
+
+@dataclass(frozen=True)
+class CellsView:
+    volts: tuple = ()
+    stale: bool = False
+
+
+@dataclass(frozen=True)
+class RailRow:
+    name: str
+    volts: float
+    amps: float | None = None
+
+
+@dataclass(frozen=True)
+class PowerBoxView:
+    known: bool = False
+    temperature: float = 0.0
+    humidity: float = 0.0
+    buzzer: str = ""
+    wifi: int = 0  # dBm
+    rails: tuple = ()
+    stale: bool = False
+
+
+@dataclass(frozen=True)
+class ComputerRow:
+    name: str
+    known: bool = False
+    temperature: float = 0.0
+    load: float = 0.0
+    throttled: bool = False
+    under_voltage: bool = False
+    was_under_voltage: bool = False  # since the computer started
+    stale: bool = False
+
+
+@dataclass(frozen=True)
+class DoctorView:
+    lines: tuple = ()
+    running: bool = False
+
+
+@dataclass(frozen=True)
+class HardwareView:
+    """Everything of the Hardware screen but the battery graph, which Snapshot.battery has."""
+
+    buses: tuple = ()
+    boards: tuple = ()
+    cells: CellsView = field(default_factory=CellsView)
+    power_box: PowerBoxView = field(default_factory=PowerBoxView)
+    computers: tuple = ()
+    doctor: DoctorView = field(default_factory=DoctorView)
+
+
+def number(value):
+    """None for NaN or a missing value: a ROS float that says "none yet"."""
+    return None if value is None or not math.isfinite(value) else float(value)
+
+
+class BoardFlags:
+    """The words of a board's status: its flags, and that it restarted."""
+
+    @staticmethod
+    def bits(flags, restarted) -> tuple:
+        return (*(str(f) for f in flags), *(("restarted",) if restarted == 1 else ()))
+
+    @staticmethod
+    def sensors(encoder, imu_ok, i2c_errors) -> str:
+        """The check reply of an STM32 board: -1 means not reported."""
+        parts = []
+        if encoder >= 0:
+            parts.append("enc " + ("ok" if encoder & 0x20 else "✗"))
+        if imu_ok >= 0:
+            parts.append("imu " + ("ok" if imu_ok == 1 else "✗"))
+        if i2c_errors > 0:
+            parts.append(f"i2c {i2c_errors}")
+        return " ".join(parts)
+
+
+class DoctorLines:
+    """The PASS, WARN and FAIL of `rover can doctor`."""
+
+    @staticmethod
+    def level(line) -> str:
+        """The verdict a line starts with, "" for a line that is only words (a fix)."""
+        word = line.lstrip().split(" ", 1)[0].strip(":[]").upper()
+        return word if word in DOCTOR_LEVELS else ""
+
+
+class HardwareBook:
+    """Written by the ROS thread, read by the hub: one lock for both.
+
+    bitrates: bus name to bit/s. hashes: board to the config hash it should report.
+
+    Example:
+        >>> book = HardwareBook(clock, {"can0": 500000})
+        >>> book.bus("can0", "ok", True, 0.1, 0, 0, 0, 0, [("fl", 1, "", -1.0)])
+        >>> book.view().buses[0].state
+        'ok'
+    """
+
+    def __init__(self, clock, bitrates=None, hashes=None, times=None):
+        self._clock = clock
+        self._bitrates, self._hashes = dict(bitrates or {}), dict(hashes or {})
+        self._times = times or HardwareTimes()
+        self._lock = threading.Lock()
+        self._buses, self._beats, self._sensors = {}, {}, {}
+        self._cells = self._power = None
+        self._computers = {}
+        self._doctor = DoctorView()
+
+    # -- written by HardwareLink ---------------------------------------------------------------
+    def bus(self, name, state, connected, load, counters, boards):
+        """counters: (errors, send_failed, dropped). boards: (name, state, last_age) triples."""
+        with self._lock:
+            self._buses[name] = (
+                self._clock(),
+                state if connected else "disconnected",
+                load,
+                counters,
+                tuple(boards),
+            )
+
+    def beat(self, board, ready, reason, last_age, config_hash, flags, restarted):
+        with self._lock:
+            self._beats[board] = (
+                self._clock(),
+                ready,
+                reason,
+                number(last_age),
+                config_hash,
+                BoardFlags.bits(flags, restarted),
+            )
+
+    def sensors(self, board, text):
+        with self._lock:
+            self._sensors[board] = text
+
+    def cells(self, volts):
+        with self._lock:
+            self._cells = (self._clock(), tuple(float(v) for v in volts))
+
+    def power_box(self, temperature, humidity, alarm, wifi, rails):
+        """rails: (name, volts, amps or NaN) triples."""
+        with self._lock:
+            buzzer = ALARMS[alarm] if alarm < len(ALARMS) else str(alarm)
+            self._power = (self._clock(), temperature, humidity, buzzer, wifi, tuple(rails))
+
+    def computer(self, name, temperature, load, throttled, under_voltage, was_under_voltage):
+        with self._lock:
+            self._computers[name] = (
+                self._clock(),
+                temperature,
+                load,
+                throttled,
+                under_voltage,
+                was_under_voltage,
+            )
+
+    def doctor(self, lines, running):
+        with self._lock:
+            self._doctor = DoctorView(tuple(lines), running)
+
+    # -- read by the hub -----------------------------------------------------------------------
+    def view(self, computers=()) -> HardwareView:
+        """computers: the names to show, heard or not."""
+        now = self._clock()
+        with self._lock:
+            buses = tuple(self._bus_row(n, v, now) for n, v in self._buses.items())
+            return HardwareView(
+                buses,
+                tuple(row for bus in buses for row in self._board_rows(bus)),
+                self._cells_view(now),
+                self._power_view(now),
+                tuple(self._computer_row(n, now) for n in computers),
+                self._doctor,
+            )
+
+    def _bus_row(self, name, heard, now) -> BusRow:
+        at, state, load, (errors, failed, dropped), boards = heard
+        stale = now - at > self._times.bus
+        return BusRow(
+            name,
+            "not heard" if stale else state,
+            self._bitrates.get(name, 0),
+            load,
+            errors,
+            failed,
+            dropped,
+            tuple(b[0] for b in boards),
+            stale,
+        )
+
+    def _board_rows(self, bus):
+        for name, state, last_age in self._buses[bus.name][4]:
+            yield self._board_row(bus, name, state, last_age)
+
+    def _board_row(self, bus, name, state, last_age) -> BoardRow:
+        beat = self._beats.get(name)
+        word = BOARD_STATES[state] if state < len(BOARD_STATES) else "unknown"
+        age, bits, reason, hash_ok = number(last_age if last_age >= 0 else None), (), "", None
+        if beat:
+            _, ready, why, beat_age, config_hash, bits = beat
+            age = beat_age if beat_age is not None else age
+            hash_ok = self._hash_ok(name, config_hash)
+            if state == 1 and not ready:  # the bus hears it, the board refuses commands
+                word, reason = "unhealthy", why or "not ready"
+        if bus.stale:
+            word, age, bits, hash_ok, reason = "unknown", None, (), None, ""
+        return BoardRow(
+            name, bus.name, word, age, hash_ok, bits, self._sensors.get(name, ""), reason, bus.stale
+        )
+
+    def _hash_ok(self, board, reported):
+        if reported < 0 or board not in self._hashes:
+            return None
+        return reported == self._hashes[board]
+
+    def _cells_view(self, now) -> CellsView:
+        if self._cells is None:
+            return CellsView()
+        return CellsView(self._cells[1], now - self._cells[0] > self._times.health)
+
+    def _power_view(self, now) -> PowerBoxView:
+        if self._power is None:
+            return PowerBoxView()
+        at, temperature, humidity, buzzer, wifi, rails = self._power
+        rows = tuple(RailRow(n, v, number(a)) for n, v, a in rails)
+        stale = now - at > self._times.health
+        return PowerBoxView(True, temperature, humidity, buzzer, wifi, rows, stale)
+
+    def _computer_row(self, name, now) -> ComputerRow:
+        heard = self._computers.get(name)
+        if heard is None:
+            return ComputerRow(name)
+        at, *values = heard
+        return ComputerRow(name, True, *values, stale=now - at > self._times.health)

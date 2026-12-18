@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .bench_data import BenchView, FakeBench
 from .events import EventLog
+from .hardware_fake import FakeHardware
 from .readings import WHEELS
 from .series import Series
 from .snapshot import (
@@ -73,6 +74,14 @@ class Hub(ABC):
     @abstractmethod
     def run_set(self, name):
         """One of SETS: "full", "bench" or "stop"."""
+
+    @abstractmethod
+    def board_action(self, verb, board):  # hardware screen
+        """`rover can start|stop|restart <board>`, in the background: its lines become events."""
+
+    @abstractmethod
+    def can_doctor(self):  # hardware screen
+        """`rover can doctor`, in the background: its lines come back in snapshot().hardware."""
 
     @abstractmethod
     def hold(self, keys):
@@ -157,6 +166,7 @@ class FakeHub(Hub):
         self.scale, self.mode, self.joystick = 0.5, 0, False
         self.bench = FakeBench(clock, lambda: self.brake, lambda: self._level_state("loops") == UP)
         self.held = ()
+        self.hardware = FakeHardware()  # hardware screen
         self.levels = [
             ("can", 0, UP, "pi", "2 buses"),
             ("boards", 1, UP, "pi", "8 of 8"),
@@ -176,7 +186,7 @@ class FakeHub(Hub):
     def snapshot(self) -> Snapshot:
         t = self._t()
         volts = 24.6 - 0.002 * t + 0.05 * math.sin(t)
-        amps = 6.0 + 3.0 * math.sin(t / 2)
+        amps = 6.0 + 3.0 * math.sin(t / 8)
         return Snapshot(
             computer="laptop",
             domain="10",
@@ -202,6 +212,7 @@ class FakeHub(Hub):
             events=self.events.view(),
             clock=time.strftime("%H:%M:%S", time.gmtime(1_800_000_000 + self._clock())),
             revision=int(t * 10),
+            hardware=self.hardware.view(t),
         )
 
     def _nodes(self, name, state):  # run screen
@@ -215,7 +226,7 @@ class FakeHub(Hub):
         volts_series, amps_series = Series(300, 0), Series(300, 0)
         for age in range(120, -1, -3):
             volts_series.add(t - age, 24.6 - 0.002 * (t - age) + 0.05 * math.sin(t - age))
-            amps_series.add(t - age, 6.0 + 3.0 * math.sin((t - age) / 2))
+            amps_series.add(t - age, 6.0 + 3.0 * math.sin((t - age) / 8))
         return BatteryView(
             True,
             volts,
@@ -310,6 +321,15 @@ class FakeHub(Hub):
         self.calls.append(("set", name))
         self.bench.session.shut()  # a set takes the wheels over: the bench goes first
         self.events.add(SETS[name], OK)
+
+    def board_action(self, verb, board):  # hardware screen
+        self.calls.append(("board", verb, board))
+        self.hardware.act(verb, board)
+        self.events.add(f"{board} board: {verb} done", OK)
+
+    def can_doctor(self):  # hardware screen
+        self.calls.append(("doctor",))
+        self.hardware.run_doctor()
 
     def hold(self, keys):
         self.calls.append(("hold", tuple(keys)))

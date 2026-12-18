@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass, field
 
+from .hardware_data import HardwareView  # hardware screen
+
 UP, PARTLY, WAITING, DOWN = "up", "partly", "waiting", "down"  # the states of a level
 OK, WARN, BAD, INFO = "ok", "warn", "bad", "info"  # the kinds of an event
 
@@ -100,3 +102,4 @@ class Snapshot:
     problem: str = ""  # why there is no ROS side, "" when there is
     clock: str = ""  # HH:MM:SS
     revision: int = 0  # grows with every change of the readings
+    hardware: HardwareView = field(default_factory=HardwareView)  # hardware screen

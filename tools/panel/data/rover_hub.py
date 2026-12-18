@@ -15,11 +15,13 @@ from shell.ros import RosShell
 
 from .bench_data import BenchView
 from .events import EventLog
+from .hardware_data import HardwareBook  # hardware screen
+from .hardware_tool import CanTool  # hardware screen
 from .hub import SETS, Hub
 from .quiet import EventOutput, QuietShell
 from .readings import Readings
 from .recorder import Recorder
-from .snapshot import BAD, OK, UP, WARN, LevelView, RecordingView, Snapshot
+from .snapshot import BAD, INFO, OK, UP, WARN, LevelView, RecordingView, Snapshot
 
 LOOK = 2.0  # s between two looks at the levels and the recording
 WHEEL_RADIUS = 0.15  # m, when the geometry cannot be read (as the dashboard shows)
@@ -56,6 +58,10 @@ class RoverHub(Hub):
         self._recorder = Recorder(self._repo, settings.stack.script)
         self._buses = tuple(settings.up.server["can"])
         self._readings = Readings(clock, WHEEL_RADIUS)
+        self._dashboard = dashboard  # hardware screen
+        self._hardware = HardwareBook(clock, self._bitrates(), self._config_hashes())  # hardware
+        self._can = CanTool(self._repo)  # hardware screen
+        self._computer_names = ()  # hardware screen
         self._lock = threading.Lock()
         self._levels, self._recording_since, self._busy, self._ros, self._problem = (
             (),
@@ -91,7 +97,49 @@ class RoverHub(Hub):
             self._repo, rover_up.WHEELS, 0.4, self._repo / target, lambda: self._joystick_on
         )
         RosLink(self._ros.node, self._readings, self._topics, self._buses)
+        self._link_hardware()  # hardware screen
         self._domain = str(domain)
+
+    # -- hardware screen -----------------------------------------------------------------------
+    def _bitrates(self) -> dict:
+        """The bit rate of each CAN bus, from configs/can/buses.yaml; {} when it cannot be read."""
+        try:
+            text = (self._repo / "configs" / "can" / "buses.yaml").read_text("utf-8")
+            return {k: int(v["bitrate"]) for k, v in yaml.safe_load(text)["buses"].items()}
+        except (OSError, KeyError, ValueError, TypeError, yaml.YAMLError):
+            return {}
+
+    @staticmethod
+    def _config_hashes() -> dict:
+        """The hash each wheel board should report; {} where rover_configs is not built."""
+        try:
+            from rover_configs.wheel_boards.parameter_composer import ParameterComposer
+
+            return dict(ParameterComposer.installed().config_hashes())
+        except (
+            Exception
+        ):  # missing package, files or install: the screen then shows no hash verdict
+            return {}
+
+    def _link_hardware(self):
+        from .hardware_link import HardwareLink
+
+        topics = self._topics
+        computers = {
+            key.removeprefix("computer_"): topic
+            for key, topic in topics.items()
+            if key.startswith("computer_")
+        }
+        HardwareLink(
+            self._ros.node,
+            self._hardware,
+            topics,
+            self._buses,
+            self._dashboard["boards"],
+            self._dashboard["board_heartbeat"],
+            computers,
+        )
+        self._computer_names = tuple(computers)
 
     @property
     def _joystick_on(self):
@@ -143,6 +191,7 @@ class RoverHub(Hub):
             problem=self._problem,
             clock=time.strftime("%H:%M:%S"),
             revision=readings.changes,
+            hardware=self._hardware.view(self._computer_names),  # hardware screen
         )
 
     # -- actions that take time ----------------------------------------------------------------
@@ -187,6 +236,30 @@ class RoverHub(Hub):
             return None
         path = session.log_file(name)
         return path if path.exists() else None
+
+    def board_action(self, verb, board):  # hardware screen
+        """`rover can <verb> <board>` as a job: what it prints becomes events."""
+
+        def work():
+            for line in self._can.board(verb, board)[-3:]:
+                self.events.add(line, INFO)
+            self.events.add(f"{board} board: {verb} done", OK)
+
+        self._job(f"{verb} {board} board", work)
+
+    def can_doctor(self):  # hardware screen
+        """`rover can doctor` as a job: its lines go to the screen's doctor box."""
+
+        def work():
+            self._hardware.doctor((), True)
+            lines = ()
+            try:
+                lines = self._can.doctor()
+            finally:
+                self._hardware.doctor(lines, False)
+            self.events.add(f"can doctor: {len(lines)} lines", INFO)
+
+        self._job("can doctor", work)
 
     def run_set(self, name):
         self.bench_leave()  # a set takes the wheels over: the bench goes first, as in Controller

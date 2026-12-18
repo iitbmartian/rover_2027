@@ -12,7 +12,7 @@ from ..data.driving import DriveKeys
 from ..data.hub import SETS
 from ..data.snapshot import UP
 from ..widgets.box import Box
-from ..widgets.graph import TracePlot
+from ..widgets.graph import BatteryPlots, TracePlot
 from ..widgets.modals import Confirm
 from ..widgets.words import (
     EVENT_STYLES,
@@ -23,6 +23,9 @@ from ..widgets.words import (
 )
 from .base import PanelScreen
 
+WHEEL_KEY = Text.assemble(
+    ("angle", "cyan"), "  ", ("speed", "green"), "  ", ("target", "white")
+)  # the colours of a wheel's graph
 WHEEL_NAMES = {"fl": "front left", "fr": "front right", "bl": "back left", "br": "back right"}
 GRAPH_EVERY = 3  # updates between two redraws of a graph: they cost the most
 SECONDS = 10  # of a wheel's graph
@@ -42,6 +45,7 @@ class WheelBox(Box):
 
     def __init__(self, name):
         super().__init__(f"{name} {WHEEL_NAMES[name]}", id=f"wheel-{name}")
+        self.border_subtitle = WHEEL_KEY
         self.wheel = name
         self._words = None
 
@@ -114,7 +118,7 @@ class OverviewScreen(PanelScreen):
                 yield Static(id="command")
             with Box("Battery", id="battery-box"):
                 yield Static(id="charge")
-                yield TracePlot(id="battery-plot")
+                yield BatteryPlots(id="battery-plot")
             with Box("Events", id="events-box"):
                 yield Static(id="events")
 
@@ -144,12 +148,7 @@ class OverviewScreen(PanelScreen):
     def _battery(self, battery, graphs):
         width = self.query_one("#battery-box").size.width - 4
         self.query_one("#charge", Static).update(BatteryWords.lines(battery, width))
-        if graphs:
-            self.query_one("#battery-plot", TracePlot).draw(
-                [(battery.volts_trace, "cyan", "left"), (battery.amps_trace, "magenta", "right")],
-                300,
-                labels=False,
-            )
+        self.query_one("#battery-plot", BatteryPlots).update_from(battery, graphs)
 
     def _levels_table(self, levels):
         table = self.query_one("#levels", DataTable)
