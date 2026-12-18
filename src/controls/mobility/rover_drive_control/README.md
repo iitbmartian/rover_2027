@@ -158,7 +158,8 @@ rover calibrate wheel fl drive turns --turns 10    # turn the wheel by hand
 rover calibrate wheel fl steer current --dry-run   # show the value, write nothing
 ```
 
-Restart `wheel_boards` to use the file. Backlash is not handled.
+The fitted signs and counts per turn leave out the target's `read_sign` and `read_scale`, which `wheel_boards`
+applies on top. Restart `wheel_boards` to use the file. Backlash is not handled.
 
 ## Settings
 

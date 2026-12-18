@@ -194,13 +194,19 @@ class WheelBench:
                 raise FitError("run this motor first")
             samples, duty = self._last_run[key]
             fit = CalibrationFit(samples)
+            # read_sign is applied after the calibration: the fitted signs leave it out
+            joint = self._motor_joint(*key)
+            read_sign = int(self._node.read_sign[joint])
             if steer:
                 magnet_sign, quad_sign = fit.signs(duty)
-                return {"magnet_sign": magnet_sign, "quad_sign": quad_sign}
-            return {"quad_sign": fit.quad_sign(duty)}
+                return {"magnet_sign": read_sign * magnet_sign, "quad_sign": read_sign * quad_sign}
+            return {"quad_sign": read_sign * fit.quad_sign(duty)}
         if request.step == "turns":
             samples = self._marked.get(key) or self._last_run.get(key, ([], 0))[0]
-            return {"quad_counts_per_turn": CalibrationFit(samples).counts_per_turn(request.turns)}
+            counts = CalibrationFit(samples).counts_per_turn(request.turns)
+            # read_scale multiplies the reading afterwards
+            scale = self._node.read_scale[self._motor_joint(*key)]
+            return {"quad_counts_per_turn": counts * scale}
         raise FitError(f"step {request.step!r} is not zero, current, sign, mark or turns")
 
     def _calibration(self, wheel, steer):

@@ -126,7 +126,7 @@ def test_a_brake_sends_zero_at_once_and_the_effort_returns_after_it(commanded):
 def test_a_board_that_is_not_ready_is_sent_nothing_and_the_others_still_are(commanded):
     case = COMMAND["board_not_ready"]
     commanded.efforts = case["efforts"]
-    on_the_bus(commanded, dict.fromkeys(WHEELS, case["expect"]))
+    on_the_bus(commanded, case["expect"])
     silent, others = case["silent"], case["others"]
     commanded.report(healthy=others, unready=[silent])
     settle(0.2)

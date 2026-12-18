@@ -33,6 +33,11 @@ wheel_controller:
     # it does not cure unstable gains (that is what kp, ki and kd are for). The cost: a steering error up
     # to 5 deg is accepted.
     steer: {kp: 2.5, ki: 0.8, kd: 0.05, deadzone: 0.0873}
+    # fr steering hunted on the bench: lower gains
+    fr_steer: {kp: 1.5, ki: 0.3, kd: 0.05}
+    # fr turns about 1.9 times faster than the others, so its feedforward is 0.19 / 1.9. A small i_limit and kp
+    # keep a wrong encoder reading from adding much duty (as rover_2027_main on the rover, 2026-12-16).
+    fr_drive: {kp: 0.01, kv: 0.1, i_limit: 0.1}
 
 # The real rover's wheel boards (rover_drive_control wheel_boards): efforts to duties and back from board
 # states. Duties go to hw/<w>/command already signed; the board node only encodes them. Read at start.
@@ -51,8 +56,8 @@ wheel_boards:
     brake_hold: false          # a brake sends zero duty; true passes the controller's braking effort
     max_duty: 0.9              # [OPEN Q3]
     deadband: 0.05             # [OPEN Q3, Q22] duty needed to overcome static friction
-    start_effort: 0.01         # an effort from this size turns the duty on
-    stop_effort: 0.005         # and one below this turns it off, in between it holds (no chatter)
+    start_effort: 0.15         # an effort from this size turns the duty on
+    stop_effort: 0.12         # and one below this turns it off, in between it holds (no chatter)
     publish_on_new_data: false
     feedback_on_complete: true # publish as soon as every wheel has new data
     feedback_max_wait: 0.06    # s without a complete set, then the timer publishes what is fresh
@@ -99,10 +104,18 @@ wheel_boards:
     wheel:                     # the same for every wheel board
       steer_motor: motor1      # its duty, its angle (rad) and its limit switches
       drive_motor: motor2      # its duty and its velocity (rad/s at the wheel)
+    # Rover, 2026-12-16. cmd_sign flips the duty sent, read_sign the reading. fr, br from 2026-12-15, fl
+    # from a GUI test on 12-16. bl_steer flipped both ways: it steered mirrored. fr_drive read -1 after it ran away.
+    # read_scale (default 1.0): fr_drive turns 1.9 times faster than its board reports (timed hand runs, 2026-12-16).
     joints:
-      fr_steer: {cmd_sign: -1.0}   # steer invert, set on the rover 2026-12-12
-      fl_steer: {cmd_sign: -1.0}
-      bl_steer: {cmd_sign: -1.0}
+      fr_drive: {cmd_sign: 1.0, read_sign: -1.0, read_scale: 1.9, deadband: 0.1}
+      fr_steer: {cmd_sign: 1.0, read_sign: -1.0}
+      fl_drive: {cmd_sign: 1.0, read_sign: -1.0, deadband: 0.1}
+      fl_steer: {cmd_sign: 1.0, read_sign: 1.0}
+      br_drive: {cmd_sign: 1.0, read_sign: -1.0, deadband: 0.1}
+      br_steer: {cmd_sign: 1.0, read_sign: 1.0}
+      bl_drive: {cmd_sign: -1.0, read_sign: 1.0, deadband: 0.1}   # motor flipped on the rover 2026-12-16 evening, as bl_steer
+      bl_steer: {cmd_sign: -1.0, read_sign: 1.0}
 
 # No IMU on the rover yet, so wheel odometry owns odom -> base_footprint.
 wheel_odometry:

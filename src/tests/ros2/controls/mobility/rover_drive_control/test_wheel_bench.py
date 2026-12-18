@@ -64,9 +64,7 @@ def test_only_the_named_motor_moves_and_the_run_ends_and_is_recorded(bench):
     rig, run, _ = bench
     answer = call(run, request())
     assert answer.success, answer.message
-    wait_for(
-        lambda: rig.last_duty("fl") == pytest.approx((-0.15, 0.0)), 5, "the duty"
-    )  # fl_steer cmd_sign is -1
+    wait_for(lambda: rig.last_duty("fl") == pytest.approx((0.15, 0.0)), 5, "the duty")
     assert all(rig.last_duty(w) == (0.0, 0.0) for w in WHEELS if w != "fl")
     for i in range(10):
         feed(rig, 100 + 10 * i, 40 * i)
@@ -90,9 +88,7 @@ def test_a_run_without_confirm_is_refused_and_nothing_moves(bench):
 def test_the_brake_ends_a_run(bench):
     rig, run, _ = bench
     assert call(run, request(duration=10.0)).success
-    wait_for(
-        lambda: rig.last_duty("fl") == pytest.approx((-0.15, 0.0)), 5, "the duty"
-    )  # fl_steer cmd_sign is -1
+    wait_for(lambda: rig.last_duty("fl") == pytest.approx((0.15, 0.0)), 5, "the duty")
     rig.brake.publish(Bool(data=True))
     wait_for(lambda: rig.last_duty("fl") == (0.0, 0.0), 5, "the brake")
     assert not call(run, request()).success
@@ -133,3 +129,32 @@ def test_calibrate_wheel_writes_the_zero_the_fake_board_sends_after_a_yes(bench,
     finally:
         node.destroy_node()
     assert CalibrationFile(path).values("fl", "steer")["magnet_zero"] == 1234
+
+
+def feed_fr(rig, magnet, steer_count, drive_count):
+    steer = struct.pack("<BbHHh", 0, 0, steer_count % 65536, magnet, 0)
+    drive = struct.pack("<BbHHh", 0, 0, drive_count % 65536, 0xFFFF, -32768)
+    rig.motor_frames("fr", steer, drive)
+
+
+@pytest.mark.limit(60)
+def test_a_fitted_sign_leaves_the_targets_read_sign_to_be_applied_once(bench):
+    rig, run, calibrate = bench  # fr_steer has read_sign -1 in the real rover's file
+    assert call(run, request(wheel="fr", duration=1.0)).success
+    for i in range(10):
+        feed_fr(rig, 100 + 20 * i, 80 * i, 0)
+        settle(0.02)
+    wait_for(lambda: rig.last_duty("fr") == (0.0, 0.0), 5, "the end of the run")
+    answer = call(calibrate, CalibrateWheel.Request(wheel="fr", motor=1, step="sign"))
+    assert yaml.safe_load(answer.values) == {"magnet_sign": -1, "quad_sign": -1}
+
+
+@pytest.mark.limit(60)
+def test_counts_per_turn_leave_the_targets_read_scale_to_be_applied_once(bench):
+    rig, _, calibrate = bench  # fr_drive has read_scale 1.9
+    assert call(calibrate, CalibrateWheel.Request(wheel="fr", motor=2, step="mark")).success
+    for i in range(11):
+        feed_fr(rig, 0, 0, 100 * i)
+        settle(0.02)
+    answer = call(calibrate, CalibrateWheel.Request(wheel="fr", motor=2, step="turns", turns=1.0))
+    assert yaml.safe_load(answer.values) == {"quad_counts_per_turn": pytest.approx(1900.0)}
