@@ -2,12 +2,25 @@
 # parameter file. `data` is hex in bus order; `values` are in the units of
 # configs/can/boards.yaml (class wheel), null: the unknown marker. Node 1 is fr, 2 fl, 3 br, 4 bl; can_id = node << 5 | type.
 examples:
-  # drive current 1.25 A, steer current -0.5 A, wheel 6.7 rad/s forward, steering 0.5 rad left
-  - {message: sensors, node: 1, can_id: 0x024, data: "7d00ceff2c1a8813",
-     values: {drive_current: 1.25, steer_current: -0.5, drive_velocity: 6.7, steer_angle: 0.5}}
-  # nothing known: every field carries -32768
-  - {message: sensors, node: 4, can_id: 0x084, data: "0080008000800080",
-     values: {drive_current: null, steer_current: null, drive_velocity: null, steer_angle: null}}
+  # issue 164, example A: the steering frame of fr, time 37 ms, right switch pressed, 1.5 A,
+  # quadrature 40000, magnet 1024, rate 458 counts of 1/16 deg/s
+  - {message: motor1_sensors, node: 1, can_id: 0x02c, data: "a50f409c0004ca01",
+     values: {board_time: 37, limit1: 0, limit2: 1, current: 1.5, encoder: 40000, magnet: 1024,
+              rate: 0.49960014}}
+  # example B: the drive frame of fl, no magnet and no rate sensor: the unknown markers
+  - {message: motor2_sensors, node: 2, can_id: 0x04d, data: "26e3faffffff0080",
+     values: {board_time: 38, limit1: 0, limit2: 0, current: -7.25, encoder: 65530, magnet: null,
+              rate: null}}
+  # example C: the next drive frame, 10 ms later: the count wrapped and gained 88
+  - {message: motor2_sensors, node: 2, can_id: 0x04d, data: "30e45200ffff0080",
+     values: {board_time: 48, limit1: 0, limit2: 0, current: -7.0, encoder: 82, magnet: null,
+              rate: null}}
+  # example D: the board time at 58, ahead of its wrap at 64
+  - {message: motor1_sensors, node: 4, can_id: 0x08c, data: "3a00000000000000",
+     values: {board_time: 58, limit1: 0, limit2: 0, current: 0.0, encoder: 0, magnet: 0, rate: 0.0}}
+  # nothing known: current -128, magnet 0xffff, rate -32768
+  - {message: motor1_sensors, node: 3, can_id: 0x06c, data: "00800000ffff0080",
+     values: {board_time: 0, limit1: 0, limit2: 0, current: null, encoder: 0, magnet: null, rate: null}}
   # drive 50 % forward, steering 25 % right, sequence 7
   - {message: motors, node: 2, can_id: 0x049, data: "f40106ff07",
      values: {drive: 0.5, steer: -0.25, sequence: 7}}
@@ -16,9 +29,7 @@ examples:
      values: {drive: 0.0, steer: 0.0, sequence: 0}}
   - {message: heartbeat, node: 3, can_id: 0x062, data: "c864",
      values: {first: 200, second: 100}}
-  # answer to the request above: sum 300, state restarted (bit 0), version 1, hash 0xbeef
-  - {message: heartbeat_reply, node: 3, can_id: 0x066, data: "2c010101efbe0700",
-     values: {sum: 300, state: 1, protocol_version: 1, config_hash: 48879, last_sequence: 7,
+  # answer to the request above: sum 300, state restarted (bit 0), version 2, hash 0xbeef
+  - {message: heartbeat_reply, node: 3, can_id: 0x066, data: "2c010102efbe0700",
+     values: {sum: 300, state: 1, protocol_version: 2, config_hash: 48879, last_sequence: 7,
               overflows: 0}}
-  - {message: limit, node: 1, can_id: 0x02a, data: "0100",
-     values: {left: 1, right: 0}}

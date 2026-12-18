@@ -20,7 +20,9 @@ from rover_test_utils import Probe
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool
 
-UNKNOWN = -32768  # the raw value of a sensors field that is not known
+RATE_SCALE = 0.00109083  # rad/s per count of the steering rate sensor: 1/16 deg/s
+CURRENT_SCALE = {"motor1": 0.1, "motor2": 0.25}  # A per count of the 8 bit current
+BOARD_TIME_RANGE, MAGNET_RANGE, ENCODER_RANGE = 64.0, 4096.0, 65536.0
 
 
 def motor_stamp(nanoseconds):
@@ -65,6 +67,8 @@ class BoardsRig:
         state = Stm32BoardState(board=wheel)
         for motor in (state.motor1, state.motor2):
             motor.angle = motor.angle_range = motor.velocity = motor.current = math.nan
+            motor.board_time = motor.board_time_range = motor.encoder = math.nan
+            motor.encoder_range = motor.magnet = motor.magnet_range = motor.rate = math.nan
             motor.limit1 = motor.limit2 = -1
         return state
 
@@ -93,34 +97,41 @@ class BoardsRig:
             msg.header.stamp = stamp
             self.health[wheel].publish(msg)
 
-    def sensors(self, wheel, data, age=0.0, now=None):
-        """A sensors frame of the book (four int16: drive and steer current, drive velocity and
-        steer angle) as the state its board node publishes, stamped `age` s before now."""
+    def motor_frames(self, wheel, steer, drive, age=0.0, now=None):
+        """The two motor sensor frames of the book (8 bytes each) as the state their board node
+        publishes, stamped `age` s before now. The board clock of the frames is the stamp in ms
+        modulo 64, so two frames 20 ms apart in age are 20 ms apart on the board."""
         now = self.probe.get_clock().now() if now is None else now
-        stamp = motor_stamp(now.nanoseconds - int(age * 1e9))
-        drive_current, steer_current, velocity, angle = struct.unpack("<hhhh", data)
-
-        def scaled(raw, scale):
-            return math.nan if raw == UNKNOWN else raw * scale
-
+        nanoseconds = now.nanoseconds - int(age * 1e9)
+        stamp = motor_stamp(nanoseconds)
         state = self.newest[wheel]
-        state.frame = "sensors"
+        state.frame = "motor1_sensors"
         state.header.stamp.sec, state.header.stamp.nanosec = stamp["sec"], stamp["nanosec"]
-        state.motor1.angle = scaled(angle, 0.0001)
-        state.motor1.current = scaled(steer_current, 0.01)
-        state.motor2.velocity = scaled(velocity, 0.001)
-        state.motor2.current = scaled(drive_current, 0.01)
-        for motor in (state.motor1, state.motor2):
+        clock = float(nanoseconds // 1_000_000 % 64)
+        for motor, name, data in ((state.motor1, "motor1", steer), (state.motor2, "motor2", drive)):
+            self._unpack(motor, name, data, clock)
             motor.stamp.sec, motor.stamp.nanosec = stamp["sec"], stamp["nanosec"]
         self.state[wheel].publish(state)
 
-    def limit(self, wheel, data):
-        """A limit frame of the book (two bytes): the newest state with the new end stops and the
-        stamp of the frame, the motors' own stamps unchanged."""
+    @staticmethod
+    def _unpack(motor, name, data, clock):
+        """The values of one motor sensor frame, packed with literal formats: byte 0 holds the
+        limits in its top bits (its time bits are replaced by `clock`), then int8 current, uint16
+        encoder, uint16 magnet and int16 rate; 0xFFFF, -32768 and -128 are unknown."""
+        flags, current, encoder, magnet, rate = struct.unpack("<BbHHh", data)
+        motor.board_time, motor.board_time_range = clock, BOARD_TIME_RANGE
+        motor.limit1, motor.limit2 = (flags >> 6) & 1, (flags >> 7) & 1
+        motor.current = math.nan if current == -128 else current * CURRENT_SCALE[name]
+        motor.encoder, motor.encoder_range = float(encoder), ENCODER_RANGE
+        motor.magnet = math.nan if magnet == 0xFFFF else float(magnet)
+        motor.magnet_range = MAGNET_RANGE
+        motor.rate = math.nan if rate == -32768 else rate * RATE_SCALE
+
+    def limit(self, wheel, steer_limits):
+        """The newest state again, with the same sample times and the limit bits of one byte (bit 6
+        limit1, bit 7 limit2) on the steering: a state that carries no new sample."""
         state = self.newest[wheel]
-        state.frame = "limit"
-        state.header.stamp = self.probe.get_clock().now().to_msg()
-        state.motor1.limit1, state.motor1.limit2 = int(data[0] != 0), int(data[1] != 0)
+        state.motor1.limit1, state.motor1.limit2 = (steer_limits >> 6) & 1, (steer_limits >> 7) & 1
         self.state[wheel].publish(state)
 
     # -- what came out -------------------------------------------------------

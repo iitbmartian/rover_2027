@@ -54,7 +54,7 @@ def keep_sending(side, joints, duties=None, angle=0.5, speed=2.0):
 
     def send():
         stamp = probe.get_clock().now().to_msg()
-        position = [angle] * 4 + [0.0] * 4
+        position = [angle] * 4 + [1.0] * 4  # steering angle, then the drive wheels' angle
         velocity = [0.0] * 4 + [speed] * 4
         joints.publish(JointStateMsg.make(stamp, JOINTS, position=position, velocity=velocity))
         if duties is not None:
@@ -72,8 +72,9 @@ def test_four_states_come_from_one_joint_message(ros):
         wait_for(side.all_health, 10, "the health of every wheel")
         states = [side.states(w)[-1] for w in WHEELS]
         health = [side.health(w)[-1] for w in WHEELS]
-    assert [s.motor1.angle for s in states] == pytest.approx([0.4] * 4)
-    assert [s.motor2.velocity for s in states] == pytest.approx([3.0] * 4)
+    turn = 2.0 * math.pi
+    assert [s.motor1.magnet for s in states] == [round(0.4 / turn * 4096)] * 4
+    assert [s.motor2.encoder for s in states] == [round(1.0 / turn * 10562)] * 4
     assert [s.board for s in states] == list(WHEELS)
     assert all(h.ready for h in health)
 

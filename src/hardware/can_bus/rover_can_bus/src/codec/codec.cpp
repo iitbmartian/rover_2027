@@ -35,6 +35,16 @@ std::optional<Type> type_from_name(const std::string & name)
   return std::nullopt;
 }
 
+int shift_of(uint32_t mask)
+{
+  int shift = 0;
+  while (mask != 0 && (mask & 1U) == 0) {
+    mask >>= 1;
+    ++shift;
+  }
+  return shift;
+}
+
 int size_of(Type type)
 {
   switch (type) {
@@ -59,13 +69,16 @@ std::optional<double> decode(const Data & data, int length, const Field & field)
   for (int i = 0; i < size; ++i) {
     bits |= static_cast<uint32_t>(data[field.offset + i]) << (8 * i);
   }
-  bits &= field.mask;
+  const bool masked = field.mask != 0xFFFFFFFF;
+  if (masked) {
+    bits = (bits & field.mask) >> shift_of(field.mask);
+  }
   double raw = bits;
   if (field.type == Type::kFloat32) {
     float number;
     std::memcpy(&number, &bits, sizeof number);
     raw = number;
-  } else if (is_signed(field.type) && (bits >> (8 * size - 1)) != 0) {
+  } else if (!masked && is_signed(field.type) && (bits >> (8 * size - 1)) != 0) {
     raw -= std::ldexp(1.0, 8 * size);  // two's complement
   }
   const double value = raw * field.scale;
@@ -89,6 +102,17 @@ bool encode(Data & data, const Field & field, double value)
     }
     const float number = static_cast<float>(raw);
     std::memcpy(&bits, &number, sizeof bits);
+  } else if (field.mask != 0xFFFFFFFF) {
+    raw = std::round(raw);
+    const int shift = shift_of(field.mask);
+    if (raw < 0.0 || raw > static_cast<double>(field.mask >> shift)) {
+      return false;
+    }
+    uint32_t whole = 0;
+    for (int i = 0; i < size; ++i) {
+      whole |= static_cast<uint32_t>(data[field.offset + i]) << (8 * i);
+    }
+    bits = (whole & ~field.mask) | ((static_cast<uint32_t>(raw) << shift) & field.mask);
   } else {
     raw = std::round(raw);
     const double span = std::ldexp(1.0, 8 * size);

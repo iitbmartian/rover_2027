@@ -45,8 +45,8 @@ class BoardRuleCheck:
                 found.append(f"{at}: is no {self._messages} message field")
             if not tx and key in known and "unit" not in rule:
                 found.append(f"{at}: a state field needs a unit")
-            if "range" in rule and not key.endswith(".angle"):
-                found.append(f"{at}: range belongs to an angle")
+            if "range" in rule and rule.get("unit") != "count":
+                found.append(f"{at}: range belongs to a count")
             found += self._byte_problems(at, rule, frame["length"], taken)
         if "send_when" in frame and frame["send_when"] not in FLAGS:
             found.append(f"{where}: send_when {frame['send_when']} is no flag of the command")
@@ -59,23 +59,38 @@ class BoardRuleCheck:
 
     @staticmethod
     def _byte_problems(at, rule, length, taken):
-        """Problems of the bytes of one field; `taken` maps a byte to the field that holds it."""
+        """Problems of the bytes of one field; `taken` maps a byte to the (field, bits) held.
+
+        Two fields may share a byte when the bits of their masks do not meet.
+        """
         if rule.get("type") not in FORMATS:
             return [f"{at}: type {rule.get('type')} is not one of {tuple(FORMATS)}"]
         first = rule["offset"]
-        spans = [(first, struct.calcsize(FORMATS[rule["type"]]))]
+        size = struct.calcsize(FORMATS[rule["type"]])
+        spans = [(first, size, rule.get("mask", (1 << 8 * size) - 1))]
         if "sign" in rule:
-            spans.append((rule["sign"]["offset"], 1))
+            spans.append((rule["sign"]["offset"], 1, 0xFF))
         found = []
-        for offset, size in spans:
-            if not 0 <= offset <= length - size:
+        for offset, count, bits in spans:
+            if not 0 <= offset <= length - count:
                 found.append(
-                    f"{at}: offset {offset} with {size} bytes leaves the {length} byte frame"
+                    f"{at}: offset {offset} with {count} bytes leaves the {length} byte frame"
                 )
-            for byte in range(offset, offset + size):
-                if byte in taken:
-                    found.append(f"{at}: byte {byte} is also used by {taken[byte]}")
-                taken[byte] = at
+            for place in range(count):
+                found += BoardRuleCheck._share_problems(
+                    at, offset + place, (bits >> 8 * place) & 0xFF, taken
+                )
+        return found
+
+    @staticmethod
+    def _share_problems(at, byte, bits, taken):
+        """Problems of one byte: `bits` of it, against the (field, bits) already in `taken`."""
+        found = [
+            f"{at}: byte {byte} is also used by {other}"
+            for other, other_bits in taken.get(byte, ())
+            if bits & other_bits
+        ]
+        taken.setdefault(byte, []).append((at, bits))
         return found
 
     def _reference_problems(self, name):

@@ -148,7 +148,7 @@ class BoardNodeParameters:
     def _field_rules(found, key, name, entry):
         found[f"{key}.offset"] = entry["offset"]
         found[f"{key}.type"] = entry["type"]
-        for rule, cast in (("scale", float), ("full", float), ("invalid", int)):
+        for rule, cast in (("scale", float), ("full", float), ("invalid", int), ("mask", int)):
             if rule in entry:
                 found[f"{key}.{rule}"] = cast(entry[rule])
         if "sign" in entry:
