@@ -2,8 +2,10 @@
 steering angle and rate, the limit switches and the currents."""
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
+from rover_drive_control.calibration.agreement_check import AgreementCheck, AgreementSettings
+from rover_drive_control.calibration.wheel_calibration import WheelCalibration
 from rover_drive_control.estimation.board_clock import BoardClock, BoardClockSettings
 from rover_drive_control.estimation.count_unwrap import CountUnwrap, CountUnwrapSettings
 from rover_drive_control.estimation.drive_counter import DriveCounter, DriveCounterSettings
@@ -22,6 +24,8 @@ class WheelTrackSettings:
     steer: SteerFilterSettings = field(default_factory=SteerFilterSettings)
     clock: BoardClockSettings = field(default_factory=BoardClockSettings)
     max_gap: float = 3.0  # s between two frames over which a count step could alias
+    calibration: WheelCalibration = field(default_factory=WheelCalibration)
+    agreement: AgreementSettings = field(default_factory=AgreementSettings)
 
 
 def _known(value):
@@ -61,6 +65,8 @@ class WheelTrack:
         self.magnet_ok = False  # the steering filter has a magnet angle
         self.rate_ok = False  # the newest steering frame carried a rate
         self.slip = False  # the encoder was anchored again to the magnet in the last second
+        self.disagrees = False  # magnet and quadrature moved differently: the angle is unknown
+        self._agreement = self._new_agreement()
         self._drive_clock = BoardClock(settings.clock)
         self._steer_clock = BoardClock(settings.clock)
         self._drive = DriveCounter(settings.drive)
@@ -73,13 +79,29 @@ class WheelTrack:
     def _new_counts(self):
         return CountUnwrap(CountUnwrapSettings(max_gap=self._settings.max_gap))
 
+    def _new_agreement(self):
+        counts = self._settings.steer.encoder_counts_per_rev
+        return AgreementCheck(replace(self._settings.agreement, quad_counts_per_turn=counts))
+
     def configure(self, settings):
-        """New settings while the track runs; samples, filter state and position stay."""
+        """New settings while the track runs; samples, filter state and position stay. A new
+        steering calibration starts the steering again, with its agreement check."""
+        recalibrated = settings.calibration.steer != self._settings.calibration.steer
         self._settings = settings
         self._drive_clock.configure(settings.clock)
         self._steer_clock.configure(settings.clock)
         self._drive.configure(settings.drive)
         self._steer.configure(settings.steer)
+        if recalibrated:
+            self._steer = SteerFilter(settings.steer)
+            self._steer_counts = self._new_counts()
+            self._agreement = self._new_agreement()
+            self.angle, self.angle_rate = None, 0.0
+            self.magnet_ok = self.slip = self.disagrees = False
+
+    @property
+    def calibration(self):
+        return self._settings.calibration
 
     @property
     def sample_time(self):
@@ -97,7 +119,9 @@ class WheelTrack:
         Returns True when the state carried a sample newer than the one before.
         """
         self.limit1, self.limit2 = steer.limit1 == 1, steer.limit2 == 1
-        self.drive_current, self.steer_current = drive.current, steer.current
+        calibration = self._settings.calibration
+        self.drive_current = calibration.drive.current(drive.current)
+        self.steer_current = calibration.steer.current(steer.current)
         if t is None or t == self._sample:
             return False
         self._sample = t
@@ -137,7 +161,8 @@ class WheelTrack:
         if t is None or not _known(drive.encoder):
             self._lose_drive()
             return
-        estimate = self._drive.update(drive.encoder, t)
+        count = self._settings.calibration.drive.count(drive.encoder)
+        estimate = self._drive.update(count, t)
         self.position += estimate.angle - self._drive_angle
         self._drive_angle = estimate.angle
         self.speed = estimate.speed
@@ -147,14 +172,21 @@ class WheelTrack:
         if t is None:
             self._lose_steer()
             return
-        encoder = steer.encoder if _known(steer.encoder) else None
-        if encoder is not None:
-            encoder = self._steer_counts.update(encoder, t)
-        magnet = steer.magnet if _known(steer.magnet) else None
-        rate = steer.rate if _known(steer.rate) else None
+        calibration = self._settings.calibration.steer
+        encoder = magnet = rate = None
+        if _known(steer.encoder):
+            encoder = self._steer_counts.update(calibration.count(steer.encoder), t)
+        if _known(steer.magnet):
+            magnet = calibration.magnet(steer.magnet)
+        if _known(steer.rate):
+            rate = calibration.rate(steer.rate)
+        if encoder is not None and magnet is not None:
+            self._agreement.take(magnet, encoder)
+        self.disagrees = self._agreement.disagrees
         estimate = self._steer.update(t, magnet=magnet, encoder=encoder, rate=rate)
-        self.angle = estimate.angle if estimate.valid else None
-        self.angle_rate = estimate.rate if estimate.valid and estimate.rate is not None else 0.0
-        self.magnet_ok = estimate.valid
+        valid = estimate.valid and not self.disagrees
+        self.angle = estimate.angle if valid else None
+        self.angle_rate = estimate.rate if valid and estimate.rate is not None else 0.0
+        self.magnet_ok = valid
         self.rate_ok = rate is not None
-        self.slip = estimate.fault and estimate.valid
+        self.slip = estimate.fault and valid

@@ -1,0 +1,12 @@
+# Fits one calibration value of a wheel motor from its sensor samples. Served by wheel_boards of
+# rover_drive_control as mobility/calibrate. It writes nothing: `rover calibrate wheel` asks a person
+# and writes configs/mobility/calibration.yaml.
+string wheel       # fr, fl, br or bl
+uint8 motor        # 1 or 2, as on the board
+string step        # zero: straight and still now; current: at rest now; sign: of the last run;
+                   # mark: start collecting; turns: counts per turn since mark, else of the last run
+float64 turns      # step turns: output turns made
+---
+bool success
+string message     # what was fitted, or what is missing
+string values      # YAML of {calibration key: value}
