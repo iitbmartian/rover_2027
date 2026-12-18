@@ -3,18 +3,14 @@
 import asyncio
 
 import pytest
+from textual.widgets import ContentSwitcher, DataTable
 
-pytest.importorskip("textual")
-pytest.importorskip("textual_plotext")
-
-from textual.widgets import ContentSwitcher, DataTable  # noqa: E402
-
-from panel.app import PanelApp  # noqa: E402
-from panel.data.hub import FakeHub  # noqa: E402
-from panel.screens.overview import OverviewScreen  # noqa: E402
-from panel.screens.run import RunScreen  # noqa: E402
-from panel.widgets.modals import Confirm, Help  # noqa: E402
-from panel.widgets.topbar import TopBar  # noqa: E402
+from panel.app import PanelApp
+from panel.data.hub import FakeHub
+from panel.screens.overview import OverviewScreen
+from panel.screens.run import RunScreen
+from panel.widgets.modals import Confirm, Help
+from panel.widgets.topbar import TopBar
 
 pytestmark = pytest.mark.unit
 

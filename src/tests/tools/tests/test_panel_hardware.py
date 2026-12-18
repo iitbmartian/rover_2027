@@ -3,34 +3,30 @@
 import asyncio
 
 import pytest
+from rich.text import Text
+from textual.widgets import Static, Tabs
 
-pytest.importorskip("textual")
-pytest.importorskip("textual_plotext")
-
-from rich.text import Text  # noqa: E402
-from textual.widgets import Static, Tabs  # noqa: E402
-
-from panel.app import PanelApp  # noqa: E402
-from panel.data.hardware_data import (  # noqa: E402
+from panel.app import PanelApp
+from panel.data.hardware_data import (
     BoardFlags,
     BusRow,
     DoctorLines,
     DoctorView,
     HardwareBook,
 )
-from panel.data.hardware_tool import CanTool  # noqa: E402
-from panel.data.hub import FakeHub  # noqa: E402
-from panel.screens.hardware import HardwareScreen  # noqa: E402
-from panel.widgets.graph import BatteryPlots  # noqa: E402
-from panel.widgets.hardware_boards import BoardTable  # noqa: E402
-from panel.widgets.hardware_words import (  # noqa: E402
+from panel.data.hardware_tool import CanTool
+from panel.data.hub import FakeHub
+from panel.screens.hardware import HardwareScreen
+from panel.widgets.graph import BatteryPlots
+from panel.widgets.hardware_boards import BoardTable
+from panel.widgets.hardware_words import (
     BoardWords,
     BusWords,
     CellWords,
     ComputerWords,
     DoctorWords,
 )
-from panel.widgets.modals import Confirm  # noqa: E402
+from panel.widgets.modals import Confirm
 
 pytestmark = pytest.mark.unit
 

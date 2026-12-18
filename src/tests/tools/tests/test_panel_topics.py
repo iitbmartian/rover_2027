@@ -5,21 +5,16 @@ import sys
 import time
 
 import pytest
+from textual.widgets import Static
 
-pytest.importorskip("textual")
-pytest.importorskip("textual_plotext")
+from panel.app import PanelApp
+from panel.data.hub import FakeHub
+from panel.data.topics_data import TopicFilter, TopicView, TopicWords
+from panel.screens.topics import TopicsScreen
+from panel.widgets.box import Box
+from panel.widgets.modals import Confirm
+from panel.widgets.topics_table import TopicTable
 
-from textual.widgets import Static  # noqa: E402
-
-from panel.app import PanelApp  # noqa: E402
-from panel.data.hub import FakeHub  # noqa: E402
-from panel.data.topics_data import TopicFilter, TopicView, TopicWords  # noqa: E402
-from panel.screens.topics import TopicsScreen  # noqa: E402
-from panel.widgets.box import Box  # noqa: E402
-from panel.widgets.modals import Confirm  # noqa: E402
-from panel.widgets.topics_table import TopicTable  # noqa: E402
-
-pytest.importorskip("rich")
 pytestmark = pytest.mark.unit
 
 

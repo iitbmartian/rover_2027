@@ -5,16 +5,12 @@ import time
 from types import SimpleNamespace
 
 import pytest
+from textual.widgets import Button, Input, Label, Static
 
-pytest.importorskip("textual")
-pytest.importorskip("textual_plotext")
-
-from textual.widgets import Button, Input, Label, Static  # noqa: E402
-
-from panel.app import PanelApp  # noqa: E402
-from panel.data.bench_data import BenchControl, BenchFiles, BenchForm, BenchView  # noqa: E402
-from panel.data.hub import FakeHub  # noqa: E402
-from panel.screens.bench import BenchScreen  # noqa: E402
+from panel.app import PanelApp
+from panel.data.bench_data import BenchControl, BenchFiles, BenchForm, BenchView
+from panel.data.hub import FakeHub
+from panel.screens.bench import BenchScreen
 
 pytestmark = pytest.mark.unit
 
