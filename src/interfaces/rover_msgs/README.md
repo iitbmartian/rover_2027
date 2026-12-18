@@ -8,7 +8,7 @@ from the repo, so a change here reaches everyone.
 | `WheelFeedback`, `WheelModuleState` | Wheel angles, speeds, validity and health from a drive adapter |
 | `WheelNoiseMode` | Test control: makes a wheel relay publish Gaussian noise instead of the measurement |
 | `DriveStatus` | What the drive is doing and why: state, brake, steering mode and the wheels with old feedback, for `mobility/state` |
-| `Stm32BoardState`, `Stm32MotorState`, `Stm32BoardSensors` | One STM32 board's report on `hw/<board>/state`: two motors (angle, velocity, current, two limit switches) and the board-level magnetic encoder, IMU and I2C status. Blank: NaN for floats, -1 for integers |
+| `Stm32BoardState`, `Stm32MotorState`, `Stm32BoardSensors` | One STM32 board's report on `hw/<board>/state`: two motors (angle, velocity, current, two limit switches, and the raw sensor frame: board time, encoder count, magnet angle, rate) and the board-level magnetic encoder, IMU and I2C status. Blank: NaN for floats, -1 for integers |
 | `Stm32BoardCommand`, `Stm32MotorCommand` | What one STM32 board is to do on `hw/<board>/command`: a duty (-1 to 1) per motor and a check request |
 | `OdriveAxisState`, `OdriveAxisCommand` | One ODrive axis's heartbeat and encoder estimates on `hw/<board>/state`, and its CANSimple command on `hw/<board>/command` |
 | `BoardHeartbeat` | One board's heartbeat and readiness on `hw/<board>/health`, from its node in `rover_can_boards` |
