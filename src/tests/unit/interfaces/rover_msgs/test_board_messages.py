@@ -75,6 +75,9 @@ def test_stm32_board_command():
         ("motor1", "rover_msgs/Stm32MotorCommand"),
         ("motor2", "rover_msgs/Stm32MotorCommand"),
         ("request_check", "boolean"),
+        ("end_zero", "int32"),
+        ("end_invert", "int8"),
+        ("end_limit", "int8"),
     ]
 
 
