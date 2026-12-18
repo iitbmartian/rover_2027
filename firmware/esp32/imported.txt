@@ -1,0 +1,3 @@
+# Board projects imported as they are: not boards to the board rule (no board.yaml or tests),
+# not linted, and their code is not changed here. One folder name per line.
+power_box

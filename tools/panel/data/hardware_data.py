@@ -13,7 +13,8 @@ BOARD_STATES = ("unknown", "healthy", "unhealthy", "lost", "stopped")  # BoardHe
 ALARMS = ("off", "under-voltage", "BMS silent")  # PowerBoxReadings.buzzer_alarm
 DOCTOR_LEVELS = ("PASS", "WARN", "FAIL")
 VERDICTS = ("ok", "warn", "error", "stale")  # DiagnosticStatus.level
-DOMAINS = {"can": "can0", "can_second": "can1"}  # the summary's names that say too little
+REQUIRED = ("power", "computers")  # the verdicts that must be heard; mobility only while it drives
+WORST = ("error", "warn", "stale", "ok")  # a required verdict that is silent is not an ok
 
 
 @dataclass(frozen=True)
@@ -101,7 +102,7 @@ class DoctorView:
 
 @dataclass(frozen=True)
 class VerdictRow:
-    """What rover_health judged of one domain: can0, power, computers, mobility ..."""
+    """What was judged of one domain: power, computers or mobility."""
 
     name: str
     level: str  # one of VERDICTS
@@ -110,7 +111,7 @@ class VerdictRow:
 
 @dataclass(frozen=True)
 class HealthView:
-    """health/summary: the whole rover, then each domain. Only reported, nothing acts on it."""
+    """The worst verdict, then each domain. Only reported, nothing acts on it."""
 
     level: str = ""  # one of VERDICTS, "" while nothing was heard
     reason: str = ""
@@ -184,7 +185,7 @@ class HardwareBook:
         self._bitrates, self._hashes = dict(bitrates or {}), dict(hashes or {})
         self._times = times or HardwareTimes()
         self._expected = {bus: tuple(names) for bus, names in (expected or {}).items()}
-        self._health = None
+        self._health = {}  # domain: (when, VerdictRow)
         self._lock = threading.Lock()
         self._buses, self._beats, self._sensors = {}, {}, {}
         self._cells = self._power = None
@@ -242,10 +243,10 @@ class HardwareBook:
                 was_under_voltage,
             )
 
-    def health(self, rows):
-        """health/summary: (name, level, reason) triples, the whole rover first."""
+    def verdict(self, domain, level, reason):
+        """The verdict of one domain: the first status of health/power and its like."""
         with self._lock:
-            self._health = (self._clock(), tuple(VerdictRow(*row) for row in rows))
+            self._health[domain] = (self._clock(), VerdictRow(domain, level, reason))
 
     def doctor(self, lines, running):
         with self._lock:
@@ -271,11 +272,17 @@ class HardwareBook:
     def _health_view(self, now) -> HealthView:
         if not self._health:
             return HealthView()
-        at, rows = self._health
-        if not rows:
-            return HealthView()
-        stale = now - at > self._times.health
-        return HealthView(rows[0].level, rows[0].reason, rows[1:], stale)
+        rows = []
+        for name in (*REQUIRED, *(n for n in self._health if n not in REQUIRED)):
+            at, row = self._health.get(name, (None, VerdictRow(name, "stale", "not running")))
+            if at is not None and now - at > self._times.health:
+                row = VerdictRow(name, "stale", "no longer heard")
+            rows.append(row)
+        judged = [r for r in rows if r.name in REQUIRED or r.level != "stale"]
+        top = min(judged, key=lambda r: WORST.index(r.level))
+        bad = [f"{r.name}: {r.reason}" for r in judged if r.level == top.level != "ok"]
+        silent = all(r.level == "stale" for r in rows)
+        return HealthView(top.level, "; ".join(bad) or "ok", tuple(rows), silent)
 
     def _bus_row(self, name, heard, now) -> BusRow:
         if heard is None:

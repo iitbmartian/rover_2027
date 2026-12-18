@@ -29,7 +29,6 @@ places:
   - {node: computer_monitor_nuc, place: Power and computers / Computers}
   - {node: power_health, place: Power and computers / Verdicts}
   - {node: computer_health, place: Power and computers / Verdicts}
-  - {node: health_summary, place: Power and computers / Verdicts}
 
 # The table of a node that says which values it takes while it runs. A node without one reads its values when it starts.
 tables:

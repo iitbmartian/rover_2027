@@ -5,8 +5,6 @@ each board, the readings of the battery, the power box and each computer, and th
 rover_health.
 """
 
-import re
-
 from diagnostic_msgs.msg import DiagnosticArray
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy
 from rover_msgs.msg import (
@@ -19,7 +17,7 @@ from rover_msgs.msg import (
 )
 from rover_node_kit.node.qos import LATCHED
 
-from .hardware_data import DOMAINS, VERDICTS, BoardFlags
+from .hardware_data import VERDICTS, BoardFlags
 
 LIVE = QoSProfile(depth=5, reliability=QoSReliabilityPolicy.BEST_EFFORT)  # hears any publisher
 
@@ -47,7 +45,9 @@ class HardwareLink:
             node.create_subscription(Stm32BoardState, topics[key], self._on_state, LIVE)
         node.create_subscription(BatteryReadings, topics["battery"], self._on_battery, LIVE)
         node.create_subscription(PowerBoxReadings, topics["power_box"], self._on_power, LIVE)
-        node.create_subscription(DiagnosticArray, topics["health_summary"], self._on_health, LIVE)
+        for domain in ("power", "computers", "mobility"):
+            topic = topics[f"health_{domain}"]
+            node.create_subscription(DiagnosticArray, topic, self._on_verdict(domain), LIVE)
         for name, topic in computers.items():
             node.create_subscription(ComputerReadings, topic, self._on_computer(name), LIVE)
 
@@ -94,20 +94,14 @@ class HardwareLink:
             msg.temperature, msg.humidity, msg.buzzer_alarm, msg.wifi_rssi, list(rails)
         )
 
-    @staticmethod
-    def _bus_names(reason):
-        """The summary says can and can_second where a person says can0 and can1."""
-        for name, bus in DOMAINS.items():
-            reason = re.sub(rf"\b{name}(?=[:,]| ok)", bus, reason)
-        return reason
+    def _on_verdict(self, domain):
+        def heard(msg):
+            if msg.status:  # the domain first, then its parts
+                top = msg.status[0]
+                level = VERDICTS[min(ord(top.level), len(VERDICTS) - 1)]
+                self._book.verdict(domain, level, top.message)
 
-    def _on_health(self, msg):
-        rows = []
-        for status in msg.status:
-            name = status.name.rsplit("/", 1)[-1]
-            level = VERDICTS[min(ord(status.level), len(VERDICTS) - 1)]
-            rows.append((DOMAINS.get(name, name), level, self._bus_names(status.message)))
-        self._book.health(rows)
+        return heard
 
     def _on_computer(self, name):
         def heard(msg):

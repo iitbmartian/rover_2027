@@ -73,8 +73,8 @@ class BenchNode(Node):
         flags |= LIMIT_RIGHT if msg.motor1.limit2 == 1 else 0
         self.book.take_state(
             msg.board,
-            msg.motor1.angle,
-            msg.motor2.velocity,
+            self.signs.reading(f"{msg.board}_steer", msg.motor1.angle),
+            self.signs.reading(f"{msg.board}_drive", msg.motor2.velocity),
             msg.motor2.current,
             msg.motor1.current,
             flags,

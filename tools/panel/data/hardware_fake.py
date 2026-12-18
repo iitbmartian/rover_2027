@@ -71,8 +71,6 @@ class FakeHardware:
             VerdictRow("power", "ok", "battery and power box are fine"),
             VerdictRow("computers", "warn", "jetson: the firmware throttles the CPU"),
             VerdictRow("mobility", "stale", "not running"),
-            VerdictRow("can0", "ok", "bus and boards are healthy"),
-            VerdictRow("can1", "warn", "bus state error passive"),
         )
         reason = "computers: jetson: the firmware throttles the CPU"
         return HealthView("warn", reason, rows, "health" in self.stale)

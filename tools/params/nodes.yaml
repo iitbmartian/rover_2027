@@ -8,7 +8,6 @@ more_nodes:
   computer_monitor: [configs/health/computers.yaml, configs/health/nodes/computer_monitor.yaml]
   power_health: [configs/health/limits.yaml, configs/health/nodes/power_health.yaml]
   computer_health: [configs/health/limits.yaml, configs/health/nodes/computer_health.yaml]
-  health_summary: [configs/health/limits.yaml, configs/health/nodes/health_summary.yaml]
 
 # Nodes of no launch that take the values of another: the keys of the dashboard drive as the keyboard window does.
 # The health monitor runs on each computer, named after it, with the files of computer_monitor.

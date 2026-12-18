@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { config } from "../src/config";
-import { batteryWords, verdict } from "../src/panels/health";
+import { batteryWords, roverVerdict, verdict } from "../src/panels/health";
 import { bySave, type LiveChange } from "../src/panels/live";
 import { duration, number } from "../src/ui/format";
 
@@ -15,6 +15,16 @@ describe("the health of the rover", () => {
   it("says the verdict in the words of rover_health", () => {
     expect(verdict(reader({ [t.health_power]: { msg: low, age: 0.5 } }), t.health_power))
       .toEqual({ level: "bad", words: "pack at 21.0 V", known: true });
+  });
+
+  it("joins the verdicts: the worst one, and a silent power verdict is not an ok", () => {
+    const ok = { msg: { status: [{ name: "x", level: 0, message: "ok", values: [] }] }, age: 0.5 };
+    const say = (topics: Parameters<typeof reader>[0]) => roverVerdict(reader(topics));
+    expect(say({}).known).toBe(false);
+    expect(say({ [t.health_power]: ok, [t.health_computers]: ok })).toEqual({ level: "ok", words: "ok", known: true });
+    expect(say({ [t.health_power]: { msg: low, age: 0.5 }, [t.health_computers]: ok }))
+      .toEqual({ level: "bad", words: "power: pack at 21.0 V", known: true });
+    expect(say({ [t.health_computers]: ok })).toEqual({ level: "dim", words: "power: no data", known: true });
   });
 
   it("shows neither an old verdict nor an old battery voltage", () => {

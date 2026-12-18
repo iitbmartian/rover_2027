@@ -12,7 +12,7 @@ from stack.session import Session
 pytestmark = pytest.mark.unit
 
 MONITORS = ["computer_monitor_pi", "computer_monitor_jetson", "computer_monitor_nuc"]
-ONCE = ["power_box_bridge", "power_health", "computer_health", "health_summary"]
+ONCE = ["power_box_bridge", "power_health", "computer_health"]
 
 
 def computers():
@@ -39,18 +39,17 @@ def test_the_health_process_expects_a_monitor_for_each_computer_that_runs_it():
     assert sorted(processes.get("health").nodes) == sorted([*ONCE, *MONITORS])
 
 
-def test_each_computer_starts_only_its_own_monitor_and_the_pi_the_four_others():
+def test_each_computer_starts_only_its_own_monitor_and_the_pi_the_three_others():
     processes = load_processes()
     assert processes.placed(lambda _: ("jetson",)).get("health").nodes == (
         "computer_monitor_jetson",
     )
     assert processes.placed(lambda _: ("pi",)).get("health").nodes == (
         "power_box_bridge", "computer_monitor_pi", "power_health", "computer_health",
-        "health_summary",
     )  # fmt: skip
 
 
-def test_the_pi_starts_all_five_with_the_launch_argument_of_the_names(tmp_path):
+def test_the_pi_starts_all_four_with_the_launch_argument_of_the_names(tmp_path):
     rig = Rig(tmp_path)
     assert rig.runner.up(["health"]) == 0
     (words,) = rig.world.started

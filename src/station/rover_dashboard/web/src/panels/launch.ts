@@ -2,7 +2,7 @@
 import type { App, Panel } from "../app";
 import { config } from "../config";
 import { NOT_RUNNING } from "../data/launcher";
-import { verdict } from "./health";
+import { roverVerdict } from "./health";
 import { boardSummary } from "./systems";
 import { button, el, panel, readout, text } from "../ui/dom";
 
@@ -103,7 +103,7 @@ export function launchPanel(app: App): Panel {
     checks.set("Pi clock", !state.reachable ? "—" : off <= CLOCK_OFF ? "in step"
       : `${off >= 3600 ? `${(off / 3600).toFixed(1)} h` : `${Math.round(off)} s`} ${state.clock_behind > 0 ? "behind" : "ahead"}`,
       off > CLOCK_OFF ? "warn" : "ok");
-    const health = verdict(store, config.topics.health_summary);
+    const health = roverVerdict(store);
     checks.set("Health", health.known ? health.words : "no data", health.level);
     const brake = state.brake;
     checks.set("Brake", brake === null ? "unknown" : brake ? "engaged" : "released", brake === null ? "dim" : brake ? "warn" : "ok");

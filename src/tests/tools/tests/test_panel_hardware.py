@@ -358,14 +358,39 @@ def test_overview_has_a_colour_key_for_wheels_and_two_battery_graphs():
 
 
 # -- the verdicts of rover_health ----------------------------------------------------------------
-def test_book_gives_the_verdicts_and_greys_old_ones():
-    clock = Clock()
-    book = HardwareBook(clock)
+def test_book_gives_the_worst_verdict_and_every_domain():
+    book = HardwareBook(Clock())
     assert book.view().health.level == ""
-    book.health([("summary", "error", "power: low"), ("power", "error", "low")])
+    book.verdict("computers", "warn", "pi: hot")
+    book.verdict("power", "error", "low")
     health = book.view().health
     assert (health.level, health.reason, health.stale) == ("error", "power: low", False)
-    assert [(r.name, r.level) for r in health.rows] == [("power", "error")]
+    assert [(r.name, r.level) for r in health.rows] == [("power", "error"), ("computers", "warn")]
+
+
+def test_a_silent_required_verdict_is_not_an_ok():
+    clock = Clock()
+    book = HardwareBook(clock)
+    book.verdict("computers", "ok", "ok")
+    health = book.view().health
+    assert (health.level, health.reason) == ("stale", "power: not running")
+    book.verdict("power", "ok", "ok")
+    assert (book.view().health.level, book.view().health.reason) == ("ok", "ok")
+    clock.now += 5
+    book.verdict("computers", "ok", "ok")  # power went silent
+    health = book.view().health
+    assert (health.level, health.reason, health.stale) == ("stale", "power: no longer heard", False)
+
+
+def test_the_drive_stack_may_be_down_without_a_word():
+    clock = Clock()
+    book = HardwareBook(clock)
+    book.verdict("mobility", "warn", "fl slow")
+    clock.now += 5
+    for domain in ("power", "computers"):
+        book.verdict(domain, "ok", "ok")
+    health = book.view().health
+    assert health.level == "ok" and health.rows[-1].reason == "no longer heard"
     clock.now += 5
     assert book.view().health.stale
 
@@ -386,7 +411,7 @@ def test_bus_says_a_lost_driver_and_ids_of_no_board():
 def test_health_shows_every_domain_with_its_reason():
     async def check(app, pilot, hub):
         plain, colours = shown(app, "hw-health")
-        for word in ("rover", "power", "computers", "can0", "can1", "throttles"):
+        for word in ("rover", "power", "computers", "mobility", "throttles"):
             assert word in plain
         assert "yellow" in colours and "green" in colours
 

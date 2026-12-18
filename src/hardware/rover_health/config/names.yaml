@@ -19,11 +19,3 @@ computer_health:
   computer_readings/jetson: health/computers/jetson
   computer_readings/nuc: health/computers/nuc
   health_report: health/computers
-
-health_summary:
-  health_power: health/power
-  health_computers: health/computers
-  mobility_health: mobility/health
-  can_health: can/can0/health          # the drive bus
-  can_second_health: can/can1/health   # the payload bus
-  health_report: health/summary

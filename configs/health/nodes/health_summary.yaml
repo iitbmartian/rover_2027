@@ -1,4 +1,0 @@
-# Rate of health_summary.
-health_summary:
-  ros__parameters:
-    rate: 1.0                   # Hz, how often the summary is published

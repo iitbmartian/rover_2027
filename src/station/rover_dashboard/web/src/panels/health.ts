@@ -171,35 +171,42 @@ export function computersPanel(app: App): Panel {
   return { root, render };
 }
 
-const DOMAINS: Record<string, string> = {
-  power: "Power", computers: "Computers", mobility: "Drive", can: "CAN drive bus", can_second: "CAN arm bus",
-};
+const DOMAINS = [
+  { label: "Power", topic: "health_power", required: true },
+  { label: "Computers", topic: "health_computers", required: true },
+  { label: "Drive", topic: "health_mobility", required: false }, // only while the drive stack runs
+] as const;
+const WORST: Level[] = ["bad", "warn", "dim", "ok"]; // a required verdict that is silent is not an ok
+
+/** The worst verdict of the rover, with the domains that have it. */
+export function roverVerdict(store: Reader): { level: Level; words: string; known: boolean } {
+  const all = DOMAINS.map((d) => ({ ...d, ...verdict(store, config.topics[d.topic]) }));
+  if (!all.some((d) => d.known)) return verdict(store, config.topics.health_power);
+  const judged = all.filter((d) => d.known || d.required);
+  const level = WORST.find((l) => judged.some((d) => d.level === l))!;
+  const words = judged.filter((d) => d.level === level)
+    .map((d) => `${d.label.toLowerCase()}: ${d.known ? d.words : "no data"}`);
+  return { level, words: level === "ok" ? "ok" : words.join("; "), known: true };
+}
 
 /** One line for each part of the rover, the worst first in the verdict above them. */
 export function healthSummaryPanel(app: App): Panel {
   const { store } = app;
-  const topic = config.topics.health_summary;
-  const line = verdictLine();
-  const rows = el("div", { class: "domains" });
-  const seen = new Map<string, { state: HTMLElement; reason: HTMLElement }>();
-  const root = el("div", { class: "stack health" }, panel("Whole rover", line.root, rows).root);
+  const line = el("p", { class: "verdict" });
+  const rows = DOMAINS.map((domain) => ({ ...domain, state: el("b"), reason: el("span", { class: "meta" }) }));
+  const list = el("div", { class: "domains" },
+    ...rows.map((row) => el("div", { class: "domain" }, el("span", {}, row.label), row.state, row.reason)));
+  const root = el("div", { class: "stack health" }, panel("Whole rover", line, list).root);
 
   function render() {
-    line.render(store, topic);
-    const known = verdict(store, topic).known;
-    for (const status of store.get<DiagnosticArray>(topic)?.status.slice(1) ?? []) {
-      const name = status.name.split("/").at(-1)!;
-      let row = seen.get(name);
-      if (!row) {
-        row = { state: el("b"), reason: el("span", { class: "meta" }) };
-        seen.set(name, row);
-        rows.append(el("div", { class: "domain" }, el("span", {}, DOMAINS[name] ?? name), row.state, row.reason));
-      }
-      const level = known ? LEVELS[status.level] ?? "dim" : "dim";
-      text(row.state, !known ? "unknown" : { ok: "ok", warn: "warning", bad: "problem", dim: "not running" }[level]);
-      const look = `dot ${level}`;
-      if (row.state.className !== look) row.state.className = look;
-      text(row.reason, known && (level === "warn" || level === "bad") ? status.message : "");
+    const whole = roverVerdict(store);
+    text(line, whole.words);
+    if (line.className !== `verdict dot ${whole.level}`) line.className = `verdict dot ${whole.level}`;
+    for (const row of rows) {
+      const { level, words, known } = verdict(store, config.topics[row.topic]);
+      text(row.state, !known ? "not running" : { ok: "ok", warn: "warning", bad: "problem", dim: "unknown" }[level]);
+      if (row.state.className !== `dot ${level}`) row.state.className = `dot ${level}`;
+      text(row.reason, level === "warn" || level === "bad" ? words : "");
     }
   }
   return { root, render };

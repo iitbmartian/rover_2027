@@ -57,8 +57,9 @@ developer tools leave rule 3 unchanged. A test file may open with one line sayin
 | Node class | role, safety behaviour, owned state | as a class |
 | Inline comment | reason, unit, sign or hazard | 1 line, up to 3 |
 
-Topic names are listed in `contract.yaml`, and names and values are set in the YAML files. A node's docs name a topic only to
-explain behaviour.
+Topic names are listed in `contract.yaml`, and names and values are set in the YAML files. `contract.yaml` stays general:
+one entry with `*` for every board, bus, wheel or computer, and notes that hold only what the name leaves open. A node's docs name a
+topic only to explain behaviour.
 
 Add a parameters section, covering all parameters, when units or ranges overflow the summary sentence. Add a
 returns section when the summary leaves the result open, and an errors section for errors a caller can trigger.

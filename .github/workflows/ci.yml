@@ -306,7 +306,7 @@ jobs:
           arduino-cli core install esp32:esp32@3.3.13 --additional-urls "$url"
       - name: Install the Arduino libraries of the ESP32 boards
         if: contains(needs.scope.outputs.chips, 'esp32')
-        # the DHT11 of the power box, and the library it needs (see firmware/esp32/power_box/README.md)
+        # the DHT11 of the power box, and the library it needs
         run: arduino-cli lib install "DHT sensor library" "Adafruit Unified Sensor"
       - name: Create the virtual CAN bus
         run: |

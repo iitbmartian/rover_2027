@@ -171,8 +171,8 @@ processes:
         file: health.launch.py
         args: ["computer:={computer}"]
         # computer_monitor is named after its computer (computer_monitor_pi ...), so the three
-        # live on one domain; the other four exist once, on once_on
-        nodes: [power_box_bridge, "computer_monitor_{computer}", power_health, computer_health, health_summary]
+        # live on one domain; the other three exist once, on once_on
+        nodes: [power_box_bridge, "computer_monitor_{computer}", power_health, computer_health]
         argument: nodes
         once_on: pi
 

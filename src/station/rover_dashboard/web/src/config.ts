@@ -8,7 +8,7 @@ export interface Config {
   topics: Record<
     | "brake" | "steer_mode" | "wheel_feedback" | "wheel_odom" | "cmd_vel"
     | "can_health" | "can_health_old" | "can_health_arm" | "shoulder" | "elbow" | "arm_command" | "arm_state" | "wrist" | "base"
-    | "health_summary" | "health_power" | "health_computers" | "battery" | "power_box"
+    | "health_power" | "health_computers" | "health_mobility" | "battery" | "power_box"
     | "computer_pi" | "computer_jetson" | "computer_nuc"
     | "keys" | "mode_request" | "link"
     | "map" | "plan" | "tf" | "goal_pose" | "nav_status" | "nav_feedback" | "route_status" | "route_feedback" | "local_costmap" | "global_costmap" | "camera_aim" | "camera_aim_request",

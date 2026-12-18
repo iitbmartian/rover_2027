@@ -154,3 +154,13 @@ def test_absurd_finite_input_never_leaves_a_state_that_is_not_finite(
     for _ in range(3):
         assert math.isfinite(pid.update(1.0, 0.0, DT))
         assert all(math.isfinite(v) for v in state(pid))
+
+
+def test_steering_past_a_stop_turns_back_through_its_range():
+    """The short way from 170 to -170 deg is through the back, where the steering stop is. New
+    gains while the loops run must not bring the wrapping back."""
+    loops = WheelController(("fl",), PidGains(kp=1.0), PidGains(kp=0.3))
+    target, angle = {"fl_steer": math.radians(-170)}, {"fl_steer": math.radians(170)}
+    assert loops.update(target, angle, {}, 0.01)["fl_steer"] < 0
+    loops.set_gains(PidGains(kp=2.0), PidGains(kp=0.3))
+    assert loops.update(target, angle, {}, 0.01)["fl_steer"] < 0

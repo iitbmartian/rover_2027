@@ -166,10 +166,6 @@ export class MockSource implements DataSource {
     const status = (name: string, level: number, message: string) => ({ name, level, message, values: [] });
     this.emit(t.health_power, { status: [status("health/power", 1, "cells differ by 0.14 V")] });
     this.emit(t.health_computers, { status: [status("health/computers", 1, "pi: an under-voltage happened since boot")] });
-    this.emit(t.health_summary, { status: [
-      status("health/summary", 1, "power: cells differ by 0.14 V"), status("health/summary/power", 1, "cells differ by 0.14 V"),
-      status("health/summary/computers", 1, "pi: an under-voltage happened since boot"), status("health/summary/mobility", 0, "ok"),
-      status("health/summary/can", 0, "ok"), status("health/summary/can_second", 3, "not running"),
-    ] });
+    this.emit(t.health_mobility, { status: [status("mobility/health", 0, "ok")] });
   }
 }
