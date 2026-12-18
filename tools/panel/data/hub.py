@@ -433,6 +433,8 @@ class FakeHub(Hub):
     # -- end of PARAMS --------------------------------------------------------------------------
     # -- TOPICS ---------------------------------------------------------------------------------
     def topics_watch(self, on):
+        if self.closed:  # the screen may draw once more while the panel ends
+            return
         self.calls.append(("topics_watch", on))
         self.topics.watch(on)
 

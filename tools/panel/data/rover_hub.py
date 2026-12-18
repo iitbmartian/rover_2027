@@ -463,7 +463,7 @@ class RoverHub(Hub):
     # -- end of PARAMS --------------------------------------------------------------------------
     # -- TOPICS: one generic subscription per topic, only while the screen shows ----------------
     def topics_watch(self, on):
-        if self._ros is None:
+        if self._ros is None or self._ended.is_set():
             return
         if self._topics_ros is None:
             self._topics_ros = RosTopics(self._ros.node)

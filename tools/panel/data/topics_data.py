@@ -86,9 +86,11 @@ class TopicWords:
         if isinstance(value, dict):
             lines = []
             for key, item in value.items():
-                if isinstance(item, dict | list | tuple) and item:
+                if isinstance(item, dict | list | tuple) and item and not TopicWords._flat(item):
                     lines.append(f"{pad}{key}:")
                     lines.append(TopicWords.yaml(item, depth + 1, limit))
+                elif TopicWords._flat(item) and item:
+                    lines.append(f"{pad}{key}: {TopicWords.yaml(item, 0, limit)}")
                 else:
                     lines.append(f"{pad}{key}: {TopicWords._plain(item)}")
             return "\n".join(lines)
@@ -100,6 +102,13 @@ class TopicWords:
                 f"{pad}- " + TopicWords.yaml(v, depth + 1, limit).lstrip() for v in value[:limit]
             )
         return f"{pad}{TopicWords._plain(value)}"
+
+    @staticmethod
+    def _flat(value) -> bool:
+        """A list of plain values: it goes on one line."""
+        return isinstance(value, list | tuple) and all(
+            not isinstance(v, dict | list | tuple) for v in value
+        )
 
     @staticmethod
     def _plain(value) -> str:
