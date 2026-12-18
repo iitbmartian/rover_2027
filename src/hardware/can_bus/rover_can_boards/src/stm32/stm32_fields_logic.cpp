@@ -144,7 +144,8 @@ const std::vector<std::string> & Stm32Fields::state_names()
 
 const std::vector<std::string> & Stm32Fields::command_names()
 {
-  static const std::vector<std::string> names = {"motor1.duty", "motor2.duty", "request_check"};
+  static const std::vector<std::string> names = {
+    "motor1.duty", "motor2.duty", "request_check", "end_zero", "end_invert", "end_limit"};
   return names;
 }
 
@@ -179,6 +180,12 @@ std::optional<double> Stm32Fields::command_value(const Command & command, const 
     value = command.motor2.duty;
   } else if (name == "request_check") {
     value = command.request_check ? 1.0 : kNan;
+  } else if (name == "end_zero") {
+    value = command.end_zero < 0 ? kNan : command.end_zero;
+  } else if (name == "end_invert") {
+    value = command.end_invert < 0 ? kNan : command.end_invert;
+  } else if (name == "end_limit") {
+    value = command.end_limit < 0 ? kNan : command.end_limit;
   }
   if (std::isnan(value)) {
     return std::nullopt;

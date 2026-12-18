@@ -265,6 +265,7 @@ can_supervisor:
         - motor1_sensors
         - motor2_sensors
         - motors
+        - steer_end
         - heartbeat
         - heartbeat_reply
         frame:
@@ -383,6 +384,26 @@ can_supervisor:
             field.sequence.type: uint8
             field.sequence.scale: 1.0
             field.sequence.unit: count
+          steer_end:
+            direction: tx
+            type: 10
+            length: 4
+            fields:
+            - end_zero
+            - end_invert
+            - end_limit
+            field.end_zero.offset: 0
+            field.end_zero.type: uint16
+            field.end_zero.scale: 1.0
+            field.end_zero.unit: count
+            field.end_invert.offset: 2
+            field.end_invert.type: uint8
+            field.end_invert.scale: 1.0
+            field.end_invert.unit: bits
+            field.end_limit.offset: 3
+            field.end_limit.type: uint8
+            field.end_limit.scale: 1.0
+            field.end_limit.unit: bits
           heartbeat:
             direction: tx
             type: 2

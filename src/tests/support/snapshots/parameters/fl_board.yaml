@@ -141,6 +141,7 @@ fl_board:
     rx.motor2_sensors.field.motor2.rate.unit: rad/s
     tx_frames:
     - motors
+    - steer_end
     tx.motors.type: 9
     tx.motors.length: 5
     tx.motors.fields:
@@ -167,6 +168,21 @@ fl_board:
     - 1
     - 255
     tx.motors.field.sequence.unit: count
+    tx.steer_end.type: 10
+    tx.steer_end.length: 4
+    tx.steer_end.fields:
+    - end_zero
+    - end_invert
+    - end_limit
+    tx.steer_end.field.end_zero.offset: 0
+    tx.steer_end.field.end_zero.type: uint16
+    tx.steer_end.field.end_zero.unit: count
+    tx.steer_end.field.end_invert.offset: 2
+    tx.steer_end.field.end_invert.type: uint8
+    tx.steer_end.field.end_invert.unit: bits
+    tx.steer_end.field.end_limit.offset: 3
+    tx.steer_end.field.end_limit.type: uint8
+    tx.steer_end.field.end_limit.unit: bits
     status.field: heartbeat_reply.state
     status.names:
     - restarted

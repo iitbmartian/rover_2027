@@ -135,6 +135,7 @@ class WheelParameterTable:
         rows["stop_effort"] = (LIVE, Checks.number("stop_effort", at_least=0.0, below=1.0))
         rows["feedback_source"] = (RESTART, Checks.one_of("feedback_source", TARGETS))
         rows["publish_on_new_data"] = (RESTART, Checks.flag("publish_on_new_data"))
+        rows["steer_end_stop"] = (LIVE, Checks.flag("steer_end_stop"))
         for name in SWITCHES:
             rows[name] = (RESTART, Checks.flag(name))
         for name in DEPTHS:
