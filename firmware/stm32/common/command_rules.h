@@ -5,16 +5,17 @@
   *          safe frame, and the command is stale after a timeout. The board applies only the
   *          newest frame of a receive pass (F1) and holds zero until the first frame (F4). No HAL.
   */
-#ifndef COMMAND_RULES_H
-#define COMMAND_RULES_H
+#ifndef FIRMWARE__STM32__COMMON__COMMAND_RULES_H_
+#define FIRMWARE__STM32__COMMON__COMMAND_RULES_H_
 
 #include <stdbool.h>
 #include <stdint.h>
 
-typedef struct {
-    uint8_t last_sequence;  // 1..255 of the last applied frame, 0: none since reset
-    bool timed_out;         // no fresh frame for the timeout, true from reset until the first frame
-    uint32_t last_tick;     // ms of the last accepted frame
+typedef struct
+{
+  uint8_t last_sequence;    // 1..255 of the last applied frame, 0: none since reset
+  bool timed_out;           // no fresh frame for the timeout, true from reset until the first frame
+  uint32_t last_tick;       // ms of the last accepted frame
 } CommandRules;
 
 // F4: nothing applied, timed out.
@@ -27,4 +28,4 @@ bool command_rules_accept(CommandRules *rules, uint8_t sequence, uint32_t now_ms
 // F3: true, and timed_out set, once timeout_ms has passed since the last accepted frame.
 bool command_rules_expired(CommandRules *rules, uint32_t now_ms, uint32_t timeout_ms);
 
-#endif /* COMMAND_RULES_H */
+#endif  // FIRMWARE__STM32__COMMON__COMMAND_RULES_H_

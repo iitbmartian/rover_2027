@@ -1,15 +1,9 @@
 /* Board bl of the wheel_board project, protocol 2: raw sensor frames, no filter on the board.
  *
- * Written by hand, until the values of configs/ are all confirmed and write_board_header can make it
- * (ros2 run rover_configs write_board_header bl <folder>, which refuses while a value is still to_be_confirmed).
- * Kept equal to configs/can/boards.yaml by src/tests/unit/config/rover_configs/test_wheel_board_headers.py:
- * node id, protocol version, frame types and lengths, scales, periods, state bits and CONFIG_HASH. A change
- * in configs/ that moves the hash needs this file updated and the board flashed again, or ROS reports the
  * board "flashed with another configuration" and does not command it.
- * The calibration (zero, inverts, current offsets and scales) is the one the wheel firmware had before.
  */
-#ifndef WHEEL_BOARD_CONFIG_H
-#define WHEEL_BOARD_CONFIG_H
+#ifndef FIRMWARE__STM32__WHEEL_BOARD__BOARDS__BOARD_CONFIG_BL_H_
+#define FIRMWARE__STM32__WHEEL_BOARD__BOARDS__BOARD_CONFIG_BL_H_
 
 #define BOARD_PLACEHOLDER 1     /* not in the generated header */
 #define MAGNET_LOST_MS (200)    /* no AS5600 reading for this long: magnet_lost */
@@ -56,9 +50,11 @@
 #define INVERT_DRIVE_ENCODER 0
 #define INVERT_STEER_SENSOR 0
 /* AS5600 counts (0..4095): the angle read with the wheel straight, from the calibration of this wheel
+
  * (-1.233321 rad = 3292 counts). The board takes it off in count space. */
 #define STEER_ZERO_COUNTS (3292)
-/* The steering filter runs in ROS (rover_drive_control estimation/), its noise is a ROS parameter. */
+/* The steering filter runs in ROS (rover_drive_control estimation/); its noise is a parameter. */
+
 #define DRIVE_CURRENT_OFFSET (0.0f)     /* raw ADC counts */
 #define DRIVE_CURRENT_SCALE (0.0f)      /* A per count; 0 here = not calibrated, sent as invalid */
 #define STEER_CURRENT_OFFSET (0.0f)
@@ -66,4 +62,4 @@
 #define LIMIT_SWAP 0
 #define LIMIT_NORMALLY_CLOSED 0
 
-#endif
+#endif  // FIRMWARE__STM32__WHEEL_BOARD__BOARDS__BOARD_CONFIG_BL_H_

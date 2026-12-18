@@ -3,8 +3,8 @@
   * @brief   A board's calibration in integer counts: steering zero and inverts for the magnet, the
   *          rate and the encoders, and the current scale. No HAL.
   */
-#ifndef MOTOR_CALIBRATION_H
-#define MOTOR_CALIBRATION_H
+#ifndef FIRMWARE__STM32__COMMON__MOTOR_CALIBRATION_H_
+#define FIRMWARE__STM32__COMMON__MOTOR_CALIBRATION_H_
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -22,4 +22,4 @@ int8_t current_counts(uint16_t adc, float offset, float scale, float frame_scale
 // A gyro reading in 1/16 deg/s, negated when inverted, clamped to +-32767 (-32768 is unknown).
 int16_t rate_counts(int16_t gyro, bool invert);
 
-#endif /* MOTOR_CALIBRATION_H */
+#endif  // FIRMWARE__STM32__COMMON__MOTOR_CALIBRATION_H_
