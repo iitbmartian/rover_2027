@@ -9,8 +9,10 @@ from .hardware_data import (
     ComputerRow,
     DoctorView,
     HardwareView,
+    HealthView,
     PowerBoxView,
     RailRow,
+    VerdictRow,
 )
 
 BOARDS = (
@@ -38,7 +40,7 @@ SENSORS = {"wrist": "enc ok imu ok", "base": "enc ✗ imu ok"}
 
 class FakeHardware:
     """The hardware of a sample rover. `stale` names the parts to show as not heard: can0, can1,
-    cells, power, computers. `stopped` holds the boards a person stopped.
+    cells, power, computers, health. `stopped` holds the boards a person stopped.
 
     Example:
         >>> hardware = FakeHardware()
@@ -61,7 +63,19 @@ class FakeHardware:
             self._power(t),
             tuple(self._computer(name, t, i) for i, name in enumerate(("pi", "jetson", "nuc"))),
             self.doctor,
+            self._health(),
         )
+
+    def _health(self) -> HealthView:
+        rows = (
+            VerdictRow("power", "ok", "battery and power box are fine"),
+            VerdictRow("computers", "warn", "jetson: the firmware throttles the CPU"),
+            VerdictRow("mobility", "stale", "not running"),
+            VerdictRow("can0", "ok", "bus and boards are healthy"),
+            VerdictRow("can1", "warn", "bus state error passive"),
+        )
+        reason = "computers: jetson: the firmware throttles the CPU"
+        return HealthView("warn", reason, rows, "health" in self.stale)
 
     def _bus(self, name, t) -> BusRow:
         boards = tuple(b for b, bus in BOARDS if bus == name)

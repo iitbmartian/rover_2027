@@ -230,8 +230,6 @@ def test_the_rover_hub_refuses_without_a_bench():
 def test_capital_and_small_letters_do_the_same():
     async def check(app, pilot, hub, clock):
         hub.request_brake(False)
-        await pilot.press("D")
-        assert hub.calls[-1][:2] == ("bench_duty", "fl")
         await pilot.press("W")
         assert app.screen_now.control.wheel == "fr"
         await pilot.press("M")
@@ -267,8 +265,11 @@ def test_keys_work_with_the_focus_on_the_tab_bar():
         hub.request_brake(False)
         app.set_focus(None)
         app.query_one("Tabs").focus()
-        await pilot.press("d")
-        assert hub.calls[-1][:2] == ("bench_duty", "fl")
+        for key in "dDsSgG":  # a driving habit from the Overview must not spin a wheel
+            await pilot.press(key)
+        assert not [c for c in hub.calls if c[0] in ("bench_duty", "bench_setpoint")]
+        await pilot.press("p")
+        assert hub.calls[-1] == ("bench_stop", "fl")
         await pilot.press("escape")
         assert hub.calls[-1] == ("bench_stop", None)
 

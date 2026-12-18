@@ -67,6 +67,7 @@ class TopBarText:
         text.append_text(cls.battery(snap))
         text.append("  CAN ", "dim")
         text.append_text(cls.buses(snap))
+        text.append_text(cls.health(snap.hardware.health))
         text.append("  ")
         text.append_text(cls.levels(snap))
         text.append("  ")
@@ -102,6 +103,13 @@ class TopBarText:
             text.append(bus.name[-1:] if bus.name.startswith("can") else bus.name, "dim")
             text.append(" ")
         return text if snap.buses else Text("-", "grey50")
+
+    @staticmethod
+    def health(health) -> Text:
+        """A heart in the colour of rover_health's verdict, grey while none is heard."""
+        known = health.level and not health.stale
+        colours = {"ok": "green", "warn": "yellow", "error": "bold red"}
+        return Text("♥", colours.get(health.level, "grey50") if known else "grey50")
 
     @staticmethod
     def levels(snap) -> Text:

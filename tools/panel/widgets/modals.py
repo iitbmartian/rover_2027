@@ -18,6 +18,12 @@ HELP = """\
   W A S D drive while a key repeats, the rover stops 0.3 s after the last repeat
   1-4     steering mode    + -  speed scale   J   keys or joystick   Space  stop driving
 
+[b]Run[/b]  U up   D down   E restart   L follow the log   / filter   Enter nodes
+[b]Bench[/b]  Space stops every wheel   P stops this one   W wheel   M mode   U loops
+  Only the buttons run a motor there
+[b]Hardware[/b]  G start   K stop   E restart a board   D doctor   H health
+  ♥ at the top is the verdict of the health nodes: green, yellow, red, grey when not heard
+
 Nothing engages the brake by itself: only you, with X.
 [b]Quitting the panel stops nothing on the rover[/b]: levels, brake and recording stay."""
 
@@ -35,8 +41,8 @@ class Confirm(ModalScreen):
     Confirm Button { margin: 0 2; }
     """
     BINDINGS = [
-        ("y", "answer(True)", "Yes"),
-        ("n", "answer(False)", "No"),
+        ("y,Y", "answer(True)", "Yes"),
+        ("n,N", "answer(False)", "No"),
         ("escape", "answer(False)", "No"),
     ]
 
@@ -67,13 +73,13 @@ class Help(ModalScreen):
     DEFAULT_CSS = """
     Help { align: center middle; }
     Help > Static {
-        width: 90; height: auto; padding: 1 2; border: thick $accent; background: $surface;
+        width: 96; height: auto; padding: 0 2; border: thick $accent; background: $surface;
     }
     """
     BINDINGS = [
         ("escape", "app.pop_screen", "Close"),
         ("question_mark", "app.pop_screen", "Close"),
-        ("q", "app.pop_screen", "Close"),
+        ("q,Q", "app.pop_screen", "Close"),
     ]
 
     def compose(self) -> ComposeResult:

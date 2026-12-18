@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 BOARD_STATES = ("unknown", "healthy", "unhealthy", "lost", "stopped")  # BoardHealth.state
 ALARMS = ("off", "under-voltage", "BMS silent")  # PowerBoxReadings.buzzer_alarm
 DOCTOR_LEVELS = ("PASS", "WARN", "FAIL")
+VERDICTS = ("ok", "warn", "error", "stale")  # DiagnosticStatus.level
+DOMAINS = {"can": "can0", "can_second": "can1"}  # the summary's names that say too little
 
 
 @dataclass(frozen=True)
@@ -38,6 +40,8 @@ class BusRow:
     dropped: int = 0
     boards: tuple = ()
     stale: bool = False
+    driver: bool = True  # the CAN driver's diagnostics arrive
+    strangers: tuple = ()  # CAN ids that belong to no listed board
 
 
 @dataclass(frozen=True)
@@ -96,6 +100,25 @@ class DoctorView:
 
 
 @dataclass(frozen=True)
+class VerdictRow:
+    """What rover_health judged of one domain: can0, power, computers, mobility ..."""
+
+    name: str
+    level: str  # one of VERDICTS
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class HealthView:
+    """health/summary: the whole rover, then each domain. Only reported, nothing acts on it."""
+
+    level: str = ""  # one of VERDICTS, "" while nothing was heard
+    reason: str = ""
+    rows: tuple = ()
+    stale: bool = False
+
+
+@dataclass(frozen=True)
 class HardwareView:
     """Everything of the Hardware screen but the battery graph, which Snapshot.battery has."""
 
@@ -105,6 +128,7 @@ class HardwareView:
     power_box: PowerBoxView = field(default_factory=PowerBoxView)
     computers: tuple = ()
     doctor: DoctorView = field(default_factory=DoctorView)
+    health: HealthView = field(default_factory=HealthView)
 
 
 def number(value):
@@ -146,6 +170,7 @@ class HardwareBook:
     """Written by the ROS thread, read by the hub: one lock for both.
 
     bitrates: bus name to bit/s. hashes: board to the config hash it should report.
+    expected: bus name to the names of its boards, shown before their bus is heard.
 
     Example:
         >>> book = HardwareBook(clock, {"can0": 500000})
@@ -154,10 +179,12 @@ class HardwareBook:
         'ok'
     """
 
-    def __init__(self, clock, bitrates=None, hashes=None, times=None):
+    def __init__(self, clock, bitrates=None, hashes=None, times=None, expected=None):
         self._clock = clock
         self._bitrates, self._hashes = dict(bitrates or {}), dict(hashes or {})
         self._times = times or HardwareTimes()
+        self._expected = {bus: tuple(names) for bus, names in (expected or {}).items()}
+        self._health = None
         self._lock = threading.Lock()
         self._buses, self._beats, self._sensors = {}, {}, {}
         self._cells = self._power = None
@@ -165,8 +192,9 @@ class HardwareBook:
         self._doctor = DoctorView()
 
     # -- written by HardwareLink ---------------------------------------------------------------
-    def bus(self, name, state, connected, load, counters, boards):
-        """counters: (errors, send_failed, dropped). boards: (name, state, last_age) triples."""
+    def bus(self, name, state, connected, load, counters, boards, driver=True, strangers=()):
+        """counters: (errors, send_failed, dropped). boards: (name, state, last_age) triples.
+        strangers: CAN ids of no listed board."""
         with self._lock:
             self._buses[name] = (
                 self._clock(),
@@ -174,6 +202,8 @@ class HardwareBook:
                 load,
                 counters,
                 tuple(boards),
+                driver,
+                tuple(strangers),
             )
 
     def beat(self, board, ready, reason, last_age, config_hash, flags, restarted):
@@ -212,6 +242,11 @@ class HardwareBook:
                 was_under_voltage,
             )
 
+    def health(self, rows):
+        """health/summary: (name, level, reason) triples, the whole rover first."""
+        with self._lock:
+            self._health = (self._clock(), tuple(VerdictRow(*row) for row in rows))
+
     def doctor(self, lines, running):
         with self._lock:
             self._doctor = DoctorView(tuple(lines), running)
@@ -221,7 +256,8 @@ class HardwareBook:
         """computers: the names to show, heard or not."""
         now = self._clock()
         with self._lock:
-            buses = tuple(self._bus_row(n, v, now) for n, v in self._buses.items())
+            names = (*self._expected, *(n for n in self._buses if n not in self._expected))
+            buses = tuple(self._bus_row(n, self._buses.get(n), now) for n in names)
             return HardwareView(
                 buses,
                 tuple(row for bus in buses for row in self._board_rows(bus)),
@@ -229,10 +265,24 @@ class HardwareBook:
                 self._power_view(now),
                 tuple(self._computer_row(n, now) for n in computers),
                 self._doctor,
+                self._health_view(now),
             )
 
+    def _health_view(self, now) -> HealthView:
+        if not self._health:
+            return HealthView()
+        at, rows = self._health
+        if not rows:
+            return HealthView()
+        stale = now - at > self._times.health
+        return HealthView(rows[0].level, rows[0].reason, rows[1:], stale)
+
     def _bus_row(self, name, heard, now) -> BusRow:
-        at, state, load, (errors, failed, dropped), boards = heard
+        if heard is None:
+            boards = self._expected[name]
+            rate = self._bitrates.get(name, 0)
+            return BusRow(name, "not heard", rate, boards=boards, stale=True)
+        at, state, load, (errors, failed, dropped), boards, driver, strangers = heard
         stale = now - at > self._times.bus
         return BusRow(
             name,
@@ -244,9 +294,14 @@ class HardwareBook:
             dropped,
             tuple(b[0] for b in boards),
             stale,
+            driver,
+            strangers,
         )
 
     def _board_rows(self, bus):
+        if bus.name not in self._buses:
+            yield from (BoardRow(name, bus.name, "unknown", stale=True) for name in bus.boards)
+            return
         for name, state, last_age in self._buses[bus.name][4]:
             yield self._board_row(bus, name, state, last_age)
 

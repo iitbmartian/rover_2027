@@ -132,7 +132,7 @@ class Rig:
         self.out = Records()
         self.ros = FakeRos()
         self.shell = FakeShell(dry_run)
-        self.state = StateFolder(tmp_path / "rover")
+        self.state = StateFolder(tmp_path / "state")
         self.now = [0.0]
         parts = RunnerParts(
             self.levels,

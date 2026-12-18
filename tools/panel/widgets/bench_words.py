@@ -17,7 +17,9 @@ class BenchWords:
     @staticmethod
     def limits(view) -> str:
         if view.mode == DUTY:
-            return f"max duty {view.max_duty:g} either way\nkeys: D drive, S steer, G both, P stop"
+            return (
+                f"max duty {view.max_duty:g} either way\nkeys: P stop. Only the buttons run a motor"
+            )
         return f"angle at most {view.steer_limit_deg:g} deg, speed {view.max_wheel_speed:g} rad/s"
 
     @staticmethod

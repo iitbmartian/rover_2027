@@ -1,9 +1,11 @@
 """The subscriptions of the Hardware screen. With ros_link.py the only file here with rclpy.
 
 The topics are the dashboard's (config/dashboard.yaml): CAN health of each bus, the heartbeat of
-each board, the readings of the battery, the power box and each computer.
+each board, the readings of the battery, the power box and each computer, and the verdicts of
+rover_health.
 """
 
+from diagnostic_msgs.msg import DiagnosticArray
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy
 from rover_msgs.msg import (
     BatteryReadings,
@@ -15,7 +17,7 @@ from rover_msgs.msg import (
 )
 from rover_node_kit.node.qos import LATCHED
 
-from .hardware_data import BoardFlags
+from .hardware_data import DOMAINS, VERDICTS, BoardFlags
 
 LIVE = QoSProfile(depth=5, reliability=QoSReliabilityPolicy.BEST_EFFORT)  # hears any publisher
 
@@ -43,14 +45,25 @@ class HardwareLink:
             node.create_subscription(Stm32BoardState, topics[key], self._on_state, LIVE)
         node.create_subscription(BatteryReadings, topics["battery"], self._on_battery, LIVE)
         node.create_subscription(PowerBoxReadings, topics["power_box"], self._on_power, LIVE)
+        node.create_subscription(DiagnosticArray, topics["health_summary"], self._on_health, LIVE)
         for name, topic in computers.items():
             node.create_subscription(ComputerReadings, topic, self._on_computer(name), LIVE)
 
     def _on_bus(self, bus):
         def heard(msg):
-            counters = (msg.error_frames, msg.driver_send_failed, msg.kernel_dropped)
+            dropped = msg.kernel_dropped + msg.driver_kernel_dropped + msg.adapter_lost
+            counters = (msg.error_frames, msg.driver_send_failed, dropped)
             boards = [(b.name, b.state, b.last_age) for b in msg.boards]
-            self._book.bus(bus, msg.bus_state, msg.connected, msg.bus_load, counters, boards)
+            self._book.bus(
+                bus,
+                msg.bus_state,
+                msg.connected,
+                msg.bus_load,
+                counters,
+                boards,
+                msg.driver_alive,
+                [int(x) for x in msg.unknown_can_ids],
+            )
 
         return heard
 
@@ -78,6 +91,14 @@ class HardwareLink:
         self._book.power_box(
             msg.temperature, msg.humidity, msg.buzzer_alarm, msg.wifi_rssi, list(rails)
         )
+
+    def _on_health(self, msg):
+        rows = []
+        for status in msg.status:
+            name = status.name.rsplit("/", 1)[-1]
+            level = VERDICTS[min(ord(status.level), len(VERDICTS) - 1)]
+            rows.append((DOMAINS.get(name, name), level, status.message))
+        self._book.health(rows)
 
     def _on_computer(self, name):
         def heard(msg):

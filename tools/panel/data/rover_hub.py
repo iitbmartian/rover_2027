@@ -59,7 +59,10 @@ class RoverHub(Hub):
         self._buses = tuple(settings.up.server["can"])
         self._readings = Readings(clock, WHEEL_RADIUS)
         self._dashboard = dashboard  # hardware screen
-        self._hardware = HardwareBook(clock, self._bitrates(), self._config_hashes())  # hardware
+        self._hardware = HardwareBook(  # hardware screen
+            clock, self._bitrates(), self._config_hashes(), expected=self._bus_boards()
+        )
+        self._health_level = ""  # hardware screen
         self._can = CanTool(self._repo)  # hardware screen
         self._computer_names = ()  # hardware screen
         self._lock = threading.Lock()
@@ -116,10 +119,25 @@ class RoverHub(Hub):
             from rover_configs.wheel_boards.parameter_composer import ParameterComposer
 
             return dict(ParameterComposer.installed().config_hashes())
-        except (
-            Exception
-        ):  # missing package, files or install: the screen then shows no hash verdict
+        except Exception:  # not built, or files missing: the screen shows no hash verdict
             return {}
+
+    def _bus_boards(self) -> dict:
+        """The boards of each CAN bus, from configs/can/boards.yaml; {} when it cannot be read."""
+        try:
+            text = (self._repo / "configs" / "can" / "boards.yaml").read_text("utf-8")
+            boards = yaml.safe_load(text)["boards"]
+            return {b: [n for n, v in boards.items() if v["bus"] == b] for b in self._buses}
+        except (OSError, KeyError, TypeError, yaml.YAMLError):
+            return {}
+
+    def _say_health(self, health):
+        """An event when the verdict of rover_health changes. It is only said, nothing acts."""
+        if health.stale or health.level == self._health_level:
+            return
+        self._health_level = health.level
+        kind = {"ok": OK, "warn": WARN, "error": BAD}.get(health.level, INFO)
+        self.events.add(f"health {health.level}: {health.reason}", kind)
 
     def _link_hardware(self):
         from .hardware_link import HardwareLink
@@ -175,6 +193,8 @@ class RoverHub(Hub):
             )  # run screen
             for r in self._levels
         )
+        hardware = self._hardware.view(self._computer_names)  # hardware screen
+        self._say_health(hardware.health)
         return Snapshot(
             computer=self._built.this or os.uname().nodename,
             domain=self._domain,
@@ -191,7 +211,7 @@ class RoverHub(Hub):
             problem=self._problem,
             clock=time.strftime("%H:%M:%S"),
             revision=readings.changes,
-            hardware=self._hardware.view(self._computer_names),  # hardware screen
+            hardware=hardware,  # hardware screen
         )
 
     # -- actions that take time ----------------------------------------------------------------

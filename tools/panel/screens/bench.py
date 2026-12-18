@@ -19,9 +19,6 @@ SECONDS = 10  # of the graph
 KEYS = {
     "w": "wheel",
     "m": "mode",
-    "d": "drive",
-    "s": "steer",
-    "g": "both",
     "p": "stop_wheel",
     "u": "loops_up",
 }
@@ -42,8 +39,9 @@ class BenchScreen(PanelScreen):
     """The Bench screen. Polling the hub at the refresh rate is what keeps the wheels running:
     BenchSession stops them a second after the polls stop. Leaving the screen shuts the bench.
 
-    Space and Escape stop every wheel, also with the cursor in a box. Capital and small letters
-    do the same.
+    Space and Escape stop every wheel, also with the cursor in a box. No letter starts a motor, only
+    the buttons do: on the Overview W A S D drive, so a habit must not spin a wheel here.
+    Capital and small letters do the same.
 
     Example:
         BenchScreen(hub)
@@ -55,9 +53,6 @@ class BenchScreen(PanelScreen):
         Binding("escape", "stop_all", "Stop all", show=False, priority=True),
         Binding("w,W", "key('w')", "Wheel", show=False),
         Binding("m,M", "key('m')", "Mode", show=False),
-        Binding("d,D", "key('d')", "Drive", show=False),
-        Binding("s,S", "key('s')", "Steer", show=False),
-        Binding("g,G", "key('g')", "Both", show=False),
         Binding("p,P", "key('p')", "Stop wheel", show=False),
         Binding("u,U", "key('u')", "Loops"),
     ]
@@ -154,7 +149,7 @@ class BenchScreen(PanelScreen):
     def _hint(view, loops_up) -> str:
         if view.problem:
             return ""
-        keys = "keys: G send, P stop" + ("" if loops_up else ", U loops up")
+        keys = "keys: P stop" + ("" if loops_up else ", U loops up")
         return f"{BenchWords.limits(view)}\n{keys}"
 
     def _boxes(self):

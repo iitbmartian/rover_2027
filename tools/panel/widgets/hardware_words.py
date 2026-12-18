@@ -22,6 +22,8 @@ BOARD_COLOURS = {
     "unknown": GREY,
 }
 DOCTOR_COLOURS = {"PASS": "green", "WARN": "yellow", "FAIL": "bold red"}
+VERDICT_COLOURS = {"ok": "green", "warn": "yellow", "error": "bold red"}
+VERDICT_MARKS = {"ok": "●", "warn": "◐", "error": "✗"}
 COLUMNS = (("board", 9), ("bus", 5), ("state", 12), ("age", 6), ("hash", 5), ("bits", 13))
 CELL_LOW, CELL_HIGH = 3.0, 4.2  # V, only the height of a bar: nothing is judged here
 
@@ -46,7 +48,9 @@ class BusWords:
         text.append(f"{bus.state}", colour)
         if bus.bitrate:
             text.append(f"  {bus.bitrate / 1000:g} kbit/s", "dim")
-        if not bus.stale:
+        if not bus.stale and not bus.driver:
+            text.append("  driver lost", "bold red")
+        elif not bus.stale:
             text.append(f"  load {bus.load * 100:.0f} %", "dim")
         base = GREY if bus.stale else ""
         text.append("\n  errors ", "dim")
@@ -55,7 +59,10 @@ class BusWords:
         text.append(str(bus.send_failed), base or ("yellow" if bus.send_failed else ""))
         text.append("  dropped ", "dim")
         text.append(str(bus.dropped), base or ("yellow" if bus.dropped else ""))
-        text.append("  " + " ".join(bus.boards), "dim")
+        if bus.strangers and not bus.stale:  # frames of a node that is in no config
+            text.append("  unknown " + " ".join(f"0x{x:03X}" for x in bus.strangers[:3]), "yellow")
+        else:
+            text.append("  " + " ".join(bus.boards), "dim")
         return text
 
 
@@ -173,6 +180,26 @@ class ComputerWords:
             text.append("UV now", GREY if row.stale else "bold red")
         elif row.was_under_voltage:
             text.append("UV was", GREY if row.stale else "yellow")
+        return text
+
+
+class HealthWords:
+    """The verdict of rover_health on the rover, then one line for each domain with its reason."""
+
+    @classmethod
+    def lines(cls, health) -> Text:
+        if not health.level:
+            return Text("no health verdict heard: start the health level (F2)", GREY)
+        text = Text(no_wrap=True, overflow="ellipsis")
+        rows = [
+            ("rover", health.level, health.reason),
+            *((r.name, r.level, r.reason) for r in health.rows),
+        ]
+        for number, (name, level, reason) in enumerate(rows):
+            colour = GREY if health.stale else VERDICT_COLOURS.get(level, GREY)
+            text.append("\n" if number else "")
+            text.append(f"{VERDICT_MARKS.get(level, '○')} {name:<10}", colour)
+            text.append(reason, GREY if health.stale or level == "stale" else "")
         return text
 
 

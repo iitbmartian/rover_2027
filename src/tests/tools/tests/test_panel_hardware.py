@@ -355,3 +355,73 @@ def test_overview_has_a_colour_key_for_wheels_and_two_battery_graphs():
         assert "V" in key and " to " in key  # its value and its range
 
     run(check)
+
+
+# -- the verdicts of rover_health ----------------------------------------------------------------
+def test_book_gives_the_verdicts_and_greys_old_ones():
+    clock = Clock()
+    book = HardwareBook(clock)
+    assert book.view().health.level == ""
+    book.health([("summary", "error", "power: low"), ("power", "error", "low")])
+    health = book.view().health
+    assert (health.level, health.reason, health.stale) == ("error", "power: low", False)
+    assert [(r.name, r.level) for r in health.rows] == [("power", "error")]
+    clock.now += 5
+    assert book.view().health.stale
+
+
+def test_boards_show_before_their_bus_is_heard():
+    book = HardwareBook(Clock(), {"can1": 500000}, expected={"can1": ["wrist", "base"]})
+    view = book.view()
+    assert [(b.name, b.state, b.stale) for b in view.buses] == [("can1", "not heard", True)]
+    assert [(b.name, b.state) for b in view.boards] == [("wrist", "unknown"), ("base", "unknown")]
+
+
+def test_bus_says_a_lost_driver_and_ids_of_no_board():
+    lost = BusRow("can0", "ok", driver=False)
+    assert "driver lost" in BusWords.lines([lost]).plain
+    assert "unknown 0x0A2" in BusWords.lines([BusRow("can1", "ok", strangers=(0xA2,))]).plain
+
+
+def test_health_shows_every_domain_with_its_reason():
+    async def check(app, pilot, hub):
+        plain, colours = shown(app, "hw-health")
+        for word in ("rover", "power", "computers", "can0", "can1", "throttles"):
+            assert word in plain
+        assert "yellow" in colours and "green" in colours
+
+    run(check)
+
+
+def test_low_terminal_shares_one_box_between_health_and_doctor():
+    async def check(app, pilot, hub):
+        health, doctor = app.query_one("#hw-health-box"), app.query_one("#hw-doctor-box")
+        assert health.display and not doctor.display
+        await pilot.press("D")
+        await pilot.pause(0.2)
+        assert doctor.display and not health.display
+        await pilot.press("H")
+        await pilot.pause(0.2)
+        assert health.display and not doctor.display
+
+    run(check)
+
+
+def test_high_terminal_shows_health_and_doctor():
+    async def check(app, pilot, hub):
+        assert app.query_one("#hw-health-box").display
+        assert app.query_one("#hw-doctor-box").display
+
+    run(check, size=(140, 40))
+
+
+def test_capital_answers_a_question():
+    async def check(app, pilot, hub):
+        await pilot.press("g", "N")
+        await pilot.pause(0.1)
+        assert hub.calls == []
+        await pilot.press("g", "Y")
+        await pilot.pause(0.1)
+        assert hub.calls == [("board", "start", "fl")]
+
+    run(check)
