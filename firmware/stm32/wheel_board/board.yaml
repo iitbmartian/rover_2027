@@ -83,8 +83,8 @@ messages:                       # to: who receives. The layout is read from the 
 talk:
   command: {message: motors, values: {drive: 100, steer: -100, sequence: 1}}
   safe: {drive: 0, steer: 0}
-  request:                      # state 32: motors timed out, restarted has cleared
+  request:                      # state 0: restarted has cleared, the driver's safe frames feed the motors
     message: heartbeat
     values: {first: 1, second: 2}
     reply: heartbeat_reply
-    expect: {sum: 3, state: 32, protocol_version: 2, config_hash: 51486, last_sequence: 0, overflows: 0}
+    expect: {sum: 3, state: 0, protocol_version: 2, config_hash: 51486, last_sequence: 0, overflows: 0}
