@@ -53,8 +53,9 @@ def test_the_safe_motors_frame_is_a_stop(br):
     assert sent.safe
 
 
-def test_the_limit_frame_gives_each_side(br):
-    assert br.decode(10, bytes([0, 1])) == LimitState(left=False, right=True)
+def test_the_steering_sensor_frame_gives_each_limit_switch(br):
+    data = bytes([0x80 | 5, 0, 0, 0, 0xFF, 0xFF, 0x00, 0x80])  # bit 7: limit2, the right one
+    assert br.decode(12, data) == LimitState(left=False, right=True)
 
 
 def test_a_frame_of_the_wrong_length_is_refused(br):

@@ -26,3 +26,8 @@ class TestTalk(TalkSuite):
 
     def make_driver(self, board_port):
         return Counting("fl", self.board.settings["NODE_ID"]["value"])
+
+    def _shows(self, host, outputs):
+        """The sequence of a command is not an output of the board."""
+        motors = {name: value for name, value in outputs.items() if name != "sequence"}
+        return super()._shows(host, motors)
