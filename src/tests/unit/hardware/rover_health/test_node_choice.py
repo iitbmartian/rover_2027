@@ -33,3 +33,12 @@ def test_a_name_that_is_no_health_node_is_refused_on_every_computer():
     for computer in ("pi", "jetson"):
         with pytest.raises(RuntimeError, match="unknown nodes"):
             NodeChoice(computer).nodes("nope")
+
+
+def test_the_monitor_is_named_after_its_computer_and_may_be_asked_for_by_that_name():
+    jetson = NodeChoice("jetson")
+    assert jetson.graph_name("computer_monitor") == "computer_monitor_jetson"
+    assert jetson.graph_name("power_health") == "power_health"
+    assert jetson.nodes("computer_monitor_jetson") == ("computer_monitor",)
+    with pytest.raises(RuntimeError):
+        jetson.nodes("computer_monitor_nuc")

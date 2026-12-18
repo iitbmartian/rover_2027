@@ -1,5 +1,6 @@
-# Timing, logging and QoS of computer_monitor.
-computer_monitor:
+# Timing, logging and QoS of computer_monitor. `/**` reaches computer_monitor_<computer>, the name
+# the launch gives it.
+/**:
   ros__parameters:
     rate: 1.0                   # Hz, how often the computer is read and published
     log_period: 10.0            # s between two log lines with the temperature and the supply voltage

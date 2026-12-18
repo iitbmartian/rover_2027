@@ -82,6 +82,7 @@ class OperatorNode(Node):
         self.create_subscription(Float64, names["aim_topic"], self._on_aim, 10)
         self._announced = self.create_publisher(String, names["context_topic"], LATCHED)
         self.brake = False  # what the brake node says
+        self._released = None  # s, when the brake was last released
         self.stop_client = BrakeClient(
             self,
             1.0 / read("update_rate"),
@@ -173,6 +174,7 @@ class OperatorNode(Node):
             self.brake = on
             self.recentre = False
             if not on:
+                self._released = self.wall_time()
                 self.arm_jog.rest_again()  # arm_joint_control waits for a jog at rest
             self.brake_changed()
 
@@ -265,12 +267,22 @@ class OperatorNode(Node):
         """
         if self.stop_unsent:
             twist, engaged = Twist(), False
+        if not engaged and self._just_released():
+            self.idle.restart()
         if not self.idle.passes(engaged, twist != Twist()):
             return
         if self.jogging:
             self.jog_rate.send(twist.angular.z)  # first: a turning rover is not a zero command
             twist = Twist(linear=twist.linear)
         self.motion.send(twist)
+
+    def _just_released(self):
+        """True for release_zeros after a brake release. The drive waits for a zero that comes
+        release_settle after it; an idle stream ended sooner, and the first push did nothing. A
+        stick or key held through the release is engaged, so it still moves nothing."""
+        if self._released is None:
+            return False
+        return self.wall_time() - self._released < self.get_parameter("release_zeros").value
 
     def send_arm(self, deflections, engaged=True, braking=False):
         """Publish the operator's arm intent, the deflection of each axis in [-1, 1].

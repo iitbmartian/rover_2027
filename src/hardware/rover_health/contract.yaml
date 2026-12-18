@@ -1,5 +1,6 @@
 # Each entry says which node (`by`) owns it, so a test checks one node at a time.
 # One entry with `*` stands for every computer or bus; the exact names are in config/names.yaml.
+# The monitor is named computer_monitor_<computer> on the graph.
 package: rover_health
 status: active
 subscribes:

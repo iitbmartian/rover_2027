@@ -2,7 +2,8 @@
 
 Run with `ros2 launch rover_drive_control mobility_nodes.launch.py`; values are in
 configs/mobility/nodes/loops.yaml. Gains are the groups steer.* and drive.*; one joint can
-override them, as fl_drive.kp.
+override them, as fl_drive.kp. Gains, rates, timeouts and switches may change while the loops run
+(loops/loop_parameters.py); the loops keep their integrators through a change of gains.
 
 There is no arming: the loops run whenever the brake is released and the setpoints are fresh.
 Feedback is judged per wheel. A wheel with old feedback gets zero effort and a reset loop, and
@@ -23,10 +24,11 @@ wheels are held still like on a brake (stale_brake).
 """
 
 from rclpy.node import Node
-from rover_drive_joints.joint_names import JOINTS, STEER_JOINTS
+from rover_drive_joints.joint_names import DRIVE_JOINTS, JOINTS, STEER_JOINTS
 from rover_drive_joints.messages.feedback_subscription import FeedbackSubscription
 from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_drive_kinematics.swerve.swerve_limits import MODES
+from rover_node_kit.node.live_parameters import LiveParameters
 from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.safety.brake_follower import BrakeFollower
@@ -40,6 +42,7 @@ from rover_drive_control.loops.drive_state import (
     StateInputs,
 )
 from rover_drive_control.loops.loop_inputs import InputLimits, LoopInputs
+from rover_drive_control.loops.loop_parameters import TIMERS, LoopParameterTable
 from rover_drive_control.loops.remote_reset import RemoteResetRule
 from rover_drive_control.loops.stale_feedback import StaleFeedback
 from rover_drive_control.loops.stale_log import StaleLog
@@ -87,20 +90,27 @@ class WheelControllerNode(Node):
         read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
         for name in (*NUMBERS, "feedback_msg"):
             read(name)
-        NodeParameters.guard(self, NUMBERS, positive=POSITIVE, fixed=NUMBERS)
+        NodeParameters.guard(self, NUMBERS, positive=POSITIVE)
         self.remote = bool(read("remote"))
         # run the loops once per feedback message, instead of every tick on possibly old data
         self.sync = bool(read("sync_to_feedback"))
+        self._read = read
         self.dt = 1.0 / read("update_rate")
         self.reset_rule = RemoteResetRule(float(read("remote_reset_time")))
         self.machine = DriveStateMachine(
             bool(read("brake_hold")), bool(read("stale_brake")), self.remote
         )
-        limits = InputLimits(
-            read("feedback_timeout"), read("setpoint_timeout"), self.dt, float(read("sync_max_dt"))
+        self.inputs = LoopInputs(self._input_limits())
+        self.gains = GainParameters(self)
+        steer, drive, own = self.gains.all(STEER_JOINTS, DRIVE_JOINTS)
+        self.ctl = WheelController(
+            WHEELS,
+            steer,
+            drive,
+            cos_scaling=bool(read("cos_scaling")),
+            per_joint_gains=own,
+            steer_release=float(read("steer_release")),
         )
-        self.inputs = LoopInputs(limits)
-        self.ctl = self._make_loops(bool(read("cos_scaling")), float(read("steer_release")))
         self.brake = False
         self.stale = StaleFeedback()  # the wheels with old feedback at the last step
         self.stale_log = StaleLog(float(read("stale_log_period")))
@@ -114,12 +124,13 @@ class WheelControllerNode(Node):
         self.effort = EffortOutput(self)
         self.diagnostics = LoopDiagnostics(self)
         self.state_output = StateOutput(self)
-        self.create_timer(self.dt, self.step)
         self.remote_output = None
         if self.remote:
             self.remote_output = RemoteOutput(self, self.ctl.config(), read("remote_config_period"))
-        self.create_timer(1.0 / read("diagnostics_rate"), self.publish_diagnostics)
-        self.create_timer(1.0 / read("state_rate"), self.publish_state)
+        self._periodic = []
+        self._start_timers()
+        # no value restarts this node: the ones it uses at start only are refused
+        self.live = LiveParameters(self, LoopParameterTable.build(), self._apply, None, delay=0.0)
         self.get_logger().info("wheel controller up")
 
     @property
@@ -127,23 +138,39 @@ class WheelControllerNode(Node):
         """The safety state, see loops/drive_state.py."""
         return self.machine.state
 
-    def _make_loops(self, cos_scaling, steer_release):
-        gains = GainParameters(self)
-        steer, drive = gains.shared("steer"), gains.shared("drive")
-        overrides = {}
-        for joint in JOINTS:
-            own = gains.joint(joint, steer if joint in STEER_JOINTS else drive)
-            if own:
-                overrides[joint] = own
-        gains.refuse_changes(("steer", "drive", *JOINTS))
-        return WheelController(
-            WHEELS,
-            steer,
-            drive,
-            cos_scaling=cos_scaling,
-            per_joint_gains=overrides,
-            steer_release=steer_release,
+    def _input_limits(self):
+        read = self._read
+        return InputLimits(
+            read("feedback_timeout"), read("setpoint_timeout"), self.dt, float(read("sync_max_dt"))
         )
+
+    def _start_timers(self):
+        for timer in self._periodic:
+            self.destroy_timer(timer)
+        self._periodic = [
+            self.create_timer(self.dt, self.step),
+            self.create_timer(1.0 / self._read("diagnostics_rate"), self.publish_diagnostics),
+            self.create_timer(1.0 / self._read("state_rate"), self.publish_state),
+        ]
+
+    def _apply(self, changed):
+        """Use the parameters as they are now; changed names the ones that are new. Runs between
+        two steps, on the node's one thread."""
+        self.dt = 1.0 / self._read("update_rate")
+        read = self._read
+        self.ctl.set_gains(*self.gains.all(STEER_JOINTS, DRIVE_JOINTS))
+        self.ctl.cos_scaling = bool(read("cos_scaling"))
+        self.ctl.steer_release = float(read("steer_release"))
+        self.inputs.limits = self._input_limits()
+        self.machine.brake_hold = bool(read("brake_hold"))
+        self.machine.stale_brake = bool(read("stale_brake"))
+        self.reset_rule = RemoteResetRule(float(read("remote_reset_time")))
+        self.stale_log.set_period(float(read("stale_log_period")))
+        if any(name in changed for name in TIMERS):
+            self._start_timers()
+        if self.remote_output:
+            self.remote_output.send_config(self.ctl.config())
+        self.get_logger().info(f"changed: {', '.join(f'{k} {v}' for k, v in changed.items())}")
 
     # -- inputs ------------------------------------------------------------
     def on_setpoints(self, msg):

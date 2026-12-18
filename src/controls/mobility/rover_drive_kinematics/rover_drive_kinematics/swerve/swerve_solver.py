@@ -35,6 +35,11 @@ class SwerveSolver:
         self.mode = "ackermann"
         self.set_mode(mode)
 
+    def set_limits(self, limits):
+        """New limits while driving. The ramps go from the motion now to what the new ones allow."""
+        self.limits = limits
+        self._inverse = SwerveInverse(self.geometry, limits)
+
     def seed(self, angles):
         """Start from the measured steering angles, so the wheels do not snap at start."""
         limit = self.limits.steer_limit

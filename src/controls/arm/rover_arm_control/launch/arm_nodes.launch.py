@@ -10,6 +10,8 @@ rover_node_kit. A node's files are its own (settings.py), then those arguments.
 The exact names of configs/arm/names.yaml apply first, then a names:= file may rename them.
 """
 
+from functools import partial
+
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
@@ -17,6 +19,7 @@ from launch_ros.actions import Node
 from rover_arm_control.settings import NODE_FILES, PACKAGE, PackageFiles
 from rover_configs import ConfigFiles
 from rover_node_kit.launch.node_settings import NodeSettings
+from rover_node_kit.launch.restartable_node import RestartableNode
 
 
 class ArmNodesLaunch:
@@ -44,7 +47,8 @@ class ArmNodesLaunch:
         if unknown:
             raise RuntimeError(f"not an arm node: {', '.join(sorted(unknown))}")
         renames = self._renames(settings.renames)
-        return [self._node(name, settings, renames) for name in dict.fromkeys(names)]
+        wanted = (partial(self._node, name, settings, renames) for name in dict.fromkeys(names))
+        return [action for make in wanted for action in RestartableNode.actions(make)]
 
     def _renames(self, given):
         """(exact, new) of configs/arm/names.yaml, then of the names:= file."""

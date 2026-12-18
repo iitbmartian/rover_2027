@@ -13,7 +13,7 @@ pytestmark = pytest.mark.rostest
 
 SHARE = Path(get_package_share_directory("rover_health"))
 FAKE_FILE = Path(get_package_share_directory("rover_fakes")) / "config" / "fake_power_box.yaml"
-NODES = ["power_box_bridge", "computer_monitor", "power_health", "computer_health"]
+NODES = ["power_box_bridge", "computer_monitor_pi", "power_health", "computer_health"]
 
 
 def test_the_launch_starts_all_four_nodes_as_the_contract_says(ros):

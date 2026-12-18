@@ -35,16 +35,26 @@ class WheelController:
         zero, a wheel with a zero drive target rolls freely while its steering error is larger
         than that, so steering in place does not fight a locked wheel."""
         self.wheels = list(wheels)
-        per_joint = per_joint_gains or {}
-        self.pids = {}
-        for w in self.wheels:
-            steer = per_joint.get(f"{w}_steer", steer_gains)
-            # not angular: the error must not wrap through the back (module docstring)
-            self.pids[f"{w}_steer"] = Pid(replace(steer, angular=False))
-            self.pids[f"{w}_drive"] = Pid(per_joint.get(f"{w}_drive", drive_gains))
+        gains = self._gains(steer_gains, drive_gains, per_joint_gains)
+        self.pids = {joint: Pid(g) for joint, g in gains.items()}
         self.cos_scaling = cos_scaling
         self.steer_release = steer_release
         self.drive_target = {}  # after cos scaling
+
+    def _gains(self, steer, drive, per_joint):
+        """{joint: its gains}."""
+        own, out = per_joint or {}, {}
+        for w in self.wheels:
+            # not angular: the error must not wrap through the back (module docstring)
+            out[f"{w}_steer"] = replace(own.get(f"{w}_steer", steer), angular=False)
+            out[f"{w}_drive"] = own.get(f"{w}_drive", drive)
+        return out
+
+    def set_gains(self, steer_gains, drive_gains, per_joint_gains=None):
+        """New gains while the loops run. Every loop keeps its integrator, which is an effort and
+        so holds its size when ki changes."""
+        for joint, gains in self._gains(steer_gains, drive_gains, per_joint_gains).items():
+            self.pids[joint].g = gains
 
     def reset(self):
         for pid in self.pids.values():

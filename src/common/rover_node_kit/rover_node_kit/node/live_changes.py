@@ -5,6 +5,11 @@ import math
 
 LIVE = "live"  # applied at once, while the node keeps running
 RESTART = "restart"  # the node rebuilds its parts once, restart_delay after the first change
+START = "start"  # used while the node starts: a change is refused, the program has to start again
+
+# the two refusals that are no mistake in the value; a tool that sends values tells them apart
+NOT_OURS = "is not a parameter of this node"
+START_ONLY = "is read at start only, restart the node"
 
 # set by ROS itself, not a value of the node
 FRAMEWORK = ("use_sim_time",)
@@ -82,6 +87,11 @@ class Checks:
         return check
 
     @staticmethod
+    def at_start(name):
+        """The (kind, check) of a value that the node uses while it starts: a change is refused."""
+        return START, lambda value: f"{name}: {START_ONLY}"
+
+    @staticmethod
     def sign(name):
         """1 or -1, as a number."""
 
@@ -138,7 +148,7 @@ class ParameterTable:
             if name in FRAMEWORK:
                 continue
             if name not in self.rows:
-                return f"{name}: is not a parameter of this node"
+                return f"{name}: {NOT_OURS}"
             why = self.rows[name][1](value)
             if why:
                 return why

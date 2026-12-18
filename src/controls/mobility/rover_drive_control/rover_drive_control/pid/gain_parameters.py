@@ -1,6 +1,5 @@
-"""The gain groups of a node's parameters, read once at start."""
+"""The gain groups of a node's parameters."""
 
-from rcl_interfaces.msg import SetParametersResult
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 
 from rover_drive_control.pid.pid_gains import GAIN_FIELDS, OPTIONAL_GAINS, PidGains
@@ -33,18 +32,12 @@ class GainParameters:
         values = self._given(joint)
         return self._checked(joint, {**vars(base), **values}) if values else None
 
-    def refuse_changes(self, prefixes):
-        """Refuse a later change of any gain under these prefixes."""
-
-        def on_set(parameters):
-            for p in parameters:
-                if p.name.split(".")[0] in prefixes and "." in p.name:
-                    return SetParametersResult(
-                        successful=False, reason=f"parameter {p.name} is only read at start"
-                    )
-            return SetParametersResult(successful=True)
-
-        self._node.add_on_set_parameters_callback(on_set)
+    def all(self, steer_joints, drive_joints):
+        """(steer, drive, {joint: its own gains}) as the parameters are now."""
+        steer, drive = self.shared("steer"), self.shared("drive")
+        own = {j: self.joint(j, steer) for j in steer_joints}
+        own.update({j: self.joint(j, drive) for j in drive_joints})
+        return steer, drive, {j: gains for j, gains in own.items() if gains}
 
     def _given(self, prefix):
         group = NodeParameters.group(self._node, prefix)
