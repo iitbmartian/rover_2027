@@ -128,6 +128,18 @@ T the next colours, ? the help and Q leaves the panel; capital and small letters
 moving sample data without a rover. The output and `rover help` use `rich` (`python3-rich`, installed by
 `rover setup`) for panels and colour; in a pipe, in CI or without `rich` they print plain text.
 
+| Screen | Shows | Keys |
+|---|---|---|
+| F1 Overview | levels, wheels, command, battery, events | W A S D drive, 1-4 mode, + - scale, J joystick |
+| F2 Run | each level with its nodes, and its live log | U up, D down, E restart, L follow, / filter |
+| F3 Bench | one wheel by hand, with the dashboard's limits | Space stops every wheel; only the buttons run a motor |
+| F4 Hardware | CAN buses, boards, the verdicts of `rover_health`, battery, power box, computers | G start, K stop, E restart a board, D `rover can doctor`, H health |
+| F5 Params | every value: edited, on the rover, in the file | Enter edit, Ctrl+A apply, Ctrl+S save, Ctrl+E apply and restart, Ctrl+Z revert |
+| F6 Topics | every topic with its true rate; images are only read while selected | / filter, Enter shows the messages |
+
+The heart in the top bar is the verdict of the health nodes: green, yellow, red, or grey when none is heard. It is only
+shown: nothing in the panel acts on it, and only X engages the brake.
+
 ## CAN buses
 
 `rover can` acts on every bus of [buses.yaml](../configs/can/buses.yaml), one after the other. A bus that fails or
