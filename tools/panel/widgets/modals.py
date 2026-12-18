@@ -22,6 +22,8 @@ HELP = """\
 [b]Bench[/b]  Space stops every wheel   P stops this one   W wheel   M mode   U loops
   Only the buttons run a motor there
 [b]Hardware[/b]  G start   K stop   E restart a board   D doctor   H health
+[b]Params[/b]  Enter edit   / search   ^A apply   ^S save   ^E apply and restart   ^Z revert
+[b]Topics[/b]  / filter   Enter shows the messages of a topic
   ♥ at the top is the verdict of the health nodes: green, yellow, red, grey when not heard
 
 Nothing engages the brake by itself: only you, with X.

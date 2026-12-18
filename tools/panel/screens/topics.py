@@ -54,9 +54,6 @@ class TopicsScreen(PanelScreen):
                 with VerticalScroll(id="t-scroll"):
                     yield Static(id="t-body")
 
-    def on_mount(self):
-        self.query_one("#t-table").focus()
-
     # -- the subscriptions: only while this screen shows ------------------------------------------
     def on_leave(self):
         if self._watching:

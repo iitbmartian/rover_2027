@@ -93,9 +93,6 @@ class ParamsScreen(PanelScreen):
                     )
                     yield Button("Revert ^Z", id="revert", compact=True)
 
-    def on_mount(self):
-        self.query_one("#p-tree").focus()
-
     # -- what the app tells us -----------------------------------------------------------------
     def update_from(self, snap):
         self._read()

@@ -83,7 +83,6 @@ class RunScreen(PanelScreen):
     def on_mount(self):
         self.query_one("#run-filter").display = False
         self.query_one("#run-note").display = False
-        self.query_one("#run-tree").focus()
 
     # -- what the app tells us -----------------------------------------------------------------
     def update_from(self, snap):

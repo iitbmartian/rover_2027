@@ -423,8 +423,13 @@ class RoverHub(Hub):
         return ParamPage(self._repo, live, live.files, self._ros.params, restart, can)
 
     def _pi_link(self, rover_up):
-        """The Pi that `rover up` used last, None without one (a simulator, or no Pi yet)."""
-        if self._simulator or not rover_up.MEMORY.is_file():
+        """What restarts nodes: the simulator's programs here, or the Pi that `rover up` used
+        last. None when no Pi is known yet."""
+        if self._simulator:
+            from up.sim_side import SimRig
+
+            return SimRig
+        if not rover_up.MEMORY.is_file():
             return None
         from up.pi_link import LinkError, PiLink
 

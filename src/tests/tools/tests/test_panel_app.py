@@ -235,3 +235,10 @@ def test_stop_all_works_on_every_screen():
         assert ("set", "stop") in hub.calls
 
     run(check)
+
+
+def test_the_overview_has_the_focus_at_the_start():
+    async def check(app, pilot, hub, clock):
+        assert app.focused is not None and app.focused.id == "levels"  # no hidden screen took it
+
+    run(check)
