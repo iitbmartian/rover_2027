@@ -140,8 +140,8 @@ def edited(tmp_path):
     return load
 
 
-LIMIT1 = "motor1.limit1: {offset: 0, type: uint8, unit: pressed}   # PB2"
-LIMIT2 = "motor1.limit2: {offset: 1, type: uint8, unit: pressed}   # PB10"
+LIMIT1 = "motor1.limit1: {offset: 0, type: uint8, mask: 0x40, unit: pressed}   # PB2"
+LIMIT2 = "motor1.limit2: {offset: 0, type: uint8, mask: 0x80, unit: pressed}   # PB10"
 
 
 def field_line(number, offset, unit="pressed", type="uint8", **keys):
@@ -153,8 +153,8 @@ def field_line(number, offset, unit="pressed", type="uint8", **keys):
 
 
 def packed(edited):
-    edited(LIMIT1, field_line(1, 0, mask="0x40"))
-    return edited(LIMIT2, field_line(2, 0, mask="0x80"))
+    """The wheel class as it is: both limit switches share byte 0 with the board time."""
+    return edited(LIMIT1, LIMIT1)
 
 
 def problems_of(config):
@@ -163,9 +163,10 @@ def problems_of(config):
 
 def test_boards_yaml_takes_a_mask_and_the_class_frame_keeps_it(edited):
     config = packed(edited)
-    frame = next(c for c in config.classes if c.name == "wheel").frame("limit")
-    assert frame.field("left").mask == 0x40
-    assert frame.field("right").mask == 0x80
+    frame = next(c for c in config.classes if c.name == "wheel").frame("motor1_sensors")
+    assert frame.field("board_time").mask == 0x3F
+    assert frame.field("limit1").mask == 0x40
+    assert frame.field("limit2").mask == 0x80
 
 
 def test_two_masks_that_share_no_bit_may_share_a_byte(edited):

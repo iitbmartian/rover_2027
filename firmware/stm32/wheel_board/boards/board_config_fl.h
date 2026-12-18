@@ -1,14 +1,12 @@
-/* PLACEHOLDER - REPLACE WITH THE GENERATED HEADER.
+/* Board fl of the wheel_board project, protocol 2: raw sensor frames, no filter on the board.
  *
- * On rover_2027 core-reorg the ROS side writes this file from configs/ (the wheel class of can/boards.yaml,
- * can/boards.yaml, boards/<wheel>.yaml):
- *     ros2 run rover_configs write_board_header fl <this project>/Core/Inc
- * (it refuses while values in configs/ are still to_be_confirmed). Until then this placeholder keeps
- * the project building with the same macro names. Its CONFIG_HASH does not match the YAML, so ROS
- * reports the board "flashed with another configuration" (not ready) until the generated file is here.
- * This is the protocol 2 header: raw sensor frames, no filter on the board. Values below reproduce the previous behaviour (no inversion, currents invalid), except
- * the steering zero and the steering filter, which come from wheel_calib_FL.txt (2026-12-10) and
- * are also in the calibration of configs/can/boards.yaml, so the generated header carries the same numbers.
+ * Written by hand, until the values of configs/ are all confirmed and write_board_header can make it
+ * (ros2 run rover_configs write_board_header fl <folder>, which refuses while a value is still to_be_confirmed).
+ * Kept equal to configs/can/boards.yaml by src/tests/unit/config/rover_configs/test_wheel_board_headers.py:
+ * node id, protocol version, frame types and lengths, scales, periods, state bits and CONFIG_HASH. A change
+ * in configs/ that moves the hash needs this file updated and the board flashed again, or ROS reports the
+ * board "flashed with another configuration" and does not command it.
+ * The calibration (zero, inverts, current offsets and scales) is the one the wheel firmware had before.
  */
 #ifndef WHEEL_BOARD_CONFIG_H
 #define WHEEL_BOARD_CONFIG_H
@@ -17,7 +15,7 @@
 #define MAGNET_LOST_MS (200)    /* no AS5600 reading for this long: magnet_lost */
 
 #define BOARD_NAME "fl"
-#define CONFIG_HASH (0x9bb3)
+#define CONFIG_HASH (0xc91e)
 #define PROTOCOL_VERSION (2)
 #define NODE_ID (2)
 #define ID_SHIFT (5)

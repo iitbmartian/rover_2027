@@ -52,7 +52,7 @@ def test_the_four_config_hashes_are_unchanged():
     config = loader(CONFIGS).load()
     expected = yaml.safe_load((SNAPSHOT / "config_hash.yaml").read_text())
     assert {w: config_hash(config, w) for w in WHEELS} == expected
-    assert expected == {"fr": 46956, "fl": 39859, "br": 21622, "bl": 39415}
+    assert expected == {"fr": 25957, "fl": 51486, "br": 6749, "bl": 23207}
 
 
 @pytest.mark.parametrize("wheel", WHEELS)

@@ -187,9 +187,10 @@ int main(void)
 //  HAL_Delay(1000);
 
   last_can_health_tick = HAL_GetTick();
-    command_rules_init(&command_rules); // F4: nothing applied, timed out, until the first MOTORS frame
+  command_rules_init(&command_rules); // F4: nothing applied, timed out, until the first MOTORS frame
   command_rules.last_tick = HAL_GetTick();
-i2c_seq_sync();
+  i2c_seq_sync();
+
   // frames that arrived during the ~2.5 s of boot delays are stale: drop them, motors stay 0
   // until the first MOTORS frame received from here on
   CAN_FlushRx();

@@ -68,7 +68,7 @@ def test_a_wheel_is_asked_and_judged_by_its_reply_status_and_ready_rules(nodes, 
     assert found["status.field"] == "heartbeat_reply.state"
     assert found["status.names"][0] == "restarted" and len(found["status.names"]) == 6
     assert found["ready.conditions"] == ["protocol", "configuration", "fresh_start"]
-    assert found["ready.protocol.equals"] == 1
+    assert found["ready.protocol.equals"] == 2
     assert found["ready.fresh_start.status"] == "restarted"
     assert found["ready.fresh_start.clear"] is True
 
@@ -105,15 +105,23 @@ def test_a_node_names_its_state_command_and_brake_topics_and_takes_commands(node
         assert found["accept_commands"] is True
 
 
-def test_a_wheel_decodes_its_sensor_and_limit_frames_and_leaves_the_heartbeat_reply(nodes):
+def test_a_wheel_decodes_its_two_motor_frames_and_leaves_the_heartbeat_reply(nodes):
     found = nodes["fr_board"]
-    assert found["rx_frames"] == ["sensors", "limit"]
-    assert found["rx.sensors.fields"][:2] == ["motor2.current", "motor1.current"]
-    assert found["rx.sensors.field.motor2.velocity.scale"] == 0.001
-    assert found["rx.sensors.field.motor2.velocity.invalid"] == -32768
-    assert found["rx.sensors.field.motor1.angle.unit"] == "rad"
-    assert "rx.sensors.field.motor1.angle.range" not in found  # an angle in rad does not wrap
-    assert found["rx.limit.field.motor1.limit2.offset"] == 1
+    assert found["rx_frames"] == ["motor1_sensors", "motor2_sensors"]
+    assert found["rx.motor1_sensors.fields"][:3] == [
+        "motor1.board_time",
+        "motor1.limit1",
+        "motor1.limit2",
+    ]
+    assert found["rx.motor1_sensors.field.motor1.board_time.mask"] == 0x3F
+    assert found["rx.motor1_sensors.field.motor1.board_time.range"] == 64
+    assert found["rx.motor1_sensors.field.motor1.limit2.mask"] == 0x80
+    assert found["rx.motor1_sensors.field.motor1.current.scale"] == 0.1
+    assert found["rx.motor1_sensors.field.motor1.current.invalid"] == -128
+    assert found["rx.motor1_sensors.field.motor1.magnet.range"] == 4096
+    assert found["rx.motor1_sensors.field.motor1.rate.invalid"] == -32768
+    assert found["rx.motor2_sensors.field.motor2.current.scale"] == 0.25
+    assert "rx.motor1_sensors.field.motor1.encoder.mask" not in found
 
 
 def test_a_wheel_encodes_its_motors_frame_with_full_and_a_counter(nodes):

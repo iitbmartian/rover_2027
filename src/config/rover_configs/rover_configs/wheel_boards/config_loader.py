@@ -22,13 +22,13 @@ from rover_configs.wheel_boards.board_config import (
 
 WHEEL_CLASS = "wheel"
 WHEELS = ("fr", "fl", "br", "bl")  # node id order
-FRAMES = ("sensors", "motors", "heartbeat", "heartbeat_reply", "limit")
+FRAMES = ("motor1_sensors", "motor2_sensors", "motors", "heartbeat", "heartbeat_reply")
 STATE_BITS = (
     "restarted",
     "limit_left",
     "limit_right",
     "steer_cut",
-    "filter_fault",
+    "magnet_lost",
     "motors_timed_out",
 )
 # seconds value -> its dotted key in the wheel class of boards.yaml, and where the loader reads it
@@ -107,8 +107,8 @@ class ConfigLoader:
 
     Example:
         >>> config = ConfigLoader().load()  # doctest: +SKIP
-        >>> config.can_id("fl", "sensors")  # doctest: +SKIP
-        68
+        >>> config.can_id("fl", "motor1_sensors")  # doctest: +SKIP
+        76
     """
 
     def __init__(self, config_dir=None, share_of=None):
@@ -191,7 +191,9 @@ class ConfigLoader:
     def _frame(frame):
         fields = []
         for field in frame.fields:
-            layout = FieldLayout(field.name, field.offset, field.type, field.scale, field.invalid)
+            layout = FieldLayout(
+                field.name, field.offset, field.type, field.scale, field.invalid, field.mask
+            )
             if layout.type not in FORMATS or not 0 <= layout.offset <= frame.length - layout.size:
                 key = f"{CLASS_KEY}.frames.{frame.name}.fields.{field.name}"
                 raise ConfigError(f"{BOARDS_FILE}: {key} has a bad type or leaves the frame")

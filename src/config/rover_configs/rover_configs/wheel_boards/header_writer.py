@@ -33,7 +33,7 @@ SOURCE = "configs"  # the YAML, from the repository root
 MILLISECONDS = {"COMMAND_TIMEOUT_MS": "motor_timeout"} | {
     f"{n.upper()}_MS": n for n in SECONDS if n != "motor_timeout"
 }
-RECEIVER = {"sensors": "ros", "heartbeat_reply": "ros", "limit": "ros"}
+RECEIVER = {"motor1_sensors": "ros", "motor2_sensors": "ros", "heartbeat_reply": "ros"}
 
 
 class HeaderWriter:
@@ -152,6 +152,8 @@ class HeaderWriter:
                 yield f"{name}_SCALE", field.scale
                 if field.invalid is not None:
                     yield f"{name}_INVALID", field.invalid
+                if field.mask is not None:
+                    yield f"{name}_MASK", field.mask
 
     @staticmethod
     def _board_values(board):

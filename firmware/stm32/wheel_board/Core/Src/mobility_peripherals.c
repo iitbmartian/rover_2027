@@ -601,7 +601,7 @@ static void motors_apply(int16_t drive, int16_t steer, uint8_t seq){
 	}
 	// command_rules_accept already took the frame: the safe frame refreshes the timer too, it is a
 	// live "stop" from the Pi
-steer_soft_cut = steer_soft_limit_hit(steer);
+	steer_soft_cut = steer_soft_limit_hit(steer);
 	if (steer_soft_cut) steer = 0;   // past the software limit and turning further: hold
 	steer_cmd_sign = (int8_t)((steer > 0) - (steer < 0));
 	motor_set(TIM_CHANNEL_4, duty_to_dir(drive, INVERT_DRIVE_MOTOR), duty_to_compare(drive));
