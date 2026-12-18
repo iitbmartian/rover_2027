@@ -27,7 +27,7 @@ endforeach()
 # the supervisor and the doctor: their rules, checks and collectors, with the fakes of fakes/
 foreach(name test_board_beats test_board_collector test_bus_tracker test_can_doctor
     test_can_messages
-    test_can_summary test_can_supervisor_logic test_command_plan test_controller_collector
+    test_can_summary test_board_layout test_can_supervisor_logic test_command_plan test_controller_collector
     test_direct_rows test_driver_keeper test_flight_recorder test_frame_topics
     test_interface_collector test_open_call test_power_collector test_snapshot_names
     test_status_text)

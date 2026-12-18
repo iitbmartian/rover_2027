@@ -10,13 +10,24 @@ from rover_configs.model import FieldLayout, FrameLayout
 # class -> frame -> message field -> the name the firmware gives it
 LEGACY_NAMES = {
     "wheel": {
-        "sensors": {
-            "motor2.current": "drive_current",
-            "motor1.current": "steer_current",
-            "motor2.velocity": "drive_velocity",
-            "motor1.angle": "steer_angle",
+        "motor1_sensors": {
+            "motor1.board_time": "board_time",
+            "motor1.limit1": "limit1",
+            "motor1.limit2": "limit2",
+            "motor1.current": "current",
+            "motor1.encoder": "encoder",
+            "motor1.magnet": "magnet",
+            "motor1.rate": "rate",
         },
-        "limit": {"motor1.limit1": "left", "motor1.limit2": "right"},
+        "motor2_sensors": {
+            "motor2.board_time": "board_time",
+            "motor2.limit1": "limit1",
+            "motor2.limit2": "limit2",
+            "motor2.current": "current",
+            "motor2.encoder": "encoder",
+            "motor2.magnet": "magnet",
+            "motor2.rate": "rate",
+        },
         "motors": {"motor2.duty": "drive", "motor1.duty": "steer"},
     },
     "wrist": {
@@ -111,4 +122,5 @@ class ClassFrames:
             scale=field.value("scale", float, 1.0) if scale is None else scale,
             unit=unit,
             invalid=field.value("invalid", int, None),
+            mask=field.value("mask", int, None),
         )

@@ -24,6 +24,7 @@ FIELD = {
     "scale": None,
     "full": None,
     "invalid": None,
+    "mask": None,
     "unit": None,
     "sign": {"offset": None},
     "range": None,
@@ -84,7 +85,7 @@ CLASS = {
     "topics": TOPICS,
 }
 CALIBRATION = {
-    "invert": {k: None for k in ("drive_motor", "steer_motor", "drive_encoder", "steer_sensor")},
+    "invert": {k: None for k in ("drive_motor", "steer_motor", "steer_sensor")},
     "steer_zero": None,
     "current": {k: None for k in ("drive_offset", "drive_scale", "steer_offset", "steer_scale")},
     "limit": {"swap": None, "normally_closed": None},

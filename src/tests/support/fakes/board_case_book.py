@@ -14,9 +14,9 @@ Example:
     (1, 'wheel')
     >>> case = book.rx[0]
     >>> case.id, case.type, case.data.hex()
-    ('sensors_values', 4, '7d00ceff2c1a8813')
-    >>> book.new_name("WheelBoardState.drive_velocity")
-    'motor2.velocity'
+    ('steering_frame', 12, 'a50f409c0004ca01')
+    >>> book.new_name("WheelDuty.drive")
+    'motor2.duty'
 """
 
 from dataclasses import dataclass, field

@@ -52,6 +52,23 @@ bool set_motor(Motor & motor, const std::string & field, double value, const Stm
     motor.velocity = value;
   } else if (field == "current") {
     motor.current = value;
+  } else if (field == "board_time") {
+    motor.board_time = value;
+  } else if (field == "board_time_range") {
+    motor.board_time_range = value;
+    return true;
+  } else if (field == "encoder") {
+    motor.encoder = value;
+  } else if (field == "encoder_range") {
+    motor.encoder_range = value;
+    return true;
+  } else if (field == "magnet") {
+    motor.magnet = value;
+  } else if (field == "magnet_range") {
+    motor.magnet_range = value;
+    return true;
+  } else if (field == "rate") {
+    motor.rate = value;
   } else if (field == "limit1") {
     motor.limit1 = flag(value);
     return true;
@@ -94,6 +111,13 @@ Stm32Fields::State Stm32Fields::blank_state()
     motor->angle_range = kNan;
     motor->velocity = kNan;
     motor->current = kNan;
+    motor->board_time = kNan;
+    motor->board_time_range = kNan;
+    motor->encoder = kNan;
+    motor->encoder_range = kNan;
+    motor->magnet = kNan;
+    motor->magnet_range = kNan;
+    motor->rate = kNan;
     motor->limit1 = -1;
     motor->limit2 = -1;
   }
@@ -108,9 +132,13 @@ const std::vector<std::string> & Stm32Fields::state_names()
 {
   static const std::vector<std::string> names = {
     "motor1.angle", "motor1.angle_range", "motor1.velocity", "motor1.current", "motor1.limit1",
-    "motor1.limit2", "motor2.angle", "motor2.angle_range", "motor2.velocity", "motor2.current",
-    "motor2.limit1", "motor2.limit2", "sensors.magnetic_encoder_status", "sensors.imu_status",
-    "sensors.imu_ok", "sensors.i2c_errors"};
+    "motor1.limit2", "motor1.board_time", "motor1.board_time_range", "motor1.encoder",
+    "motor1.encoder_range", "motor1.magnet", "motor1.magnet_range", "motor1.rate",
+    "motor2.angle", "motor2.angle_range", "motor2.velocity", "motor2.current", "motor2.limit1",
+    "motor2.limit2", "motor2.board_time", "motor2.board_time_range", "motor2.encoder",
+    "motor2.encoder_range", "motor2.magnet", "motor2.magnet_range", "motor2.rate",
+    "sensors.magnetic_encoder_status", "sensors.imu_status", "sensors.imu_ok",
+    "sensors.i2c_errors"};
   return names;
 }
 

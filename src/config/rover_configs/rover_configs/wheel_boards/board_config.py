@@ -8,7 +8,7 @@ import struct
 from dataclasses import dataclass
 
 TO_BE_CONFIRMED = "to_be_confirmed"
-FORMATS = {"uint8": "<B", "int16": "<h", "uint16": "<H"}
+FORMATS = {"uint8": "<B", "int8": "<b", "int16": "<h", "uint16": "<H"}
 
 
 @dataclass(frozen=True)
@@ -30,11 +30,17 @@ class FieldLayout:
     type: str  # a key of FORMATS
     scale: float
     invalid: int | None = None  # raw that means unknown
+    mask: int | None = None  # bits of the raw value that count, shifted down; a shared byte
 
     @property
     def size(self):
         """Bytes the field takes."""
         return struct.calcsize(FORMATS[self.type])
+
+    @property
+    def shift(self):
+        """Bits a masked value sits above bit 0: the lowest set bit of the mask."""
+        return 0 if not self.mask else (self.mask & -self.mask).bit_length() - 1
 
     def write(self, data, value):
         """Put `value` into `data`; None writes the unknown marker.
@@ -46,13 +52,24 @@ class FieldLayout:
             raise ValueError(f"{self.name} has no marker for an unknown value")
         raw = self.invalid if value is None else round(value / self.scale)
         try:
+            if self.mask is not None:
+                raw = self._masked(data, raw)
             struct.pack_into(FORMATS[self.type], data, self.offset, raw)
         except struct.error as error:
             raise ValueError(f"{self.name}: {value} does not fit {self.type}") from error
 
+    def _masked(self, data, counted):
+        """The raw bytes with `counted` OR-ed into the bits of the mask and the other bits kept."""
+        if not 0 <= counted <= self.mask >> self.shift:
+            raise ValueError(f"{self.name}: {counted} does not fit the mask {self.mask:#x}")
+        whole = struct.unpack_from(FORMATS[self.type], data, self.offset)[0]
+        return (whole & ~self.mask) | (counted << self.shift)
+
     def read(self, data):
         """The value in `data`, or None for the unknown marker."""
         raw = struct.unpack_from(FORMATS[self.type], data, self.offset)[0]
+        if self.mask is not None:
+            raw = (raw & self.mask) >> self.shift
         return None if raw == self.invalid else raw * self.scale
 
 
@@ -104,7 +121,6 @@ class BoardConfig:
     crystal_hz: int | None
     invert_drive_motor: bool | None
     invert_steer_motor: bool | None
-    invert_drive_encoder: bool | None
     invert_steer_sensor: bool | None
     steer_zero: float | None  # rad
     drive_current_offset: float | None  # raw ADC counts

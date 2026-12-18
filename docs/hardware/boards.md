@@ -27,7 +27,7 @@ classes, `odrive_axis_node` for `odrive`. The topics are `hw/<board>/state`, `co
 
 | Class | Boards (node id, bus) | Controller | Message pair | Taken from |
 |---|---|---|---|---|
-| `wheel` | `fr` 1, `fl` 2, `br` 3, `bl` 4 on `can0` | STM32 Black Pill (`boards.yaml`: `stm32f401ccu`, 8 MHz) | `Stm32BoardState`, `Stm32BoardCommand` | the wheel firmware |
+| `wheel` | `fr` 1, `fl` 2, `br` 3, `bl` 4 on `can0` | STM32 Black Pill (`boards.yaml`: `stm32f401ccu`, 8 MHz) | `Stm32BoardState`, `Stm32BoardCommand` | the wheel firmware (`firmware/stm32/wheel_board`) |
 | `wrist` | `wrist` 9 on `can1` | STM32 Black Pill, F401 by the firmware folder name, crystal unknown | the same | the wrist firmware |
 | `base` | `base` 8 on `can1` (the firmware uses 9: not confirmed) | STM32 Black Pill, chip and crystal unknown | the same | the link base firmware |
 | `odrive` | `shoulder` 6, `elbow` 7 on `can1` | ODrive, CANSimple | `OdriveAxisState`, `OdriveAxisCommand` | the ODrive's own protocol |
@@ -52,10 +52,9 @@ the board.
 
 | Class | Frame (type) | Direction | Bytes |
 |---|---|---|---|
-| wheel | `sensors` (4) | in, every 20 ms | 8: `motor2.current` and `motor1.current` int16 x 0.01 A, `motor2.velocity` int16 x 0.001 rad/s, `motor1.angle` int16 x 0.0001 rad; -32768 is unknown |
+| wheel | `motor1_sensors` (12), `motor2_sensors` (13) | in, every 10 ms | 8 each, the [motor sensor frame](#the-motor-sensor-frame): steering, then drive |
 | wheel | `motors` (9) | out, every 10 ms | 5: `motor2.duty`, `motor1.duty` int16 of 1000, sequence 1 to 255 (0 is the safe frame) |
 | wheel | `heartbeat` (2), `heartbeat_reply` (6) | out, in | 2: two numbers; 8: their sum, state bits, protocol version, config hash, last sequence, overflows |
-| wheel | `limit` (10) | in, on a change | 2: `motor1.limit1`, `motor1.limit2` |
 | wrist | `feedback` (2) | in, every 200 ms | 8: `motor1.angle`, `motor2.angle`, `motor1.current`, `motor2.current`, uint16 each (counts, raw ADC) |
 | wrist, base | `motors` (18) | out | 4: direction byte and PWM byte of each motor; all zero is the safe frame |
 | wrist, base | `heartbeat` (0), `heartbeat_reply` (1) | out, in | 2 bytes, answer of 2 bytes (wrist) or 1 byte (base) |
@@ -69,6 +68,25 @@ Each command frame carries a `kind` (command, event or stop) that the driver use
 works as [driver](../can/driver.md#heartbeats) and [manager](../can/manager.md#heartbeats) describe: the board node sends
 two random numbers, the board answers with the sum, and the node publishes the verdict on `hw/<board>/health`. For
 the wheel class the verdict also needs the protocol version, the `config_hash` of the launch and no `restarted` bit.
+
+### Where the steering sensors sit
+
+The AS5600 is taken to read the output of the gear train and the quadrature encoder the motor. Nobody has confirmed
+this for any wheel; `calibration.yaml`'s `backlash` rests on it.
+
+### The motor sensor frame
+
+The wheel boards speak protocol 3: they send what their sensors read, as counts, and ROS does the estimation
+(`estimation/` of `rover_drive_control`). The counts are as read:
+ROS applies the zero and the sensor inverts (`configs/mobility/calibration.yaml`).
+
+| Byte | Holds | Unknown |
+|---|---|---|
+| 0 | bits 0 to 5: board time in ms modulo 64; bit 6 `limit1`; bit 7 `limit2` | |
+| 1 | current, int8: 0.1 A per count steering, 0.25 A drive | -128 |
+| 2, 3 | quadrature count, uint16, wraps | |
+| 4, 5 | steering magnet angle as read, 0 to 4095 per turn | 0xFFFF (always on the drive) |
+| 6, 7 | steering rate, int16 in 1/16 deg/s | -32768 (always on the drive) |
 
 ## The chain of a wheel
 

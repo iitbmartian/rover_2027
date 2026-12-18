@@ -83,12 +83,18 @@ def test_the_final_wheel_frames_match_the_byte_examples(config, example):
 
 
 def test_a_field_reads_and_writes_its_bytes(config):
-    sensors = config.can_class("wheel").frame("sensors")
+    sensors = config.can_class("wheel").frame("motor1_sensors")
     data = sensors.encode(
-        drive_current=1.25, steer_current=-0.5, drive_velocity=6.7, steer_angle=0.5
+        board_time=37,
+        limit1=0,
+        limit2=1,
+        current=1.5,
+        encoder=40000,
+        magnet=1024,
+        rate=458 * 0.00109083,
     )
-    assert data.hex() == "7d00ceff2c1a8813"
-    assert sensors.decode(bytes.fromhex("0080008000800080"))["steer_angle"] is None
+    assert data.hex() == "a50f409c0004ca01"
+    assert sensors.decode(bytes.fromhex("00800000ffff0080"))["magnet"] is None
 
 
 def test_unconfirmed_values_are_none_and_listed(config):
@@ -258,7 +264,7 @@ def test_a_field_outside_its_frame_is_found(copy):
 def test_a_marker_outside_the_field_range_is_found(copy):
     edit(copy / "can" / "boards.yaml", "invalid: -32768,", "invalid: 40000,")
     found = ConsistencyCheck(ConfigLoader(copy).load()).problems()
-    assert any("drive_current" in p and "invalid" in p for p in found)
+    assert any("rate" in p and "invalid" in p for p in found)
 
 
 def test_safe_bytes_of_another_length_are_found(copy):
