@@ -7,7 +7,11 @@
 # (rx) or reads (tx), such as motor2.velocity; a key without such a name belongs to the frame alone.
 #   offset, type   first byte and number type, little endian
 #   scale          value = raw * scale (default 1).  full: the raw value at 1.0, so raw = value * full
-#   invalid        the raw value that means unknown; it decodes to NaN
+#   invalid        the raw value that means unknown; it decodes to NaN. With a mask it is compared with the
+#                  counted bits, after the shift
+#   mask           the bits of the raw value that count, an unsigned type only: they are shifted down to bit 0
+#                  (0x40 reads 0 or 1) and encoding ORs them back in. Fields share a byte when their masks
+#                  share no bit
 #   unit           the unit as the board reports it; every rx field that fills a message has one
 #   sign           a separate direction byte for a value sent as magnitude: 1 for positive, 0 else
 #   range          a count wraps at this value; the type width is the default

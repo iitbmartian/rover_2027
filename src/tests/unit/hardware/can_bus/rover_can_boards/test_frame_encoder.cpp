@@ -278,4 +278,35 @@ TEST(SafeFrames, AFrameWithoutSafeBytesGivesNone)
   EXPECT_TRUE(safe.due().empty());
 }
 
+TEST(FrameEncoder, AMaskedFieldsShareAByteWithoutOverwritingEachOther)
+{
+  FrameRule rule;
+  rule.name = "flags";
+  rule.type = 12;
+  rule.length = 1;
+  rule.fields = {field("a.time", 0, Type::kUint8), field("a.limit1", 0, Type::kUint8),
+    field("a.limit2", 0, Type::kUint8)};
+  rule.fields[0].field.mask = 0x3F;
+  rule.fields[1].field.mask = 0x40;
+  rule.fields[2].field.mask = 0x80;
+  FrameEncoder encoder({rule});
+  const Encoding out = encoder.encode(lookup({{"a.time", 37}, {"a.limit1", 0}, {"a.limit2", 1}}));
+  ASSERT_EQ(out.frames.size(), 1u);
+  EXPECT_EQ(first_bytes(out.frames[0]), (std::vector<uint8_t>{0xa5}));
+}
+
+TEST(FrameEncoder, AValueThatDoesNotFitItsMaskRefusesTheCommand)
+{
+  FrameRule rule;
+  rule.name = "flags";
+  rule.type = 12;
+  rule.length = 1;
+  rule.fields = {field("a.time", 0, Type::kUint8)};
+  rule.fields[0].field.mask = 0x3F;
+  FrameEncoder encoder({rule});
+  const Encoding out = encoder.encode(lookup({{"a.time", 64}}));
+  EXPECT_TRUE(out.frames.empty());
+  EXPECT_FALSE(out.refusal.empty());
+}
+
 }  // namespace

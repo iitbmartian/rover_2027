@@ -35,6 +35,7 @@ const std::vector<std::string> kNames = {
   "ready.fresh_start.clear", "ready.fresh_start.reason", "rx_frames", "tx_frames",
   "rx.sensors.field.motor1.angle.scale", "rx.sensors.field.motor1.angle.invalid",
   "rx.sensors.field.motor1.angle.range", "rx.sensors.field.motor1.angle.unit",
+  "rx.sensors.field.motor1.angle.mask",
   "tx.motors.field.motor1.duty.full", "tx.motors.field.motor1.duty.sign_offset",
   "tx.motors.field.seq.counter", "tx.motors.field.mode.constant", "tx.motors.safe",
   "tx.motors.at_start", "tx.estop.send_when", "tx.input_vel.unless", "tx.controller_mode.cancels",
@@ -169,6 +170,9 @@ TEST(BoardParameterTable, TheFrameAndFieldRulesAreChecked)
   EXPECT_EQ(refusal("rx.sensors.field.motor1.angle.scale", ParameterValue(-0.001)), "");
   EXPECT_NE(refusal("tx.motors.field.motor1.duty.full", ParameterValue(-255.0)), "");
   EXPECT_NE(refusal("rx.sensors.field.motor1.angle.range", ParameterValue(int64_t{0})), "");
+  EXPECT_EQ(refusal("rx.sensors.field.motor1.angle.mask", ParameterValue(int64_t{0x3F})), "");
+  EXPECT_NE(refusal("rx.sensors.field.motor1.angle.mask", ParameterValue(int64_t{0})), "");
+  EXPECT_NE(refusal("rx.sensors.field.motor1.angle.mask", ParameterValue(int64_t{1} << 33)), "");
   EXPECT_NE(refusal("tx.motors.field.motor1.duty.sign_offset", ParameterValue(int64_t{-1})), "");
   EXPECT_EQ(refusal("tx.motors.field.seq.counter",
     ParameterValue(std::vector<int64_t>{1, 255})), "");

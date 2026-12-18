@@ -85,7 +85,7 @@ def test_a_range_belongs_to_an_angle(problems):
         "motor1.current: {offset: 4, type: uint16, unit: adc, range: 9}",
     )
     assert any(
-        "base.feedback.motor1.current" in p and "range belongs to an angle" in p for p in found
+        "base.feedback.motor1.current" in p and "range belongs to a count" in p for p in found
     )
 
 

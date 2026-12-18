@@ -111,4 +111,5 @@ class ClassFrames:
             scale=field.value("scale", float, 1.0) if scale is None else scale,
             unit=unit,
             invalid=field.value("invalid", int, None),
+            mask=field.value("mask", int, None),
         )

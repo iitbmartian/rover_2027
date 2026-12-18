@@ -24,6 +24,7 @@ FIELD = {
     "scale": None,
     "full": None,
     "invalid": None,
+    "mask": None,
     "unit": None,
     "sign": {"offset": None},
     "range": None,

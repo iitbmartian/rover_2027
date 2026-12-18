@@ -197,6 +197,9 @@ std::optional<Row> rule_row(const std::string & name)
       return restart(Checks::whole_number(name, std::numeric_limits<int64_t>::min(),
         std::numeric_limits<int64_t>::max()));
     }
+    if (key == "mask") {
+      return restart(Checks::whole_number(name, 1, 0xFFFFFFFFLL));
+    }
     if (key == "range") {
       return restart(Checks::whole_number(name, 1, kMaxInt * 4));
     }
