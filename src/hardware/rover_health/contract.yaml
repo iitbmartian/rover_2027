@@ -6,14 +6,9 @@ subscribes:
   - {topic: health/battery, type: rover_msgs/msg/BatteryReadings, by: power_health, qos: "best effort, volatile, depth 5"}
   - {topic: health/power_box, type: rover_msgs/msg/PowerBoxReadings, by: power_health, qos: "best effort, volatile, depth 5"}
   - {topic: health/computers/*, type: rover_msgs/msg/ComputerReadings, by: computer_health, qos: "best effort, volatile, depth 5", note: "one subscription for each computer in `watched`"}
-  - {topic: health/power, type: diagnostic_msgs/msg/DiagnosticArray, by: health_summary}
-  - {topic: health/computers, type: diagnostic_msgs/msg/DiagnosticArray, by: health_summary}
-  - {topic: mobility/health, type: diagnostic_msgs/msg/DiagnosticArray, by: health_summary, note: "optional"}
-  - {topic: can/*/health, type: rover_msgs/msg/CanHealth, by: health_summary, qos: "reliable, transient local, depth 1", note: "one for each bus; optional"}
 publishes:
   - {topic: health/battery, type: rover_msgs/msg/BatteryReadings, by: power_box_bridge, qos: "best effort, volatile, depth 5", note: "the BMS in physical units, once per packet"}
   - {topic: health/power_box, type: rover_msgs/msg/PowerBoxReadings, by: power_box_bridge, qos: "best effort, volatile, depth 5", note: "rails, temperature, humidity, buzzer and link, once per packet"}
   - {topic: health/computers/*, type: rover_msgs/msg/ComputerReadings, by: computer_monitor, qos: "best effort, volatile, depth 5", note: "one topic for each computer, named by the computer argument of the launch file"}
   - {topic: health/power, type: diagnostic_msgs/msg/DiagnosticArray, by: power_health, qos: "reliable, volatile, depth 1", note: "the power verdict: the domain first (state, reason), then its parts"}
   - {topic: health/computers, type: diagnostic_msgs/msg/DiagnosticArray, by: computer_health, qos: "reliable, volatile, depth 1", note: "the computers verdict: the domain first, then one status for each watched computer"}
-  - {topic: health/summary, type: diagnostic_msgs/msg/DiagnosticArray, by: health_summary, qos: "reliable, volatile, depth 1", note: "one verdict for the rover: the worst state first, then one status for each domain"}

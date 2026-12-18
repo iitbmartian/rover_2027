@@ -1,6 +1,6 @@
-"""The health reporting of the rover: the power box bridge, the computer monitor and the verdicts.
+"""The health reporting of the rover: the power box bridge, the computer monitor, two verdicts.
 
-    ros2 launch rover_bringup health.launch.py                         # the Pi: all five nodes
+    ros2 launch rover_bringup health.launch.py                         # the Pi: all four nodes
     ros2 launch rover_bringup health.launch.py computer:=jetson        # its monitor only
 
 It only includes health.launch.py of rover_health, which owns the nodes, and passes its arguments
@@ -23,7 +23,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             "nodes",
             default_value="",
-            description="nodes to start; empty: all five on the Pi, the monitor elsewhere",
+            description="nodes to start; empty: all four on the Pi, the monitor elsewhere",
         ),
         DeclareLaunchArgument("computer", default_value="pi", description="this computer"),
     ]

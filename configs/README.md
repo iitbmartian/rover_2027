@@ -126,7 +126,7 @@ parameter files. Like `arm/`, they are not CAN data. Every value has its unit an
 | `health/computers.yaml` | the computers and the CPU sensor pattern of each, the command timeout | `computer_monitor` |
 | `health/nodes/computer_monitor.yaml` | rate, log period, QoS | `computer_monitor` |
 | `health/limits.yaml` | warn, error and margin of every limit, and the timeouts of the verdicts (all placeholders until the bench test) | `power_health`, `computer_health`, `health_summary` |
-| `health/nodes/power_health.yaml`, `computer_health.yaml`, `health_summary.yaml` | rate, QoS, the watched computers | the manager of that name |
+| `health/nodes/power_health.yaml`, `computer_health.yaml` | rate, QoS, the watched computers | the manager of that name |
 
 The packet itself is described in [power_box_packet.md](../docs/hardware/power_box_packet.md). Changing the order or
 scale of a field there means changing the sketch in `firmware/esp32/power_box/` as well.

@@ -6,10 +6,10 @@ from rover_health.node_choice import HUB, MONITOR, NODES, NodeChoice
 pytestmark = pytest.mark.unit
 
 
-def test_the_pi_runs_all_five_nodes_by_default():
+def test_the_pi_runs_all_four_nodes_by_default():
     assert HUB == "pi"
     assert NodeChoice("pi").nodes("") == NODES
-    assert len(NODES) == 5
+    assert len(NODES) == 4
 
 
 @pytest.mark.parametrize("computer", ["jetson", "nuc"])
@@ -19,13 +19,11 @@ def test_another_computer_runs_only_its_monitor_by_default(computer):
 
 
 def test_the_pi_runs_the_nodes_it_is_asked_for_in_that_order():
-    wanted = "health_summary, power_box_bridge"
-    assert NodeChoice("pi").nodes(wanted) == ("health_summary", "power_box_bridge")
+    wanted = "computer_health, power_box_bridge"
+    assert NodeChoice("pi").nodes(wanted) == ("computer_health", "power_box_bridge")
 
 
-@pytest.mark.parametrize(
-    "name", ["power_box_bridge", "power_health", "computer_health", "health_summary"]
-)
+@pytest.mark.parametrize("name", ["power_box_bridge", "power_health", "computer_health"])
 def test_another_computer_refuses_every_node_but_its_monitor(name):
     with pytest.raises(RuntimeError, match=f"runs only {MONITOR}.*run on pi"):
         NodeChoice("jetson").nodes(f"{MONITOR},{name}")
