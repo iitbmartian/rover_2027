@@ -29,7 +29,23 @@ wheel_boards:
     feedback_max_wait: 0.03
     max_stamp_offset: 0.5
     source_timeout: 0.15        # s, a wheel with no state this long is dropped
-    steer_rate_window: 0.02     # s over which the steering rate is taken from the angle
+    drive_rate_window: 0.02    # s over which the drive speed is taken from the counts
+    # The steering filter (rover_drive_control estimation/steer_filter.py), in rad. The values are the
+    # wheel firmware's filter values of before the filter moved here (firmware/stm32/WHEEL_FIRMWARE_CONTEXT.md),
+    # from the test rig; q is per second, the firmware added it once per ms. A wheel's own r_magnet and
+    # r_rate replace the common ones.
+    steer_filter:
+      q_angle: 1.0             # rad^2 per s
+      q_rate: 10.0             # (rad/s)^2 per s
+      r_encoder: 2.353e-06          # rad^2, the steering quadrature
+      r_magnet: 4.518e-06           # rad^2, the AS5600
+      r_rate: 2.471e-06             # (rad/s)^2, the BNO055 gyro
+      motor_time_constant: 0.15  # s, the rate decays with it
+      slip_limit: 0.1745       # rad (10 deg): encoder and magnet further apart than this anchor the encoder again
+      slip_hold: 1.0           # s the slip stays reported
+      magnet_timeout: 0.2      # s without a magnet reading restarts the filter
+      encoder_stall: 3.0       # s with the same count and the encoder is not fused
+      max_step: 0.05           # s, the longest predict step over a gap between two frames
     require_health: true
     health_timeout: 2.0
     restart_delay: 0.5          # s from the first change of a restart parameter to the restart

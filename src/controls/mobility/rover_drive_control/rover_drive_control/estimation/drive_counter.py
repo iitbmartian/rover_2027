@@ -39,6 +39,11 @@ class DriveCounter:
         self._counts = CountUnwrap(CountUnwrapSettings(settings.counts_range, settings.max_gap))
         self._rate = RateWindow(settings.rate_window)
 
+    def configure(self, settings):
+        """A new speed window and counts per turn while the counter runs; the count stays."""
+        self._settings = settings
+        self._rate.window = settings.rate_window
+
     def update(self, count, t):
         """A raw count at sample time `t` (s)."""
         angle = self._counts.update(count, t) * 2.0 * math.pi / self._settings.ticks_per_rev

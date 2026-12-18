@@ -4,7 +4,11 @@ import math
 
 import pytest
 from rover_drive_control.boards.send_pacer import SendPacer
-from rover_drive_control.boards.wheel_parameters import WheelBoardSettings, WheelParameterTable
+from rover_drive_control.boards.wheel_parameters import (
+    WheelBoardSettings,
+    WheelEstimation,
+    WheelParameterTable,
+)
 from rover_node_kit.node.live_changes import LIVE, RESTART
 
 pytestmark = pytest.mark.unit
@@ -29,7 +33,7 @@ TABLE = WheelParameterTable.build()
     [
         "max_duty", "deadband", "start_effort", "stop_effort", "update_rate", "min_send_interval",
         "repeat_after", "effort_timeout", "feedback_max_wait", "max_stamp_offset",
-        "steer_rate_window", "source_timeout", "health_timeout", "restart_delay",
+        "drive_rate_window", "source_timeout", "health_timeout", "restart_delay",
         "joints.fr_steer.deadband",
     ],
 )  # fmt: skip
@@ -145,3 +149,74 @@ def test_the_pacer_takes_new_spacings_and_keeps_its_state():
     pacer.configure(0.004, 0.005, 0.01)
     assert (pacer.min_interval, pacer.period, pacer.repeat_after) == (0.004, 0.005, 0.01)
     assert pacer.last == 1.0
+
+
+ENCODERS = {
+    "steer_mag_counts_per_rev": 4096.0,
+    "steer_quad_counts_per_rev": 16128.0,
+    "drive_ticks_per_rev": 10562.0,
+}
+FILTER = {
+    "steer_filter.q_angle": 1.0,
+    "steer_filter.q_rate": 10.0,
+    "steer_filter.r_encoder": 2.0e-6,
+    "steer_filter.r_magnet": 4.5e-6,
+    "steer_filter.r_rate": 2.5e-6,
+    "steer_filter.motor_time_constant": 0.15,
+    "steer_filter.slip_limit": 0.1745,
+    "steer_filter.slip_hold": 1.0,
+    "steer_filter.magnet_timeout": 0.2,
+    "steer_filter.encoder_stall": 3.0,
+    "steer_filter.max_step": 0.05,
+    "drive_rate_window": 0.04,
+}
+
+
+@pytest.mark.parametrize("name", [n for n in FILTER if n.startswith("steer_filter.")])
+def test_every_steering_filter_value_is_live_and_above_zero(name):
+    assert TABLE.rows[name][0] == LIVE
+    assert TABLE.refusal({name: 0.0}, CURRENT)
+    assert TABLE.refusal({name: math.nan}, CURRENT)
+    assert TABLE.refusal({name: FILTER[name] * 2.0}, CURRENT) == ""
+
+
+@pytest.mark.parametrize("name", ["steer_filter.fr.r_magnet", "steer_filter.bl.r_rate"])
+def test_a_wheel_may_have_its_own_magnet_and_rate_noise_live(name):
+    assert TABLE.rows[name][0] == LIVE
+    assert TABLE.refusal({name: -1.0}, CURRENT)
+
+
+def estimation(has=(), **changes):
+    values = {**FILTER, **changes}
+    return WheelEstimation.read(values.__getitem__, set(has).__contains__, ENCODERS)
+
+
+def test_the_estimation_settings_of_every_wheel_come_from_the_values_and_the_encoders():
+    settings = estimation()
+    assert set(settings) == {"fr", "fl", "br", "bl"}
+    track = settings["fr"]
+    assert track.drive.ticks_per_rev == 10562.0 and track.drive.rate_window == 0.04
+    assert track.steer.magnet_counts_per_rev == 4096.0
+    assert track.steer.encoder_counts_per_rev == 16128.0
+    assert track.steer.noise.r_magnet == 4.5e-6 and track.steer.slip_limit == 0.1745
+
+
+def test_a_wheel_with_its_own_noise_takes_it_and_the_others_keep_the_common_one():
+    own = {"steer_filter.br.r_magnet": 1.0e-6, "steer_filter.br.r_rate": 3.0e-6}
+    settings = estimation(has=own, **own)
+    assert settings["br"].steer.noise.r_magnet == 1.0e-6
+    assert settings["br"].steer.noise.r_rate == 3.0e-6
+    assert settings["bl"].steer.noise.r_magnet == 4.5e-6
+
+
+@pytest.mark.parametrize(
+    ("changes", "named"),
+    [
+        ({"steer_filter.q_angle": 0.0}, "steer_filter.q_angle"),
+        ({"steer_filter.slip_hold": math.nan}, "steer_filter.slip_hold"),
+        ({"drive_rate_window": -0.04}, "drive_rate_window"),
+    ],
+)
+def test_a_bad_estimation_value_names_the_parameter(changes, named):
+    with pytest.raises(ValueError, match=named):
+        estimation(**changes)

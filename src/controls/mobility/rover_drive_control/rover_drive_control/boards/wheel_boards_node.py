@@ -19,8 +19,10 @@ the first change: every board gets its zero duty first, on the topics in use, th
 made from the new values, and no motion goes out until an effort of zero arrives. A rebuild
 that fails keeps the old parts, the zero duties and the wait. A brake stays engaged through it.
 
-The wheel angle is integrated from the speed, the steering rate comes from the angle over
-steer_rate_window (WheelTrack). A set is complete when every wheel sent a new sample, and is then
+The boards send raw sensor frames: the drive's quadrature count becomes the wheel position and
+speed over drive_rate_window, and the steering's magnet angle, quadrature count and rate sensor go
+through the steering filter, whose noise values are the live steer_filter parameters (WheelTrack).
+A set is complete when every wheel sent a new sample, and is then
 published at once; the timer publishes when no set completes.
 """
 
@@ -45,12 +47,17 @@ from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.safety.brake_follower import BrakeFollower
 from rover_node_kit.safety.freshness import Freshness
+from rover_node_kit.values.rover_values import RoverValues
 from rover_node_kit.values.wheels import WHEELS
 
 from rover_drive_control.boards.board_gate import BoardGate
 from rover_drive_control.boards.send_pacer import SendPacer
 from rover_drive_control.boards.wheel_map import DutyCheck, WheelMap
-from rover_drive_control.boards.wheel_parameters import WheelBoardSettings, WheelParameterTable
+from rover_drive_control.boards.wheel_parameters import (
+    WheelBoardSettings,
+    WheelEstimation,
+    WheelParameterTable,
+)
 from rover_drive_control.boards.wheel_track import WheelTrack
 
 SOURCES = {
@@ -59,7 +66,7 @@ SOURCES = {
     "unity": WheelFeedback.SOURCE_UNITY,
     "real": WheelFeedback.SOURCE_REAL,
 }
-NUMBERS = ("feedback_max_wait", "max_stamp_offset", "steer_rate_window", "health_timeout")
+NUMBERS = ("feedback_max_wait", "max_stamp_offset", "drive_rate_window", "health_timeout")
 
 
 class WheelBoardsNode(AdapterNode):
@@ -84,8 +91,9 @@ class WheelBoardsNode(AdapterNode):
         self._take_settings(settings)
         self.max_wait = float(values["feedback_max_wait"])
         self.max_stamp_offset = float(values["max_stamp_offset"])
-        window = float(values["steer_rate_window"])
-        self.tracks = {w: WheelTrack(self.source_timeout, window) for w in WHEELS}
+        self.encoders = RoverValues.motors()["encoders"]
+        estimation = WheelEstimation.read(p, self.has_parameter, self.encoders)
+        self.tracks = {w: WheelTrack(estimation[w]) for w in WHEELS}
         self.gate = BoardGate(settings.require_health, float(values["health_timeout"]))
         self.brake = False
         self.effort_stamp = None  # of the newest effort message, which the commands carry
@@ -294,8 +302,9 @@ class WheelBoardsNode(AdapterNode):
         self.max_wait = float(value("feedback_max_wait"))
         self.max_stamp_offset = float(value("max_stamp_offset"))
         self.source_timeout = float(value("source_timeout"))
-        for track in self.tracks.values():
-            track.configure(self.source_timeout, float(value("steer_rate_window")))
+        estimation = WheelEstimation.read(value, self.has_parameter, self.encoders)
+        for wheel, track in self.tracks.items():
+            track.configure(estimation[wheel])
         self.gate.timeout = float(value("health_timeout"))
         self.live.set_delay(float(value("restart_delay")))
         period = 1.0 / float(value("update_rate"))
@@ -400,8 +409,8 @@ class WheelBoardsNode(AdapterNode):
     # -- feedback ----------------------------------------------------------------
     def module_health(self, wheel):
         track = self.tracks[wheel]
-        filter_ok = "filter_fault" not in self.gate.flags(wheel)
-        return filter_ok, filter_ok, track.limit1 or track.limit2
+        magnet_ok = track.magnet_ok and "magnet_lost" not in self.gate.flags(wheel)
+        return magnet_ok, track.rate_ok, track.limit1 or track.limit2
 
     def module_extra(self, wheel):
         track = self.tracks[wheel]

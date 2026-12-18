@@ -30,6 +30,10 @@ class BoardClock:
         self._offsets = deque()  # (receive stamp, offset of that frame)
         self._offset = None
 
+    def configure(self, settings):
+        """A new window while the clock runs; the offset stays."""
+        self._settings = settings
+
     def clear(self):
         """Forget the offset; the next frame starts it again."""
         self._offsets.clear()

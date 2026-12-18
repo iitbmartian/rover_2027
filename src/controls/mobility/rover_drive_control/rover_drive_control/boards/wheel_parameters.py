@@ -4,6 +4,11 @@ from dataclasses import dataclass
 
 from rover_drive_joints.joint_names import JOINTS
 from rover_node_kit.node.live_changes import LIVE, RESTART, Checks, ParameterTable
+from rover_node_kit.values.wheels import WHEELS
+
+from rover_drive_control.boards.wheel_track import WheelTrackSettings
+from rover_drive_control.estimation.drive_counter import DriveCounterSettings
+from rover_drive_control.estimation.steer_filter import SteerFilterNoise, SteerFilterSettings
 
 TARGETS = ("mock", "gazebo", "unity", "real")
 MOTORS = ("motor1", "motor2")
@@ -20,10 +25,26 @@ POSITIVE = (
     "feedback_max_wait",
     "max_stamp_offset",
     "source_timeout",
-    "steer_rate_window",
+    "drive_rate_window",
     "health_timeout",
     "restart_delay",
 )
+# the steering filter's values, each above zero; the first five are the noise (rad units)
+STEER_FILTER = (
+    "q_angle",
+    "q_rate",
+    "r_encoder",
+    "r_magnet",
+    "r_rate",
+    "motor_time_constant",
+    "slip_limit",
+    "slip_hold",
+    "magnet_timeout",
+    "encoder_stall",
+    "max_step",
+)
+# a wheel's own value of these replaces the common one: its sensors differ
+PER_WHEEL = ("r_magnet", "r_rate")
 
 
 class WheelParameterTable:
@@ -32,8 +53,9 @@ class WheelParameterTable:
     Live, applied at once: the duty values (max_duty, deadband, start_effort, stop_effort, the
     joints' own deadband), the pacing (update_rate, min_send_interval, repeat_after),
     effort_timeout,
-    the windows (feedback_max_wait, max_stamp_offset, steer_rate_window) and the timeouts
-    (source_timeout, health_timeout), and restart_delay.
+    the windows (feedback_max_wait, max_stamp_offset, drive_rate_window) and the timeouts
+    (source_timeout, health_timeout), restart_delay, and every steer_filter.<value> with the
+    steer_filter.<wheel>.r_magnet and r_rate of each wheel.
     Restart, rebuilt restart_delay after the first change: feedback_source, the switches, the
     depths, the topics, the wheel map and the signs (joints.<joint>.cmd_sign).
 
@@ -62,6 +84,13 @@ class WheelParameterTable:
             rows[f"topics.{key}"] = (RESTART, Checks.topic(f"topics.{key}", needs="{w}"))
         for key in ("steer_motor", "drive_motor"):
             rows[f"wheel.{key}"] = (RESTART, Checks.one_of(f"wheel.{key}", MOTORS))
+        for key in STEER_FILTER:
+            name = f"steer_filter.{key}"
+            rows[name] = (LIVE, Checks.number(name, above=0.0))
+        for wheel in WHEELS:
+            for key in PER_WHEEL:
+                name = f"steer_filter.{wheel}.{key}"
+                rows[name] = (LIVE, Checks.number(name, above=0.0))
         for joint in JOINTS:
             name = f"joints.{joint}.deadband"
             rows[name] = (LIVE, Checks.number(name, at_least=0.0, below=1.0))
@@ -170,3 +199,55 @@ class WheelBoardSettings:
             drive_motor=values["wheel.drive_motor"],
             cmd_sign={j: float(s) for j, s in signs.items()},
         )
+
+
+class WheelEstimation:
+    """The settings of every wheel's estimators, from the live values and the encoders' counts.
+
+    Example:
+        settings = WheelEstimation.read(node.get_parameter_value, node.has_parameter, encoders)
+        settings["fr"].steer.noise.r_magnet
+    """
+
+    @staticmethod
+    def names():
+        """The values that must be set: the common steering filter values and drive_rate_window."""
+        return ["drive_rate_window", *(f"steer_filter.{k}" for k in STEER_FILTER)]
+
+    @staticmethod
+    def read(get, has, encoders):
+        """{wheel: WheelTrackSettings}. get(name) is a value that must be set, has(name) tells
+        whether a wheel's own value is set, encoders is the encoders block of rover_motors.yaml.
+        Raises ValueError that names the parameter."""
+        table = WheelParameterTable.build()
+        common = {name: float(get(name)) for name in WheelEstimation.names()}
+        for name, value in common.items():
+            why = table.rows[name][1](value)
+            if why:
+                raise ValueError(f"parameter {why}")
+        return {w: WheelEstimation._wheel(w, common, get, has, encoders, table) for w in WHEELS}
+
+    @staticmethod
+    def _wheel(wheel, common, get, has, encoders, table):
+        values = {k: common[f"steer_filter.{k}"] for k in STEER_FILTER}
+        for key in PER_WHEEL:
+            name = f"steer_filter.{wheel}.{key}"
+            if has(name):
+                values[key] = float(get(name))
+                why = table.rows[name][1](values[key])
+                if why:
+                    raise ValueError(f"parameter {why}")
+        noise = SteerFilterNoise(
+            **{k: values[k] for k in ("q_angle", "q_rate", "r_encoder", "r_magnet", "r_rate")}
+        )
+        steer = SteerFilterSettings(
+            noise=noise,
+            magnet_counts_per_rev=float(encoders["steer_mag_counts_per_rev"]),
+            encoder_counts_per_rev=float(encoders["steer_quad_counts_per_rev"]),
+            **{k: values[k] for k in STEER_FILTER[5:]},
+        )
+        drive = DriveCounterSettings(
+            ticks_per_rev=float(encoders["drive_ticks_per_rev"]),
+            rate_window=common["drive_rate_window"],
+        )
+        return WheelTrackSettings(drive=drive, steer=steer)

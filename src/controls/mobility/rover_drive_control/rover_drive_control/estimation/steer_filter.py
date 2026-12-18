@@ -97,6 +97,10 @@ class SteerFilter:
         self._encoder_zero = 0.0  # the count at which the encoder reads the angle 0
         self._anchored = False
 
+    def configure(self, settings):
+        """New noise and limits while the filter runs; its state stays."""
+        self._s = settings
+
     def update(self, time, magnet=None, encoder=None, rate=None):
         """One frame at sample time `time` (s). magnet: AS5600 counts, encoder: continuous count,
         rate: rad/s; None for a value the frame does not carry. Returns a SteerEstimate."""

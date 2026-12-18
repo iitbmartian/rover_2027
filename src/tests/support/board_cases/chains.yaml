@@ -88,34 +88,74 @@ wheel_command:   # mobility/effort_cmd -> drive_actuator -> hw/drive/<w>/duty ->
     at_once_within: 0.05
     spacing_at_least: 0.006
 
-wheel_feedback:   # can/<w>/rx -> <w>_sensor -> hw/drive/<w>/wheel_state -> drive_sensor -> feedback
-  # values in a frame: drive_current 0.01 A, steer_current 0.01 A, drive_velocity 0.001 rad/s,
-  # steer_angle 0.0001 rad. reply ready: sum 5, state 0, protocol 1, config_hash of the wheel.
+wheel_feedback:   # hw/<w>/state (raw frames of the board nodes) -> wheel_boards -> mobility/wheel_feedback
+  # Each frame is the two 8 byte motor sensor frames of a board, as packed by the firmware: byte 0
+  # (limits in bits 6 and 7; the rig puts its board clock in the low 6 bits), int8 current, uint16
+  # encoder, uint16 magnet, int16 rate. Steering: 0.1 A per count, 1/16 deg/s per rate count, 4096
+  # magnet counts per turn. Drive: 0.25 A per count, 10562 counts per wheel turn, 20 ms between frames.
+  # reply ready: sum 5, state 0, protocol 2, config_hash of the wheel.
   complete_set:
-    note: "every wheel ready and healthy, one sensors frame each; the set is published at once"
+    note: "every wheel ready and healthy, three frames each 20 ms apart; the set is published at once"
     wheels:
-      fr: {data: "6400 ceff e803 8813", steer: 0.5, speed: 1.0, drive_current: 1.0, steer_current: -0.5}
-      fl: {data: "6400 ceff d007 3cf6", steer: -0.25, speed: 2.0, drive_current: 1.0, steer_current: -0.5}
-      br: {data: "6400 ceff 24fa e803", steer: 0.1, speed: -1.5, drive_current: 1.0, steer_current: -0.5}
-      bl: {data: "6400 ceff f401 0000", steer: 0.0, speed: 0.5, drive_current: 1.0, steer_current: -0.5}
+      fr:
+        frames:
+          - {age: 0.04, steer: "00fb 0000 4601 0000", drive: "0004 0000 ffff 0080"}
+          - {age: 0.02, steer: "00fb 0000 4601 0000", drive: "0004 4300 ffff 0080"}
+          - {age: 0.0, steer: "00fb 0000 4601 0000", drive: "0004 8600 ffff 0080"}
+        steer: 0.50008
+        speed: 1.99287
+        drive_current: 1.0
+        steer_current: -0.5
+      fl:
+        frames:
+          - {age: 0.04, steer: "00fb 0000 5d0f 0000", drive: "0004 0000 ffff 0080"}
+          - {age: 0.02, steer: "00fb 0000 5d0f 0000", drive: "0004 6400 ffff 0080"}
+          - {age: 0.0, steer: "00fb 0000 5d0f 0000", drive: "0004 c800 ffff 0080"}
+        steer: -0.25004
+        speed: 2.97443
+        drive_current: 1.0
+        steer_current: -0.5
+      br:
+        frames:
+          - {age: 0.04, steer: "00fb 0000 4100 0000", drive: "0004 0000 ffff 0080"}
+          - {age: 0.02, steer: "00fb 0000 4100 0000", drive: "0004 ceff ffff 0080"}
+          - {age: 0.0, steer: "00fb 0000 4100 0000", drive: "0004 9cff ffff 0080"}
+        steer: 0.09971
+        speed: -1.48721
+        drive_current: 1.0
+        steer_current: -0.5
+      bl:
+        frames:
+          - {age: 0.04, steer: "00fb 0000 0000 0000", drive: "0004 0000 ffff 0080"}
+          - {age: 0.02, steer: "00fb 0000 0000 0000", drive: "0004 1100 ffff 0080"}
+          - {age: 0.0, steer: "00fb 0000 0000 0000", drive: "0004 2200 ffff 0080"}
+        steer: 0.00000
+        speed: 0.50565
+        drive_current: 1.0
+        steer_current: -0.5
   rates:
-    note: "fr, five frames 20 ms apart, speed 2.0 rad/s and the angle rising 0.1 rad each (5 rad/s)"
+    note: "fr, five frames 20 ms apart: the drive turns 67 counts a frame (1.99 rad/s), the steering magnet rises 65 counts a frame (4.97 rad/s) and the rate sensor says 5.0 rad/s; the filter follows the magnet within its lag"
     wheel: fr
     frames:
-      - {age: 0.08, data: "0000 0000 d007 0000"}
-      - {age: 0.06, data: "0000 0000 d007 e803"}
-      - {age: 0.04, data: "0000 0000 d007 d007"}
-      - {age: 0.02, data: "0000 0000 d007 b80b"}
-      - {age: 0.00, data: "0000 0000 d007 a00f"}
-    expect: {steer_position: 0.4, steer_velocity: 5.0, drive_velocity: 2.0, drive_position: 0.16}
+      - {age: 0.08, steer: "0000 0000 6400 e811", drive: "0000 0000 ffff 0080"}
+      - {age: 0.06, steer: "0000 0000 a500 e811", drive: "0000 4300 ffff 0080"}
+      - {age: 0.04, steer: "0000 0000 e600 e811", drive: "0000 8600 ffff 0080"}
+      - {age: 0.02, steer: "0000 0000 2701 e811", drive: "0000 c900 ffff 0080"}
+      - {age: 0.0, steer: "0000 0000 6801 e811", drive: "0000 0c01 ffff 0080"}
+    expect:
+      steer_position: {value: 0.55223, abs: 0.02}
+      steer_velocity: {value: 4.97, abs: 0.6}
+      drive_velocity: {value: 1.99287, abs: 0.002}
+      drive_position: {value: 0.15943, abs: 0.0005}
   gap:
-    note: "a frame 0.2 s after the last one (more than source_timeout 0.15 s) does not add to the wheel angle"
+    note: "a pause of 0.3 s between two frames: the counts are lossless, so the motion of the pause is in the wheel angle (the speed is unknown across it)"
     wheel: fr
     frames:
-      - {age: 0.30, data: "0000 0000 d007 0000"}
-      - {age: 0.28, data: "0000 0000 d007 0000"}
-      - {age: 0.0, data: "0000 0000 d007 0000"}
-    expect: {drive_position: 0.04, drive_velocity: 2.0}
+      - {age: 0.30, steer: "0000 0000 0000 0000", drive: "0000 0000 ffff 0080"}
+      - {age: 0.28, steer: "0000 0000 0000 0000", drive: "0000 0000 ffff 0080"}
+      - {age: 0.0, steer: "0000 0000 0000 0000", drive: "0000 6400 ffff 0080"}
+    expect:
+      drive_position: {value: 0.05949, abs: 0.0005}
   not_ready:
     note: "a board with another config hash gives no values: its wheel is not in the feedback"
     wheel: fr
@@ -127,12 +167,16 @@ wheel_feedback:   # can/<w>/rx -> <w>_sensor -> hw/drive/<w>/wheel_state -> driv
     note: "a state stamped 2 s before now is dropped (max_stamp_offset 0.5 s)"
     wheel: fl
     age: 2.0
-  limit_between_two_sensors_frames:
-    note: "the limit frame sets LIMIT_LEFT (256) and LIMIT_SWITCH (128) in the flags of the next feedback"
+  limit_in_the_next_frame:
+    note: "the steering frame carries the switches: limit1 (bit 6) sets LIMIT_LEFT (256) and LIMIT_SWITCH (128) in the flags of the next feedback"
     wheel: br
-    limit: "0100"
+    steer_flags: 0x40
     flags_before: 0
     flags_after: 384
+  limit_without_a_new_sample:
+    note: "the same sample again with a switch pressed shows in the flags and adds nothing to the wheel angle"
+    wheel: br
+    steer_flags: 0x40
   silence:
     note: "after the last frame no wheel is published once source_timeout (0.15 s) has passed"
     quiet_for: 0.5
