@@ -31,6 +31,7 @@ class CompletionCommand(Command):
     group = "Help"
     description = 'bash tab completion; add `eval "$(rover completion)"` to ~/.bashrc'
     on_host = True
+    summary = "bash tab completion"
 
     def __init__(self, context, index):
         super().__init__(context)

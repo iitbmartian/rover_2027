@@ -389,10 +389,39 @@ def test_bad_parameters_are_refused(ros, name, value):
         JoyMapperNode(cli_args=JOYSTICK_ARGS, parameter_overrides=[Parameter(name, value=value)])
 
 
-def test_a_changed_joystick_setting_is_refused_while_running(ros):
+def test_a_joystick_setting_changes_while_running_and_the_ramp_goes_on(ros):
     node = joystick()
     try:
-        result = node.set_parameters([Parameter("deadband", value=0.2)])[0]
-        assert not result.successful
+        node.limiters[0].value = 0.3
+        assert node.set_parameters([Parameter("deadband", value=0.2)])[0].successful
+        assert node.shaper.shape(0.19) == 0.0
+        assert node.set_parameters([Parameter("accel", value=0.7)])[0].successful
+        assert (node.limiters[0].rate, node.limiters[0].value) == (0.7, 0.3)
+    finally:
+        node.destroy_node()
+
+
+def test_a_moved_control_waits_for_a_centred_stick(ros):
+    node = joystick()
+    try:
+        node.enabled, node.targets = True, (1.0, 0.0, 0.0)
+        assert node.set_parameters([Parameter("axis_vx", value=4)])[0].successful
+        assert node.device.axes["vx"] == 4
+        assert not node.enabled and not any(node.targets)
+        assert not node.centre.passes(centred=False)  # still pushed: nothing moves
+        assert node.centre.passes(centred=True)
+    finally:
+        node.destroy_node()
+
+
+@pytest.mark.parametrize(
+    "name,value", [("deadband", 1.0), ("expo", 2.0), ("accel", -1.0), ("joy_topic", "other")]
+)
+def test_a_bad_or_start_only_joystick_change_is_refused(ros, name, value):
+    node = joystick()
+    try:
+        before = dict(node.settings)
+        assert not node.set_parameters([Parameter(name, value=value)])[0].successful
+        assert node.settings == before
     finally:
         node.destroy_node()

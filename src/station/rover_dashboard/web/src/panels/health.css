@@ -1,0 +1,13 @@
+.verdict { margin: 0 0 8px; white-space: normal; overflow-wrap: anywhere; }
+.gauge { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.gauge .charge { font: 28px var(--mono); min-width: 4.5ch; }
+.gauge .bar { flex: 1; height: 18px; background: var(--camera); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.gauge .fill { height: 100%; background: currentColor; }
+.cells { display: flex; gap: 8px; }
+.cell { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 12px var(--mono); }
+.cell small { color: var(--dim); }
+.cell-bar { width: 100%; height: 56px; display: flex; align-items: flex-end; background: var(--camera); border-radius: 3px; overflow: hidden; }
+.cell-bar > div { width: 100%; background: var(--dim); }
+.cell.lowest .cell-bar > div { background: var(--sel); }
+.domain { display: grid; grid-template-columns: 130px 110px 1fr; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); }
+.domain .meta { white-space: normal; }

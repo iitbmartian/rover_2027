@@ -1,20 +1,24 @@
 # rover_health
 
 Reports the health of the battery, the power box and the computers: readers publish readings, managers judge them
-against limits and publish a verdict, and a summary joins the verdicts. The verdicts are only reported, nothing acts on
-them. The states and their rules are in [HEALTH.md](docs/HEALTH.md). The ESP32 sketch of the power box is in
-[firmware/esp32/power_box](../../../firmware/esp32/power_box/README.md).
+against limits and publish a verdict for each domain, power and computers. The verdicts are only reported, nothing acts
+on them. The states and their rules are in [HEALTH.md](docs/HEALTH.md). The ESP32 sketch of the power box is in
+[firmware/esp32/power_box](../../../firmware/esp32/power_box/power_box.ino).
 
 ## Nodes
 
 | Node | Runs on | Reads | Publishes |
 |---|---|---|---|
 | `power_box_bridge` | the Pi | UDP packets of the power box ESP32, [described here](../../../docs/hardware/power_box_packet.md) | `health/battery` ([BatteryReadings](../../interfaces/rover_msgs/msg/BatteryReadings.msg)), `health/power_box` ([PowerBoxReadings](../../interfaces/rover_msgs/msg/PowerBoxReadings.msg)) |
-| `computer_monitor` | each computer to watch | `/sys`, `/proc`, `vcgencmd` where there is one | `health/computers/<computer>` ([ComputerReadings](../../interfaces/rover_msgs/msg/ComputerReadings.msg)), and a log line every `log_period` |
+| `computer_monitor` | every computer, the Pi and each other computer to watch | `/sys`, `/proc`, `vcgencmd` where there is one | `health/computers/<computer>` ([ComputerReadings](../../interfaces/rover_msgs/msg/ComputerReadings.msg)), and a log line every `log_period` |
+| `power_health` | the Pi | `health/battery`, `health/power_box` | `health/power` (DiagnosticArray) |
+| `computer_health` | the Pi | `health/computers/<name>` of each watched computer | `health/computers` (DiagnosticArray) |
 
-| `power_health` | any computer | `health/battery`, `health/power_box` | `health/power` (DiagnosticArray) |
-| `computer_health` | any computer | `health/computers/<name>` of each watched computer | `health/computers` (DiagnosticArray) |
-| `health_summary` | any computer | `health/power`, `health/computers`, `mobility/health`, `can/can0/health`, `can/can1/health` | `health/summary` (DiagnosticArray) |
+The Pi runs all four nodes. Every other computer (the Jetson, the NUC) runs only its `computer_monitor`, and the
+verdicts on the Pi read its readings from `health/computers/<name>` over the shared ROS domain. The launch file
+enforces this: on another computer it starts the monitor alone, and refuses any other node. The monitor is named after
+its computer (`computer_monitor_pi`, `computer_monitor_jetson`, `computer_monitor_nuc`), as three nodes of one name on
+one domain would collide.
 
 Topic names are relative and listed in [contract.yaml](contract.yaml); [config/names.yaml](config/names.yaml) holds
 the exact name behind each placeholder.
@@ -22,10 +26,11 @@ the exact name behind each placeholder.
 ## Run
 
 ```
-ros2 launch rover_health health.launch.py
-ros2 launch rover_health health.launch.py nodes:=power_box_bridge
-ros2 launch rover_health health.launch.py nodes:=computer_monitor computer:=jetson
-ros2 launch rover_bringup health.launch.py
+ros2 launch rover_health health.launch.py                              # on the Pi: all four nodes
+ros2 launch rover_health health.launch.py nodes:=power_box_bridge      # on the Pi: some of them
+ros2 launch rover_health health.launch.py computer:=jetson             # on the Jetson: its monitor only
+ros2 launch rover_health health.launch.py computer:=nuc                # on the NUC: its monitor only
+ros2 launch rover_bringup health.launch.py                             # the same, through rover_bringup
 ```
 
 `rover_bringup health.launch.py` only includes the launch file of this package, with the same arguments.
@@ -59,8 +64,8 @@ started without its files stops and names the missing parameter.
 | `computer/probes.py` | `ComputerProbes`: temperatures, throttle flags, load, memory, disk and supply voltages |
 | `computer/log_line.py` | `LogLine`: the text of the log line |
 | `computer/computer_monitor_node.py` | the node: a timer, the probes and one publisher |
-| `rules/` | `LimitBand` and `BandJudge`, `PowerRules`, `ComputerRules`, `SummaryRules`: the verdicts, plain Python |
-| `managers/` | the three manager nodes, `HealthDiagnostics` (rows to a DiagnosticArray) and `MessageFacts` |
+| `rules/` | `LimitBand` and `BandJudge`, `PowerRules`, `ComputerRules`: the verdicts, plain Python |
+| `managers/` | the two manager nodes, `HealthDiagnostics` (rows to a DiagnosticArray) and `MessageFacts` |
 | `settings.py` | `PackageFiles` and `SensorQos` |
 
 The logic is plain Python and is tested without ROS in `src/tests/unit/hardware/rover_health`. The nodes are tested

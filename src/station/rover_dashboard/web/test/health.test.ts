@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { config } from "../src/config";
+import { batteryWords, roverVerdict, verdict } from "../src/panels/health";
+import { bySave, type LiveChange } from "../src/panels/live";
+import { duration, number } from "../src/ui/format";
+
+const t = config.topics;
+const reader = (topics: Record<string, { msg: unknown; age: number }>) => ({
+  get: <T>(topic: string) => topics[topic]?.msg as T | undefined,
+  age: (topic: string) => topics[topic]?.age ?? Infinity,
+});
+const low = { status: [{ name: "health/power", level: 2, message: "pack at 21.0 V", values: [] }] };
+
+describe("the health of the rover", () => {
+  it("says the verdict in the words of rover_health", () => {
+    expect(verdict(reader({ [t.health_power]: { msg: low, age: 0.5 } }), t.health_power))
+      .toEqual({ level: "bad", words: "pack at 21.0 V", known: true });
+  });
+
+  it("joins the verdicts: the worst one, and a silent power verdict is not an ok", () => {
+    const ok = { msg: { status: [{ name: "x", level: 0, message: "ok", values: [] }] }, age: 0.5 };
+    const say = (topics: Parameters<typeof reader>[0]) => roverVerdict(reader(topics));
+    expect(say({}).known).toBe(false);
+    expect(say({ [t.health_power]: ok, [t.health_computers]: ok })).toEqual({ level: "ok", words: "ok", known: true });
+    expect(say({ [t.health_power]: { msg: low, age: 0.5 }, [t.health_computers]: ok }))
+      .toEqual({ level: "bad", words: "power: pack at 21.0 V", known: true });
+    expect(say({ [t.health_computers]: ok })).toEqual({ level: "dim", words: "power: no data", known: true });
+  });
+
+  it("shows neither an old verdict nor an old battery voltage", () => {
+    const old = reader({ [t.health_power]: { msg: low, age: 60 }, [t.battery]: { msg: { voltage: 24, soc: 0.8 }, age: 60 } });
+    expect(verdict(old, t.health_power).known).toBe(false);
+    expect(batteryWords(old)).toBeUndefined();
+  });
+
+  it("leaves the battery out of the top bar while the BMS is silent", () => {
+    expect(batteryWords(reader({ [t.battery]: { msg: { voltage: NaN, soc: NaN }, age: 0.1 } }))).toBeUndefined();
+  });
+
+  it("writes unknown values as a dash and times in words", () => {
+    expect([number(NaN, 1, "V"), number(undefined, 1), number(24.13, 1, "V")]).toEqual(["—", "—", "24.1 V"]);
+    expect([duration(40), duration(7500), duration(200000), duration(NaN)]).toEqual(["40 s", "2 h 5 min", "2 d 7 h", "—"]);
+  });
+});
+
+describe("live parameters", () => {
+  const change = (save: number, node: string, result: LiveChange["result"]) =>
+    ({ save, at: save, node, result, name: "kp", old: "1", new: "2", file: "f", reason: "" });
+
+  it("puts the newest save first and names a silent node once", () => {
+    const blocks = bySave([change(1, "loops", "applied"), change(2, "brake", "not running"), change(2, "brake", "not running")]);
+    expect(blocks.map((b) => [b.save, b.lines.length, b.silent])).toEqual([[2, 0, ["brake"]], [1, 1, []]]);
+  });
+});

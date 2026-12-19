@@ -20,6 +20,7 @@ NAMES = (
 NUMBERS = (
     "update_rate",
     "idle_zeros",
+    "release_zeros",
     "speed_scale_step",
     "speed_scale",
 )

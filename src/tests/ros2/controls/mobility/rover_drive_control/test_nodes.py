@@ -314,11 +314,11 @@ def test_a_bad_covariance_is_refused(ros):
         build(WheelOdometryNode, twist_covariance=[0.1, math.nan, 0.1])
 
 
-@pytest.mark.parametrize("name", ["steer.kp", "drive.ki", "feedback_timeout"])
-def test_settings_read_at_start_cannot_be_changed_later(ros, name):
+@pytest.mark.parametrize("name, value", [("remote", True), ("feedback_msg", "joint_states")])
+def test_settings_read_at_start_cannot_be_changed_later(ros, name, value):
     node = build(WheelControllerNode, steer__kp=3.0)
     try:
-        assert not node.set_parameters([Parameter(name, value=1.0)])[0].successful
+        assert not node.set_parameters([Parameter(name, value=value)])[0].successful
     finally:
         node.destroy_node()
 

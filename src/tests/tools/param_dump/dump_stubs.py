@@ -126,6 +126,7 @@ class LaunchStubs:
 
         recorder = lambda name: type(name, (Recorded,), {})  # noqa: E731
         action_names = ("DeclareLaunchArgument", "GroupAction", "OpaqueFunction", "SetRemap")
+        action_names += ("RegisterEventHandler", "TimerAction")
         add("ament_index_python")
         add("ament_index_python.packages", get_package_share_directory=packages.share)
         add("launch", LaunchDescription=recorder("LaunchDescription"))
@@ -134,6 +135,7 @@ class LaunchStubs:
             IncludeLaunchDescription=Include,
             **{n: recorder(n) for n in action_names},
         )
+        add("launch.event_handlers", OnProcessExit=recorder("OnProcessExit"))
         add("launch.launch_description_sources", PythonLaunchDescriptionSource=Source)
         add(
             "launch.substitutions",
