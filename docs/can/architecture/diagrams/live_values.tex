@@ -1,0 +1,19 @@
+% Full text width (15.9 cm). What happens when a value is set while the system runs.
+\documentclass[tikz,border=1pt]{standalone}
+\input{canstyle.tex}
+\begin{document}
+\begin{tikzpicture}[every node/.append style={font=\footnotesize},
+  bx/.style={box=#1, minimum width=3.3cm, inner sep=2.0mm, text width=3.0cm, align=left}]
+\path[use as bounding box] (-0.05,-3.4) rectangle (15.95,3.05);
+\node[bx=mrtBlue] (set) at (1.65,0) {\parbox[t][18mm][t]{3.0cm}{\raggedright\textbf{1. A value is set}\\[1mm]\texttt{ros2 param set}, a tool or a dashboard}};
+\node[bx=mrtPurple] (chk) at (5.85,0) {\parbox[t][18mm][t]{3.0cm}{\raggedright\textbf{2. Checked first}\\[1mm]A bad value is refused, with the reason.}};
+\node[bx=mrtGray] (live) at (10.05,1.9) {\parbox[t][18mm][t]{3.0cm}{\raggedright\textbf{3a. Live value}\\[1mm]Timeouts, rates, trace: the threads use it at their next loop.}};
+\node[bx=mrtOrange] (rs) at (10.05,-1.9) {\parbox[t][18mm][t]{3.0cm}{\raggedright\textbf{3b. Restart value}\\[1mm]Bus, boards, names, priorities, depths.}};
+\node[bx=mrtOrange] (seq) at (14.25,-1.9) {\parbox[t][18mm][t]{3.0cm}{\raggedright\textbf{4. 0.5 s later,} once for all changes\\[1mm]Deactivate (safe frames out), cleanup, configure, activate.}};
+\draw[flow,->] (set) -- (chk);
+\draw[flow] (chk.east) -- (7.95,0);
+\draw[flow,->] (7.95,0) |- (live.west);
+\draw[flow,->] (7.95,0) |- (rs.west);
+\draw[flow,->] (rs) -- (seq);
+\end{tikzpicture}
+\end{document}

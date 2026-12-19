@@ -52,19 +52,12 @@ def test_a_node_that_is_not_a_drive_node_is_refused(monkeypatch):
         started(monkeypatch, nodes="twist_mux")
 
 
-def test_limits_estop_timeout_and_its_file_come_first_then_given_files_and_the_clock(
-    monkeypatch,
-):
+def test_limits_and_its_file_come_first_then_given_files_and_the_clock(monkeypatch):
     seen = started(monkeypatch, params="/a/target.yaml", late_params="/a/late.yaml")
     parameters = seen["wheel_controller"]["parameters"]
-    assert [Path(p).name for p in parameters[:4]] == [
-        "limits.yaml",
-        "estop_timeout.yaml",
-        "loops.yaml",
-        "target.yaml",
-    ]
-    assert parameters[4:] == [{"use_sim_time": False}, "/a/late.yaml"]
-    assert Path(parameters[2]).parent.as_posix().endswith("mobility/nodes")
+    assert [Path(p).name for p in parameters[:3]] == ["limits.yaml", "loops.yaml", "target.yaml"]
+    assert parameters[3:] == [{"use_sim_time": False}, "/a/late.yaml"]
+    assert Path(parameters[1]).parent.as_posix().endswith("mobility/nodes")
 
 
 def test_health_adds_the_health_node_with_its_own_file_and_names(monkeypatch):

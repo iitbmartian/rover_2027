@@ -1,15 +1,13 @@
-"""A silent commander gets safe frames on the bus and is reported, as is a hung driver."""
+"""A silent commander gets safe frames on the bus, and a hung driver is reported."""
 
 import time
 
 import pytest
 from can_boards import can_id
-from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
-from rover_msgs.msg import CanHealth
+from rover_msgs.msg import CanHealth, Stm32BoardCommand, Stm32MotorCommand
 from rover_test_utils import wait_for
 from rover_test_utils.system.fault import Commander, FaultInjector
 from rover_test_utils.system.stack import LaunchedStack
-from sensor_msgs.msg import JointState
 from wheel_frames import motors
 
 pytestmark = pytest.mark.rostest
@@ -23,18 +21,28 @@ def stack(boards, expected):
         print(launched.output()[-6000:])
 
 
+WHEELS = ("fr", "fl", "br", "bl")
+
+
 class Drive:
-    """hw/drive/duty at full rate, watched as frames on the bus."""
+    """hw/<w>/command of every wheel at full rate, watched as frames on the bus."""
 
     def __init__(self, observer, expected, boards):
         self.settings = expected.stop
         self._boards = boards
         duty = self.settings["duty"]
-        names = [f"{w}_{m}" for w in ("fr", "fl", "br", "bl") for m in ("drive", "steer")]
-        command = JointState(name=names, effort=[duty, 0.0] * 4)
-        self.commander = Commander(
-            observer, JointState, "/hw/drive/duty", command, self.settings["rate"]
-        )
+        self._commanders = [
+            Commander(
+                observer,
+                Stm32BoardCommand,
+                f"/hw/{w}/command",
+                Stm32BoardCommand(
+                    motor1=Stm32MotorCommand(duty=0.0), motor2=Stm32MotorCommand(duty=duty)
+                ),
+                self.settings["rate"],
+            )
+            for w in WHEELS
+        ]
         wait_for(
             lambda: self.sent(motors(round(duty * 1000))[:4], time.monotonic() - 0.5),
             expected.timeouts.startup,
@@ -49,6 +57,11 @@ class Drive:
                 return False
         return True
 
+    def silence(self):
+        """Every wheel's commander stops."""
+        for commander in self._commanders:
+            commander.silence()
+
 
 @pytest.fixture
 def drive(observer, expected, boards, stack):
@@ -56,7 +69,7 @@ def drive(observer, expected, boards, stack):
 
 
 def test_a_silent_commander_gets_safe_frames(drive):
-    drive.commander.silence()
+    drive.silence()
     silenced = time.monotonic()
     wait_for(
         lambda: drive.sent(bytes(4), silenced),
@@ -66,10 +79,10 @@ def test_a_silent_commander_gets_safe_frames(drive):
 
 
 def test_a_hung_driver_is_reported(observer, expected, stack):
-    observer.listen("/can/health", CanHealth)
+    observer.listen("/can/can0/health", CanHealth)
 
     def driver_alive():
-        last = observer.messages("/can/health", last=1)
+        last = observer.messages("/can/can0/health", last=1)
         return last and last[0].driver_alive
 
     wait_for(driver_alive, expected.timeouts.startup, "the driver to be reported alive")
@@ -77,22 +90,9 @@ def test_a_hung_driver_is_reported(observer, expected, stack):
     fault.freeze("can_container")
     try:
         wait_for(
-            lambda: not driver_alive(), expected.stop["deadline"], "can/health to lose the driver"
+            lambda: not driver_alive(),
+            expected.stop["deadline"],
+            "can/can0/health to lose the driver",
         )
     finally:
         fault.thaw()
-
-
-def test_a_silent_commander_is_reported(drive, observer):
-    observer.listen("/diagnostics", DiagnosticArray)
-    drive.commander.silence()
-
-    def reported():
-        return any(
-            status.level != DiagnosticStatus.OK
-            for msg in observer.messages("/diagnostics")
-            for status in msg.status
-            if status.name.startswith("wheel_actuator: ")
-        )
-
-    wait_for(reported, drive.settings["deadline"], "a wheel_actuator warning")

@@ -1,0 +1,7 @@
+# The arm modes, in the order the operator steps through them, and the mode at start. Read by
+# arm_mode of rover_arm_control, which serves arm/set_mode and publishes arm/mode and arm/modes.
+# joint: each axis of arm/jog moves its joint. ik: holds the arm still; the IK mapping comes later.
+arm_mode:
+  ros__parameters:
+    modes: [joint, ik]
+    start_mode: joint

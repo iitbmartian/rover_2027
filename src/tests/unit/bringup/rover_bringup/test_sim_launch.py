@@ -89,7 +89,7 @@ def test_the_stack_includes_a_simulator_without_a_second_stack_or_teleop(monkeyp
 def test_the_drive_stack_group_can_read_what_its_include_needs():
     sim = load("sim")
     entities = sim.generate_launch_description().entities
-    (group,) = [a for a in entities if isinstance(a, GroupAction)]
+    (group,) = (a for a in entities if isinstance(a, GroupAction))
     context = LaunchContext()
     context.launch_configurations.update(drive_stack="true", names="renamed.yaml")
     # the group does not forward, so run what it does before its include
@@ -109,7 +109,7 @@ def test_the_model_gets_the_back_emf_of_the_motors_in_the_settings_file(tmp_path
     sim = load("sim")
     # N^2 kt ke / R, with the default motors where the file says nothing
     values = [float(a.split(":=")[1]) for a in sim.back_emf(settings)]
-    assert values == pytest.approx([4.5, 18.0])
+    assert values == pytest.approx([0.325703, 27.251033])
     motor = DRIVE_MOTOR
     assert MotorModel.torque(motor, 0.0, 1.0) == pytest.approx(-MotorModel.back_emf_damping(motor))
     settings.write_text("gazebo_adapter:\n  ros__parameters:\n    back_emf_in_physics: false\n")

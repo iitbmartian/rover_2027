@@ -16,6 +16,7 @@ The tests of `src/<group>/<package>` are in `src/tests/<layer>/<group>/<package>
 | `tools/live/` | | `live_check.py <target>`: graph, QoS, rates and TF of a running stack against `live_stack.yaml`; `--drive` drives it through `joy` and turns the wheels |
 | `tools/param_dump/` | | `param_dump.py`: dumps the parameters of each drive node per target and compares two dumps ([below](#parameter-dump)) |
 | `tools/tests/` | `unit` | tests of the rules and runners |
+| `tools/panel/` | `unit` | the screens of the terminal panel, run by hand: they need its environment, `~/.rover/venv` |
 
 `ros2/system/<name>/` holds the [system checks](#system-checks) of one launch file.
 
@@ -29,9 +30,10 @@ Run them from the repository root on Ubuntu 24.04 with ROS 2 Jazzy. Test command
 
 | Stage | Command | Does |
 |---|---|---|
-| lint | `rover test lint` or `rover check` | pre-commit hooks and repository rules; `--rules` for the rules alone |
-| lint | `bash src/tests/tools/lint/report_lint.sh <python\|cpp\|manifests\|shell\|workflows>` | linters that report and pass |
+| lint | `rover test lint` or `rover check` | pre-commit hooks, ruff with the rules in `ruff.toml`, and repository rules; `--rules` for the rules alone |
+| lint | `bash src/tests/tools/lint/report_lint.sh <python\|cpp\|manifests\|shell\|workflows>` | extra linters; the C++, manifest, shell and workflow linters block, the pending ruff rules report and pass |
 | unit | `python3 -m pytest src/tests/tools/tests` | tests of the rules and runners |
+| unit | `~/.rover/venv/bin/python -m pytest src/tests/tools/panel` | the screens of the terminal panel |
 | unit | `rover test unit [package ...]` | Python and C++ unit tests |
 | unit | `rover test --layer unit [package ...]` | Python unit tests |
 | unit | `python3 src/tests/tools/run/gtest.py unit [--packages ...]` | C++ unit tests |
@@ -74,10 +76,10 @@ lists every option. On Windows use `tools\rover.cmd`, or for all checks
 | `dep_lint` | imports, includes, `find_package` and launch package names listed in `package.xml`; layering | `tools/lint/dep_lint_allow.yaml` |
 | `frame_check` | the rover model matches `ros2/frames.yaml`; every frame name in settings, contracts, launch files and the model is in that tree; one parent per frame, no loop, one root per target | `known_split` of a target, `other_names` |
 | `interface_check` | names.yaml, contracts and system expectations agree with `ros2/system/interfaces.yaml` | `internal` names of that list |
-| `configs_check` | `configs/` (read by `src/config/rover_configs`) loads (no missing or repeated value, every node has a class and a board file); node ids unique per bus, frames fit 8 bytes, fields fit their frame and type | |
+| `configs_check` | `configs/` (read by `src/config/rover_configs`) loads (no missing or repeated value, every node has a class and a board file); node ids unique per bus, frames fit 8 bytes, fields fit their frame and type; no file name or text outside `firmware/`, `docs/plans`, `docs/test-reports` and the firmware skills names the part removed from the ROS side (`REMOVED_PART` in the script) | |
 | `wiring_check` | one type per name across contracts; each subscribed topic published, or marked `source:` or `gap:` | the contract entry itself |
 | `node_member_check` | no node class sets, defines or assigns on self a name that rclpy's Node uses itself (`context`, `executor`, `_clients`, `_timers` and the like) | |
-| `message_check` | `rover_msgs` only grows against `origin/main`, with old constants and defaults unchanged | |
+| `message_check` | `rover_msgs` only grows against `origin/main`, with old constants and defaults unchanged; a branch listed under `message_check.skip_branches` of `tools/config.yaml` (today `boards-restructure/`) skips it | |
 | `contract_check`, `check_lfs_pointers`, `check_file_size` | well formed contracts, real LFS files, no large files | |
 
 ## System checks
@@ -87,7 +89,7 @@ Each suite starts a launch file as real processes and compares it with the `expe
 | Suite | Launch | Needs |
 |---|---|---|
 | `ros2/system/mobility` | `rover_fakes` `mock.launch.py publish_odom:=true` | the workspace |
-| `ros2/system/can_hardware` | `can.launch.py channel:=can0=vcan0,can1=vcan0` with `actuators.launch.py` and `sensors.launch.py` | `vcan0`; skipped without it, required in CI |
+| `ros2/system/can_hardware` | `can.launch.py channel:=can0=vcan0,can1=vcan0` with `boards.launch.py` | `vcan0`; skipped without it, required in CI |
 
 | File | Checks |
 |---|---|
@@ -127,7 +129,7 @@ stack as it was. It holds no logic of its own for the files: the mobility launch
 | `live --out DIR --target NAME` | runs `ros2 param dump` on every running node of a started target, in the same shape; needs ROS |
 | `compare BEFORE AFTER [--ignore PATTERN ...]` | lists added, removed and changed values with the file each came from; exit 0 same, 1 a difference, 2 an unreadable folder |
 
-Nodes: `swerve_kinematics`, `wheel_controller`, `wheel_odometry`, `model_joints`, `mobility_health`, `estop`,
+Nodes: `swerve_kinematics`, `wheel_controller`, `wheel_odometry`, `model_joints`, `mobility_health`, `brake`,
 `twist_mux` and the teleop nodes of each input. `--ignore` takes fnmatch patterns for expected renames: a node
 (`/old_name*`) or `node:parameter` (`*:use_sim_time`).
 

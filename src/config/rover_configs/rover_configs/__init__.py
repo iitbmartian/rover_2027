@@ -9,21 +9,30 @@ Example:
     ['fr', 'fl', 'br', 'bl']
 """
 
-from rover_configs.board_nodes import BOARD_NODES, BoardNode, BoardNodes
+from rover_configs.board_layers import BoardLayers
 from rover_configs.can_parameters import CanParameters
 from rover_configs.can_selection import CanSelection
 from rover_configs.config_files import ConfigFiles
 from rover_configs.consistency import ConsistencyCheck
 from rover_configs.launch_files import LaunchFiles
 from rover_configs.loader import ConfigError, ConfigLoader
-from rover_configs.model import Board, Bus, CanClass, FieldLayout, FrameLayout, Node, RoverConfig
+from rover_configs.model import (
+    Board,
+    BoardSpec,
+    Bus,
+    CanClass,
+    FieldLayout,
+    FrameLayout,
+    Node,
+    RoverConfig,
+)
 from rover_configs.node_parameters import NodeParameters
+from rover_configs.plain_yaml import PlainYaml
 
 __all__ = [
-    "BOARD_NODES",
-    "BoardNode",
-    "BoardNodes",
+    "BoardLayers",
     "Board",
+    "BoardSpec",
     "Bus",
     "CanClass",
     "CanParameters",
@@ -37,5 +46,6 @@ __all__ = [
     "LaunchFiles",
     "Node",
     "NodeParameters",
+    "PlainYaml",
     "RoverConfig",
 ]

@@ -1,8 +1,8 @@
 """The parameter files a launch file gives the CAN nodes: their own settings, then configs/.
 
 A driver and a manager run per bus. Each takes the settings block of can_bus or can_manager under
-its own node name, then its file of share/rover_configs/ros. The managers of the buses after the
-first write their log into a subfolder named after the bus, so the logs stay apart.
+its own node name, then its file of share/rover_configs/ros. Each manager writes its log into a
+subfolder named after its bus, so the logs stay apart.
 """
 
 import atexit
@@ -11,7 +11,18 @@ from pathlib import Path
 
 import yaml
 
+from rover_configs.config_files import ConfigFiles
 from rover_configs.loader import PACKAGE, ConfigLoader
+from rover_configs.plain_yaml import PlainYaml
+
+# The launch argument that names a settings file of configs/can, and the file it takes when empty.
+CAN_SETTINGS = {
+    "topics": "names",
+    "can_params": "driver",
+    "manager_params": "manager",
+    "supervisor_params": "supervisor",
+    "aggregator_params": "aggregator",
+}
 
 
 class LaunchFiles:
@@ -24,14 +35,40 @@ class LaunchFiles:
     Example:
         >>> files = LaunchFiles()  # doctest: +SKIP
         >>> [b.driver for b in files.buses()]  # doctest: +SKIP
-        ['can_bus', 'can_bus_can1']
-        >>> files.node("wrist_actuator")  # doctest: +SKIP
-        '/opt/.../share/rover_configs/ros/wrist_actuator.yaml'
+        ['can_bus_can0', 'can_bus_can1']
+        >>> files.node("shoulder_board")  # doctest: +SKIP
+        '/opt/.../share/rover_configs/ros/shoulder_board.yaml'
     """
 
     def __init__(self, config=None, folder=None):
         self._config = config or ConfigLoader().load()
         self._folder = Path(folder) if folder else self._installed()
+
+    @property
+    def config(self):
+        """The RoverConfig these files were built from."""
+        return self._config
+
+    @staticmethod
+    def can_file(argument):
+        """The file of configs/can that the launch argument `argument` names when it is left empty;
+        KeyError for an argument that names none."""
+        return str(ConfigFiles().path(f"can/{CAN_SETTINGS[argument]}.yaml"))
+
+    @staticmethod
+    def can_launch():
+        """{respawn_delay, container}: the values of can.launch.py, from configs/can/launch.yaml."""
+        path = ConfigFiles().path("can/launch.yaml")
+        return dict(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+    @staticmethod
+    def node_of(settings_file):
+        """The node a settings file is for: its one top-level block, as in `can_supervisor.yaml`."""
+        blocks = yaml.safe_load(Path(settings_file).read_text(encoding="utf-8"))
+        if len(blocks) != 1:
+            found = list(blocks)
+            raise ValueError(f"{settings_file}: expected the block of one node, found {found}")
+        return next(iter(blocks))
 
     def buses(self, names=()):
         """The buses with boards, or those named; ValueError for a name without boards."""
@@ -44,7 +81,7 @@ class LaunchFiles:
         return [b for b in used if b.name in names]
 
     def boards(self):
-        """Every board of configs/can/nodes.yaml, with its class_name and bus."""
+        """Every board of configs/can/boards.yaml, with its class_name and bus."""
         return tuple(self._config.nodes)
 
     def nodes_on(self, bus):
@@ -64,9 +101,8 @@ class LaunchFiles:
 
     def manager(self, bus, settings):
         """[settings, configs] manager files of `bus`; `settings`: configs/can/manager.yaml."""
-        first = self.buses()[0].name == bus.name
         return [
-            self._renamed(settings, "can_manager", bus.manager, None if first else bus.name),
+            self._renamed(settings, "can_manager", bus.manager, bus.name),
             self.node(bus.manager),
         ]
 
@@ -75,7 +111,7 @@ class LaunchFiles:
         """A parameter file with `values` under the node `name`: a block of the node's own name is
         the one that beats the settings files of a separate process. The file is removed when the
         launching process ends."""
-        return LaunchFiles._temporary(prefix, {name: {"ros__parameters": values}})
+        return LaunchFiles.temporary(prefix, {name: {"ros__parameters": values}})
 
     @staticmethod
     def _installed():
@@ -90,15 +126,15 @@ class LaunchFiles:
         values = dict(yaml.safe_load(Path(settings).read_text())[block]["ros__parameters"])
         if log_subfolder and values.get("log_dir"):
             values["log_dir"] = f"{values['log_dir']}/{log_subfolder}"
-        return LaunchFiles._temporary(name, {name: {"ros__parameters": values}})
+        return LaunchFiles.temporary(name, {name: {"ros__parameters": values}})
 
     @staticmethod
-    def _temporary(prefix, content):
+    def temporary(prefix, content):
         """A YAML file of `content` that stays until the launching process exits: the nodes read it
         after the launch description is built, so it cannot be removed earlier."""
         with tempfile.NamedTemporaryFile(
             "w", prefix=f"{prefix}_", suffix=".yaml", delete=False
         ) as f:
-            yaml.safe_dump(content, f)
+            yaml.dump(content, f, Dumper=PlainYaml)
         atexit.register(Path(f.name).unlink, missing_ok=True)
         return f.name

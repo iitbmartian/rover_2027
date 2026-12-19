@@ -76,7 +76,7 @@ public class MobilityBridge : MonoBehaviour
     public string setpointTopic = "/mobility/wheel_setpoints";
     public string configTopic = "/mobility/controller_config";
     public string enableTopic = "/mobility/controller_enable";
-    public string estopTopic = "/safety/estop";
+    public string brakeTopic = "/safety/brake";
     public string controllerStateTopic = "/unity/controller_state";
     public string stepTopic = "/unity/step_cmd";
     [Tooltip("Setpoint mode: advance the steering setpoint along its rate between ROS " +
@@ -111,12 +111,12 @@ public class MobilityBridge : MonoBehaviour
     public float steerMaxTorque = 150f;     // N m, joint side
     public float driveMaxTorque = 300f;     // N m, joint side
 
-    [Header("Setpoint mode: the same shaping and timeout as rover_actuators; unity.yaml names")]
-    [Tooltip("unity_adapter deadband: effort needed to overcome static friction.")]
+    [Header("Setpoint mode: the same shaping and timeout as rover_drive_adapter_kit; unity.yaml names")]
+    [Tooltip("wheel_boards deadband (unity_drive.yaml): effort needed to overcome static friction.")]
     public float deadband = 0f;
-    [Tooltip("unity_adapter max_duty: the duty an effort of 1 gives.")]
+    [Tooltip("wheel_boards max_duty: the duty an effort of 1 gives.")]
     public float max_duty = 1f;
-    [Tooltip("unity_adapter effort_timeout, s: setpoints older than this give no effort.")]
+    [Tooltip("wheel_boards effort_timeout, s: setpoints older than this give no effort.")]
     public float effort_timeout = 0.25f;
     [Tooltip("unity_adapter start_effort: an effort from this size turns the duty on.")]
     public float start_effort = 0.001f;
@@ -137,7 +137,7 @@ public class MobilityBridge : MonoBehaviour
     [Tooltip("Setpoint mode: gains received from ROS (wheel_controller remote mode).")]
     public string gains = "none yet";
     public bool rosEnabled;
-    public bool estop;
+    public bool brake;
 
     RoverDriveController rc;
     ROSConnection ros;
@@ -229,10 +229,10 @@ public class MobilityBridge : MonoBehaviour
         }
         ros = ROSConnection.GetOrCreateInstance();
         ros.RegisterPublisher<JointStateMsg>(jointStateTopic);
-        // E-stop in every mode: setpoint mode zeroes u, twist mode holds the wheels still.
+        // Brake in every mode: setpoint mode zeroes u, twist mode holds the wheels still.
         // The connector has no QoS: the volatile and the latched subscription (a stop sent before Play)
         // are both made by the endpoint, see rover_unity/endpoint.py patch_subscriber.
-        ros.Subscribe<BoolMsg>(estopTopic, m => estop = m.data);
+        ros.Subscribe<BoolMsg>(brakeTopic, m => brake = m.data);
         if (rosControl == RosControl.Auto)
         {
             ros.RegisterPublisher<JointStateMsg>(controllerStateTopic);
@@ -660,7 +660,7 @@ public class MobilityBridge : MonoBehaviour
     /// <summary>
     /// One step of the 8 loops of ROS, here at the physics rate: no transport delay
     /// inside the loop. ROS keeps the safety state machine: wheel_controller enables the loops
-    /// while running and while braking on an e-stop (its setpoints are then zero speed, so the
+    /// while running and while braking on a brake (its setpoints are then zero speed, so the
     /// wheels are held still, as on every target). Stale or no enable: u = 0.
     /// </summary>
     void RunController(float dt)
@@ -673,7 +673,7 @@ public class MobilityBridge : MonoBehaviour
             wasRunning = false;
             return;
         }
-        // like the adapter's effort_timeout: setpoints gone quiet give no effort
+        // like effort_timeout of wheel_boards: setpoints gone quiet give no effort
         bool fresh = Mobility.DutyShape.Fresh(now - setpointTime, effort_timeout);
         if (!wasRunning) { ctl.Reset(); wasRunning = true; }   // fresh integrators, like wheel_controller
 
@@ -711,8 +711,8 @@ public class MobilityBridge : MonoBehaviour
             }
             wantMode = null;
         }
-        // E-stop: a zero command, so the servos hold the wheels still (same as every target).
-        if (estop) rc.SetCommand(0f, 0f, 0f);
+        // Brake: a zero command, so the servos hold the wheels still (same as every target).
+        if (brake) rc.SetCommand(0f, 0f, 0f);
         else rc.SetCommand(twist.x, twist.y, twist.z);
     }
 

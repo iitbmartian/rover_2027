@@ -1,0 +1,101 @@
+"""configs/stack/processes.yaml: the order of the processes, what they need, cycles."""
+
+import pytest
+import yaml
+from processes_fakes import REPO, load_processes
+
+from stack.processes import Processes, ProcessesError
+
+pytestmark = pytest.mark.unit
+
+CHAIN = {
+    "start_wait": 1,
+    "stop_wait": 1,
+    "poll": 1,
+}
+
+
+def book(tmp_path, processes):
+    path = tmp_path / "processes.yaml"
+    path.write_text(yaml.safe_dump({**CHAIN, "processes": processes}))
+    return Processes.load(path)
+
+
+def process(*needs):
+    return {"needs": list(needs), "launch": [{"package": "p", "file": "f", "nodes": ["n"]}]}
+
+
+def test_the_file_lists_every_process_of_the_plan():
+    names = set(load_processes().names)
+    assert names == {
+        "can", "boards", "loops", "drive", "arm", "teleop", "localization", "nav", "camera",
+        "health", "sim",
+    }  # fmt: skip
+
+
+def test_a_process_starts_after_what_it_needs():
+    assert load_processes().start_order(["boards"]) == ["can", "boards"]
+    assert load_processes().start_order(["nav"]) == [
+        "can", "boards", "loops", "drive", "localization", "nav",
+    ]  # fmt: skip
+
+
+def test_the_processes_of_a_command_are_started_once_each():
+    order = load_processes().start_order(["drive", "arm", "teleop"])
+    assert order == ["can", "boards", "loops", "drive", "arm", "teleop"]
+
+
+def test_down_stops_the_process_named_only():
+    processes = load_processes()
+    assert processes.stop_order(["drive"]) == ["drive"]
+    assert processes.stop_order(["boards", "drive"]) == ["drive", "boards"]
+
+
+def test_a_simulator_stands_in_for_can_and_boards():
+    processes = load_processes()
+    assert processes.start_order(["loops"], "gazebo") == ["sim", "loops"]
+    assert processes.start_order(["arm"], "gazebo") == ["sim", "arm"]
+    assert processes.needs_of("loops") == ("boards",)
+
+
+def test_an_unknown_process_is_refused_with_the_known_ones():
+    with pytest.raises(ProcessesError, match="not a process; the processes are can"):
+        load_processes().start_order(["engine"])
+
+
+def test_an_unknown_need_is_refused(tmp_path):
+    with pytest.raises(ProcessesError, match="a needs ghost, which is not a process"):
+        book(tmp_path, {"a": process("ghost")})
+
+
+def test_a_cycle_is_refused_and_shown(tmp_path):
+    with pytest.raises(ProcessesError, match="in a circle: a -> c -> b -> a"):
+        book(tmp_path, {"a": process("c"), "b": process("a"), "c": process("b")})
+
+
+def test_a_missing_value_is_refused(tmp_path):
+    path = tmp_path / "processes.yaml"
+    path.write_text("processes: {}\n")
+    with pytest.raises(ProcessesError):
+        Processes.load(path)
+
+
+def test_the_tree_puts_each_process_under_the_first_it_needs():
+    rows = dict(load_processes().tree())
+    assert rows["can"] == 0 and rows["boards"] == 1 and rows["loops"] == 2 and rows["drive"] == 3
+    assert rows["camera"] == 0 and rows["nav"] == 5
+
+
+def test_every_launch_file_of_the_processes_exists_in_the_repository():
+    for name in load_processes().names:
+        for launch in load_processes().get(name).launches:
+            if launch.package == "zed_wrapper":
+                continue  # not in this repository
+            found = list((REPO / "src").glob(f"**/{launch.package}/launch/{launch.file}"))
+            assert found, f"{name}: {launch.package} {launch.file}"
+
+
+def test_the_nodes_chosen_by_an_argument_are_nodes_of_the_launch():
+    for name in load_processes().names:
+        for launch in load_processes().get(name).launches:
+            assert set(launch.selects) <= set(launch.nodes), name

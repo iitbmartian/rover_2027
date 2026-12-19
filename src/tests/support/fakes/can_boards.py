@@ -27,7 +27,7 @@ def can_id(node, kind):
     return node << SHIFT | kind
 
 
-# what configs/can/classes says is safe: id -> bytes
+# what configs/can/boards.yaml says is safe: id -> bytes
 SAFE_AT_START = safe_frames()
 WHEEL_SAFE = {i: d for i, d in SAFE_AT_START.items() if i >> SHIFT <= 4}
 NOT_AT_START = tuple(safe_frames(at_start=False))  # input_vel of the two ODrives
@@ -109,7 +109,7 @@ class Boards:
 def says_disconnected(status):
     text = " ".join([status.message, *(v.value for v in status.values)]).lower()
     flag = any(
-        v.key.lower() == "connected" and v.value.lower() in ("false", "no", "0")
+        v.key.lower() in ("connected", "link.connected") and v.value.lower() in ("false", "no", "0")
         for v in status.values
     )
     return flag or "disconnected" in text

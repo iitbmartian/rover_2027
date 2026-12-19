@@ -9,8 +9,8 @@ from app.main import App
 pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[4]
-RUN = "ros2 run rover_can can_control"
-DRIVE = "--service can/control"
+RUN = "ros2 run rover_can_bus can_control"
+DRIVE = "--service can/can0/control"
 PAYLOAD = "--service can/can1/control"
 SUPERVISOR = "can/supervisor/control"
 
@@ -44,8 +44,8 @@ def test_status_of_a_bus_or_boards_asks_the_managers(dry):
     assert dry("status", "wrist") == (0, [f"{RUN} status wrist {PAYLOAD}"])
 
 
-def test_doctor_runs_the_checklist_of_rover_can(dry):
-    assert dry("doctor") == (0, ["ros2 run rover_can can_doctor"])
+def test_doctor_runs_the_checklist_of_rover_can_bus(dry):
+    assert dry("doctor") == (0, ["ros2 run rover_can_bus can_doctor"])
 
 
 @pytest.mark.parametrize(
@@ -91,7 +91,7 @@ def test_a_bus_that_fails_leaves_the_others_to_be_reached(monkeypatch):
 
     monkeypatch.setattr("shell.ros.RosShell.run", run)
     assert App(REPO, "posix").run(["can", "stop"]) == 1
-    assert sent == ["can/control", "can/can1/control"]
+    assert sent == ["can/can0/control", "can/can1/control"]
 
 
 def test_status_falls_back_to_the_managers_when_the_supervisor_does_not_answer(monkeypatch, capsys):
@@ -103,7 +103,7 @@ def test_status_falls_back_to_the_managers_when_the_supervisor_does_not_answer(m
 
     monkeypatch.setattr("shell.ros.RosShell.run", run)
     assert App(REPO, "posix").run(["can", "status"]) == 0
-    assert sent == [SUPERVISOR, "can/control", "can/can1/control"]
+    assert sent == [SUPERVISOR, "can/can0/control", "can/can1/control"]
     assert "can_supervisor does not answer" in capsys.readouterr().out
 
 

@@ -1,10 +1,12 @@
-"""Checks a RoverConfig as a whole: ids, frame sizes, field ranges, references between files."""
+"""Checks a RoverConfig as a whole: ids, frame sizes, field ranges and the rules of every board."""
 
 from collections import Counter
 
+from rover_configs.board_rule_check import BoardRuleCheck
 from rover_configs.model import FORMATS, FRAME_BYTES, KINDS
 
 ID_BITS = 11  # standard CAN id
+TOPICS_OF_PATTERN = ("rx", "tx", "health")  # the board topics the drivers and supervisor take
 
 
 class ConsistencyCheck:
@@ -23,12 +25,38 @@ class ConsistencyCheck:
         found = self._node_problems()
         for can_class in self._config.classes:
             found += self._class_problems(can_class)
+        return found + self._topic_problems() + self._rule_problems()
+
+    def _topic_problems(self):
+        """The drivers and the supervisor take one pattern for the topics of every board, so a board
+        whose rx, tx or health topic is not the pattern of defaults.topics is refused."""
+        config, found = self._config, []
+        for key in TOPICS_OF_PATTERN if config.specs else ():
+            pattern = config.topics.get(key)
+            if pattern is None or pattern.count("{board}") != 1:
+                found.append(f"can/boards.yaml: defaults.topics.{key} needs one {{board}}")
+                continue
+            found += [
+                f"can/boards.yaml: {spec.name}: topics.{key} {spec.layers['topics'][key]} is not "
+                f"{config.topic(spec.name, key)}, the drivers take one pattern for every board"
+                for spec in config.specs
+                if spec.layers["topics"][key] != config.topic(spec.name, key)
+            ]
+        return found
+
+    def _rule_problems(self):
+        """The rules of each distinct class once, as its first board has them merged."""
+        found, seen = [], set()
+        for spec in self._config.specs:
+            key = (spec.class_name, repr(spec.layers.get("frames")))
+            if key not in seen:
+                seen.add(key)
+                found += BoardRuleCheck(spec).problems()
         return found
 
     def _node_problems(self):
         config, found = self._config, []
         classes = {c.name for c in config.classes}
-        boards = {b.name for b in config.boards}
         largest = (1 << (ID_BITS - config.id_shift)) - 1
         for bus in config.buses:
             counts = Counter(n.node_id for n in config.nodes_on(bus.name))
@@ -37,9 +65,7 @@ class ConsistencyCheck:
             ]
         for node in config.nodes:
             if node.class_name not in classes:
-                found.append(f"{node.name}: class {node.class_name} has no classes/ file")
-            if node.name not in boards:
-                found.append(f"{node.name}: has no boards/{node.name}.yaml")
+                found.append(f"{node.name}: class {node.class_name} is not in classes")
             if not 0 <= node.node_id <= largest:
                 found.append(f"{node.name}: node_id {node.node_id} is outside 0..{largest}")
         return found
@@ -62,6 +88,16 @@ class ConsistencyCheck:
             found.append(
                 f"{where}: heartbeat_request {can_class.heartbeat_request} is not a tx frame"
             )
+        if can_class.heartbeat_while is not None:
+            streams = {f.name: f for f in can_class.frames_to("rx")}
+            if can_class.heartbeat_request is None:
+                found.append(f"{where}: heartbeat_while needs a heartbeat_request")
+            elif can_class.heartbeat_while not in streams:
+                found.append(
+                    f"{where}: heartbeat_while {can_class.heartbeat_while} is not an rx frame"
+                )
+            elif not streams[can_class.heartbeat_while].timeout:
+                found.append(f"{where}: heartbeat_while {can_class.heartbeat_while} has no timeout")
         for frame in can_class.frames:
             name = f"{where}.{frame.name}"
             if not 0 <= frame.type < types:

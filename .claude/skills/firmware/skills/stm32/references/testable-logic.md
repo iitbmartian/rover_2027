@@ -20,7 +20,7 @@ values to registers. A decision (`if` on a command, a limit or a time) belongs i
 
 - A decode function returns the value on the wire and refuses a wrong length. Limits are applied afterwards, because
   the frames check sends every edge value of each field and expects to read it back.
-- An encode function rounds to the nearest raw step, as `rover_can`'s codec does, and its caller keeps the value in
+- An encode function rounds to the nearest raw step, as `rover_can_bus`'s codec does, and its caller keeps the value in
   range.
 
 ## Example board
@@ -250,12 +250,12 @@ settings:
     value: 12
     ros:
       file: src/tests/ros2/firmware/joint_demo/ros/can_bus.yaml
-      key: can_bus.ros__parameters.device.joint_demo.node_id
+      key: can_bus_can0.ros__parameters.device.joint_demo.node_id
   COMMAND_TIMEOUT_MS:
     value: 200
     ros:
       file: src/tests/ros2/firmware/joint_demo/ros/can_bus.yaml
-      key: can_bus.ros__parameters.command_timeout
+      key: can_bus_can0.ros__parameters.command_timeout
       factor: 1000
   MAX_OUTPUT: {value: 0.5}
   DRIVE_TYPE: {value: 18}
@@ -284,7 +284,7 @@ talk:
 File `src/tests/ros2/firmware/joint_demo/ros/can_bus.yaml`:
 
 ```yaml
-can_bus:
+can_bus_can0:
   ros__parameters:
     autostart: true
     id_shift: 5

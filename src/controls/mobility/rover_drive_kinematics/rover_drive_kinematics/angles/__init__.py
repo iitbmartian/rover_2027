@@ -1,1 +1,1 @@
-"""Angle wrapping and rate limits."""
+"""Angle wrapping."""

@@ -10,6 +10,7 @@ class ShortcutCommand(Ros2Command):
         super().__init__(context)
         self.name = self.usage = name
         self.description = f"ros2 {' '.join(context.settings.shortcuts.commands[name])}"
+        self.summary = self.description  # not the summary of `rover ros2`
 
     def run(self, args) -> int:
         return self.ros2([*self._context.settings.shortcuts.commands[self.name], *args.words])

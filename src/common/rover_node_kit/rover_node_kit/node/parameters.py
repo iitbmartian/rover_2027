@@ -22,7 +22,7 @@ class NodeParameters:
     @staticmethod
     def problem(name, value, signed, positive):
         """What is wrong with a numeric value, or None."""
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        if isinstance(value, bool) or not isinstance(value, int | float):
             return None
         if not math.isfinite(value):
             return f"parameter {name} must be a finite number, got {value}"
@@ -57,6 +57,12 @@ class NodeParameters:
             return SetParametersResult(successful=True)
 
         node.add_on_set_parameters_callback(on_set)
+
+    @staticmethod
+    def at_start(node, names):
+        """The names a node reads at start only: all of them, or none for a node that sets
+        TAKES_CHANGES because it takes every change itself (live or restart)."""
+        return () if getattr(node, "TAKES_CHANGES", False) else tuple(names)
 
     @staticmethod
     def read(node, name, default):

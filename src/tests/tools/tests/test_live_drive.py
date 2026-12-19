@@ -1,5 +1,6 @@
 """The joystick frames and the driving script of the live stack check, on a fake rover."""
 
+import dataclasses
 import sys
 from pathlib import Path
 
@@ -21,15 +22,23 @@ TELEOP = REPO / "src" / "controls" / "teleop" / "rover_teleop" / "config"
 STEERING = ConfigFiles().path("mobility/nodes/steering.yaml")
 
 
-def pad():
+# The layout the script is checked with: a dead man held to drive (the F310 file has none).
+CLASSIC = {"deadman": 4, "brake": 1, "mode": 0, "context": 7, "scale_up": 5, "scale_down": -1}
+
+
+def f310():
     return JoyPad.load(TELEOP / "devices" / "xbox.yaml", STEERING)
+
+
+def pad():
+    return dataclasses.replace(f310(), buttons=CLASSIC, deadman=True)
 
 
 def test_the_mapping_comes_from_the_teleop_files(tmp_path):
     device = tmp_path / "pad.yaml"
     device.write_text(
         "teleop_joy:\n  ros__parameters:\n    axis_vx: 2\n    invert_vx: true\n"
-        "    button_deadman: 6\n    button_estop: 3\n    button_mode: 1\n"
+        "    button_deadman: 6\n    button_brake: 3\n    button_mode: 1\n"
     )
     found = JoyPad.load(device, STEERING)
     frame = found.frame(stick=0.5, held=("deadman",))
@@ -50,11 +59,11 @@ def test_the_next_mode_wraps_around():
 class FakeRover:
     """Behaves like a healthy stack; `faults` names what it gets wrong."""
 
-    def __init__(self, faults=()):
+    def __init__(self, faults=(), joy=None):
         self.faults = set(faults)
-        self.joy = pad()
+        self.joy = joy or pad()
         self.frame = self.joy.frame()
-        self.stopped_by_estop = True
+        self.stopped_by_brake = True
         self.mode = "ackermann"
         self.dead = set()
         self.log = []
@@ -63,8 +72,8 @@ class FakeRover:
         before, self.frame = self.frame, frame
         if "teleop" in self.dead:
             return
-        if self._pressed(before, frame, "estop"):
-            self.stopped_by_estop = not self.stopped_by_estop
+        if self._pressed(before, frame, "brake"):
+            self.stopped_by_brake = not self.stopped_by_brake
         if self._pressed(before, frame, "mode") and "mode" not in self.faults:
             self.mode = self.joy.next_mode(self.mode)
 
@@ -73,16 +82,16 @@ class FakeRover:
         return after.buttons[i] and not before.buttons[i]
 
     def _driving(self):
-        held = self.frame.buttons[self.joy.buttons["deadman"]]
+        held = not self.joy.deadman or self.frame.buttons[self.joy.buttons["deadman"]]
         if "deadman" in self.faults:
             held = True
         pushed = any(self.frame.axes)
-        stopped = self.stopped_by_estop and "estop" not in self.faults
+        stopped = self.stopped_by_brake and "brake" not in self.faults
         teleop = "teleop" not in self.dead or "orphan" in self.faults
         return held and pushed and not stopped and teleop
 
-    def estop(self):
-        return self.stopped_by_estop
+    def brake(self):
+        return self.stopped_by_brake
 
     def steer_mode(self):
         return self.mode
@@ -97,15 +106,15 @@ class FakeRover:
         value = 3.0 if self._driving() else 0.0
         return {w: value for w in EXPECTED.wheels}
 
-    def request_estop(self, on):
-        self.stopped_by_estop = on
+    def request_brake(self, on):
+        self.stopped_by_brake = on
         self.log.append(("request", on))
 
     def kill(self, name):
         self.dead.add(name)
-        if name == "estop":
-            self.stopped_by_estop = True
-            self.dead.discard("estop")
+        if name == "brake":  # it respawns released, or engaged with the "latching" fault
+            self.stopped_by_brake = "latching" in self.faults
+            self.dead.discard("brake")
 
     def wait(self, condition, timeout):
         return bool(condition())
@@ -126,18 +135,18 @@ def test_a_healthy_stack_passes_every_step():
     results = run(FakeRover())
     assert failed(results) == []
     assert [r.name for r in results] == [
-        "release_estop",
+        "release_brake",
         "drive",
         "deadman",
         "mode",
-        "estop",
-        "kill_estop",
+        "brake",
+        "kill_brake",
         "kill_teleop",
     ]
 
 
 def test_kill_steps_are_left_out_unless_asked():
-    assert [r.name for r in run(FakeRover(), kill=False)][-1] == "estop"
+    assert [r.name for r in run(FakeRover(), kill=False)][-1] == "brake"
 
 
 @pytest.mark.parametrize(
@@ -147,7 +156,8 @@ def test_kill_steps_are_left_out_unless_asked():
         ("feedback", "drive"),
         ("deadman", "deadman"),
         ("mode", "mode"),
-        ("estop", "estop"),
+        ("brake", "brake"),
+        ("latching", "kill_brake"),
         ("orphan", "kill_teleop"),
     ],
 )
@@ -162,3 +172,16 @@ def test_the_script_leaves_the_rover_stopped_even_after_a_failure():
     run(rover)
     assert rover.log[-1] == ("request", True)
     assert not any(rover.frame.buttons) and not any(rover.frame.axes)
+
+
+def test_the_f310_file_has_no_dead_man_and_its_frames_hold_none():
+    found = f310()
+    assert not found.deadman
+    assert not any(found.frame(stick=0.5, held=("deadman",)).buttons)
+
+
+def test_a_pad_without_a_dead_man_skips_that_step_and_passes_the_rest():
+    joy = f310()
+    results = DriveScript(FakeRover(joy=joy), joy, EXPECTED).run()
+    assert [r.name for r in results] == ["release_brake", "drive", "mode", "brake"]
+    assert not failed(results)

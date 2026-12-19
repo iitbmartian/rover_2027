@@ -14,12 +14,23 @@ if str(REPO / "src" / "config" / "rover_configs") not in sys.path:
     sys.path.insert(0, str(REPO / "src" / "config" / "rover_configs"))
 
 from rover_configs import ConfigLoader, NodeParameters  # noqa: E402
+from rover_configs.plain_yaml import PlainYaml  # noqa: E402
 
+# the blocks of driver.yaml and manager.yaml that every bus shares
 DRIVER, MANAGER = "can_bus", "can_manager"
+# the node name a test gives each executable (node_args): the driver and manager of the first bus
+NODE_NAMES = {DRIVER: "can_bus_can0", MANAGER: "can_manager_can0"}
 DRIVER_FILE = CONFIGS / "can" / "driver.yaml"
 MANAGER_FILE = CONFIGS / "can" / "manager.yaml"
+NAMES_FILE = CONFIGS / "can" / "names.yaml"
 
 CONFIG = ConfigLoader(CONFIGS).load()
+
+
+def node_args(role):
+    """The arguments that give the executable of `role` (can_bus or can_manager) the node name its
+    blocks of full() are under."""
+    return ["-r", f"__node:={NODE_NAMES[role]}"]
 
 
 def node_id(board):
@@ -42,7 +53,8 @@ def safe_frames(at_start=True):
 
 
 def node_values(node):
-    """{parameter: value} configs/ gives `node`; {} for a node it gives nothing."""
+    """{parameter: value} configs/ gives `node` (fr_board, can_bus_can0); {} for a node it gives
+    nothing."""
     return NodeParameters(ConfigLoader(CONFIGS).load()).nodes().get(node, {})
 
 
@@ -55,11 +67,6 @@ def merged(into, more):
         else:
             out[key] = value
     return out
-
-
-def with_configs(node, values):
-    """A node's settings file values with what configs/ gives it laid over them."""
-    return merged(values, node_values(node))
 
 
 def every_bus(side):
@@ -80,22 +87,34 @@ def every_bus(side):
     return found
 
 
-def full(path, directions=False):
+def full(path):
     """A copy of a node settings file with what configs/ gives its nodes laid over each block: what
-    a test hands to --params-file. can_bus and can_manager get the boards of every bus, so one
-    process on a test bus serves them all.
-
-    directions: the blocks of the directions.yaml beside the file are laid over too, for a node that
-    has to be told which way its motors turn (rover_actuators): the launch gives it that file."""
+    a test hands to --params-file. The shared blocks can_bus and can_manager get the boards of every
+    bus, so one process on a test bus serves them all, and the topic and service names of
+    configs/can/names.yaml, and go under the node name that node_args gives the executable
+    (NODE_NAMES)."""
     path = Path(path)
     tree = yaml.safe_load(path.read_text())
-    sides = yaml.safe_load((path.parent / "directions.yaml").read_text()) if directions else {}
-    for node, block in tree.items():
-        values = every_bus(node) if node in (DRIVER, MANAGER) else node_values(node)
-        block["ros__parameters"] = merged(block["ros__parameters"], values)
-        block["ros__parameters"] = merged(
-            block["ros__parameters"], sides.get(node, {}).get("ros__parameters", {})
-        )
+    for node, block in list(tree.items()):
+        own = block["ros__parameters"]
+        if node in (DRIVER, MANAGER):
+            del tree[node]
+            names = yaml.safe_load(NAMES_FILE.read_text())
+            values = merged(own, every_bus(node))
+            named = names.get(NODE_NAMES[node], {}).get("ros__parameters", {})
+            tree[NODE_NAMES[node]] = {"ros__parameters": merged(values, named)}
+            continue
+        block["ros__parameters"] = merged(own, node_values(node))
     out = Path(tempfile.mkdtemp(prefix="configs_")) / path.name
-    out.write_text(yaml.safe_dump(tree, sort_keys=False))
+    out.write_text(yaml.dump(tree, Dumper=PlainYaml, sort_keys=False))  # ROS refuses aliases
+    return out
+
+
+def renamed(path):
+    """A copy of the driver or manager settings file with its block under the node name that
+    node_args gives the executable, and nothing from configs/ laid over it."""
+    tree = yaml.safe_load(Path(path).read_text())
+    tree = {NODE_NAMES.get(node, node): block for node, block in tree.items()}
+    out = Path(tempfile.mkdtemp(prefix="configs_")) / Path(path).name
+    out.write_text(yaml.dump(tree, Dumper=PlainYaml, sort_keys=False))
     return out

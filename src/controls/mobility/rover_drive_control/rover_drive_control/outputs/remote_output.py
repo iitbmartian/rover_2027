@@ -24,13 +24,18 @@ class RemoteOutput:
         node.create_timer(period, lambda: self._config_pub.publish(self.config_msg))
         node.get_logger().info("remote mode: the wheel loops run elsewhere")
 
+    def send_config(self, config):
+        """New loop settings, at once and in every repeat."""
+        self.config_msg = String(data=json.dumps(config))
+        self._config_pub.publish(self.config_msg)
+
     def drop_until(self, until):
         """Hold the enable false until this time (s). None changes nothing."""
         if until is not None:
             self.reset_until = until
 
     def enable(self, state, now, complete=True):
-        """True while running or braking on an e-stop, outside a reset window. `complete` is
+        """True while running or braking on a brake, outside a reset window. `complete` is
         false while a wheel has old feedback: one enable serves all the loops there."""
         resetting = self.reset_until is not None and now < self.reset_until
         on = state in ("running", "braking") and complete and not resetting

@@ -1,0 +1,18 @@
+# Nodes that the static dump of the drive stack leaves out, and their files in the order they load: NODE_FILES of
+# rover_arm_control and rover_health, kept equal by a test.
+more_nodes:
+  arm_mode: [configs/arm/modes.yaml]
+  arm_joint_control: [configs/arm/limits.yaml, configs/arm/nodes/joint.yaml]
+  arm_boards: [configs/arm/boards.yaml]
+  power_box_bridge: [configs/health/power_box.yaml, configs/health/nodes/power_box_bridge.yaml]
+  computer_monitor: [configs/health/computers.yaml, configs/health/nodes/computer_monitor.yaml]
+  power_health: [configs/health/limits.yaml, configs/health/nodes/power_health.yaml]
+  computer_health: [configs/health/limits.yaml, configs/health/nodes/computer_health.yaml]
+
+# Nodes of no launch that take the values of another: the keys of the dashboard drive as the keyboard window does.
+# The health monitor runs on each computer, named after it, with the files of computer_monitor.
+same_as:
+  teleop_dashboard: teleop_rover_gui
+  computer_monitor_pi: computer_monitor
+  computer_monitor_jetson: computer_monitor
+  computer_monitor_nuc: computer_monitor

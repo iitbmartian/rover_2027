@@ -15,6 +15,7 @@ LAUNCH = "src/bringup/rover_bringup/launch/mobility.launch.py"
 FAKES = "src/tests/support/rover_fakes/launch/"
 SAFETY = "src/controls/safety/rover_safety/launch/safety.launch.py"
 TELEOP = "src/controls/teleop/rover_teleop/launch/teleop.launch.py"
+HERE = ("twist_mux", "wheel_boards")  # nodes that mobility.launch.py starts itself
 HANDLED = {"rover_drive_control", "rover_safety", "rover_teleop"}
 
 
@@ -23,13 +24,14 @@ class StaticDump:
 
     The mobility launch plan (rover_bringup mobility.launch.py, with the mock and bench wrappers of
     rover_fakes) runs with its launch arguments at their defaults and domain set to the target. Each
-    include it makes for rover_drive_control, rover_safety or rover_teleop, and twist_mux, is turned
-    into a node with the files NodeSettings, PackageFiles and TeleopFiles would give it. Adapters,
-    the simulator, robot_state_publisher and the state estimator are listed as `not_dumped`.
+    include it makes for rover_drive_control, rover_safety or rover_teleop, twist_mux and
+    wheel_boards, is turned into a node with the files NodeSettings, PackageFiles and
+    TeleopFiles would give it. Adapters, the simulator, robot_state_publisher and the state
+    estimator are listed as `not_dumped`.
 
     Example:
         >>> result = StaticDump(Path("E:/rover_2027")).dump("real")
-        >>> result["nodes"]["/estop"]["parameters"]["use_sim_time"]
+        >>> result["nodes"]["/brake"]["parameters"]["use_sim_time"]
         False
     """
 
@@ -88,6 +90,8 @@ class StaticDump:
 
     def _flatten(self, actions):
         for action in actions:
+            if type(action).__name__ == "RegisterEventHandler":
+                continue  # it only watches a node that is listed beside it
             if hasattr(action, "kwargs") and "actions" in action.kwargs:
                 yield from self._flatten(action.kwargs["actions"])
             else:
@@ -100,8 +104,8 @@ class StaticDump:
                 return
             for name, entries in self._include_nodes(action, settings_class, inputs):
                 self._merge(name, entries, nodes)
-        elif isinstance(action, Recorded) and action.kwargs.get("name") == "twist_mux":
-            self._merge("twist_mux", action.kwargs["parameters"], nodes)
+        elif isinstance(action, Recorded) and action.kwargs.get("name") in HERE:
+            self._merge(action.kwargs["name"], action.kwargs["parameters"], nodes)
         elif isinstance(action, Recorded):
             skipped.append(f"node {action.kwargs.get('executable', '?')}")
 
@@ -130,9 +134,9 @@ class StaticDump:
             share = self._packages.share
             own = [
                 str(ConfigFiles().path("mobility/limits.yaml")),
-                os.path.join(share("rover_safety"), "config", "estop.yaml"),
+                os.path.join(share("rover_safety"), "config", "brake.yaml"),
             ]
-            return [("estop", settings.parameters(own))]
+            return [("brake", settings.parameters(own))]
         from rover_teleop.launching.teleop_files import TeleopFiles
 
         executable, device = inputs[given["input"]]

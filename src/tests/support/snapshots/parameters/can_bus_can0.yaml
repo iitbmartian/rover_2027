@@ -1,0 +1,53 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+can_bus_can0:
+  ros__parameters:
+    channel: can0
+    bitrate: 500000
+    id_shift: 5
+    devices:
+    - fr
+    - fl
+    - br
+    - bl
+    device:
+      fr:
+        node_id: 1
+        class: wheel
+        tx_depth: 4
+      fl:
+        node_id: 2
+        class: wheel
+        tx_depth: 4
+      br:
+        node_id: 3
+        class: wheel
+        tx_depth: 4
+      bl:
+        node_id: 4
+        class: wheel
+        tx_depth: 4
+    classes:
+    - wheel
+    restart_ms: 100
+    txqueuelen: 4
+    rx_topic: can/{device}/rx
+    tx_topic: can/{device}/tx
+    class:
+      wheel:
+        tx:
+        - motors
+        - heartbeat
+        motors:
+          type: 9
+          kind: command
+          length: 5
+          safe:
+          - 0
+          - 0
+          - 0
+          - 0
+          - 0
+        heartbeat:
+          type: 2
+          kind: command
+          length: 2

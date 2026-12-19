@@ -5,15 +5,17 @@ Nest folders when that makes the search shorter. Group and package come first: [
 
 ## Feature folders
 
-A feature is one thing the package does, named in the rover's words: `estop`, `wheel`, `gripper`, `codec`.
+A feature is one thing the package does, named in the rover's words: `brake`, `wheel`, `wrist`, `codec`.
 
 - A feature folder holds its node and the logic that serves it, side by side.
-- The folder says what its files are about, and each file name says which part: `estop/estop_node.py`,
-  `estop/estop_latch.py`.
+- The folder says what its files are about, and each file name says which part: `brake/brake_node.py`,
+  `brake/brake_latch.py`.
 - Peers sit at one level. The drive targets `mock`, `gazebo`, `real` and `unity` are four sibling folders.
 - Code used by several features sits in their closest common parent. Code used by two groups moves to
   `src/common` ([layout.md](layout.md#which-group)).
-- Each name states a subject. `utils`, `helpers`, `common` or `misc` tell a reader too little.
+- Each name states a subject. `utils`, `helpers` or `misc` tell a reader too little.
+- A helper that several features of one package use goes in a `common/` folder of that package. A feature does not
+  include another feature's file.
 
 ```
 <package>/<package>/<feature>/               <what>_node.py  <job>.py
@@ -22,7 +24,19 @@ Assets/Scripts/<Feature>/                    <What>Bridge.cs  <Job>.cs, each wit
 firmware/<chip>/<board>/<feature>/           logic beside its driver
 ```
 
-C++ headers and sources use the same feature names, as `codec/` does in `rover_can`.
+C++ headers and sources use the same feature names, as `codec/` does in `rover_can_bus`.
+
+### C++ nesting
+
+A feature that has several jobs nests its folders by role. `rover_can_bus` splits the bus node into
+`can_bus/{driver,queue,threads,topics,report,live}`, and the header `include/rover_can_bus/can_bus/queue/tx_queue.hpp`
+pairs with `src/can_bus/queue/tx_queue.cpp`.
+
+- One job per class, one class per file pair.
+- A helper two features need sits in `common/` (`include/rover_can_bus/common/clock_time.hpp`), not in one feature and
+  included from the other.
+- Each feature builds into one STATIC library, and the node executables are thin files that link the libraries
+  they need (`rover_can_bus_core`, `rover_can_bus_manager_core`, `rover_can_bus_parameters`).
 
 ## Size signals
 

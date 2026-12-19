@@ -1,4 +1,4 @@
-# Traffic of one message type of one board, counted by rover_can's can_manager.
+# Traffic of one message type of one board, counted by rover_can_bus's can_manager.
 
 string name           # from the manager's parameters, "unknown" for a type not listed
 uint8 type

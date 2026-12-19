@@ -8,7 +8,7 @@ prefixes: [mobility/, safety/, cmd_vel]
 internal: [cmd_vel_raw, cmd_vel_smoothed, cmd_vel_out]  # inside Nav2 and twist_mux
 
 # what the adapter of each target may be called
-adapters: [mock_adapter, gazebo_adapter, unity_adapter, drive_actuator, drive_sensor]
+adapters: [wheel_boards]
 teleops: [teleop_joy, teleop_rover, teleop_rover_gui]
 
 topics:
@@ -20,14 +20,13 @@ topics:
   mobility/steer_modes: {type: rover_msgs/msg/SteerModes, publishers: [swerve_kinematics], required: [swerve_kinematics]}
   mobility/steer_rate_cmd: {type: std_msgs/msg/Float64, publishers: [teleops]}
   mobility/steer_aim: {type: std_msgs/msg/Float64, publishers: [swerve_kinematics], required: [swerve_kinematics]}
-  mobility/state: {type: rover_msgs/msg/DriveState, publishers: [wheel_controller], required: [wheel_controller]}
-  safety/estop: {type: std_msgs/msg/Bool, publishers: [estop], required: [estop]}
+  mobility/state: {type: rover_msgs/msg/DriveStatus, publishers: [wheel_controller], required: [wheel_controller]}
+  safety/brake: {type: std_msgs/msg/Bool, publishers: [brake], required: [brake]}
   mobility/wheel_setpoints: {type: sensor_msgs/msg/JointState, publishers: [swerve_kinematics], required: [swerve_kinematics]}
   mobility/controller_config: {type: std_msgs/msg/String, publishers: [wheel_controller]}
   mobility/controller_enable: {type: std_msgs/msg/Bool, publishers: [wheel_controller]}
   mobility/effort_cmd: {type: sensor_msgs/msg/JointState, publishers: [wheel_controller], required: [wheel_controller]}
   mobility/wheel_feedback: {type: rover_msgs/msg/WheelFeedback, publishers: [adapters]}
-  mobility/applied_effort: {type: sensor_msgs/msg/JointState, publishers: [adapters]}  # real rover
   mobility/joint_states: {type: sensor_msgs/msg/JointState, publishers: [adapters]}
   mobility/suspension_states: {type: sensor_msgs/msg/JointState, publishers: [gazebo_adapter]}
   mobility/wheel_odom: {type: nav_msgs/msg/Odometry, publishers: [wheel_odometry]}
@@ -37,8 +36,8 @@ topics:
 
 services:
   mobility/set_steer_mode: {type: rover_msgs/srv/SetSteerMode}  # served by swerve_kinematics, called by the teleops
-  safety/estop_request: {type: std_srvs/srv/SetBool}  # served by estop, called by the teleops
+  safety/brake_request: {type: std_srvs/srv/SetBool}  # served by brake, called by the teleops
 
 # topics every running drive stack has, whatever its target
-every_target: [cmd_vel_teleop, cmd_vel_nav, cmd_vel, safety/estop,
+every_target: [cmd_vel_teleop, cmd_vel_nav, cmd_vel, safety/brake,
                mobility/effort_cmd, mobility/wheel_feedback, mobility/joint_states, joint_states]

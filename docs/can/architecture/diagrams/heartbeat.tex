@@ -1,0 +1,21 @@
+% Full text width (15.9 cm). The heartbeat exchange between a board node, the driver and a board.
+\documentclass[tikz,border=1pt]{standalone}
+\input{canstyle.tex}
+\begin{document}
+\begin{tikzpicture}[every node/.append style={font=\footnotesize}]
+\path[use as bounding box] (-0.05,-6.3) rectangle (15.95,1.0);
+\node[part=mrtGray, minimum width=4.2cm, minimum height=9mm] (n) at (2.2,0.2) {\textbf{Board node}\\sends and checks};
+\node[part=mrtBlue, minimum width=4.2cm, minimum height=9mm] (d) at (7.95,0.2) {\textbf{Driver}\\passes frames};
+\node[part=mrtYellow, minimum width=4.2cm, minimum height=9mm] (b) at (13.7,0.2) {\textbf{Board}\\answers};
+\foreach \x in {n,d,b}{\draw[greyline, dashed, line width=0.6pt] (\x.south) -- (\x.south |- 0,-5.2);}
+% messages
+\draw[flow,->] (n.south |- 0,-1.1) -- node[elab,above=1pt,align=center]{1. two random numbers,\\at the class period} (b.south |- 0,-1.1);
+\draw[flow,->] (b.south |- 0,-2.4) -- node[elab,above=1pt,align=center]{2. their sum,\\as the answer} (n.south |- 0,-2.4);
+\node[box=mrtYellow, text width=3.9cm, minimum height=9mm] (chk) at (2.2,-3.6) {3. checks the answer};
+\draw[flow,->] (n.south |- 0,-2.4) -- (chk.north);
+\node[box=mrtGray, text width=3.9cm, minimum height=9mm] (pub) at (2.2,-4.8) {4. publishes the verdict on \tp{hw/<board>/health}};
+\draw[flow,->] (chk.south) -- (pub.north);
+% note
+\node[box=mrtGray, minimum width=15.9cm, minimum height=8mm] at (7.95,-5.85) {The driver does not keep a heartbeat timer. A board that stops answering is reported not ready, whatever its frames show.};
+\end{tikzpicture}
+\end{document}

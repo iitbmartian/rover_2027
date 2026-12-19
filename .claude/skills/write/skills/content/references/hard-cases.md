@@ -11,7 +11,7 @@ For the direction settings of a steering motor:
 > The motor's `invert` and the angle sensor's `sensor_sign` are set separately. With a wrong pair, the position
 > loop drives the joint away from its target, and the limit switch only writes a log line. After any change:
 >
-> 1. Lift the wheels off the ground and keep the e-stop in reach.
+> 1. Lift the wheels off the ground and keep the hardware e-stop in reach.
 > 2. Turn the joint by hand and check that its angle counts in the expected direction.
 > 3. Send one small command and check that the joint stops at the target.
 
@@ -21,7 +21,7 @@ Ask the package owner to review a rewritten warning.
 
 Say what the function reaches, then what happens outside that reach.
 
-> **The e-stop reaches running boards only.** A hung board keeps its last output.
+> **The brake reaches running boards only.** A hung board keeps its last output.
 
 ## Test status
 

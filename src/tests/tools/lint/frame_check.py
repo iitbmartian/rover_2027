@@ -108,8 +108,8 @@ class FrameCheck:
     def _yaml_names(self, data):
         if isinstance(data, dict):
             for key, value in data.items():
-                if self._is_frame_key(key) and isinstance(value, str):
-                    yield value
+                if self._is_frame_key(key) and isinstance(value, str) and "*" not in value:
+                    yield value  # a name with * is a topic pattern, no frame
                 yield from self._yaml_names(value)
         elif isinstance(data, list):
             for value in data:
@@ -124,7 +124,7 @@ class FrameCheck:
                 pairs = list(zip(keys, node.values, strict=True))
             elif isinstance(node, ast.Call):
                 pairs = [(k.arg, k.value) for k in node.keywords]
-            elif isinstance(node, (ast.List, ast.Tuple)):
+            elif isinstance(node, ast.List | ast.Tuple):
                 pairs = [
                     ("frame", after)
                     for before, after in zip(node.elts, node.elts[1:], strict=False)

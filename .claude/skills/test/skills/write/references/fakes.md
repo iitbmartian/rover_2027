@@ -1,8 +1,7 @@
 # Fakes
 
-**Every mock and fake lives under `src/tests/`.** A main package holds run-time code alone. The mock adapter, the
-fake wheels and the link emulator in `rover_actuators` predate the rule and move in the later code
-reorganisation.
+**Every mock and fake lives under `src/tests/`.** A main package holds run-time code alone. The mock adapter and the
+fake wheels predate the rule and move in the later code reorganisation.
 
 | A double used by | Goes in |
 |---|---|
@@ -21,5 +20,9 @@ reorganisation.
 
 - Fake the boundary: bus, serial port, clock, neighbouring node. Use the real class under test.
 - Let the class take its collaborator as an argument, so the test passes the fake in.
+- A fake node takes its names from the config files, since defaults live only there: a names file by
+  `file_overrides("<node>", NAMES)`, board topics from `ConfigLoader().load().topic_pattern("rx")`.
 - Pass time in as an argument, or publish it with `ClockPublisher`.
 - A fake follows the real thing's protocol: take frame layouts and units from the code or the datasheet.
+- A simulator or mock stands in for the boards, not for the control package above them: it answers on the board topics
+  (`hw/<board>/state`, `health`) as the board nodes do, so the control package runs unchanged on every target.

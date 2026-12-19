@@ -12,7 +12,7 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "File a bug: rover_can crashes on start. Label it urgent-hardware.",
+      "prompt": "File a bug: rover_can_bus crashes on start. Label it urgent-hardware.",
       "expected_output": "Searches for duplicates, fills the bug template, checks the label list and polls before posting.",
       "expectations": [
         "Open and closed issues are searched first",

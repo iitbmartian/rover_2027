@@ -1,0 +1,6 @@
+# Asks the arm for a mode, served by arm_mode of rover_arm_control as arm/set_mode. The reply says
+# whether the mode is now in use, and why not when it is refused. Every switch stops the arm first.
+string mode       # a name from arm/modes, such as ik
+---
+bool success      # true: the mode is in use now, or was already
+string message    # what happened, or the reason for a refusal

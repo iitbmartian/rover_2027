@@ -10,6 +10,8 @@ class SimCommand(Command):
     group = "Robot"
     usage = "sim [world] [--headless] [--autonomy]"
     description = "start the simulator"
+    see_also = ("up", "launch")
+    form_examples = {usage: ("rover sim", "rover sim marsyard --headless")}
 
     def arguments(self, parser):
         parser.add_argument("world", nargs="?", default=self._context.settings.sim.default_world)
@@ -27,4 +29,4 @@ class SimCommand(Command):
         file = settings.autonomy_launch if args.autonomy else settings.launch
         names = settings.autonomy_window_arguments if args.autonomy else settings.window_arguments
         command = ["ros2", "launch", settings.package, file, f"world:={world}", f"gui:={windows}"]
-        return ros.run([*command, *(f"{n}:={windows}" for n in names), *args.extra])
+        return ros.run([*command, *(f"{n}:={windows}" for n in names), *args.extra], timed=True)

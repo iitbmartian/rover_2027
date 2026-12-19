@@ -130,8 +130,8 @@ def main():
         # Ubuntu's default player and browsers without extra codecs.
         mp4 = run / f"{name}.mp4"
         subprocess.run(
-            inp
-            + [
+            [
+                *inp,
                 "-c:v",
                 "libx264",
                 "-profile:v",
@@ -150,7 +150,7 @@ def main():
         )
         webm = run / f"{name}.webm"
         subprocess.run(
-            inp + ["-c:v", "libvpx", "-b:v", "3M", "-crf", "10", "-pix_fmt", "yuv420p", str(webm)],
+            [*inp, "-c:v", "libvpx", "-b:v", "3M", "-crf", "10", "-pix_fmt", "yuv420p", str(webm)],
             check=True,
         )
         print(

@@ -20,7 +20,7 @@ class SessionSettings:
     """
 
     command_timeout: float  # s without a command before it counts as zero, 0 is off
-    release_settle: float  # s after an e-stop release in which a zero does not count
+    release_settle: float  # s after a brake release in which a zero does not count
     zero: float  # a command this small on every axis asks for no motion
     dt: float  # s between steps
 
@@ -42,6 +42,13 @@ class SteeringSession:
         self.gate = CommandGate(settings.release_settle)
         self._previous = None  # steering angles of the last step
 
+    def retune(self, limits, settings):
+        """New solver limits and timing while driving; the commands and the motion stay."""
+        self.solver.set_limits(limits)
+        self.settings = settings
+        self.velocity.timeout = self.aim.rate.timeout = settings.command_timeout
+        self.gate.settle = settings.release_settle
+
     def take_velocity(self, body, now):
         """A body motion command (vx m/s, vy m/s, yaw rate rad/s)."""
         zero = self._zero(*body) and (not self._explicit or self._zero(self.aim.rate.value(now)))
@@ -55,8 +62,8 @@ class SteeringSession:
             self.gate.command_arrived(now, heard and self._zero(rate))
         self.aim.rate.take(rate, now)
 
-    def set_estop(self, engaged, now):
-        """Follow the e-stop. True when this released a stop."""
+    def set_brake(self, engaged, now):
+        """Follow the brake. True when this released a stop."""
         if engaged:
             self.gate.engage()
             self.solver.reset_motion()

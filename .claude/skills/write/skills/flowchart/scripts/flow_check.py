@@ -22,6 +22,12 @@ def segments(arrow):
             yield min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)
 
 
+def inside(a, b, slack=1):
+    """True when rectangle ``a`` lies within rectangle ``b``."""
+    return (a[0] >= b[0] - slack and a[1] >= b[1] - slack
+            and a[2] <= b[2] + slack and a[3] <= b[3] + slack)
+
+
 def crosses(a, b):
     """True when a horizontal and a vertical piece cut through each other."""
     for flat, tall in ((a, b), (b, a)):
@@ -42,7 +48,7 @@ class Inspector:
 
     def faults(self):
         """Every fault, as one sentence each."""
-        return [*self._canvas(), *self._boxes(), *self._arrows(), *self._labels()]
+        return [*self._canvas(), *self._boxes(), *self._arrows(), *self._labels(), *self._groups()]
 
     def _canvas(self):
         if self.chart.width > PAGE:
@@ -51,6 +57,31 @@ class Inspector:
             left, _, right, _ = rect(box)
             if left < 8 or right > self.chart.width - 8:
                 yield f"box {box.key} leaves the canvas ({left:.0f} to {right:.0f})"
+
+    def _groups(self):
+        groups = self.chart.groups
+        for group in groups:
+            left, top, right, bottom = group.rect
+            if left < 2 or top < 2 or right > self.chart.width - 2 or bottom > self.chart.height - 2:
+                yield f"group {group.label!r} leaves the canvas"
+            for key, box in self.chart.boxes.items():
+                if key not in group.nodes and overlap(rect(box), group.rect):
+                    yield f"box {key} lies inside group {group.label!r} but is not a member"
+                if key in group.nodes and overlap(self._solid(box), group.label_box):
+                    yield f"label of group {group.label!r} covers box {key}"
+            for arrow in self.chart.arrows:
+                if any(overlap(p, group.label_box) for p in segments(arrow)):
+                    yield (f"label of group {group.label!r} covers the arrow "
+                           f"{arrow.start} to {arrow.end}")
+        for a, b in combinations(groups, 2):
+            if overlap(a.rect, b.rect) and not (inside(a.rect, b.rect) or inside(b.rect, a.rect)):
+                yield f"groups {a.label!r} and {b.label!r} cross"
+
+    def _solid(self, box):
+        """The rectangle that a box fills: half the rectangle of a diamond."""
+        if box.shape == "diamond":
+            return (box.x - box.w / 4, box.y - box.h / 4, box.x + box.w / 4, box.y + box.h / 4)
+        return rect(box)
 
     def _boxes(self):
         for a, b in combinations(self.chart.boxes.values(), 2):
@@ -81,11 +112,7 @@ class Inspector:
                 yield f"{name} leaves the canvas"
             for key, box in self.chart.boxes.items():
                 # a diamond fills half of its rectangle, so its corners are free
-                inner = rect(box)
-                if self.chart.kinds[box.kind]["shape"] == "diamond":
-                    inner = (box.x - box.w / 4, box.y - box.h / 4,
-                             box.x + box.w / 4, box.y + box.h / 4)
-                if overlap(label, inner):
+                if overlap(label, self._solid(box)):
                     yield f"{name} covers box {key}"
             for other in self.chart.arrows:
                 if other is not arrow and any(overlap(label, p) for p in segments(other)):

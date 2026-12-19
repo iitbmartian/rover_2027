@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_share_directory
-from rover_actuators.stm32_blackpill.drive_actuator_node import DriveActuatorNode
 from rover_configs import ConfigFiles
+from rover_drive_control.boards.wheel_boards_node import WheelBoardsNode
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.model.model_joints_node import ModelJointsNode
 from rover_drive_control.odometry.wheel_odometry_node import WheelOdometryNode
@@ -19,8 +19,7 @@ from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematics
 from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
 from rover_fakes.mock.mock_adapter_node import MockAdapterNode
 from rover_gazebo.drive.gazebo_drive_node import GazeboDriveNode
-from rover_safety.estop.estop_node import EstopNode
-from rover_sensors.stm32_blackpill.drive_sensor_node import DriveSensorNode
+from rover_safety.brake.brake_node import BrakeNode
 from rover_teleop.keyboard.keyboard_node import KeyboardNode
 from rover_teleop.launching.teleop_files import TeleopFiles
 from rover_teleop.mapping.joy_mapper_node import JoyMapperNode
@@ -47,13 +46,8 @@ MOCK = config("rover_fakes", "mock_drive.yaml")
 GAZEBO = config("rover_gazebo", "gazebo_drive.yaml")
 UNITY = config("rover_unity", "unity_drive.yaml")
 LIMITS = ConfigFiles().path("mobility/limits.yaml")
-# the one owners of the e-stop timeout and of the board health pair
-ESTOP_TIMEOUT = ConfigFiles().path("mobility/estop_timeout.yaml")
-BOARD_HEALTH = ConfigFiles().path("mobility/board_health.yaml")
 REAL_DRIVE = ConfigFiles().path("mobility/targets/real_drive.yaml")
-# the topic names of the CAN side, loaded beside real_drive.yaml
-CAN_TOPICS = config("rover_can", "can_topics.yaml")
-ESTOP = config("rover_safety", "estop.yaml")
+BRAKE = config("rover_safety", "brake.yaml")
 TELEOP = {
     KeyboardNode: TeleopFiles("keyboard").list(),
     JoyMapperNode: TeleopFiles("xbox").list(),
@@ -70,11 +64,11 @@ def merged(node_name, files):
 
 # node, files it is started with, the file that must equal the code defaults
 CASES = [
-    (SwerveKinematicsNode, [ESTOP_TIMEOUT, STEERING], None),
-    (WheelControllerNode, [ESTOP_TIMEOUT, LOOPS], None),
+    (SwerveKinematicsNode, [STEERING], None),
+    (WheelControllerNode, [LOOPS], None),
     (WheelOdometryNode, [ODOMETRY], None),
     (ModelJointsNode, [MODEL], None),
-    (EstopNode, [ESTOP], None),
+    (BrakeNode, [BRAKE], None),
     (MockAdapterNode, [MOCK], None),
     (GazeboDriveNode, [GAZEBO], None),
     (UnityDriveNode, [UNITY], None),
@@ -93,7 +87,7 @@ ADAPTERS = {
     MockAdapterNode: "mock_adapter",
     GazeboDriveNode: "gazebo_adapter",
     UnityDriveNode: "unity_adapter",
-    EstopNode: "estop",
+    BrakeNode: "brake",
 }
 # set by the window only, or an action asked for at run time
 EXEMPT = ("key_release_debounce_ms", "zero_steer")
@@ -118,24 +112,14 @@ def test_every_parameter_is_in_a_file(ros, make, files, same_as_code):
         node.destroy_node()
 
 
-# the two halves of the real adapter: node, its name, the package of its files
-REAL = [
-    (DriveActuatorNode, "drive_actuator", "rover_actuators"),
-    (DriveSensorNode, "drive_sensor", "rover_sensors"),
-]
+WHEEL_BOARDS_FILES = [REAL_DRIVE, MOCK, GAZEBO, UNITY]
 
 
-def real_files(package):
-    owners = [ESTOP_TIMEOUT, BOARD_HEALTH, REAL_DRIVE]
-    return [CAN_TOPICS, *owners, config(package, "directions.yaml")]
-
-
-@pytest.mark.parametrize("make,name,package", REAL, ids=[r[1] for r in REAL])
-def test_every_parameter_of_the_real_adapter_is_in_its_file(ros, make, name, package):
-    files = real_files(package)
-    node = make(parameter_overrides=file_overrides(name, *files, backend="dryrun"))
+@pytest.mark.parametrize("file", WHEEL_BOARDS_FILES, ids=[f.stem for f in WHEEL_BOARDS_FILES])
+def test_every_parameter_of_wheel_boards_is_in_the_file_of_every_target(ros, file):
+    node = WheelBoardsNode(parameter_overrides=file_overrides("wheel_boards", file))
     try:
-        missing = missing_parameters(node, merged(name, files), EXEMPT)
+        missing = missing_parameters(node, merged("wheel_boards", [file]), EXEMPT)
         # joints.<joint>.* are optional per joint overrides
         assert [n for n in missing if not n.startswith("joints.")] == []
     finally:
@@ -150,20 +134,24 @@ def test_the_code_defaults_equal_the_shared_limits():
 
 # the adapters start only from their files: node, its name, its files, a value it must be given
 NEEDED = [
-    (MockAdapterNode, "mock_adapter", [MOCK], "effort_timeout"),
-    (MockAdapterNode, "mock_adapter", [MOCK], "feedback_topic"),
+    (MockAdapterNode, "mock_adapter", [MOCK], "command_timeout"),
+    (MockAdapterNode, "mock_adapter", [MOCK], "health_period"),
     (GazeboDriveNode, "gazebo_adapter", [GAZEBO], "update_rate"),
-    (UnityDriveNode, "unity_adapter", [UNITY], "max_duty"),
-    (EstopNode, "estop", [ESTOP], "holdoff"),
-    (EstopNode, "estop", [ESTOP], "start_stopped"),
-    (DriveActuatorNode, "drive_actuator", real_files("rover_actuators"), "min_send_interval"),
-    (DriveActuatorNode, "drive_actuator", real_files("rover_actuators"), "duty_topic"),
-    (DriveSensorNode, "drive_sensor", real_files("rover_sensors"), "source_timeout"),
-    (DriveSensorNode, "drive_sensor", real_files("rover_sensors"), "state_topic"),
+    (GazeboDriveNode, "gazebo_adapter", [GAZEBO], "feedback_topic"),
+    (UnityDriveNode, "unity_adapter", [UNITY], "command_timeout"),
+    (BrakeNode, "brake", [BRAKE], "holdoff"),
+    (WheelBoardsNode, "wheel_boards", [REAL_DRIVE], "min_send_interval"),
+    (WheelBoardsNode, "wheel_boards", [REAL_DRIVE], "source_timeout"),
+    (WheelBoardsNode, "wheel_boards", [REAL_DRIVE], "feedback_source"),
+    (WheelBoardsNode, "wheel_boards", [GAZEBO], "deadband"),
+    (WheelBoardsNode, "wheel_boards", [UNITY], "max_duty"),
+    (WheelBoardsNode, "wheel_boards", [MOCK], "effort_timeout"),
 ]
 
 
-@pytest.mark.parametrize("make,name,files,missing", NEEDED, ids=[f"{n[1]}-{n[3]}" for n in NEEDED])
+@pytest.mark.parametrize(
+    "make,name,files,missing", NEEDED, ids=[f"{n[1]}-{n[2][0].stem}-{n[3]}" for n in NEEDED]
+)
 def test_a_missing_value_stops_the_adapter_by_name(ros, make, name, files, missing):
     given = [p for p in file_overrides(name, *files) if p.name != missing]
     with pytest.raises(ValueError, match=f"parameter {missing} is not set"):

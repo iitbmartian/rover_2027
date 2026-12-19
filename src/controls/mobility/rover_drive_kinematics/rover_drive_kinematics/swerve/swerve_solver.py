@@ -8,7 +8,8 @@ is FL, FR, BL, BR.
 
 import math
 
-from rover_drive_kinematics.angles.ramp import Ramp
+from rover_node_kit.values.ramp import Ramp
+
 from rover_drive_kinematics.angles.wrap import Angles
 from rover_drive_kinematics.swerve.steer_fold import SteerFold
 from rover_drive_kinematics.swerve.swerve_inverse import SwerveInverse
@@ -34,6 +35,11 @@ class SwerveSolver:
         self.mode = "ackermann"
         self.set_mode(mode)
 
+    def set_limits(self, limits):
+        """New limits while driving. The ramps go from the motion now to what the new ones allow."""
+        self.limits = limits
+        self._inverse = SwerveInverse(self.geometry, limits)
+
     def seed(self, angles):
         """Start from the measured steering angles, so the wheels do not snap at start."""
         limit = self.limits.steer_limit
@@ -54,7 +60,7 @@ class SwerveSolver:
         self.mode = name
 
     def reset_motion(self):
-        """Forget the ramped command, used on e-stop."""
+        """Forget the ramped command, used on brake."""
         self.have = [0.0, 0.0, 0.0]
 
     def step(self, want, dt):
@@ -80,11 +86,37 @@ class SwerveSolver:
         top = self.limits.max_speed
         line_step = top / max(0.01, self.limits.speed_ramp_time) * dt
         if self.mode == "crab":
-            fast = math.hypot(vx, vy)
-            if fast > top:  # clamp the length, so a diagonal keeps its direction
-                vx, vy = vx * top / fast, vy * top / fast
+            self._ramp_crab(vx, vy, top, line_step)
+            return
         self.have[0] = Ramp.toward(self.have[0], SteerFold.within(vx, top), line_step)
         self.have[1] = Ramp.toward(self.have[1], SteerFold.within(vy, top), line_step)
+
+    def _ramp_crab(self, vx, vy, top, step):
+        """Ramp the crab command so the direction the wheels point does not swing on the way."""
+        fast = math.hypot(vx, vy)
+        if fast > top:  # clamp the length, so a diagonal keeps its direction
+            vx, vy = vx * top / fast, vy * top / fast
+        if fast < self.limits.crab_speed_cutoff:
+            # a stick resting near centre: its direction is noise, so it asks for no motion
+            vx = vy = 0.0
+        elif abs(vx) <= self.limits.crab_lateral_snap * abs(vy):
+            # a stick is never exactly sideways, and a few percent forward would turn the wheels
+            # 180 deg the long way round when the sideways command changes sign
+            vx = 0.0
+        have_x, have_y = self.have[0], self.have[1]
+        if have_x * vx + have_y * vy < 0.0:
+            # a reversal: each axis on its own, as the lateral snap above expects
+            self.have[0] = Ramp.toward(have_x, vx, step)
+            self.have[1] = Ramp.toward(have_y, vy, step)
+            return
+        # from rest, to a stop, or within the same half: a straight line, so the direction holds
+        gap_x, gap_y = vx - have_x, vy - have_y
+        gap = math.hypot(gap_x, gap_y)
+        if gap <= step:
+            self.have[0], self.have[1] = vx, vy
+            return
+        self.have[0] = have_x + gap_x * step / gap
+        self.have[1] = have_y + gap_y * step / gap
 
     def _aimed(self, speed, rate, dt):
         lim = self.limits

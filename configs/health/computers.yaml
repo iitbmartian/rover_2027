@@ -1,0 +1,13 @@
+# What each computer is called and which sensor is its CPU. computer_monitor reads the entry named
+# by its `computer` parameter, so one file serves the Pi, the Jetson and the NUC. `/**` gives it to
+# computer_monitor_pi, computer_monitor_jetson and computer_monitor_nuc, whatever its name.
+/**:
+  ros__parameters:
+    computer: pi                # which of the entries below this process monitors; set at launch
+    command_timeout: 2.0        # s a command such as vcgencmd may take before it counts as missing
+    probe_root: "/"             # folder that sys/ and proc/ are under
+    computer_names: [pi, jetson, nuc]
+    # regular expression on the sensor names; the hottest sensor that matches is the CPU temperature.
+    # pi: thermal_zone type cpu-thermal. jetson: cpu-thermal and tj-thermal. nuc: coretemp (hwmon).
+    # PLACEHOLDER for jetson and nuc until a person lists the sensor names on the machine.
+    cpu_patterns: ["^cpu-thermal$", "cpu-thermal|tj-thermal", "^coretemp_"]

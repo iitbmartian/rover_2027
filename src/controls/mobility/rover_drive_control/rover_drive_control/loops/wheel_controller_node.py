@@ -2,9 +2,10 @@
 
 Run with `ros2 launch rover_drive_control mobility_nodes.launch.py`; values are in
 configs/mobility/nodes/loops.yaml. Gains are the groups steer.* and drive.*; one joint can
-override them, as fl_drive.kp.
+override them, as fl_drive.kp. Gains, rates, timeouts and switches may change while the loops run
+(loops/loop_parameters.py); the loops keep their integrators through a change of gains.
 
-There is no arming: the loops run whenever the e-stop is released and the setpoints are fresh.
+There is no arming: the loops run whenever the brake is released and the setpoints are fresh.
 Feedback is judged per wheel. A wheel with old feedback gets zero effort and a reset loop, and
 runs again on its own, with fresh integrators, when its feedback is fresh again. The other wheels
 keep running meanwhile, the state stays "running", and the stale wheels are named in the reason
@@ -13,23 +14,24 @@ the state "feedback_stale".
 
 With remote: true something else runs the loops. This node then only owns the gains and the safety
 states, and publishes the loop settings and an enable. The enable is true while running and while
-braking on an e-stop: the loops elsewhere then keep holding the wheels on the stopped setpoints
+braking on a brake: the loops elsewhere then keep holding the wheels on the stopped setpoints
 that swerve_kinematics sends, and cut the effort only when it goes false. When braking ends the
 enable is dropped for remote_reset_time, so those loops reset too. The enable is one flag for
 all the loops there, so it also goes false while any wheel has old feedback.
 
 With feedback fresh and the setpoints stale after having been fresh (a dead kinematics node), the
-wheels are held still like on an e-stop (stale_brake).
+wheels are held still like on a brake (stale_brake).
 """
 
 from rclpy.node import Node
-from rover_drive_joints.joint_names import JOINTS, STEER_JOINTS
+from rover_drive_joints.joint_names import DRIVE_JOINTS, JOINTS, STEER_JOINTS
 from rover_drive_joints.messages.feedback_subscription import FeedbackSubscription
 from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_drive_kinematics.swerve.swerve_limits import MODES
+from rover_node_kit.node.live_parameters import LiveParameters
 from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
-from rover_node_kit.safety.estop_follower import EstopFollower
+from rover_node_kit.safety.brake_follower import BrakeFollower
 from rover_node_kit.values.wheels import WHEELS
 from sensor_msgs.msg import JointState
 
@@ -40,6 +42,7 @@ from rover_drive_control.loops.drive_state import (
     StateInputs,
 )
 from rover_drive_control.loops.loop_inputs import InputLimits, LoopInputs
+from rover_drive_control.loops.loop_parameters import TIMERS, LoopParameterTable
 from rover_drive_control.loops.remote_reset import RemoteResetRule
 from rover_drive_control.loops.stale_feedback import StaleFeedback
 from rover_drive_control.loops.stale_log import StaleLog
@@ -49,7 +52,7 @@ from rover_drive_control.outputs.loop_diagnostics import LoopDiagnostics
 from rover_drive_control.outputs.remote_output import RemoteOutput
 from rover_drive_control.outputs.state_output import StateOutput
 from rover_drive_control.pid.gain_parameters import GainParameters
-from rover_drive_control.settings import ESTOP_FILE, PackageFiles
+from rover_drive_control.settings import PackageFiles
 from rover_drive_control.state_subscription import StateSubscription
 
 NUMBERS = (
@@ -87,21 +90,28 @@ class WheelControllerNode(Node):
         read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
         for name in (*NUMBERS, "feedback_msg"):
             read(name)
-        NodeParameters.guard(self, NUMBERS, positive=POSITIVE, fixed=NUMBERS)
+        NodeParameters.guard(self, NUMBERS, positive=POSITIVE)
         self.remote = bool(read("remote"))
         # run the loops once per feedback message, instead of every tick on possibly old data
         self.sync = bool(read("sync_to_feedback"))
+        self._read = read
         self.dt = 1.0 / read("update_rate")
         self.reset_rule = RemoteResetRule(float(read("remote_reset_time")))
         self.machine = DriveStateMachine(
-            bool(read("estop_brake")), bool(read("stale_brake")), self.remote
+            bool(read("brake_hold")), bool(read("stale_brake")), self.remote
         )
-        limits = InputLimits(
-            read("feedback_timeout"), read("setpoint_timeout"), self.dt, float(read("sync_max_dt"))
+        self.inputs = LoopInputs(self._input_limits())
+        self.gains = GainParameters(self)
+        steer, drive, own = self.gains.all(STEER_JOINTS, DRIVE_JOINTS)
+        self.ctl = WheelController(
+            WHEELS,
+            steer,
+            drive,
+            cos_scaling=bool(read("cos_scaling")),
+            per_joint_gains=own,
+            steer_release=float(read("steer_release")),
         )
-        self.inputs = LoopInputs(limits)
-        self.ctl = self._make_loops(bool(read("cos_scaling")), float(read("steer_release")))
-        self.estop = False
+        self.brake = False
         self.stale = StaleFeedback()  # the wheels with old feedback at the last step
         self.stale_log = StaleLog(float(read("stale_log_period")))
         self.steer_mode = ""  # not known until someone says
@@ -109,17 +119,18 @@ class WheelControllerNode(Node):
 
         self.create_subscription(JointState, "wheel_targets", self.on_setpoints, 10)
         FeedbackSubscription.create(self, self.on_feedback)
-        EstopFollower(self, self.on_estop, source=f"configs/{ESTOP_FILE}")
+        BrakeFollower(self, self.on_brake)
         StateSubscription.create(self, "steering_mode", self.on_mode)
         self.effort = EffortOutput(self)
         self.diagnostics = LoopDiagnostics(self)
         self.state_output = StateOutput(self)
-        self.create_timer(self.dt, self.step)
         self.remote_output = None
         if self.remote:
             self.remote_output = RemoteOutput(self, self.ctl.config(), read("remote_config_period"))
-        self.create_timer(1.0 / read("diagnostics_rate"), self.publish_diagnostics)
-        self.create_timer(1.0 / read("state_rate"), self.publish_state)
+        self._periodic = []
+        self._start_timers()
+        # no value restarts this node: the ones it uses at start only are refused
+        self.live = LiveParameters(self, LoopParameterTable.build(), self._apply, None, delay=0.0)
         self.get_logger().info("wheel controller up")
 
     @property
@@ -127,23 +138,39 @@ class WheelControllerNode(Node):
         """The safety state, see loops/drive_state.py."""
         return self.machine.state
 
-    def _make_loops(self, cos_scaling, steer_release):
-        gains = GainParameters(self)
-        steer, drive = gains.shared("steer"), gains.shared("drive")
-        overrides = {}
-        for joint in JOINTS:
-            own = gains.joint(joint, steer if joint in STEER_JOINTS else drive)
-            if own:
-                overrides[joint] = own
-        gains.refuse_changes(("steer", "drive", *JOINTS))
-        return WheelController(
-            WHEELS,
-            steer,
-            drive,
-            cos_scaling=cos_scaling,
-            per_joint_gains=overrides,
-            steer_release=steer_release,
+    def _input_limits(self):
+        read = self._read
+        return InputLimits(
+            read("feedback_timeout"), read("setpoint_timeout"), self.dt, float(read("sync_max_dt"))
         )
+
+    def _start_timers(self):
+        for timer in self._periodic:
+            self.destroy_timer(timer)
+        self._periodic = [
+            self.create_timer(self.dt, self.step),
+            self.create_timer(1.0 / self._read("diagnostics_rate"), self.publish_diagnostics),
+            self.create_timer(1.0 / self._read("state_rate"), self.publish_state),
+        ]
+
+    def _apply(self, changed):
+        """Use the parameters as they are now; changed names the ones that are new. Runs between
+        two steps, on the node's one thread."""
+        self.dt = 1.0 / self._read("update_rate")
+        read = self._read
+        self.ctl.set_gains(*self.gains.all(STEER_JOINTS, DRIVE_JOINTS))
+        self.ctl.cos_scaling = bool(read("cos_scaling"))
+        self.ctl.steer_release = float(read("steer_release"))
+        self.inputs.limits = self._input_limits()
+        self.machine.brake_hold = bool(read("brake_hold"))
+        self.machine.stale_brake = bool(read("stale_brake"))
+        self.reset_rule = RemoteResetRule(float(read("remote_reset_time")))
+        self.stale_log.set_period(float(read("stale_log_period")))
+        if any(name in changed for name in TIMERS):
+            self._start_timers()
+        if self.remote_output:
+            self.remote_output.send_config(self.ctl.config())
+        self.get_logger().info(f"changed: {', '.join(f'{k} {v}' for k, v in changed.items())}")
 
     # -- inputs ------------------------------------------------------------
     def on_setpoints(self, msg):
@@ -157,11 +184,11 @@ class WheelControllerNode(Node):
         if self.sync and not self.remote:
             self.step(from_feedback=True)
 
-    def on_estop(self, engaged):
-        """Follow the e-stop."""
-        if engaged != self.estop:
-            self.estop = engaged
-            self.get_logger().warn(f"e-stop {'ENGAGED' if engaged else 'released'}")
+    def on_brake(self, engaged):
+        """Follow the brake."""
+        if engaged != self.brake:
+            self.brake = engaged
+            self.get_logger().warn(f"brake {'ENGAGED' if engaged else 'released'}")
 
     def on_mode(self, msg):
         """Remember the steering mode, for the drive state message."""
@@ -195,7 +222,7 @@ class WheelControllerNode(Node):
         inputs = self.inputs
         return self.machine.judge(
             StateInputs(
-                estop=self.estop,
+                brake=self.brake,
                 any_fresh=not self.stale.everything,
                 fresh=inputs.setpoints_fresh(now),
                 had_setpoints=inputs.setpoint_time is not None,
@@ -251,7 +278,7 @@ class WheelControllerNode(Node):
 
     def publish_state(self):
         """Publish what the drive is doing and why."""
-        self.state_output.send(self.machine, self.estop, self.steer_mode, self.stale)
+        self.state_output.send(self.machine, self.brake, self.steer_mode, self.stale)
 
     def publish_diagnostics(self):
         """Publish the state and the error of every loop."""

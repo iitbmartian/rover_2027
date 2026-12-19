@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+from rover_arm_control.mode.arm_mode_node import main
+
+main()

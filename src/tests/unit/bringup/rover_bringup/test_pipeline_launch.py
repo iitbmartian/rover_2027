@@ -79,7 +79,7 @@ def navigation_actions(**values):
 
 
 def test_navigation_sets_the_steering_mode_to_ackermann():
-    (command,) = [a for a in navigation_actions() if isinstance(a, ExecuteProcess)]
+    (command,) = (a for a in navigation_actions() if isinstance(a, ExecuteProcess))
     words = ["".join(s.perform(LaunchContext()) for s in part) for part in command.cmd]
     assert "mobility/set_steer_mode" in words and "{mode: ackermann}" in words
     assert words[:3] == ["ros2", "service", "call"]  # which waits for the steering node
@@ -88,7 +88,7 @@ def test_navigation_sets_the_steering_mode_to_ackermann():
 def test_renamed_topics_reach_navigation_and_the_estimators(tmp_path):
     names = tmp_path / "names.yaml"
     names.write_text("names: {mobility/set_steer_mode: mobility/mode, cmd_vel: rover/cmd_vel}\n")
-    (command,) = [a for a in navigation_actions(names=str(names)) if isinstance(a, ExecuteProcess)]
+    (command,) = (a for a in navigation_actions(names=str(names)) if isinstance(a, ExecuteProcess))
     words = ["".join(s.perform(LaunchContext()) for s in part) for part in command.cmd]
     assert "mobility/mode" in words
     context = LaunchContext()

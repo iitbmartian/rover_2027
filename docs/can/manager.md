@@ -1,72 +1,90 @@
 # The CAN manager
 
-`can_manager` of [rover_can](../../src/hardware/can_bus/rover_can/README.md): health and traffic of the boards.
-Back to the [CAN overview](README.md). Commands (`rover can status|stop|start`) are in the
-[package README](../../src/hardware/can_bus/rover_can/README.md#one-launch-file); settings are in `configs/can/manager.yaml`.
+`can_manager` of [rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md): health and traffic of the boards of one
+bus. Back to the [CAN overview](README.md). Settings are in `configs/can/manager.yaml`.
 
-It runs in a process of its own, one per bus, with its own raw socket ([data path](architecture.md#data-path)), and
-**never sends**.
+One manager runs per bus, in its own process, with its own raw socket ([why](architecture.md#why-the-manager-listens-on-its-own-socket)).
+It judges and reports, and **never sends a frame**. Start, stop and restart go to the driver through its lifecycle and
+`set_boards` services.
 
-[`can_supervisor`](supervisor.md) sits above the managers: it reads their `CanHealth` and forwards `start`, `stop` and
-`restart` to them, and the managers keep doing the real work. It judges nothing about a board itself, and it never
-activates a driver that a manager stopped on command.
+## How it listens
+
+1. The listener (`listen/bus_listener.cpp`) opens the interface of the bus and reopens it every `reconnect_period`
+   when it is lost.
+2. Every `poll_period` it reads at most `batches_per_poll` batches of `read_batch` frames. The limit keeps a flooded
+   bus from holding the node. Each frame gets the time it was seen, at most `oldest_frame` before now.
+3. `BusMonitor` takes every frame, either direction. For each board it keeps tallies of frames and bytes rx and tx,
+   per message type, wrong lengths and unknown types. Frames of an unlisted node count as
+   `unknown_ids` for the bus.
+4. `BusLoad` estimates the bus load from the frame sizes with `stuff_factor` for bit stuffing.
+5. `judge` runs at each poll; `rate_period` ends a rate window for rates, load and the counts in the log.
 
 ## Health states
 
-![States of a board: unknown, healthy, unhealthy, lost, stopped, with the timeouts that change them.](diagrams/health-states.svg)
+<p align="center"><img src="diagrams/health-states.svg" alt="States of a board: unknown, healthy, lost, stopped, with the events that change them."></p>
 
 | Health | Meaning |
 |---|---|
-| `unknown` | not judged yet: just started, or just let through again |
-| `healthy` | `good_before_healthy` (3) right heartbeats (boards without one: frames) in a row |
-| `unhealthy` | frames arrive, but no right heartbeat for `heartbeat_timeout` (0.5 s). Only a missing or wrong heartbeat does this |
-| `lost` | no frame at all for `silent_after` (1 s). Right heartbeats in a row make it `healthy` again |
-| `stopped` | stopped by command: the board is held back, or `can_bus` is deactivated. Any state can change to it |
+| `unknown` | not judged yet: just started, or let through again after a stop |
+| `healthy` | `good_before_healthy` frames in a row |
+| `lost` | no frame at all for `silent_after`, or never heard for that long since judging began |
+| `stopped` | stopped by command, or the driver is deactivated. Any state changes to it, and `start` gives `unknown` |
 
-**The manager reports health; `wheel_actuator` is the node that acts on it**, by sending no duty to a wheel board that
-is `unhealthy`, `lost` or `stopped` until its heartbeat reply is right again.
+The rules (`health/health_rules.cpp`), in order for each board:
+
+1. A stopped board is `stopped` and is not judged further.
+2. Silence for `silent_after` makes it `lost`, with the reason `no frame for more than ...` or `never heard ...`.
+3. Otherwise `good_before_healthy` frames in a row make it `healthy`, also from `lost`.
+
+`silent_after` is the default for boards that set none of their own. A change of health starts the
+streak again, so a board earns `healthy` after every fall. **The manager reports health of the frames to the
+supervisor**; the nodes that command a board act on `hw/<board>/health` of the board node.
 
 ## Heartbeats
 
-A wheel board, the wrist, the base and the gripper answer a heartbeat that the node commanding them sends. The reply
-must hold the sum of the bytes of the newest request or the one before it, cut to the reply's width. An ODrive sends
-its own heartbeat. The gripper is sent one only while it streams. Message, length and presence are set per class in
-`configs/can/classes/` and may be changed per board.
+The manager judges frames only. The heartbeat of a board is judged by its node in `rover_can_boards`, which reports
+it on `hw/<board>/health` (`BoardHeartbeat`: ready, reason, delay, wrong replies, status bits). The supervisor shows a
+board whose frames arrive but whose heartbeat is not ready as `unhealthy`.
 
 ## Control
 
+`can/<bus>/control` takes `start`, `stop`, `restart` and `status`. Commands run one at a time and fail after
+`control_timeout` without an answer.
+
 | Command | Whole stack (no board named) | Boards |
 |---|---|---|
-| `stop` | lifecycle of `can_bus`: deactivate | `can_bus/set_boards` with `enable` false |
-| `start` | configure and activate as needed | `can_bus/set_boards` with `enable` true |
+| `stop` | lifecycle of `can_bus`: deactivate | `set_boards` with `enable` false |
+| `start` | configure and activate as needed | `set_boards` with `enable` true |
 | `restart` | stop, `restart_pause`, start | the same |
 
-Commands run one at a time and fail after `control_timeout` without an answer. The choice made for a board is kept
-while the manager runs and applied again when the driver's diagnostics key `stopped` says otherwise, as after a
-restart of `can_bus`. So change boards through the manager: a direct call of `can_bus/set_boards` that contradicts an
-earlier command is undone. A stop of the whole stack is not applied again to a restarted driver.
+Why the manager keeps the choice: the driver forgets its board choices when it restarts. The controller remembers what
+was chosen for each board and, when the driver's diagnostics key `stopped` says otherwise, applies it again every
+`reapply_period`. A direct call of `set_boards` that contradicts an earlier command is therefore undone. A stop of the
+whole stack is not applied again to a restarted driver, which also lets the supervisor tell a stop on purpose from a
+fall ([supervisor](supervisor.md#bring-up)).
 
-## Topics and log
+## What it publishes
 
-| Name (parameter) | Type | Meaning |
+| Output | Content |
+|---|---|
+| `can/<bus>/health` | `CanHealth`: bus state, load, frame counts, unknown ids, driver fields, and per board its health, reason and tallies. Latched, at `publish_rate` and at each change |
+| `diagnostics` | one status for the bus (`<node>: bus`) and one per board: ERROR when lost, WARN when unknown. The `decoder` text joins what the board's nodes say, worst first |
+| `can/<bus>/health/reset` | counters and gaps back to zero |
+| `~/.ros/can_log/<bus>/can_manager.csv` | one row per health change and command, and per board the frames and bytes of each `rate_period`. At `log_max_bytes` the file is renamed to `can_manager.1.csv` and so on, `log_files` are kept |
+
+The manager reads `diagnostics` too, to learn from the driver whether it is connected, which boards its gate holds
+back and whether it is deactivated, and what the board nodes say.
+
+## Live parameters
+
+Every parameter can be set while the manager runs. A new value is checked first (not above zero, NaN, wrong type,
+out of range or unknown is refused with the reason).
+
+| Kind | Parameters | What happens |
 |---|---|---|
-| `can/health` (`health_topic`) | `rover_msgs/CanHealth` | latched, at `publish_rate` and at every change; `can/can1/health` for `can1` |
-| `diagnostics` (`diagnostics_topic`) | `diagnostic_msgs/DiagnosticArray` | one status for the bus and one per board: ERROR when lost or unhealthy, WARN when unknown. `decoder` in `can/health` joins what the nodes of a board say, worst first |
-| `can/control` (`control_service`) | `rover_msgs/CanControl` | `start`, `stop`, `restart`, `status` |
-| `can/health/reset` (`reset_service`) | `std_srvs/Trigger` | counters and gaps back to zero |
+| Live | `silent_after`, `good_before_healthy`, `publish_rate`, `rate_period`, `poll_period`, `driver_timeout`, `control_timeout`, `restart_pause`, `reapply_period`, `log_max_bytes`, `log_files`, `log_warn_period`, `warn_period`, `restart_delay` | applies at once |
+| Restart | `channel`, `id_shift`, `bitrate`, `stuff_factor`, `rx_buffer`, the listen options, `log_dir`, depths, topic and service names, boards and classes | the node rebuilds its listener, monitor, controller, log, publishers and timers |
 
-Each change of health is a log line. `log_dir/can_manager.csv` holds health changes, commands and, every
-`rate_period`, the frames and bytes of each board in that period. At `log_max_bytes` it is renamed to
-`can_manager.1.csv` and so on; `log_files` are kept. One manager runs per bus, each with its own file. The
-manager of the first bus writes into `log_dir`. The manager of every other bus writes into a subfolder named
-after its bus, such as `~/.ros/can_log/can1/can_manager.csv` (rover_configs `LaunchFiles.manager`). The bus
-load is an estimate from the frames seen.
-
-Run it alone:
-
-```bash
-T=$(ros2 pkg prefix rover_can)/share/rover_can/config/can_topics.yaml
-C=$(ros2 pkg prefix rover_configs)/share/rover_configs
-ros2 run rover_can can_manager --ros-args --params-file $T --params-file $C/can/manager.yaml \
-  --params-file $C/ros/can_manager.yaml
-```
+A rebuild waits `restart_delay` after the first change, so several changes share one rebuild. The manager is not a
+lifecycle node and stays in its process. Every board starts again as `unknown`. When the new values do not build (two
+boards with the same node id, for example), the log says why and the manager keeps the values it had.

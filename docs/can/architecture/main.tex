@@ -1,0 +1,241 @@
+% !TEX program = xelatex
+% CAN library architecture report. Compile with XeLaTeX (see README.md).
+\documentclass[10pt,a4paper]{article}
+\input{preamble}
+\hypersetup{pdftitle={CAN Library Architecture}}
+\begin{document}
+\pagestyle{mrt}
+
+\begin{center}
+{\fontsize{16}{19}\selectfont\bfseries CAN Library Architecture}\\[3pt]
+{\small How rover\_can\_bus lets a Linux computer with SocketCAN talk to CAN boards: every thread, worker and data path}\\[2pt]
+\end{center}
+\vspace{2pt}
+
+\section{Overview}
+A Linux computer with SocketCAN reaches CAN boards over one or more Controller Area Network (CAN) buses. This report
+explains how the CAN library, \tp{rover\_can\_bus}, runs: every thread and worker, what each does step by step, and how data moves
+between them. Figure~\ref{fig:system_overview} shows the whole system.
+
+\diagram{H}{system_overview}{System overview: buses, CAN controllers, driver, manager, supervisor, board nodes and control nodes.}
+
+\noindent\textbf{Buses and boards:} The library serves any number of buses. Each bus carries any number of boards.
+Every board belongs to a board class, which describes its frames. \tp{configs/can/buses.yaml} names the buses, and
+\tp{configs/can/boards.yaml} the boards, their classes and the topic names of every board.
+
+\noindent\textbf{CAN controllers and Linux:} Each bus has one CAN controller, for example an MCP2515 chip on the Serial
+Peripheral Interface (SPI). The bit rate is a setting, for example 500 kbit/s. A kernel interrupt thread at a
+configurable real-time priority, for example 85, empties the controller into the receive buffer of the socket. The
+size of that buffer and the depth of the kernel send queue are configurable. After a bus-off the kernel restarts
+the controller within a configurable time, for example 100 ms.
+
+\noindent\textbf{Driver and manager:} Each bus has one driver and one manager, with the same names and the same parts
+(\tp{can\_bus\_<bus>}, \tp{can\_manager\_<bus>}). The driver is the only writer on its bus. The manager reads a copy
+of the bus through a socket of its own. It therefore judges the boards from the wire and keeps working while a driver
+restarts.
+
+\noindent\textbf{Supervisor:} The supervisor brings the drivers up, keeps them up and sums up the state of the buses.
+One launch starts the drivers, managers and supervisor with all their values.
+
+\noindent\textbf{Board nodes and control nodes:} Each board has one board node, from the package \tp{rover\_can\_boards}
+and its own report. It sends the heartbeat request of its board, checks the reply, and turns bytes into values and values into bytes with the scaling of the frame protocol.
+The control nodes use these values and send commands to the board nodes. The board nodes start from a launch of their own.
+Each publishes whether its board is ready, and the control nodes read that report.
+
+\noindent\textbf{Topics:} Table~\ref{tab:topics} lists every link between the parts. The names of the board topics come from
+\tp{defaults.topics} of \tp{boards.yaml}, so the drivers, the board nodes and the supervisor share them.
+
+\begin{mrttable}{Links between the parts.}{tab:topics}
+\begin{tabularx}{\linewidth}{>{\bfseries}P{34mm}P{40mm}L}
+\toprule
+\thead Link & From and to & Carries\\
+\midrule
+\tp{can/<board>/rx} & driver to board node & frames received from the board\\
+\tp{can/<board>/tx} & board node to driver & heartbeat requests and command frames for the board\\
+\tp{can/<bus>/health} & manager to supervisor & the state of every board, twice a second and at every change\\
+\tp{hw/<board>/health} & board node to control nodes and supervisor & whether the heartbeat of the board is right\\
+commands & supervisor to manager & requests to its control service\\
+lifecycle & supervisor to driver & configure, activate, deactivate, clean up\\
+copy of every frame & controller to manager & every frame on the bus, through the manager's own socket\\
+frames & controller and driver & frames in both directions\\
+\bottomrule
+\end{tabularx}
+\end{mrttable}
+
+\section{The driver: threads and data flow}
+Each driver owns the socket of its bus and runs two real-time threads beside the ROS executor. Figure~\ref{fig:driver_threads}
+shows the threads, the transmit queue and the data flow between them.
+
+
+\noindent\textbf{Receive thread:} The receive thread runs at priority 80. It waits up to 50 ms for frames, reads a
+batch at once with kernel time stamps, and finds the board from the frame id. It counts the frame, notes the board
+as heard, logs the frame if the trace covers the board, and publishes it on the \tp{can/<board>/rx} topic. A board
+heard again after 0.5 s of silence has restarted, so the driver drops what waits for it.
+
+\noindent\textbf{ROS callbacks:} The executor handles the \tp{can/<board>/tx} topics, the statistics and
+diagnostics timers, the \tp{set\_boards} and dump services and the parameter changes. A frame from a tx topic is checked for its node id,
+type, length and gate, and is then queued. Nothing in the executor writes to the socket.
+
+\noindent\textbf{Transmit queue:} The order in the queue is the safety order. A stop frame always leaves first. An
+event, which is a one-off message such as a homing request, is never dropped and leaves in order. A command has one
+slot per command id, and the newest value wins. A slow bus therefore sends fresh commands and not old ones.
+
+\noindent\textbf{Send thread:} The send thread runs at priority 70. It wakes on a new frame, or on a tick of the
+command timeout divided by 10, limited to between 1 and 10 ms. It takes the stop frames, then the events, then the
+commands, and writes each frame. When the kernel queue is full, it tries again every 0.2 ms for up to 20 ms. The
+watchdog sends the safe frame of a command that has been silent for 0.2 s, and repeats it every 0.1 s until it is
+out. The thread times each frame from its topic to the socket.
+
+\noindent\textbf{Link keeper:} A lost bus is reopened every 0.5 s. After a reopen, the safe frames go out first.
+
+\noindent\textbf{Independence from ROS:} The receive and send threads run at real-time priority and never wait for
+ROS. Everything ROS does only hands frames to the transmit queue.
+
+\diagram{H}{driver_threads}{Inside the driver: threads, transmit queue and data flow.}
+
+\section{Safe frames, board gate and heartbeats}
+\noindent\textbf{Safe frames:} A safe frame is the zero command that a message class defines. The driver sends it
+\begin{itemize}
+\item when the driver starts,
+\item when a command has been silent for 0.2 s,
+\item after a lost bus is reopened,
+\item when a board is stopped, and
+\item before the bus closes on exit.
+\end{itemize}
+Each message class says whether a message has a safe frame. A message without one sends nothing on these
+occasions.
+
+\noindent\textbf{Board gate:} The \tp{set\_boards} service stops or starts single boards. A stopped board gets its
+safe frame, its commands are refused and its frames are not published. The choice holds over a restart.
+
+\noindent\textbf{Heartbeat exchange:} The board node sends its board two random numbers at the period of the board's
+class, and the driver passes them on. The board answers with their sum, and the board node checks the answer and
+publishes the verdict on \tp{hw/<board>/health} (Figure~\ref{fig:heartbeat}). The driver and the manager keep no
+heartbeat timer. A board that sends its heartbeat unasked gets no request, and its
+board node judges every heartbeat it sends.
+
+\diagram{H}{heartbeat}{Heartbeat exchange between a board node, the driver and a board.}
+
+\section{The manager: judging each board}
+The manager listens on its own socket. Every 5 ms it reads up to 64 frames, with up to 100 reads in one poll. It
+counts the frames of each board and type and reads the diagnostics of the driver. From these it holds one health
+state per board (Figure~\ref{fig:health_states}).
+
+\diagram{H}{health_states}{Health states of one board, as judged by the manager.}
+
+\noindent\textbf{States:} A board is \emph{unknown} until it sends 3 frames in a row, and then it is
+\emph{healthy}. A board that sends no frame for 1.0 s is \emph{lost}, and it is healthy again after 3 frames in a
+row. A stop command puts a board in \emph{stopped}, and a start command moves it to unknown. The supervisor shows a
+healthy board whose heartbeat is not ready as unhealthy.
+
+\noindent\textbf{Outputs:} The manager publishes the state of every board on \tp{can/<bus>/health} twice a second and
+at every change. The control nodes send nothing to a board whose \tp{hw/<board>/health} is not ready. The control
+service of the manager starts, stops and restarts boards and the bus by calling the driver. The manager keeps a
+rotating log of every state change.
+
+\section{The supervisor: bring-up, recovery and the summary}
+The supervisor works in four steps (Figure~\ref{fig:supervisor_flow}).
+
+\noindent\textbf{Bring-up and recovery:} The supervisor configures and activates the drivers bus after bus. The
+manager of a bus must answer first. It polls each driver every 0.5 s. A driver that has fallen is brought back after
+2 s, up to 5 tries, and never after a commanded stop.
+
+\noindent\textbf{Collectors and outputs:} Every 2 s the collectors read the interface (bit rate, state, errors), the
+controller (interrupt priority, kernel log), the supply (under-voltage) and the board rates. The supervisor publishes
+\tp{can/status}, latched, twice a second. It also keeps snapshots of the last 10 s of frames, taken on trouble or on
+request.
+
+\noindent\textbf{Tools:} \tp{can\_doctor} reads \tp{can/status} and the health of the managers, and prints a verdict
+with a fix for each line. \tp{can\_control} sends start, stop and restart to a manager.
+
+\diagram{H}{supervisor_flow}{The supervisor: bring-up, recovery, collectors and outputs.}
+
+\section{A command to a board and back}
+A control node sends a command to the board node of a board. The board node encodes it and publishes the frame on
+\tp{can/<board>/tx}. The driver checks the frame, queues it and passes it to the bus. Frames from the board come
+back on \tp{can/<board>/rx}, and the board node decodes them into the state of the board. The report of each board
+node tells the control nodes which boards they may send to (Figure~\ref{fig:command_path}).
+
+\diagram{H}{command_path}{A command to a board, and the frames back.}
+
+\noindent\textbf{Encoding in the board node:} A board node encodes the command with the frame layout of the board
+class and refuses a value that does not fit its field. While the brake is engaged it sends the safe frame of the
+class. Limits, signs and timing belong to the control nodes. The driver sends the safe frame if commands stop.
+
+\section{Changing values while it runs}
+Every node takes its values as parameters, and each parameter can change while the system runs
+(Figure~\ref{fig:live_values}). A value is checked first, and a bad value is refused with the reason.
+
+\noindent\textbf{Live values:} Timeouts, rates and the trace are live values. The threads use them at their next loop.
+
+\noindent\textbf{Restart values:} The bus, the boards, the names, the priorities and the queue depths need a
+restart of the driver. It follows 0.5 s later, once for all changes: deactivate (the safe frames go out), clean up,
+configure and activate.
+
+\noindent\textbf{Other nodes:} The manager and the supervisor follow the same rules and rebuild their own parts in
+place. A board node sends the stop of its class before it rebuilds, and holds commands until a zero command arrives. A driver, manager or supervisor with a missing or wrong value still starts. It stays unconfigured and names the value in its
+diagnostics.
+
+\diagram{H}{live_values}{What happens when a value is set while the system runs.}
+
+\section{Seeing what it does}
+Table~\ref{tab:seeing} lists how the running system reports itself.
+
+\begin{mrttable}{Ways to see what the system does.}{tab:seeing}
+\begin{tabularx}{\linewidth}{>{\bfseries}P{26mm}L}
+\toprule
+\thead Tool & Content\\
+\midrule
+Diagnostics & per driver, in groups: \tp{link.*} (connected, bus-off, reconnects, frames lost in the controller or kernel), \tp{rx.*} (received, publish and gap times), \tp{tx.*} (sent, refused, replaced, latency), \tp{board.<name>.rate}, and the silent and stopped boards\\
+Bus statistics & \tp{can/<bus>/bus\_stats}, twice a second: the same counters as numbers, per bus and per board, with send latency and queue wait (median, 99th percentile, worst)\\
+Dump & \tp{can\_bus\_<bus>/dump}: settings, state, counters and the last 100 events, in any state\\
+Loggers & one per part of the driver (\tp{rx}, \tp{tx}, \tp{watchdog}, \tp{link}), each with its own level\\
+Frame trace & frames of the chosen boards, in one or both directions, at most one line per board per throttle period\\
+Bus summary & \tp{can/status} from the supervisor, \tp{can\_doctor} for a verdict, snapshots for later\\
+\bottomrule
+\end{tabularx}
+\end{mrttable}
+
+\section{Threads, priorities and cores}
+Table~\ref{tab:threads} lists every thread. Priorities are real-time (SCHED\_FIFO). The receive and send threads may
+be pinned to cores. When they are not pinned, Linux places them. Without the real-time limit, the driver warns and
+runs at normal priority.
+
+\begin{mrttable}{Threads and priorities.}{tab:threads}
+\begin{tabularx}{\linewidth}{>{\bfseries}P{46mm}P{18mm}L}
+\toprule
+\thead Thread & Priority & Work\\
+\midrule
+CAN interrupt (kernel) & 85 & empties the controller into the socket buffer\\
+Receive thread, per bus & 80 & reads, stamps, routes and publishes frames\\
+Send thread, per bus & 70 & sends stop frames, events and commands; the watchdog\\
+ROS executor & normal & tx topics, timers, services, parameters, reports\\
+Manager, supervisor & normal & listening, health, bring-up, collectors\\
+\bottomrule
+\end{tabularx}
+\end{mrttable}
+
+\clearpage
+\section{When something fails}
+Table~\ref{tab:failures} gives the response to each failure. The first seven rows are handled by the system. In the
+last two rows nothing is sent, and only the boards can act on their own.
+
+\begin{mrttable}{Failures and responses.}{tab:failures}
+\begin{tabularx}{\linewidth}{>{\bfseries}P{44mm}L}
+\toprule
+\thead Event & Response\\
+\midrule
+Commands stop for 0.2 s & the driver sends the safe frame, and repeats it every 0.1 s until it is sent\\
+Normal exit, Ctrl-C & safe frames go out, then the bus closes\\
+Bus interface lost & reopened every 0.5 s; safe frames go before new commands\\
+Bus-off (too many errors) & the kernel restarts the controller after a set time\\
+A board restarts & heard again after 0.5 s of silence; what waited for it is dropped\\
+A board stops answering & its heartbeat is not ready and its control nodes stop sending to it; lost after 1 s without a frame\\
+A driver falls to unconfigured & the supervisor brings it back after 2 s, up to 5 tries\\
+The driver process dies & nothing is sent; started again after 2 s, then safe frames go out\\
+The computer loses power & nothing is sent; only the boards can act on their own\\
+\bottomrule
+\end{tabularx}
+\end{mrttable}
+
+\end{document}

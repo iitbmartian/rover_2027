@@ -4,7 +4,7 @@ Run with `ros2 launch rover_drive_control mobility_nodes.launch.py health:=true`
 configs/mobility/nodes/health.yaml. Read the result with `ros2 topic echo /mobility/health`.
 
 The node only listens: it publishes no command, so nothing needs a safe state on exit. It reads the
-wheel feedback, the effort command, the wheel setpoints, cmd_vel, the e-stop and the drive state,
+wheel feedback, the effort command, the wheel setpoints, cmd_vel, the brake and the drive state,
 and publishes one DiagnosticArray at publish_rate. The rules are in health/rules/drive_health.py.
 
 With remote: true the wheel loops run on another machine, as for wheel_controller, so no effort
@@ -17,13 +17,15 @@ configs/mobility/nodes/loops.yaml, so the two never disagree on when a wheel cou
 from geometry_msgs.msg import Twist, TwistStamped
 from rclpy.node import Node
 from rover_drive_joints.messages.feedback_subscription import FeedbackSubscription
-from rover_msgs.msg import DriveState
+from rover_msgs.msg import DriveStatus
+from rover_node_kit.node.live_parameters import LiveParameters
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
-from rover_node_kit.safety.estop_follower import EstopFollower
+from rover_node_kit.safety.brake_follower import BrakeFollower
 from sensor_msgs.msg import JointState
 
 from rover_drive_control.health.health_diagnostics import HealthDiagnostics
+from rover_drive_control.health.health_parameters import LIMIT_NAMES, HealthParameterTable
 from rover_drive_control.health.health_rows import HealthRows
 from rover_drive_control.health.rules.drive_health import DriveHealth
 from rover_drive_control.health.rules.health_limits import HealthLimits
@@ -31,15 +33,9 @@ from rover_drive_control.loops.drive_state import REASONS
 from rover_drive_control.settings import PackageFiles
 from rover_drive_control.state_subscription import StateSubscription
 
-LIMIT_NAMES = (
-    "command_timeout",
-    "setpoint_timeout",
-    "cmd_vel_timeout",
-    "rate_window",
-)
 NUMBERS = (*LIMIT_NAMES, "publish_rate", "zero_command")
 POSITIVE = (*LIMIT_NAMES, "publish_rate")  # feedback_timeout is the controller's, see __init__
-STATE_NAMES = {getattr(DriveState, state.upper()): state for state in REASONS}
+STATE_NAMES = {getattr(DriveStatus, state.upper()): state for state in REASONS}
 
 
 class MobilityHealthNode(Node):
@@ -54,12 +50,14 @@ class MobilityHealthNode(Node):
         read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
         for name in (*NUMBERS, "feedback_msg", "cmd_vel_stamped", "remote"):
             read(name)
-        NodeParameters.guard(self, NUMBERS, positive=POSITIVE, fixed=NUMBERS)
+        NodeParameters.guard(self, NUMBERS, positive=POSITIVE)
+        self._read = read
         self.zero_command = float(read("zero_command"))
         # the controller's own stale limit, so health and loops never disagree about a stale wheel
-        feedback = float(PackageFiles().owned_value("wheel_controller", "feedback_timeout"))
-        limits = HealthLimits(feedback, *(float(read(n)) for n in LIMIT_NAMES))
-        self.health = DriveHealth(limits, remote=bool(read("remote")))
+        self._feedback_timeout = float(
+            PackageFiles().owned_value("wheel_controller", "feedback_timeout")
+        )
+        self.health = DriveHealth(self._limits(), remote=bool(read("remote")))
 
         FeedbackSubscription.create(self, self.on_feedback)
         self.create_subscription(JointState, "wheel_effort", self.on_effort, 10)
@@ -70,11 +68,21 @@ class MobilityHealthNode(Node):
             )
         else:
             self.create_subscription(Twist, "velocity_command", self.on_cmd, 10)
-        EstopFollower(self, self.on_estop, watchdog=False)
-        StateSubscription.create(self, "drive_state", self.on_drive_state, DriveState)
+        BrakeFollower(self, self.on_brake)
+        StateSubscription.create(self, "drive_state", self.on_drive_state, DriveStatus)
         self.diagnostics = HealthDiagnostics(self)
         self.create_timer(1.0 / read("publish_rate"), self.publish_health)
+        # no value restarts this node: the ones it uses at start only are refused
+        self.live = LiveParameters(self, HealthParameterTable.build(), self._apply, None, delay=0.0)
         self.get_logger().info("mobility health up")
+
+    def _limits(self):
+        return HealthLimits(self._feedback_timeout, *(float(self._read(n)) for n in LIMIT_NAMES))
+
+    def _apply(self, _changed):
+        """Judge by the parameters as they are now."""
+        self.zero_command = float(self._read("zero_command"))
+        self.health.set_limits(self._limits())
 
     def _seconds(self):
         return self.get_clock().now().nanoseconds * 1e-9
@@ -98,9 +106,9 @@ class MobilityHealthNode(Node):
         moving = any(not abs(v) <= self.zero_command for v in body)
         self.health.take_cmd_vel(moving, self._seconds())
 
-    def on_estop(self, engaged):
-        """Follow the e-stop."""
-        self.health.set_estop(engaged)
+    def on_brake(self, engaged):
+        """Follow the brake."""
+        self.health.set_brake(engaged)
 
     def on_drive_state(self, msg):
         """Pass on what wheel_controller says about the drive."""

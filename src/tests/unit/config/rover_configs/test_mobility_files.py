@@ -95,36 +95,26 @@ def test_the_limits_file_holds_the_five_limits_of_every_node():
     assert all(isinstance(value, float) and value > 0.0 for value in limits.values())
 
 
-def test_the_estop_timeout_has_one_file_and_no_node_file_repeats_it():
-    assert blocks(constant("ESTOP_FILE")) == {"/**": {"ros__parameters": {"estop_timeout": 1.5}}}
+def test_no_file_sets_a_brake_timeout():
+    """Only a person engages the brake, so no node counts a silent brake as engaged."""
     for path in (REPO / "configs/mobility").rglob("*.yaml"):
-        if path.name == "estop_timeout.yaml":
-            continue
         for node, block in yaml.safe_load(path.read_text(encoding="utf-8")).items():
             if isinstance(block, dict) and "ros__parameters" in block:
-                assert "estop_timeout" not in block["ros__parameters"], (path.name, node)
+                assert "brake_timeout" not in block["ros__parameters"], (path.name, node)
 
 
-def test_the_board_health_pair_has_one_file_and_the_wheel_board_copy_equals_it():
-    pair = blocks("mobility/board_health.yaml")["/**"]["ros__parameters"]
-    assert pair == {"require_health": True, "health_timeout": 2.0}
-    wheels = REPO / "src/hardware/rover_actuators/config/wheels.yaml"
-    copy = yaml.safe_load(wheels.read_text(encoding="utf-8"))["wheel_actuator"]["ros__parameters"]
-    assert copy["health_timeout"] == pair["health_timeout"]
-    real = blocks("mobility/targets/real_drive.yaml")
-    for node in ("drive_actuator", "drive_sensor"):
-        assert not set(pair) & set(real[node]["ros__parameters"]), node
+def test_the_wheel_boards_hold_the_health_pair():
+    wheel_boards = blocks("mobility/targets/real_drive.yaml")["wheel_boards"]["ros__parameters"]
+    assert (wheel_boards["require_health"], wheel_boards["health_timeout"]) == (True, 2.0)
+    assert not (REPO / "configs/mobility/board_health.yaml").exists()
 
 
 def test_the_real_target_is_one_file_with_a_block_per_node():
     real = blocks("mobility/targets/real_drive.yaml")
-    assert sorted(real) == ["drive_actuator", "drive_sensor", "wheel_controller", "wheel_odometry"]
-    assert not (REPO / "src/hardware/rover_actuators/config/real_drive.yaml").exists()
-    assert not (REPO / "src/hardware/rover_sensors/config/real_drive.yaml").exists()
-    sensor = real["drive_sensor"]["ros__parameters"]
-    actuator = real["drive_actuator"]["ros__parameters"]
-    assert {"source_timeout", "feedback_max_wait", "steer_rate_window"} <= set(sensor)
-    assert {"update_rate", "duty_depth", "estop_brake", "max_duty"} <= set(actuator)
+    assert sorted(real) == ["wheel_boards", "wheel_controller", "wheel_odometry"]
+    given = real["wheel_boards"]["ros__parameters"]
+    assert {"source_timeout", "feedback_max_wait", "steer_rate_window"} <= set(given)
+    assert {"update_rate", "command_depth", "brake_hold", "max_duty"} <= set(given)
 
 
 def test_the_joint_plants_are_in_the_plant_package_and_not_in_the_motors_file():

@@ -5,10 +5,8 @@ import subprocess
 import time
 
 import rclpy
-from configs_values import DRIVER_FILE, full
+from configs_values import CONFIG, DRIVER, DRIVER_FILE, NAMES_FILE, full, node_args, renamed
 from rover_msgs.msg import CanFrame
-
-from board_tests.codec import CODEC
 
 BUS_FILE = DRIVER_FILE
 
@@ -65,7 +63,7 @@ class RosDriver:
 
 
 class CanBusDriver(RosDriver):
-    """rover_can's can_bus node on vcan0, with the board's entry of the bus file."""
+    """rover_can_bus's can_bus node on vcan0, with the board's entry of the bus file."""
 
     def __init__(self, device, node_id, bus_file=BUS_FILE):
         super().__init__()
@@ -77,12 +75,22 @@ class CanBusDriver(RosDriver):
         # the executable itself: `ros2 run` would keep SIGKILL away from the node
         from ament_index_python.packages import get_package_prefix
 
-        run = [f"{get_package_prefix('rover_can')}/lib/rover_can/can_bus", "--ros-args"]
-        run += ["--params-file", str(CODEC / "config" / "can_topics.yaml")]
-        # the shipped settings hold no boards: configs/ gives them
-        bus_file = full(self._bus_file) if self._bus_file == BUS_FILE else self._bus_file
-        run += ["--params-file", str(bus_file), "-p", "channel:=vcan0"]
-        return run + ["-p", "rx_priority:=0", "-p", "tx_priority:=0"]
+        run = [f"{get_package_prefix('rover_can_bus')}/lib/rover_can_bus/can_bus", "--ros-args"]
+        run += node_args(DRIVER)
+        # the shipped settings hold no boards: configs/ gives them. Another file holds one board and
+        # comes after the names and the shipped settings.
+        if self._bus_file == BUS_FILE:
+            files = [full(BUS_FILE)]
+        else:
+            files = [NAMES_FILE, renamed(DRIVER_FILE), self._bus_file]
+        for file in files:
+            run += ["--params-file", str(file)]
+        # a board's topics are boards.yaml's: rover_configs writes them into the driver's own file,
+        # which a test bus file stands in for
+        for key in ("rx", "tx"):
+            run += ["-p", f"{key}_topic:={CONFIG.topic_pattern(key)}"]
+        run += ["-p", "channel:=vcan0"]
+        return [*run, "-p", "rx_priority:=0", "-p", "tx_priority:=0"]
 
     def ready(self):
         publishers = self.node.count_publishers(f"can/{self._device}/rx")

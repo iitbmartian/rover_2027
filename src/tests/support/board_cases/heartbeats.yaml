@@ -1,0 +1,220 @@
+# Heartbeat cases: recorded request and reply frames with their times, and the verdict of today's
+# can_manager (health of the board on vcan0) and of today's board nodes.
+# manager: `frames` are put on the bus at `t` seconds, from the host (a request, id of a tx frame of the
+#   board) or from the board; a board that answers is right when the reply's sum, cut to the reply's
+#   length, matches one of the two newest requests (configs/can/boards.yaml, heartbeat_timeout 0.5 s,
+#   silent_after 1 s, good_before_healthy 3 in configs/can/manager.yaml). `expect` is what the board's
+#   health says at some moment during or after the frames: state, a part of the reason, the count of
+#   wrong replies (at least wrong_min) and the delay range in s of the newest right reply.
+manager:
+  - id: right_replies_turn_healthy
+    board: fr
+    note: "each reply 20 ms after its request"
+    frames:
+      - {t: 0.00, from: host, type: 2, data: "0a14"}
+      - {t: 0.02, from: board, type: 6, data: "1e00 0000 0000 0000"}
+      - {t: 0.10, from: host, type: 2, data: "0b14"}
+      - {t: 0.12, from: board, type: 6, data: "1f00 0000 0000 0000"}
+      - {t: 0.20, from: host, type: 2, data: "0c14"}
+      - {t: 0.22, from: board, type: 6, data: "2000 0000 0000 0000"}
+      - {t: 0.30, from: host, type: 2, data: "0d14"}
+      - {t: 0.32, from: board, type: 6, data: "2100 0000 0000 0000"}
+      - {t: 0.40, from: host, type: 2, data: "0e14"}
+      - {t: 0.42, from: board, type: 6, data: "2200 0000 0000 0000"}
+      - {t: 0.50, from: host, type: 2, data: "0f14"}
+      - {t: 0.52, from: board, type: 6, data: "2300 0000 0000 0000"}
+    expect: {state: healthy, reason_has: heartbeat ok, wrong_heartbeats: 0, delay: [0.0, 0.09]}  # derive on CI: delay is 20 ms nominal, the bound allows the scheduler
+  - id: wrong_sum
+    board: fr
+    note: "every reply is one too high"
+    frames:
+      - {t: 0.00, from: host, type: 2, data: "0a14"}
+      - {t: 0.02, from: board, type: 6, data: "1f00 0000 0000 0000"}
+      - {t: 0.10, from: host, type: 2, data: "0b14"}
+      - {t: 0.12, from: board, type: 6, data: "2000 0000 0000 0000"}
+      - {t: 0.20, from: host, type: 2, data: "0c14"}
+      - {t: 0.22, from: board, type: 6, data: "2100 0000 0000 0000"}
+      - {t: 0.30, from: host, type: 2, data: "0d14"}
+      - {t: 0.32, from: board, type: 6, data: "2200 0000 0000 0000"}
+      - {t: 0.40, from: host, type: 2, data: "0e14"}
+      - {t: 0.42, from: board, type: 6, data: "2300 0000 0000 0000"}
+      - {t: 0.50, from: host, type: 2, data: "0f14"}
+      - {t: 0.52, from: board, type: 6, data: "2400 0000 0000 0000"}
+      - {t: 0.60, from: host, type: 2, data: "1014"}
+      - {t: 0.62, from: board, type: 6, data: "2500 0000 0000 0000"}
+      - {t: 0.70, from: host, type: 2, data: "1114"}
+      - {t: 0.72, from: board, type: 6, data: "2600 0000 0000 0000"}
+      - {t: 0.80, from: host, type: 2, data: "1214"}
+      - {t: 0.82, from: board, type: 6, data: "2700 0000 0000 0000"}
+    expect: {state: unhealthy, reason_has: wrong heartbeat reply, wrong_min: 3}
+  - id: reply_late_by_one_request_is_right
+    board: fr
+    note: "the reply to request k comes after request k+1 went out; the two newest sums count"
+    frames:
+      - {t: 0.00, from: host, type: 2, data: "0a14"}
+      - {t: 0.10, from: host, type: 2, data: "0b14"}
+      - {t: 0.15, from: board, type: 6, data: "1e00 0000 0000 0000"}
+      - {t: 0.20, from: host, type: 2, data: "0c14"}
+      - {t: 0.25, from: board, type: 6, data: "1f00 0000 0000 0000"}
+      - {t: 0.30, from: host, type: 2, data: "0d14"}
+      - {t: 0.35, from: board, type: 6, data: "2000 0000 0000 0000"}
+      - {t: 0.40, from: host, type: 2, data: "0e14"}
+      - {t: 0.45, from: board, type: 6, data: "2100 0000 0000 0000"}
+      - {t: 0.50, from: host, type: 2, data: "0f14"}
+      - {t: 0.55, from: board, type: 6, data: "2200 0000 0000 0000"}
+      - {t: 0.60, from: host, type: 2, data: "1014"}
+      - {t: 0.65, from: board, type: 6, data: "2300 0000 0000 0000"}
+      - {t: 0.70, from: host, type: 2, data: "1114"}
+      - {t: 0.75, from: board, type: 6, data: "2400 0000 0000 0000"}
+    expect: {state: healthy, reason_has: heartbeat ok, wrong_heartbeats: 0, delay: [0.1, 0.2]}  # derive on CI: delay is 150 ms nominal
+  - id: reply_late_by_two_requests_is_wrong
+    board: fr
+    note: "the sum of request k-2 is no longer one of the two newest"
+    frames:
+      - {t: 0.00, from: host, type: 2, data: "0a14"}
+      - {t: 0.10, from: host, type: 2, data: "0b14"}
+      - {t: 0.20, from: host, type: 2, data: "0c14"}
+      - {t: 0.25, from: board, type: 6, data: "1e00 0000 0000 0000"}
+      - {t: 0.30, from: host, type: 2, data: "0d14"}
+      - {t: 0.35, from: board, type: 6, data: "1f00 0000 0000 0000"}
+      - {t: 0.40, from: host, type: 2, data: "0e14"}
+      - {t: 0.45, from: board, type: 6, data: "2000 0000 0000 0000"}
+      - {t: 0.50, from: host, type: 2, data: "0f14"}
+      - {t: 0.55, from: board, type: 6, data: "2100 0000 0000 0000"}
+      - {t: 0.60, from: host, type: 2, data: "1014"}
+      - {t: 0.65, from: board, type: 6, data: "2200 0000 0000 0000"}
+      - {t: 0.70, from: host, type: 2, data: "1114"}
+      - {t: 0.75, from: board, type: 6, data: "2300 0000 0000 0000"}
+      - {t: 0.80, from: host, type: 2, data: "1214"}
+      - {t: 0.85, from: board, type: 6, data: "2400 0000 0000 0000"}
+    expect: {state: unhealthy, reason_has: wrong heartbeat reply, wrong_min: 3}
+  - id: no_reply_while_requests_go_out
+    board: fr
+    note: "the board sends sensors frames but never a reply"
+    frames:
+      - {t: 0.00, from: host, type: 2, data: "0a14"}
+      - {t: 0.05, from: board, type: 4, data: "0000 0000 0000 0000"}
+      - {t: 0.10, from: host, type: 2, data: "0b14"}
+      - {t: 0.15, from: board, type: 4, data: "0000 0000 0000 0000"}
+      - {t: 0.20, from: host, type: 2, data: "0c14"}
+      - {t: 0.25, from: board, type: 4, data: "0000 0000 0000 0000"}
+      - {t: 0.30, from: host, type: 2, data: "0d14"}
+      - {t: 0.35, from: board, type: 4, data: "0000 0000 0000 0000"}
+      - {t: 0.40, from: host, type: 2, data: "0e14"}
+      - {t: 0.45, from: board, type: 4, data: "0000 0000 0000 0000"}
+      - {t: 0.50, from: host, type: 2, data: "0f14"}
+      - {t: 0.55, from: board, type: 4, data: "0000 0000 0000 0000"}
+      - {t: 0.60, from: host, type: 2, data: "1014"}
+      - {t: 0.65, from: board, type: 4, data: "0000 0000 0000 0000"}
+      - {t: 0.70, from: host, type: 2, data: "1114"}
+      - {t: 0.75, from: board, type: 4, data: "0000 0000 0000 0000"}
+      - {t: 0.80, from: host, type: 2, data: "1214"}
+      - {t: 0.85, from: board, type: 4, data: "0000 0000 0000 0000"}
+    expect: {state: unhealthy, reason_has: no heartbeat for more than, reason_lacks: none is being sent}
+  - id: no_request_is_sent
+    board: fr
+    note: "the board sends sensors frames and nobody asks it"
+    frames:
+      - {t: 0.00, from: board, type: 4, data: "0000 0000 0000 0000"}
+      - {t: 0.10, from: board, type: 4, data: "0000 0000 0000 0000"}
+      - {t: 0.20, from: board, type: 4, data: "0000 0000 0000 0000"}
+      - {t: 0.30, from: board, type: 4, data: "0000 0000 0000 0000"}
+      - {t: 0.40, from: board, type: 4, data: "0000 0000 0000 0000"}
+      - {t: 0.50, from: board, type: 4, data: "0000 0000 0000 0000"}
+      - {t: 0.60, from: board, type: 4, data: "0000 0000 0000 0000"}
+      - {t: 0.70, from: board, type: 4, data: "0000 0000 0000 0000"}
+      - {t: 0.80, from: board, type: 4, data: "0000 0000 0000 0000"}
+      - {t: 0.90, from: board, type: 4, data: "0000 0000 0000 0000"}
+    expect: {state: unhealthy, reason_has: none is being sent to it}
+  - id: wrist_right_replies
+    board: wrist
+    note: "request type 0, reply type 1 with a uint16 sum"
+    frames:
+      - {t: 0.00, from: host, type: 0, data: "0a14"}
+      - {t: 0.02, from: board, type: 1, data: "1e00"}
+      - {t: 0.10, from: host, type: 0, data: "0b14"}
+      - {t: 0.12, from: board, type: 1, data: "1f00"}
+      - {t: 0.20, from: host, type: 0, data: "0c14"}
+      - {t: 0.22, from: board, type: 1, data: "2000"}
+      - {t: 0.30, from: host, type: 0, data: "0d14"}
+      - {t: 0.32, from: board, type: 1, data: "2100"}
+      - {t: 0.40, from: host, type: 0, data: "0e14"}
+      - {t: 0.42, from: board, type: 1, data: "2200"}
+      - {t: 0.50, from: host, type: 0, data: "0f14"}
+      - {t: 0.52, from: board, type: 1, data: "2300"}
+    expect: {state: healthy, reason_has: heartbeat ok, wrong_heartbeats: 0}
+  - id: base_sum_wraps_in_one_byte
+    board: base
+    note: "the reply is a uint8: 300 comes back as 44"
+    frames:
+      - {t: 0.00, from: host, type: 0, data: "c864"}
+      - {t: 0.02, from: board, type: 1, data: "2c"}
+      - {t: 0.10, from: host, type: 0, data: "c964"}
+      - {t: 0.12, from: board, type: 1, data: "2d"}
+      - {t: 0.20, from: host, type: 0, data: "ca64"}
+      - {t: 0.22, from: board, type: 1, data: "2e"}
+      - {t: 0.30, from: host, type: 0, data: "cb64"}
+      - {t: 0.32, from: board, type: 1, data: "2f"}
+      - {t: 0.40, from: host, type: 0, data: "cc64"}
+      - {t: 0.42, from: board, type: 1, data: "30"}
+      - {t: 0.50, from: host, type: 0, data: "cd64"}
+      - {t: 0.52, from: board, type: 1, data: "31"}
+    expect: {state: healthy, reason_has: heartbeat ok, wrong_heartbeats: 0}
+  - id: odrive_heartbeats_stop
+    board: elbow
+    note: "no request: each heartbeat counts; after the last one the board is lost"
+    frames:
+      - {t: 0.00, from: board, type: 1, data: "0000 0000 0800"}
+      - {t: 0.10, from: board, type: 1, data: "0000 0000 0800"}
+      - {t: 0.20, from: board, type: 1, data: "0000 0000 0800"}
+      - {t: 0.30, from: board, type: 1, data: "0000 0000 0800"}
+      - {t: 0.40, from: board, type: 1, data: "0000 0000 0800"}
+    expect: {state: lost, reason_has: no frame for more than}
+
+# sensor: a wheel board's replies and sensors frames at times, and the flags of each state that a
+# sensors frame gives (1 is ready), as wheel_sensor judges them (the board holds `restarted` for
+# 1 s after its first reply, the node follows the bit).
+sensor:
+  - id: restarted_bit_holds_the_board_not_ready
+    board: fr
+    config_hash: 46956
+    frames:
+      - {t: 0.0, type: 6, data: "0500 0101 6cb7 0300"}
+      - {t: 0.2, type: 4, data: "0000 0000 0000 0000", flags: 0}
+      - {t: 0.9, type: 4, data: "0000 0000 0000 0000", flags: 0}
+      - {t: 1.0, type: 6, data: "0500 0001 6cb7 0300"}
+      - {t: 1.1, type: 4, data: "0000 0000 0000 0000", flags: 1}
+  - id: other_config_hash_is_not_ready_until_the_right_one_comes
+    board: fr
+    config_hash: 46956
+    frames:
+      - {t: 0.0, type: 6, data: "0500 0001 6db7 0300"}
+      - {t: 0.1, type: 4, data: "0000 0000 0000 0000", flags: 0}
+      - {t: 0.2, type: 6, data: "0500 0001 6cb7 0300"}
+      - {t: 0.3, type: 4, data: "0000 0000 0000 0000", flags: 1}
+  - id: no_reply_yet_is_not_ready
+    board: fr
+    config_hash: 46956
+    frames:
+      - {t: 0.0, type: 4, data: "0000 0000 0000 0000", flags: 0}
+
+# odrive: a heartbeat at t, then silence. The axis is ready for 0.5 s (heartbeat_timeout); the
+# check timer (check_period 0.5 s) then publishes the numbers of the last heartbeat once, with
+# ready false and heartbeat_lost true, within `within` s of the heartbeat.
+odrive:
+  - id: ready_axis_that_goes_silent
+    board: shoulder
+    heartbeat: "0000 0000 0800"
+    first: {ready: true, heartbeat_lost: false, axis_state: 8}
+    then: {ready: false, heartbeat_lost: true, axis_state: 8}
+    within: 2.0
+
+# driver: the requests can_bus sends on its own, per board class: frame type, length, the largest
+# number (configs/can/boards.yaml heartbeat period 0.1 s, value_max) and the count in one second.
+driver:
+  - {board: fr, type: 2, length: 2, value_max: 252, per_second: [6, 12]}
+  - {board: fl, type: 2, length: 2, value_max: 252, per_second: [6, 12]}
+  - {board: br, type: 2, length: 2, value_max: 252, per_second: [6, 12]}
+  - {board: bl, type: 2, length: 2, value_max: 252, per_second: [6, 12]}
+  - {board: wrist, type: 0, length: 2, value_max: 255, per_second: [6, 12]}
+  - {board: base, type: 0, length: 2, value_max: 255, per_second: [6, 12]}

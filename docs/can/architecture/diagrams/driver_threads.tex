@@ -1,0 +1,56 @@
+% Full text width (15.9 cm), drawn at 8 pt. The driver: threads, queue and data flow.
+\documentclass[tikz,border=1pt]{standalone}
+\input{canstyle.tex}
+\newcommand{\stp}{\par\noindent\hangindent=3.2mm\hangafter=1 }
+\begin{document}
+\begin{tikzpicture}[
+  every node/.append style={font=\footnotesize},
+  thread/.style={box=mrtBlue, align=left, inner sep=3mm, anchor=north},
+  lane/.style={box=mrtGray, minimum width=6.2cm, minimum height=8mm, text width=6.0cm, align=center},
+  topic/.style={draw=mrtdark, fill=white, rounded corners=3pt, line width=0.6pt, align=center, inner sep=2pt, minimum height=6mm, minimum width=3.6cm},
+  elab/.style={lab, fill=white, inner sep=1.5pt, font=\scriptsize}]
+% topics
+\node[topic] (rxt) at (3.45,0) {\tp{can/<board>/rx}};
+\node[topic] (txt) at (12.15,0) {\tp{can/<board>/tx}};
+% receive thread (left column, 6.9 cm)
+\node[thread, text width=6.3cm] (rx) at (3.45,-1.8) {\textbf{Receive thread}\hfill priority 80\\[1.2mm]
+1. Wait up to 50 ms for frames.\stp
+2. Read a batch at once, with kernel time stamps.\stp
+3. Find the board from the id and count the frame.\stp
+4. Note the board as heard. A board heard again after 0.5 s of silence has restarted: drop what waits for it.\stp
+5. Log the frame if the trace covers the board.\stp
+6. Publish the frame on the board's rx topic.};
+% callbacks (right column, 7.5 cm)
+\node[thread, text width=6.9cm] (cb) at (12.15,-1.8) {\textbf{ROS callbacks}\hfill executor\\[1.2mm]
+A board's tx topic: check its node id, type, length and gate, then queue the frame.\stp
+\texttt{set\_boards}: stop or start single boards.\stp
+Reports: diagnostics, bus statistics, dump.\stp
+Parameter changes: apply now or restart.};
+% transmit queue
+\node[lane, below=16mm of cb] (q1) {1. stop frames};
+\node[lane, below=0mm of q1] (q2) {2. events, in order};
+\node[lane, below=0mm of q2] (q3) {3. commands: one slot per id, newest wins};
+\begin{scope}[on background layer]
+\node[draw=mrtBlueD, fill=mrtBlue!35, rounded corners=3pt, line width=0.7pt, inner sep=2.5mm, fit=(q1)(q3), label={[font=\footnotesize\bfseries, anchor=south west]north west:Transmit queue}] (q) {};
+\end{scope}
+% link keeper
+\node[box=mrtBlue, align=left, text width=4.4cm, inner sep=3mm, anchor=east] (lk) at ([xshift=-1.5cm]q.west) {\textbf{Link keeper}\\[1mm]A lost bus is reopened every 0.5 s. After a reopen the safe frames go out first.};
+% send thread
+\node[thread, text width=6.9cm, anchor=north] (tx) at ([yshift=-17mm]q.south) {\textbf{Send thread}\hfill priority 70\\[1.2mm]
+1. Wake on a new frame, or every tick (command timeout divided by 10, between 1 and 10 ms).\stp
+2. Take the stop frames, then the events, then the commands.\stp
+3. Write each frame. If the kernel queue is full, try again every 0.2 ms, for up to 20 ms.\stp
+4. Watchdog: a command silent for 0.2 s sends its safe frame, tried again every 0.1 s until it is out.\stp
+5. Time each frame from its topic to the socket.};
+% socket
+\node[box=mrtYellow, minimum width=6.9cm, minimum height=22mm, text width=6.5cm, inner sep=3mm] (sock) at (3.45,0 |- tx.center) {\textbf{CAN socket}\\[1mm]receive buffer of 4 MB\\send queue of 4 frames};
+% arrows
+\draw[flow,->] (rx.north) -- node[elab,left]{publish} (rxt.south);
+\draw[flow,->] (txt.south) -- (txt.south |- cb.north);
+\draw[flow,->] (cb.south) -- node[elab,right]{checked frames} (cb.south |- q.north);
+\draw[flow,->] (q.south) -- node[elab,right]{frames in order} (q.south |- tx.north);
+\draw[flow,->] (tx.west) -- node[elab,above=1pt]{frames} (sock.east);
+\draw[flow,->] (1.0,0 |- sock.north) -- node[elab,right]{frames} (1.0,0 |- rx.south);
+\draw[flow,dashed,->] (lk.east) -- (q.west);
+\end{tikzpicture}
+\end{document}

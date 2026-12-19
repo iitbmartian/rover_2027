@@ -21,7 +21,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[4]
 RESULTS = REPO / "test-results"
 CHANGED_MINIMUM = 90.0
-TOLERANCE = 0.5  # percentage points a package may move with timing
+TOLERANCE = (
+    1.0  # percentage points a package may move with timing: ROS 2 tests reach some lines only
+)
+# on some runs, and rover_gazebo moved 0.6 between two runs of the same code
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
 
 

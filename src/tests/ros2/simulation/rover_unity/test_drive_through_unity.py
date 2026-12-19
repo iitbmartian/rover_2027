@@ -1,4 +1,4 @@
-"""The drive stack against a fake Unity: setpoint and effort mode, and the e-stop in both."""
+"""The drive stack against a fake Unity: setpoint and effort mode, and the brake in both."""
 
 from pathlib import Path
 
@@ -7,6 +7,7 @@ from ament_index_python.packages import get_package_share_directory
 from fake_unity import FakeUnity
 from geometry_msgs.msg import TwistStamped
 from rclpy.parameter import Parameter
+from rover_drive_control.boards.wheel_boards_node import WheelBoardsNode
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.settings import PackageFiles
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
@@ -30,7 +31,7 @@ class Stack:
         self.unity = FakeUnity(mode)
         self.operator = Probe("operator")
         self.drive = self.operator.create_publisher(TwistStamped, "cmd_vel", 10)
-        self.estop = self.operator.create_publisher(Bool, "safety/estop", 10)
+        self.brake = self.operator.create_publisher(Bool, "safety/brake", 10)
         self.operator.create_timer(0.05, self.send)
         self.speed_wanted = 0.0
         files = PackageFiles()
@@ -41,6 +42,7 @@ class Stack:
             self.unity,
             self.operator,
             UnityDriveNode(parameter_overrides=adapter),
+            WheelBoardsNode(parameter_overrides=file_overrides("wheel_boards", SETTINGS)),
             SwerveKinematicsNode(cli_args=files.cli_args("swerve_kinematics")),
             self.controller,
         ]
@@ -65,12 +67,12 @@ class Stack:
 
 
 @pytest.mark.parametrize("mode", ["setpoint", "effort"])
-def test_the_rover_drives_and_an_estop_holds_the_wheels_still(ros, mode):
+def test_the_rover_drives_and_a_brake_holds_the_wheels_still(ros, mode):
     with Stack(ros, mode) as stack:
         stack.speed_wanted = 0.5
         wait_for(lambda: stack.wheel_speed() > 1.0, 15, "the wheels to turn")
         assert stack.controller.state == "running"
-        stack.estop.publish(Bool(data=True))
+        stack.brake.publish(Bool(data=True))
         wait_for(lambda: stack.controller.state == "braking", 5, "braking")
         wait_for(lambda: abs(max(stack.unity.speed.values())) < 0.05, 5, "the wheels to stop")
         if mode == "setpoint":

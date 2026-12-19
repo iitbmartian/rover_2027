@@ -14,7 +14,7 @@ everything is selected.
 | src/tests/ros2/system/<name> | as a change of the suite of rover_bringup, which launches it |
 | firmware/<chip>/<board>, src/tests/ros2/firmware/<board>, config/<board>.yaml | that board |
 | a ROS YAML file or driver folder that a board's board.yaml names | that board |
-| the CAN codec and driver (rover_can), shared firmware files | every board |
+| the CAN codec and driver (rover_can_bus), shared firmware files | every board |
 | anything else: root files, .github, docker, deps, tools, shared test code, unknown paths | all |
 
 Output: packages (all, the changed packages, or empty), names (suites to run, empty with all),
@@ -30,15 +30,15 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lint"))
-import dep_lint  # noqa: E402
-from build_scope import BuildScope  # noqa: E402
+import dep_lint
+from build_scope import BuildScope
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support" / "boards"))
-from board_tests.manifest import Catalogue  # noqa: E402
+from board_tests.manifest import Catalogue
 
 REPO = Path(__file__).resolve().parents[4]
 LAYERS = ("unit", "ros2", "sim")
-CODEC = "rover_can"
+CODEC = "rover_can_bus"
 
 
 @dataclass(frozen=True)

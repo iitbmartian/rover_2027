@@ -1,21 +1,20 @@
 """Start one fake of the rover's hardware.
 
 ros2 launch rover_fakes fakes.launch.py                    # mock_adapter: the drive without a rover
-ros2 launch rover_fakes fakes.launch.py node:=fake_wheels  # the wheel boards, for the real adapter
+ros2 launch rover_fakes fakes.launch.py node:=fake_wheels  # the wheel boards, on CAN frames
 
 mock_adapter stands in for the whole adapter of a target, with config/mock_drive.yaml. fake_wheels
-stands in for the wheel boards behind the CAN topics of rover_can. The stacks that use them are
-rover_bringup mobility.launch.py (domain:=real, with fake_wheels) and mock.launch.py. The
+stands in for the CAN driver and the four wheel boards: it reads can/<w>/tx and sends can/<w>/rx, so
+the board nodes of rover_can_boards and wheel_boards run on it. The stacks that use them are
+bench.launch.py (the real rover's drive stack with fake_wheels) and mock.launch.py. The
 arguments params, late_params, names and use_sim_time are those of NodeSettings in rover_node_kit.
 """
 
-from pathlib import Path
-
-from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from rover_configs import ConfigLoader
 from rover_node_kit.launch.adapter_launch import AdapterLaunch
 from rover_node_kit.launch.node_settings import NodeSettings
 
@@ -46,13 +45,14 @@ class FakesLaunch:
 
     @staticmethod
     def _wheels():
-        names = Path(get_package_share_directory("rover_can")) / "config" / "can_topics.yaml"
+        config = ConfigLoader().load()
+        topics = {"rx_topic": config.topic_pattern("rx"), "tx_topic": config.topic_pattern("tx")}
         return Node(
             package="rover_fakes",
             executable="fake_wheels",
             name="fake_wheels",
             output="screen",
-            parameters=[str(names)],
+            parameters=[topics],
         )
 
 

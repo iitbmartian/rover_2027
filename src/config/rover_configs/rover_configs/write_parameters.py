@@ -12,6 +12,7 @@ import yaml
 from rover_configs.consistency import ConsistencyCheck
 from rover_configs.loader import SOURCE_ROOT, ConfigError, ConfigLoader
 from rover_configs.node_parameters import NodeParameters
+from rover_configs.plain_yaml import PlainYaml
 
 
 class ParameterWriter:
@@ -22,8 +23,9 @@ class ParameterWriter:
         >>> ParameterWriter(ConfigLoader().load()).write("build/ros")  # doctest: +SKIP
     """
 
-    def __init__(self, config):
+    def __init__(self, config, root=None):
         self._config = config
+        self._root = Path(root) if root else SOURCE_ROOT
 
     def write(self, folder):
         """Write one file per node; return their paths. ConfigError listing every problem of the
@@ -34,10 +36,13 @@ class ParameterWriter:
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         paths = []
-        for name, content in NodeParameters(self._config).files().items():
+        names_file = self._root / "can" / "names.yaml"
+        for name, content in NodeParameters(self._config, names_file).files().items():
             path = folder / f"{name}.yaml"
             header = "# Written by rover_configs from configs/: edit those files, not this one.\n"
-            path.write_text(header + yaml.safe_dump(content, sort_keys=False), encoding="utf-8")
+            path.write_text(
+                header + yaml.dump(content, Dumper=PlainYaml, sort_keys=False), encoding="utf-8"
+            )
             paths.append(path)
         return paths
 
@@ -49,7 +54,7 @@ def main():
     args = parser.parse_args()
     root = args.root or SOURCE_ROOT
     try:
-        ParameterWriter(ConfigLoader(root).load()).write(args.out)
+        ParameterWriter(ConfigLoader(root).load(), root).write(args.out)
     except ConfigError as error:
         sys.exit(f"write_parameters: {error}")
 

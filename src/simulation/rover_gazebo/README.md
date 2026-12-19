@@ -5,7 +5,7 @@ the drive adapter and the suspension controller. Driving itself is `rover_drive_
 
 | Node | Does |
 |---|---|
-| `gazebo_adapter.py` | the drive adapter: joint states in, `mobility/wheel_feedback` out; `mobility/effort_cmd` in, motor model torques out |
+| `gazebo_adapter.py` | the wheel board emulator: `hw/<w>/command` in, motor model torques out; joint states in, `hw/<w>/state` and `hw/<w>/health` out |
 | `gt_odom_tf.py` | ground truth odometry as the `odom` transform, for debugging SLAM |
 
 The suspension is held by `RockerHoldController` (C++), which runs inside the simulator's control loop,
@@ -28,7 +28,7 @@ time (`config/controllers.yaml`), as when the adapter or the clock bridge died.
 
 ```bash
 rover build
-# the e-stop starts released: the rover moves on the first command (start_stopped: true in estop.yaml starts it stopped)
+# the brake starts released: the rover moves on the first command
 rover sim                # flat ground, or: rover sim ledge, bars, marsyard, empty_world
 ros2 launch rover_gazebo adapter.launch.py use_sim_time:=true   # the drive adapter alone, files given by rover_bringup (arguments of NodeSettings)
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard   # simulator and drive stack

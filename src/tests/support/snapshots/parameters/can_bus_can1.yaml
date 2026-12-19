@@ -1,0 +1,114 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+can_bus_can1:
+  ros__parameters:
+    channel: can1
+    bitrate: 500000
+    id_shift: 5
+    devices:
+    - wrist
+    - shoulder
+    - elbow
+    - base
+    device:
+      wrist:
+        node_id: 9
+        class: wrist
+        tx_depth: 4
+      shoulder:
+        node_id: 6
+        class: odrive
+        tx_depth: 4
+      elbow:
+        node_id: 7
+        class: odrive
+        tx_depth: 4
+      base:
+        node_id: 8
+        class: base
+        tx_depth: 4
+    classes:
+    - wrist
+    - odrive
+    - base
+    restart_ms: 100
+    txqueuelen: 4
+    rx_topic: can/{device}/rx
+    tx_topic: can/{device}/tx
+    class:
+      wrist:
+        tx:
+        - motors
+        - heartbeat
+        motors:
+          type: 18
+          kind: command
+          length: 4
+          safe:
+          - 0
+          - 0
+          - 0
+          - 0
+        heartbeat:
+          type: 0
+          kind: command
+          length: 2
+      odrive:
+        tx:
+        - estop
+        - axis_state
+        - controller_mode
+        - input_pos
+        - input_vel
+        estop:
+          type: 2
+          kind: stop
+          length: 0
+          cancels:
+          - input_vel
+        axis_state:
+          type: 7
+          kind: event
+          length: 4
+        controller_mode:
+          type: 11
+          kind: event
+          length: 8
+          cancels:
+          - input_vel
+        input_pos:
+          type: 12
+          kind: command
+          length: 8
+          cancels:
+          - input_vel
+        input_vel:
+          type: 13
+          kind: command
+          length: 8
+          safe:
+          - 0
+          - 0
+          - 0
+          - 0
+          - 0
+          - 0
+          - 0
+          - 0
+          at_start: false
+      base:
+        tx:
+        - motors
+        - heartbeat
+        motors:
+          type: 18
+          kind: command
+          length: 4
+          safe:
+          - 0
+          - 0
+          - 0
+          - 0
+        heartbeat:
+          type: 0
+          kind: command
+          length: 2

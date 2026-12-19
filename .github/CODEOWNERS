@@ -9,9 +9,8 @@
 /src/**/rover_slam/             @sohanchelekar276
 
 # hardware
-/src/**/rover_can/              @ramsinghal08 @RitvikNainawatee1
-/src/**/rover_actuators/        @ramsinghal08
-/src/**/rover_sensors/          @ramsinghal08
+/src/**/rover_can_bus/              @ramsinghal08 @RitvikNainawatee1
+/src/**/rover_health/           @PranavMintri
 /src/**/rover_joy/              @ramsinghal08
 
 # controls
@@ -20,6 +19,8 @@
 /src/**/rover_drive_joints/     @ApratimAnand336 @emphiasarmlorn
 /src/**/rover_motor_model/      @ApratimAnand336 @emphiasarmlorn
 /src/**/rover_drive_kinematics/ @ApratimAnand336 @emphiasarmlorn
+/src/**/rover_arm_control/     @ApratimAnand336
+/src/**/rover_arm_kinematics/  @ApratimAnand336
 /src/**/rover_safety/           @ApratimAnand336 @emphiasarmlorn
 /src/**/rover_teleop/           @ramsinghal08
 
@@ -37,6 +38,7 @@
 
 # microcontroller code
 /firmware/                      @Saikiran-Guruprasad
+/firmware/esp32/power_box/       @PranavMintri
 
 # CI: workflows, test tools, shared test code and its documentation
 /.github/                       @ramsinghal08 @madhav48

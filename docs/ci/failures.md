@@ -5,7 +5,7 @@ Start with the **first** red job in the [graph](README.md#the-pipeline): a faile
 
 ## Find the cause
 
-![Decision tree from the first red job, through its failed step, to what to do. The same facts are in the log and command tables below.](diagrams/failures.svg)
+<p align="center"><img src="diagrams/failures.svg" alt="Decision tree from the first red job, through its failed step, to what to do. The same facts are in the log and command tables below."></p>
 
 Read it left to right: the job that is red first, then the failed step, with the action under the step name.
 
@@ -19,10 +19,10 @@ gh pr checks <pr number>
 gh run list --workflow ci.yml --branch <branch> --limit 5
 gh run view <run id>                  # jobs and failed steps
 gh run view <run id> --log-failed     # the log of the failed steps
-gh run download <run id> --name results-ros2 --dir <folder outside the repository>
+gh run download <run id> --name results-ros2-launch --dir <folder outside the repository>
 ```
 
-The artifacts are `results-unit`, `results-ros2` and `firmware-results`, kept 14 days.
+The artifacts are `results-unit`, `results-ros2-nodes`, `results-ros2-launch` and `firmware-results`, kept 14 days.
 
 ## Reproduce it
 
@@ -56,7 +56,7 @@ On Windows use `tools\rover.cmd`, or `py -3 src/tests/tools/local/in_jazzy.py la
 | `FAILED: no test ran` | marker and folder disagree, or a launch test lacks the `rostest` marker | fix the marker ([test folders](../../src/tests/README.md#where-a-test-lives)) |
 | `CAN bus tests were skipped` | a test was skipped for want of `vcan0` | read the "Create the virtual CAN bus" step |
 | `changed lines: ...% is required` | new code without a test | add tests for the listed lines |
-| `<package>: ...% is below main` | tests removed, or code added without tests | add tests |
+| `<package>: ...% is below main` | more than 1 percentage point lower than main: tests removed, or code added without tests (smaller moves come from ROS 2 timing and pass) | add tests |
 | passes locally, fails in CI | slow runner timing, an undeclared dependency, a file left out of git | compare with the job log |
 | listed under retried | a [flaky test](../../.claude/skills/test/skills/write/SKILL.md#flaky-tests) | fix the test |
 | `badges holds other content` | someone put files on the branch `badges` | move them off the branch, rerun the job |

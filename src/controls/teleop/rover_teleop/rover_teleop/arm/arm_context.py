@@ -1,34 +1,25 @@
-from rover_teleop.arm.arm_mixer import ArmJoint
-from rover_teleop.mapping.teleop_context import Gain, TeleopContext
+from rover_msgs.msg import ArmJog
+
+from rover_teleop.mapping.teleop_context import TeleopContext
+
+# the ArmJog fields that are no arm axis
+NOT_AXES = ("header", "brake")
 
 
 class ArmContext:
-    """The arm: one jog output for each command field that rover_actuators takes.
+    """The arm, whose axes are the float fields of rover_msgs/ArmJog: teleop sends only intent.
 
-    Wrist, link base and gripper commands are -1 to 1 of full PWM, and the shoulder and elbow
-    ODrives take velocities in rad/s (rover_msgs/ArmCommand with pos_vel false). The wrist and the
-    base each have two motors, driven one by one: how the two combine into a pitch or a roll is
-    not defined anywhere yet. The gripper servo is a position in -1 to 1 of its range, which the
-    operator moves.
+    Top values, ramps, the wrist mix and the motor topics belong to rover_arm_control, and the
+    speed scale belongs to the drive, so the context has an empty table of gains.
 
     Example:
-        >>> ArmContext.make().gains["shoulder"].limit
-        'top_shoulder'
+        >>> ArmContext.AXES[:2]
+        ('base', 'shoulder')
     """
 
-    JOINTS = (
-        ArmJoint("wrist_l", "wrist_topic", "vel_l"),
-        ArmJoint("wrist_r", "wrist_topic", "vel_r"),
-        ArmJoint("base_1", "base_topic", "velocity"),
-        ArmJoint("base_2", "base_topic", "velocity_2"),
-        ArmJoint("shoulder", "joint_topic", "vel1"),
-        ArmJoint("elbow", "joint_topic", "vel2"),
-        ArmJoint("gripper", "gripper_topic", "motor"),
-        ArmJoint("gripper_servo", "gripper_topic", "servo", position=True),
-    )
+    AXES = tuple(f for f in ArmJog.get_fields_and_field_types() if f not in NOT_AXES)
 
     @staticmethod
     def make():
-        """The context as a TeleopContext, with the top value of each joint in `top_<joint>`."""
-        gains = {joint.name: Gain(f"top_{joint.name}", scaled=True) for joint in ArmContext.JOINTS}
-        return TeleopContext("arm", gains)
+        """The context as a TeleopContext with an empty table of gains."""
+        return TeleopContext("arm", {})

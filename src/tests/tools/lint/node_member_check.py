@@ -127,9 +127,7 @@ def _targets(node):
     """The expressions an assignment-like statement writes to."""
     if isinstance(node, ast.Assign):
         found = list(node.targets)
-    elif isinstance(node, ast.AnnAssign | ast.AugAssign):
-        found = [node.target]
-    elif isinstance(node, ast.For | ast.AsyncFor):
+    elif isinstance(node, ast.AnnAssign | ast.AugAssign | ast.For | ast.AsyncFor):
         found = [node.target]
     elif isinstance(node, ast.With | ast.AsyncWith):
         found = [i.optional_vars for i in node.items if i.optional_vars is not None]

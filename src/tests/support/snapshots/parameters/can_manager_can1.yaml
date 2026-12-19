@@ -1,0 +1,102 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+can_manager_can1:
+  ros__parameters:
+    channel: can1
+    bitrate: 500000
+    id_shift: 5
+    devices:
+    - wrist
+    - shoulder
+    - elbow
+    - base
+    device:
+      wrist:
+        node_id: 9
+        class: wrist
+      shoulder:
+        node_id: 6
+        class: odrive
+      elbow:
+        node_id: 7
+        class: odrive
+      base:
+        node_id: 8
+        class: base
+    classes:
+    - wrist
+    - odrive
+    - base
+    class:
+      wrist:
+        rx:
+        - feedback
+        - heartbeat_reply
+        tx:
+        - motors
+        - heartbeat
+        message:
+          feedback:
+            type: 2
+            length: 8
+          heartbeat_reply:
+            type: 1
+            length: 2
+          motors:
+            type: 18
+            length: 4
+          heartbeat:
+            type: 0
+            length: 2
+      odrive:
+        rx:
+        - heartbeat
+        tx:
+        - estop
+        - axis_state
+        - controller_mode
+        - input_pos
+        - input_vel
+        message:
+          heartbeat:
+            type: 1
+            length: 6
+          estop:
+            type: 2
+            length: 0
+          axis_state:
+            type: 7
+            length: 4
+          controller_mode:
+            type: 11
+            length: 8
+          input_pos:
+            type: 12
+            length: 8
+          input_vel:
+            type: 13
+            length: 8
+      base:
+        rx:
+        - feedback
+        - limit
+        - heartbeat_reply
+        tx:
+        - motors
+        - heartbeat
+        message:
+          feedback:
+            type: 2
+            length: 6
+          limit:
+            type: 10
+            length: 2
+          heartbeat_reply:
+            type: 1
+            length: 1
+          motors:
+            type: 18
+            length: 4
+          heartbeat:
+            type: 0
+            length: 2
+    driver_node: can_bus_can1

@@ -1,0 +1,2 @@
+# XeLaTeX, also picked up by Overleaf
+$pdf_mode = 5;

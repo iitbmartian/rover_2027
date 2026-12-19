@@ -1,0 +1,108 @@
+# The wrist board (node 9, class wrist) as today's nodes treat it: feedback frames to WristReadings
+# (board_sensor_node) and WristCommand to the motors frame (board_actuator_node).
+#   feedback (type 2, 8 bytes): quad_1 uint16, quad_2 uint16, current_1 uint16, current_2 uint16
+#   motors (type 18, 4 bytes): direction, pwm of motor 1, direction, pwm of motor 2
+# pwm = round(|command| x 255), direction 1 for a positive command and 0 for zero or negative
+# (`full: 255` in configs/can/boards.yaml, directions.yaml: no invert, no swap).
+# After the start the node refuses commands until a zero comes (arm.yaml require_zero_after_stop).
+board: wrist
+class: wrist
+node_id: 9
+
+views:
+  WristReadings.quad_1: motor1.angle
+  WristReadings.quad_2: motor2.angle
+  WristReadings.current_1: motor1.current
+  WristReadings.current_2: motor2.current
+  WristCommand.vel_l: motor1.duty
+  WristCommand.vel_r: motor2.duty
+
+rx:
+  - id: feedback_values
+    type: 2
+    data: "3412 ffff ff0f 0102"
+    stamp: [7, 0]
+    expect:
+      WristReadings:
+        - {quad_1: 4660, quad_2: 65535, current_1: 4095, current_2: 513, stamp: [7, 0]}
+  - id: feedback_zero
+    type: 2
+    data: "0000 0000 0000 0000"
+    expect:
+      WristReadings:
+        - {quad_1: 0, quad_2: 0, current_1: 0, current_2: 0}
+  - id: feedback_largest_counts
+    type: 2
+    data: "ffff 0100 0200 0300"
+    expect:
+      WristReadings:
+        - {quad_1: 65535, quad_2: 1, current_1: 2, current_2: 3}
+  - id: feedback_short_frame
+    note: 7 bytes are refused
+    type: 2
+    data: "3412 ffff ff0f 01"
+    expect: {}
+  - id: feedback_empty_frame
+    type: 2
+    data: ""
+    expect: {}
+  - id: heartbeat_reply_is_not_read_here
+    note: the reply (type 1) belongs to the manager
+    type: 1
+    data: "0500"
+    expect: {}
+  - id: type_not_listed
+    type: 20
+    data: "0102 0304 0506 0708"
+    expect: {}
+
+tx:
+  - id: command_before_zero_is_refused
+    command: {vel_l: 1.0, vel_r: -0.5}
+    expect: []
+  - id: zero_unlocks
+    note: direction 0 for zero
+    command: {vel_l: 0.0, vel_r: 0.0}
+    expect:
+      - {type: 18, data: "0000 0000"}
+  - id: full_forward
+    command: {vel_l: 1.0, vel_r: 1.0}
+    expect:
+      - {type: 18, data: "01ff 01ff"}
+  - id: forward_and_half_back
+    note: 0.5 x 255 = 127.5 rounds to 128
+    command: {vel_l: 1.0, vel_r: -0.5}
+    expect:
+      - {type: 18, data: "01ff 0080"}
+  - id: small_command
+    note: 0.3 x 255 = 76.5 rounds up to 77
+    command: {vel_l: 0.3, vel_r: -0.3}
+    expect:
+      - {type: 18, data: "014d 004d"}
+  - id: only_the_second_motor
+    command: {vel_l: 0.0, vel_r: 0.5}
+    expect:
+      - {type: 18, data: "0000 0180"}
+  - id: command_below_one_pwm_step_gives_direction_zero
+    note: 0.001 x 255 rounds to 0, and no pwm means direction 0
+    command: {vel_l: 0.001, vel_r: -0.001}
+    expect:
+      - {type: 18, data: "0000 0000"}
+  - id: full_backward
+    command: {vel_l: -1.0, vel_r: -1.0}
+    expect:
+      - {type: 18, data: "00ff 00ff"}
+  - id: command_above_one_is_refused
+    command: {vel_l: 1.5, vel_r: 0.0}
+    expect: []
+  - id: command_not_a_number_is_refused
+    command: {vel_l: .nan, vel_r: 0.0}
+    expect: []
+  - id: stale_command_is_refused
+    note: stamped 2 s ago, max_command_age is 0.5 s
+    command: {vel_l: 1.0, vel_r: 1.0, age: 2.0}
+    expect: []
+  - id: stale_zero_is_obeyed
+    command: {vel_l: 0.0, vel_r: 0.0, age: 2.0}
+    expect:
+      - {type: 18, data: "0000 0000"}

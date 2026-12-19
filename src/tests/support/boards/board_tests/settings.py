@@ -38,7 +38,7 @@ def lookup(root, file, key):
 
 
 def same(a, b):
-    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+    if isinstance(a, int | float) and isinstance(b, int | float):
         return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12)
     return a == b
 
@@ -84,7 +84,10 @@ class SettingsCheck:
 
     def _required(self):
         """Values that have to be compared with ROS: leaving one out would pass unseen."""
-        needed = ["COMMAND_TIMEOUT_MS"] + (["NODE_ID"] if self._board.link == "can" else [])
+        # `commands: false` in board.yaml: a board that only sends has no command timeout
+        takes_commands = self._board.data.get("commands", True)
+        needed = ["COMMAND_TIMEOUT_MS"] if takes_commands else []
+        needed += ["NODE_ID"] if self._board.link == "can" else []
         return [
             f"{n}: needed in board.yaml with its ros: place"
             for n in needed

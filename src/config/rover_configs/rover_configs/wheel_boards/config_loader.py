@@ -1,10 +1,9 @@
 """Read the wheel boards' configuration from configs/ into a WheelConfig.
 
-The final wheel frames are class wheel (configs/can/classes/wheel.yaml); node ids, chips and
-crystals are in configs/can/nodes.yaml, calibration in configs/boards/<wheel>.yaml. Needs
-rover_configs and python3-yaml, and ament_index_python unless the caller names the folders. A
-missing value stops the
-load with the key and the file.
+The final wheel frames are class wheel of configs/can/boards.yaml; node ids, chips, crystals and
+calibration are the boards.<wheel> entries of the same file. Needs rover_configs and python3-yaml,
+and ament_index_python unless the caller names the folders. A missing value stops the load with the
+key and file.
 """
 
 from pathlib import Path
@@ -32,17 +31,17 @@ STATE_BITS = (
     "filter_fault",
     "motors_timed_out",
 )
-# seconds value -> its dotted key in classes/wheel.yaml
+# seconds value -> its dotted key in the wheel class of boards.yaml, and where the loader reads it
 SECONDS = {
     "board_period": "settings.board_period",
     "motor_timeout": "frames.motors.timeout",
     "restarted_hold": "settings.restarted_hold",
-    "reply_deadline": "frames.heartbeat_reply.timeout",
+    "reply_deadline": "heartbeat.timeout",
     "watchdog_timeout": "settings.watchdog_timeout",
 }
-CLASS_FILE = f"can/classes/{WHEEL_CLASS}.yaml"
-NODES_FILE = "can/nodes.yaml"
-# BoardConfig field -> (key in boards/<wheel>.yaml, kind)
+BOARDS_FILE = "can/boards.yaml"
+CLASS_KEY = f"classes.{WHEEL_CLASS}"
+# BoardConfig field -> (key in boards.<wheel>.calibration, kind)
 CALIBRATION = {
     "invert_drive_motor": ("invert.drive_motor", bool),
     "invert_steer_motor": ("invert.steer_motor", bool),
@@ -62,8 +61,8 @@ class ConfigError(ValueError):
     """A value is missing or wrong; the message names the key and the file.
 
     Example:
-        >>> str(ConfigError("boards/fr.yaml: steer_zero is missing"))
-        'boards/fr.yaml: steer_zero is missing'
+        >>> str(ConfigError("can/boards.yaml: boards.fr.calibration.steer_zero is missing"))
+        'can/boards.yaml: boards.fr.calibration.steer_zero is missing'
     """
 
 
@@ -133,10 +132,12 @@ class ConfigLoader:
         counts = _checked(
             self._confirmed(settings, "drive_counts_per_motor_rev"),
             float,
-            f"{CLASS_FILE}: settings.drive_counts_per_motor_rev",
+            f"{BOARDS_FILE}: {CLASS_KEY}.settings.drive_counts_per_motor_rev",
         )
         if counts is not None and counts <= 0.0:
-            raise ConfigError(f"{CLASS_FILE}: drive_counts_per_motor_rev must be above zero")
+            raise ConfigError(
+                f"{BOARDS_FILE}: {CLASS_KEY}.settings.drive_counts_per_motor_rev must be above zero"
+            )
         motors, heartbeat = wheel.frame("motors"), wheel.frame("heartbeat")
         buses = [config.bus(config.node(wheel).bus) for wheel in WHEELS]
         if len({b.bitrate for b in buses}) > 1:
@@ -167,23 +168,23 @@ class ConfigLoader:
 
     @staticmethod
     def _confirmed(settings, key):
-        value = _dotted(settings, key, CLASS_FILE, "settings.")
+        value = _dotted(settings, key, BOARDS_FILE, f"{CLASS_KEY}.settings.")
         return None if value == "to_be_confirmed" else value
 
     @staticmethod
     def _setting(settings, key, kind):
-        return _checked(
-            _dotted(settings, key, CLASS_FILE, "settings."), kind, f"{CLASS_FILE}: settings.{key}"
-        )
+        where = f"{BOARDS_FILE}: {CLASS_KEY}.settings.{key}"
+        return _checked(_dotted(settings, key, BOARDS_FILE, f"{CLASS_KEY}.settings."), kind, where)
 
     @staticmethod
     def _seconds(wheel, key):
-        _, name, *rest = key.split(".")
-        if key.startswith("settings."):
-            return ConfigLoader._setting(wheel.settings, name, float)
-        value = getattr(wheel.frame(name), rest[0])
+        head, *rest = key.split(".")
+        if head == "settings":
+            return ConfigLoader._setting(wheel.settings, rest[0], float)
+        name, attribute = (wheel.heartbeat, "timeout") if head == "heartbeat" else rest
+        value = getattr(wheel.frame(name), attribute)
         if value is None:
-            raise ConfigError(f"{CLASS_FILE}: {key} is missing")
+            raise ConfigError(f"{BOARDS_FILE}: {CLASS_KEY}.{key} is missing")
         return float(value)
 
     @staticmethod
@@ -192,8 +193,8 @@ class ConfigLoader:
         for field in frame.fields:
             layout = FieldLayout(field.name, field.offset, field.type, field.scale, field.invalid)
             if layout.type not in FORMATS or not 0 <= layout.offset <= frame.length - layout.size:
-                key = f"frames.{frame.name}.fields.{field.name}"
-                raise ConfigError(f"{CLASS_FILE}: {key} has a bad type or leaves the frame")
+                key = f"{CLASS_KEY}.frames.{frame.name}.fields.{field.name}"
+                raise ConfigError(f"{BOARDS_FILE}: {key} has a bad type or leaves the frame")
             fields.append(layout)
         return FrameLayout(frame.name, frame.type, frame.length, tuple(fields))
 
@@ -206,23 +207,25 @@ class ConfigLoader:
                 value = value[part]
             return float(value)
         except (ValueError, KeyError, TypeError, OSError, LookupError) as error:
-            raise ConfigError(f"{CLASS_FILE}: gear_ratio_key {reference}: {error}") from error
+            raise ConfigError(
+                f"{BOARDS_FILE}: settings.gear_ratio_key {reference}: {error}"
+            ) from error
 
     @staticmethod
     def _board(config, wheel):
         try:
             node, values = config.node(wheel), config.board(wheel).values
         except KeyError as error:
-            raise ConfigError(f"{NODES_FILE}: wheel board {wheel} is missing") from error
-        file = f"boards/{wheel}.yaml"
+            raise ConfigError(f"{BOARDS_FILE}: wheel board {wheel} is missing") from error
+        prefix = f"boards.{wheel}.calibration."
         calibration = {}
         for name, (key, kind) in CALIBRATION.items():
-            value = _dotted(values, key, file)
+            value = _dotted(values, key, BOARDS_FILE, prefix)
             value = None if value == "to_be_confirmed" else value
-            calibration[name] = _checked(value, kind, f"{file}: {key}")
+            calibration[name] = _checked(value, kind, f"{BOARDS_FILE}: {prefix}{key}")
         return BoardConfig(
             wheel=wheel,
-            node_id=_checked(node.node_id, int, f"{NODES_FILE}: nodes.{wheel}.node_id"),
+            node_id=_checked(node.node_id, int, f"{BOARDS_FILE}: boards.{wheel}.node_id"),
             chip=node.chip,
             crystal_hz=node.crystal_hz,
             **calibration,
@@ -233,10 +236,9 @@ class ConfigLoader:
         """(wheel or "" for the class, key, file) of every value a wheel board still needs."""
         found = []
         for file, key in config.unconfirmed:
-            if file == CLASS_FILE:
+            head, owner, *_ = key.split(".")
+            if head == "classes" and owner == WHEEL_CLASS:
                 found.append(("", key, file))
-            elif file.startswith("boards/") and Path(file).stem in WHEELS:
-                found.append((Path(file).stem, key, file))
-            elif file == NODES_FILE and key.split(".")[1] in WHEELS:
-                found.append((key.split(".")[1], key, file))
+            elif head == "boards" and owner in WHEELS:
+                found.append((owner, key, file))
         return tuple(found)

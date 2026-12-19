@@ -1,0 +1,32 @@
+# The exact topic and service name behind each placeholder of a node. arm_nodes.launch.py remaps
+# them. The brake is named by rover_node_kit (safety/brake). Every name on the right is listed in
+# configs/arm/names.yaml, which may rename it for one machine.
+
+arm_mode:
+  set_mode: arm/set_mode
+  mode_in_use: arm/mode
+  modes_on_offer: arm/modes
+
+arm_joint_control:
+  jog: arm/jog
+  mode_in_use: arm/mode
+  motor_command: arm/motor_command
+
+arm_ik:
+  jog: arm/jog
+  mode_in_use: arm/mode
+
+arm_boards:
+  motor_command: arm/motor_command
+  mode_in_use: arm/mode
+  arm_state: arm/state
+  wrist_command: hw/wrist/command
+  base_command: hw/base/command
+  shoulder_command: hw/shoulder/command
+  elbow_command: hw/elbow/command
+  wrist_health: hw/wrist/health
+  base_health: hw/base/health
+  shoulder_health: hw/shoulder/health
+  elbow_health: hw/elbow/health
+  shoulder_state: hw/shoulder/state
+  elbow_state: hw/elbow/state

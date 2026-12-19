@@ -1,0 +1,8 @@
+# Board fr of the wheel class (wheel.yaml): its node id, the config_hash its wheel_sensor node is
+# given (rover_configs, snapshot in support/snapshots/config_hash.yaml) and whether directions.yaml of
+# rover_actuators inverts its steering motor.
+board: fr
+class: wheel
+node_id: 1
+config_hash: 46956
+steer_invert: true

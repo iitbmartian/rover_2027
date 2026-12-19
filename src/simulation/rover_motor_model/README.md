@@ -43,8 +43,5 @@ rover test rover_motor_model
 Suite: `src/tests/unit/simulation/rover_motor_model` (`test_plant_model.py` for torque, friction and end stops,
 `test_motor_parameters.py` for the parameter overrides and their range checks).
 
-## History
-
-These four modules were `motor/` of `rover_drive_adapter`, now `rover_drive_adapter_kit`. The old paths are gone, so
-every import comes from this package.
-The plant settings `drive_plant` and `steer_plant` are in `config/joint_plants.yaml` of this package; they left `rover_motors.yaml` of `rover_description` and no real adapter reads them.
+The plant settings `drive_plant` and `steer_plant` are in `config/joint_plants.yaml` of this package; no real adapter
+reads them.

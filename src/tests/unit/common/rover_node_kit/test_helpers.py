@@ -79,3 +79,10 @@ def test_absurd_wheel_feedback_never_counts_as_fresh(bad):
 def test_the_plausibility_bounds_have_one_home_and_the_same_default_in_code():
     assert RoverValues.motors()["plausible"] == PLAUSIBLE_DEFAULTS
     assert RoverValues.plausible_limits() == PLAUSIBLE_DEFAULTS
+
+
+def test_the_footprint_is_a_copy_of_the_description_file():
+    footprint = RoverValues.footprint()
+    assert footprint["length"] > footprint["width"] > 0
+    footprint["length"] = 0.0
+    assert RoverValues.footprint()["length"] > 0

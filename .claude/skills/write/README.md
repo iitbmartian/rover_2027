@@ -58,6 +58,7 @@ Sets what each code element says, in the language's own comment format, and how 
 | [csharp.md](skills/code-docs/references/csharp.md) | for C# |
 | [embedded.md](skills/code-docs/references/embedded.md) | for anything under `firmware/` |
 | [config.md](skills/code-docs/references/config.md) | for YAML, msg, srv and action files |
+| [readme.md](skills/code-docs/references/readme.md) | for a package README: usage, what all, debugging, where things are, tests |
 
 ## write:report
 
@@ -68,6 +69,7 @@ then the template for the report type in [skills/report/references/](skills/repo
 ## write:flowchart
 
 Coloured SVG diagrams for READMEs and docs, drawn from editable YAML by
-[draw.py](skills/flowchart/scripts/draw.py) with the colours of [palette.yaml](skills/flowchart/palette.yaml), and
-Mermaid for PR text and sequences. Open [SKILL.md](skills/flowchart/SKILL.md); references are in
-[skills/flowchart/references/](skills/flowchart/references/).
+[draw.py](skills/flowchart/scripts/draw.py) with the colours of [palette.yaml](skills/flowchart/palette.yaml).
+Each has a transparent background, colour by role, arrows by flow, loop or exception, and dashed groups around
+loops and phases, and sits centred on the page. Mermaid covers PR text and sequences. Open
+[SKILL.md](skills/flowchart/SKILL.md); references are in [skills/flowchart/references/](skills/flowchart/references/).

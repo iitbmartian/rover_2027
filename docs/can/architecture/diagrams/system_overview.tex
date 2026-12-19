@@ -1,0 +1,37 @@
+% Full text width (15.9 cm). The system: buses, controllers, driver, manager, supervisor, nodes.
+\documentclass[tikz,border=1pt]{standalone}
+\input{canstyle.tex}
+\begin{document}
+\begin{tikzpicture}
+\path[use as bounding box] (-0.05,-0.2) rectangle (15.95,12.2);
+% buses
+\node[part=mrtGray, minimum width=7.6cm, minimum height=12mm] (b0) at (3.8,0.6) {\textbf{Bus 1}\\boards of any class};
+\node[part=mrtGray, minimum width=7.6cm, minimum height=12mm] (b1) at (12.1,0.6) {\textbf{Bus n}\\boards of any class};
+% controllers and Linux
+\node[part=mrtYellow, minimum width=15.9cm, minimum height=22mm, text width=15.3cm] (chip) at (7.95,3.5) {\textbf{CAN controllers and Linux:} one controller per bus, at a set bit rate\\
+interrupt thread at a set real-time priority, receive buffer of a set size per socket\\
+kernel send queue of a set depth, restart a set time after bus-off};
+% middle row
+\node[part=mrtPurple, minimum width=4.0cm, minimum height=20mm] (mgr) at (2.0,6.6) {\textbf{Manager, one per bus}\\\tp{can\_manager\_<bus>}\\listens and judges health};
+\node[part=mrtOrange, minimum width=3.8cm, minimum height=20mm] (sup) at (7.45,6.6) {\textbf{Supervisor}\\brings the drivers up,\\keeps them up, sums up};
+\node[part=mrtBlue, minimum width=5.1cm, minimum height=20mm] (drv) at (13.35,6.6) {\textbf{Driver, one per bus}\\\tp{can\_bus\_<bus>}\\the only writer on its bus};
+% topic bar
+\node[topic, minimum width=4.4cm, minimum height=4.5mm] (hb) at (7.4,10.0) {\tp{hw/<board>/health}};
+% upper row
+\node[part=mrtBlue, minimum width=4.0cm, minimum height=20mm] (ad) at (2.0,10.9) {\textbf{Control nodes}\\use the values,\\send commands};
+\node[part=mrtGray, minimum width=5.1cm, minimum height=20mm] (bn) at (13.35,10.6) {\textbf{Board nodes}\\one node per board: heartbeat,\\bytes $\leftrightarrow$ values};
+% edges
+\draw[flow,<->] (b0.north) -- node[elab,right]{wire} (b0.north |- chip.south);
+\draw[flow,<->] (b1.north) -- node[elab,right]{wire} (b1.north |- chip.south);
+\draw[flow,->] (1.6,4.4) -- node[elab,right]{copy of every frame} (1.6,5.6);
+\draw[flow,<->] (14.6,4.4) -- node[elab,left]{frames} (14.6,5.6);
+\draw[flow,->] ([yshift=3mm]sup.west) -- node[elab,above=1.5pt]{commands} ([yshift=3mm]mgr.east);
+\draw[flow,<-] ([yshift=-3mm]sup.west) -- node[elab,below=1.5pt]{health} ([yshift=-3mm]mgr.east);
+\draw[flow,->] (sup.east) -- node[elab,above=1.5pt]{lifecycle} (drv.west);
+\draw[flow,->] (hb.east -| bn.west) -- (hb.east);
+\draw[flow,->] (hb.west) -- (ad.east |- hb.west);
+\draw[flow,->] ([xshift=-14mm]drv.north) -- node[elab,left]{\tp{can/<board>/rx}} ([xshift=-14mm]bn.south);
+\draw[flow,->] ([xshift=7mm]bn.south) -- node[elab,right]{\tp{can/<board>/tx}} ([xshift=7mm]drv.north);
+\draw[flow,<->] ([yshift=4mm]ad.east) -- node[elab,above=1.5pt]{values, commands} ([yshift=4mm]ad.east -| bn.west);
+\end{tikzpicture}
+\end{document}

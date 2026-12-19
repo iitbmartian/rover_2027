@@ -1,5 +1,5 @@
-"""The shared value files: motors, encoders and plausibility bounds of rover_description, and the
-limits of configs/mobility (found through rover_configs), read once."""
+"""The shared value files: motors, encoders, footprint and plausibility bounds of rover_description,
+and the limits of configs/mobility (found through rover_configs), read once."""
 
 import functools
 import math
@@ -25,6 +25,11 @@ class RoverValues:
         """{drive_motor, steer_motor, encoders} of rover_motors.yaml."""
         motors = RoverValues._read("rover_motors.yaml")["rover_motors"]
         return {k: dict(v) for k, v in motors.items()}
+
+    @staticmethod
+    def footprint():
+        """{length, width} in m of the footprint in rover_footprint.yaml."""
+        return dict(RoverValues._read("rover_footprint.yaml")["footprint"])
 
     @staticmethod
     def limits():
@@ -55,7 +60,7 @@ class RoverValues:
         found = dict(PLAUSIBLE_DEFAULTS)
         found.update(RoverValues._read("rover_motors.yaml")["rover_motors"].get("plausible", {}))
         for name, value in found.items():
-            if not (isinstance(value, (int, float)) and math.isfinite(value) and value > 0.0):
+            if not (isinstance(value, int | float) and math.isfinite(value) and value > 0.0):
                 raise ValueError(
                     f"rover_motors.yaml: plausible.{name} must be above zero, got {value}"
                 )

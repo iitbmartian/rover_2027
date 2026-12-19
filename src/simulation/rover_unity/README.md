@@ -6,7 +6,7 @@ other target (see `docs/structure/targets.md`).
 
 | Part | Does |
 |---|---|
-| `unity_adapter.py` | the drive adapter: Unity's joints to `mobility/wheel_feedback`, efforts to Unity, IMU and ground truth relayed |
+| `unity_adapter.py` | the wheel board emulator: Unity's joints to `hw/<w>/state` and `hw/<w>/health`, `hw/<w>/command` to Unity as efforts, IMU and ground truth relayed |
 | `unity_endpoint.py` | the ROS-TCP server Unity connects to, with Nagle's algorithm off |
 | `launch/endpoint.launch.py` | starts the endpoint alone |
 
@@ -43,7 +43,7 @@ The launch starts the endpoint on `127.0.0.1:10000`. Use `ros_ip:=` to bind anot
 | Mode | ROS runs | ROS sends | Wheel loops |
 |---|---|---|---|
 | `setpoint` (default) | teleop, kinematics, `wheel_controller` with `remote: true`, adapter | `mobility/wheel_setpoints`, `mobility/controller_config`, `mobility/controller_enable` | in Unity, every physics step (a C# copy of the PID, tested against the Python one) |
-| `effort` | everything | `unity/effort_cmd` | in ROS, over TCP |
+| `effort` | everything | `unity/effort_cmd` (the board duties) | in ROS, over TCP |
 | `twist` | teleop, adapter, `swerve_kinematics` (only for the steering modes) | `cmd_vel`, `mobility/steer_mode` | Unity's own servos |
 
 Unity renders at about 10 frames per second in the editor and handles ROS messages once per frame, so in
@@ -65,14 +65,14 @@ ROS-TCP delivers Unity's messages once per rendered frame, so at editor frame ra
 bunches.
 
 ## Lockstep and the rover's link`lockstep:=true link:=rover` with `unity_control:=effort` makes Unity step its physics only when `unity_adapter` answers, with therover's CAN link (rate, delay, jitter, losses) put back in between. Presets are `config/links/<name>.yaml`: `rover`, `rover_fast`,`rover_today`. Commands, the table of presets and the reasons: [docs/LOCKSTEP.md](docs/LOCKSTEP.md).
-## E-stop
+## Brake
 
-`safety/estop` holds the wheels still on every target when it is engaged, and starts released: engage and release it as in
-[rover_drive_control](../../controls/mobility/rover_drive_control/README.md#e-stop). In `setpoint` mode `wheel_controller` keeps its
+`safety/brake` holds the wheels still on every target when it is engaged, and starts released: engage and release it as in
+[rover_drive_control](../../controls/mobility/rover_drive_control/README.md#brake). In `setpoint` mode `wheel_controller` keeps its
 safety states: while it brakes it keeps `controller_enable` true, and `swerve_kinematics` sends zero speed
 and the steering where it is, so the loops in Unity hold the wheels. With feedback lost from any wheel the enable goes false and Unity
-cuts the effort. In `twist` mode Unity listens to `safety/estop`
-itself and stops following `cmd_vel`. The endpoint also hears `safety/estop` and `mobility/steer_mode` latched, so a Unity
+cuts the effort. In `twist` mode Unity listens to `safety/brake`
+itself and stops following `cmd_vel`. The endpoint also hears `safety/brake` and `mobility/steer_mode` latched, so a Unity
 that connects late gets the stop and the steering mode in use at once.
 
 ## Interfaces

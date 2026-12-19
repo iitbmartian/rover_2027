@@ -1,0 +1,27 @@
+package: rover_can_bus
+status: active
+# The names can/*/rx, can/*/tx and hw/*/health are defaults.topics of configs/can/boards.yaml, written by
+# rover_configs into the driver and supervisor files; the other names are configs/can/names.yaml's.
+subscribes:
+  - {topic: can/*/tx, type: rover_msgs/msg/CanFrame, note: "one topic per board in the parameter devices: frames to send, node_id must be that board's and the type in its class"}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, by: manager, note: "can_manager: what the driver (<driver_node>: ...) and the board nodes (hardware_id a board) report"}
+  - {topic: can/*/health, type: rover_msgs/msg/CanHealth, by: supervisor, note: "can_supervisor: from the can_manager of each bus"}
+  - {topic: can/*/rx, type: rover_msgs/msg/CanFrame, by: supervisor, note: "can_supervisor, with board_details or recorder on: decodes the frames and keeps the last ones for a snapshot"}
+  - {topic: can/*/tx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: hw/*/health, type: rover_msgs/msg/BoardHeartbeat, qos: "reliable, transient local, depth 1", by: supervisor, note: "can_supervisor: the heartbeat verdict of each board from its board node; a board whose frames arrive but whose heartbeat is not ready is shown unhealthy"}
+publishes:
+  - {topic: can/*/rx, type: rover_msgs/msg/CanFrame, note: "one topic per board in the parameter devices"}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray}
+  - {topic: can/*/bus_stats, type: rover_msgs/msg/CanBusStats, note: "counts and timings of the bus and of each board, from the driver while it runs, at stats_rate"}
+  - {topic: can/*/health, type: rover_msgs/msg/CanHealth, qos: "reliable, transient local, depth 1", by: manager, note: "can_manager: health and traffic, at publish_rate and at every change of health"}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, by: manager}
+  - {topic: can/status, type: diagnostic_msgs/msg/DiagnosticArray, qos: "reliable, transient local, depth 1", by: supervisor, note: "can_supervisor: one status per bus, per board, one for the machine and one overall with its reason; latched and sent again at status_rate (2 Hz), so a volatile subscriber gets it too"}
+services:
+  - {name: can_bus_*/set_boards, type: rover_msgs/srv/CanBoards, note: "stops and starts single boards"}
+  - {name: can_bus_*/dump, type: std_srvs/srv/Trigger, note: "the driver's settings, state, counts and recent events as text in message, also while it is not active"}
+  - {name: can/*/control, type: rover_msgs/srv/CanControl, by: manager, note: "start, stop, restart or status, of the whole stack or of boards"}
+  - {name: can/*/health/reset, type: std_srvs/srv/Trigger, by: manager, note: "counters back to zero"}
+  - {name: can/supervisor/control, type: rover_msgs/srv/CanControl, by: supervisor, note: "start, stop, restart or status of every bus, one bus or boards; forwards to the managers"}
+  - {name: can/supervisor/snapshot, type: std_srvs/srv/Trigger, by: supervisor, note: "writes a flight recorder snapshot of the last frames"}
+# a can_manager calls can_bus_*/get_state, can_bus_*/change_state and can_bus_*/set_boards (rover_msgs/srv/CanBoards) of its bus
+# can_supervisor calls <driver>/get_state and <driver>/change_state of every driver (configure, activate) and can/*/control of every manager

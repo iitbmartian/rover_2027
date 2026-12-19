@@ -51,12 +51,20 @@ their collaborators and the time as arguments. Every mock and fake lives under `
 Data values and their starting settings live in YAML:
 [one rule](../../../../../docs/structure/parameters.md#one-rule).
 
+Logic takes every value as class or function parameters, and the node exposes each one as a ROS parameter that
+can change while it runs, live or restart, checked before it is set (`LiveParameters` in `rover_can_bus`:
+[live parameters](../../../../../docs/structure/live-parameters.md#live-parameters)).
+
+A hardware or library package holds no node, bus, board, topic or service name and no tuning number. Every value is
+in `configs/` YAML and declared type-only, and an unset one is refused with its parameter and file named
+(`ParameterReader` in `rover_can_bus`: [generic package](../../../../../docs/structure/live-parameters.md#generic-package)).
+
 ## Reuse
 
 Search before naming anything new: the package, its group, the
-[shared packages](../../../../../README.md#structure), the
+[shared packages](../../../../../docs/structure/layout.md#which-group), the
 [homes of shared values](../../../../../docs/structure/parameters.md#where-the-shared-values-live) and, for bus
-frames, the [CAN codec](../../../../../src/hardware/can_bus/rover_can/README.md). Search by behaviour as well
+frames, the [CAN codec](../../../../../src/hardware/can_bus/rover_can_bus/README.md). Search by behaviour as well
 as by name: the unit, the message type, the formula.
 
 Merge copies that **must change together**, meaning one reason would edit all of them.
@@ -75,6 +83,13 @@ Merge copies that **must change together**, meaning one reason would edit all of
   [second package needs](../../../../../docs/structure/parameters.md#files), move to `src/common` or `src/interfaces`.
 - Within a package, shared code goes in the closest common parent
   ([folders.md](../../../../../docs/structure/folders.md#feature-folders)).
+
+## One source, no leftovers
+
+- Each name, value and rule has one source. A second copy that must be kept equal is a bug waiting.
+- No wrapper around a wrapper, no class that only forwards, no shim that keeps an old name alive.
+- Remove, do not deprecate: when a message, parameter, file or function is replaced, delete the old one and change every
+  user in the same change. A deprecated leftover stays for ever.
 
 ## Only what is needed
 

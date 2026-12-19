@@ -16,7 +16,7 @@ from pathlib import Path
 from run_layer import REPO, RESULTS, run_pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support" / "boards"))
-from board_tests.manifest import Catalogue  # noqa: E402
+from board_tests.manifest import Catalogue
 
 PARTS = ("settings", "frames", "talk", "build")
 NONE_YET = "firmware: no boards yet, nothing was tested"
@@ -41,7 +41,7 @@ def chosen(root, boards):
 
 
 def build_packages(root, boards):
-    names = {"rover_can"}
+    names = {"rover_can_bus"}
     for board in chosen(root, boards):
         for driver in board.drivers:
             manifest = root / driver / "package.xml"

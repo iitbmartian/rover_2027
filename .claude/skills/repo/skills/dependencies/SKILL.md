@@ -68,7 +68,7 @@ it, as [gz_ros2_control](../../../../../src/simulation/gz_ros2_control/README.md
 
 [docker/Dockerfile.ci](../../../../../docker/Dockerfile.ci) is the dependency image of CI and local checks, built for
 `linux/amd64` and `linux/arm64`. [docker/ci_image.py](../../../../../docker/ci_image.py) names its inputs
-(`docker/`, `deps/`, every `package.xml`, `tools/config.yaml`) and their hash. A change to any of them is a new image:
+(`docker/`, `deps/`, every `package.xml`, the `setup.apt` list of `tools/config.yaml`) and their hash. A change to any of them is a new image:
 [docker.yml](../../../../../.github/workflows/docker.yml) builds it on the pull request and publishes
 `ci:jazzy` and `ci:<hash>` on `main`, while [ci.yml](../../../../../.github/workflows/ci.yml) tests that pull request
 on `ros:jazzy-ros-base` plus `tools/rover setup --ci`. A dependency the tests need therefore goes in `package.xml` or
@@ -91,12 +91,11 @@ runners pull it without a token.
 |---|---|---|
 | `deps/*.repos` | tag or commit | hand |
 | pre-commit hooks | `rev` | `pre-commit autoupdate` or hand |
-| Docker base image | digest in `Dockerfile.ci` and `BASE` in `ci_image.py` | Dependabot, monthly; `test_ci_image.py` fails until both match |
-| GitHub Actions | version tag | Dependabot, monthly |
+| Docker base image | digest in `Dockerfile.ci` and `BASE` in `ci_image.py` | hand; `test_ci_image.py` fails until both match |
+| GitHub Actions | version tag | hand |
 | apt and rosdep packages | the Ubuntu 24.04 and Jazzy repositories | system updates |
 
-[dependabot.yml](../../../../../.github/dependabot.yml) holds the schedule. Move one pin per change, read its
-release notes and build what uses it.
+Move one pin per change, read its release notes and build what uses it.
 
 ## Check before reporting done
 

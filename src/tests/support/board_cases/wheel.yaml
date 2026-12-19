@@ -1,0 +1,320 @@
+# The wheel class (fr, fl, br, bl) as today's nodes treat it: rx frames to the values of
+# WheelBoardState and WheelLimitEvent (board_sensor_node, class wheel), commands of
+# hw/drive/<wheel>/duty to the motors frame (board_actuator_node, class wheel).
+# Expected values come from the wheel class of configs/can/boards.yaml (little endian):
+#   sensors (type 4, 8 bytes): drive_current int16 x0.01 A, steer_current int16 x0.01 A,
+#     drive_velocity int16 x0.001 rad/s, steer_angle int16 x0.0001 rad, -32768 is unknown (NaN)
+#   limit (type 10, 2 bytes): left, right, any value but 0 is pressed
+#   motors (type 9, 5 bytes): drive int16 x0.001, steer int16 x0.001, sequence 1 to 255
+# The reply frames carry the board's config_hash ($hash, little endian; $hash1 is the next number).
+# A steering case with `expect_inverted` is sent that way to a board whose directions.yaml inverts
+# its steering motor (fr, fl, bl). Cases run in order on one running node: state of earlier cases (limits, reply) carries on.
+# `$board` in an expected value stands for the board's name. Frames are hex, spaces allowed.
+class: wheel
+
+# today's field -> the field it becomes in Stm32BoardState / BoardHeartbeat (plan stages 5 to 8)
+views:
+  WheelBoardState.drive_current: motor2.current
+  WheelBoardState.steer_current: motor1.current
+  WheelBoardState.drive_velocity: motor2.velocity
+  WheelBoardState.steer_angle: motor1.angle
+  WheelBoardState.wheel: board
+  WheelBoardState.flags.READY: health.ready
+  WheelBoardState.flags.LIMIT_LEFT: motor1.limit1
+  WheelBoardState.flags.LIMIT_RIGHT: motor1.limit2
+  WheelBoardState.flags.STEER_CUT: health.flags.steer_cut
+  WheelBoardState.flags.FILTER_FAULT: health.flags.filter_fault
+  WheelLimitEvent.left: motor1.limit1
+  WheelLimitEvent.right: motor1.limit2
+  WheelLimitEvent.wheel: board
+  WheelDuty.drive: motor2.duty
+  WheelDuty.steer: motor1.duty
+
+rx:
+  - id: sensors_values
+    note: the four values, the kernel stamp goes through
+    type: 4
+    data: "7d00 ceff 2c1a 8813"
+    stamp: [7, 3]
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: 1.25, steer_current: -0.5, drive_velocity: 6.7, steer_angle: 0.5, flags: 0, stamp: [7, 3]}
+  - id: sensors_zero
+    type: 4
+    data: "0000 0000 0000 0000"
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: 0.0, steer_current: 0.0, drive_velocity: 0.0, steer_angle: 0.0, flags: 0}
+  - id: sensors_negative
+    type: 4
+    data: "fdff 0700 24fa 3cf6"
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: -0.03, steer_current: 0.07, drive_velocity: -1.5, steer_angle: -0.25, flags: 0}
+  - id: sensors_extremes
+    type: 4
+    data: "ff7f 0180 ff7f 0180"
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: 327.67, steer_current: -327.67, drive_velocity: 32.767, steer_angle: -3.2767, flags: 0}
+  - id: sensors_every_field_unknown
+    note: -32768 is the invalid marker of each field
+    type: 4
+    data: "0080 0080 0080 0080"
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: .nan, steer_current: .nan, drive_velocity: .nan, steer_angle: .nan, flags: 0}
+  - id: sensors_velocity_unknown_only
+    type: 4
+    data: "6400 9cff 0080 3930"
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: 1.0, steer_current: -1.0, drive_velocity: .nan, steer_angle: 1.2345, flags: 0}
+  - id: sensors_short_frame
+    note: 7 bytes are refused, no state
+    type: 4
+    data: "7d00 ceff 2c1a 88"
+    expect: {}
+  - id: sensors_empty_frame
+    type: 4
+    data: ""
+    expect: {}
+  - id: limit_left
+    type: 10
+    data: "0100"
+    expect:
+      WheelLimitEvent:
+        - {wheel: $board, left: true, right: false}
+  - id: sensors_with_left_limit
+    note: the limit state stays in the flags of the next states
+    type: 4
+    data: "0000 0000 0000 0000"
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: 0.0, steer_current: 0.0, drive_velocity: 0.0, steer_angle: 0.0, flags: 2}
+  - id: limit_both
+    type: 10
+    data: "0101"
+    expect:
+      WheelLimitEvent:
+        - {wheel: $board, left: true, right: true}
+  - id: sensors_with_both_limits
+    type: 4
+    data: "0000 0000 0000 0000"
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: 0.0, steer_current: 0.0, drive_velocity: 0.0, steer_angle: 0.0, flags: 6}
+  - id: limit_value_above_one
+    note: any byte but 0 is pressed
+    type: 10
+    data: "02ff"
+    expect:
+      WheelLimitEvent:
+        - {wheel: $board, left: true, right: true}
+  - id: limit_right_only_long_frame
+    note: 8 bytes are read as the 2 of the layout
+    type: 10
+    data: "0001 0000 0000 0000"
+    expect:
+      WheelLimitEvent:
+        - {wheel: $board, left: false, right: true}
+  - id: limit_short_frame
+    type: 10
+    data: "01"
+    expect: {}
+  - id: limit_released
+    type: 10
+    data: "0000"
+    expect:
+      WheelLimitEvent:
+        - {wheel: $board, left: false, right: false}
+  - id: sensors_after_release
+    type: 4
+    data: "0000 0000 0000 0000"
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: 0.0, steer_current: 0.0, drive_velocity: 0.0, steer_angle: 0.0, flags: 0}
+  - id: check_reply_type_not_listed
+    note: today's wheel class has no check frame (type 3), so nothing is read; the new class reads it into sensors.*
+    type: 3
+    data: "2000 0501"
+    expect: {}
+  - id: type_not_listed
+    type: 20
+    data: "0102 0304 0506 0708"
+    expect: {}
+  - id: reply_ready
+    note: a reply publishes nothing, it only changes the flags of the next state
+    type: 6
+    data: "0500 0001 $hash 0300"
+    expect: {}
+  - id: sensors_after_ready_reply
+    type: 4
+    data: "0000 0000 0000 0000"
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: 0.0, steer_current: 0.0, drive_velocity: 0.0, steer_angle: 0.0, flags: 1}
+  - id: reply_restarted
+    note: bit 0 of the state byte, the node follows the bit (the 1 s hold is the board's)
+    type: 6
+    data: "0500 0101 $hash 0300"
+    expect: {}
+  - id: sensors_while_restarted
+    type: 4
+    data: "0000 0000 0000 0000"
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: 0.0, steer_current: 0.0, drive_velocity: 0.0, steer_angle: 0.0, flags: 0}
+  - id: reply_ready_again
+    type: 6
+    data: "0500 0001 $hash 0300"
+    expect: {}
+  - id: reply_limit_bits
+    note: bits 1 and 2 are the limit switches
+    type: 6
+    data: "0500 0601 $hash 0300"
+    expect: {}
+  - id: sensors_with_limit_bits
+    type: 4
+    data: "0000 0000 0000 0000"
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: 0.0, steer_current: 0.0, drive_velocity: 0.0, steer_angle: 0.0, flags: 7}
+  - id: reply_steer_cut
+    type: 6
+    data: "0500 0801 $hash 0300"
+    expect: {}
+  - id: sensors_steer_cut
+    type: 4
+    data: "0000 0000 0000 0000"
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: 0.0, steer_current: 0.0, drive_velocity: 0.0, steer_angle: 0.0, flags: 9}
+  - id: reply_filter_fault
+    type: 6
+    data: "0500 1001 $hash 0300"
+    expect: {}
+  - id: sensors_filter_fault
+    type: 4
+    data: "0000 0000 0000 0000"
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: 0.0, steer_current: 0.0, drive_velocity: 0.0, steer_angle: 0.0, flags: 17}
+  - id: reply_motors_timed_out
+    note: bit 5 is read by nobody in today's nodes
+    type: 6
+    data: "0500 2001 $hash 0300"
+    expect: {}
+  - id: sensors_motors_timed_out
+    type: 4
+    data: "0000 0000 0000 0000"
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: 0.0, steer_current: 0.0, drive_velocity: 0.0, steer_angle: 0.0, flags: 1}
+  - id: reply_other_config_hash
+    note: the board was flashed with another configuration
+    type: 6
+    data: "0500 0001 $hash1 0300"
+    expect: {}
+  - id: sensors_other_config_hash
+    type: 4
+    data: "0000 0000 0000 0000"
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: 0.0, steer_current: 0.0, drive_velocity: 0.0, steer_angle: 0.0, flags: 0}
+  - id: reply_other_protocol_version
+    type: 6
+    data: "0500 0002 $hash 0300"
+    expect: {}
+  - id: sensors_other_protocol_version
+    type: 4
+    data: "0000 0000 0000 0000"
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: 0.0, steer_current: 0.0, drive_velocity: 0.0, steer_angle: 0.0, flags: 0}
+  - id: reply_ready_before_a_short_one
+    type: 6
+    data: "0500 0001 $hash 0300"
+    expect: {}
+  - id: reply_short_frame_is_ignored
+    note: 7 bytes are refused, a restarted bit in them changes nothing
+    type: 6
+    data: "0500 0101 $hash 03"
+    expect: {}
+  - id: sensors_after_short_reply
+    type: 4
+    data: "0000 0000 0000 0000"
+    expect:
+      WheelBoardState:
+        - {wheel: $board, drive_current: 0.0, steer_current: 0.0, drive_velocity: 0.0, steer_angle: 0.0, flags: 1}
+
+tx:
+  - id: zero_duty
+    command: {drive: 0.0, steer: 0.0}
+    expect:
+      - {type: 9, data: "0000 0000 01"}
+  - id: drive_half
+    command: {drive: 0.5, steer: 0.0}
+    expect:
+      - {type: 9, data: "f401 0000 02"}
+  - id: drive_negative_quarter
+    command: {drive: -0.25, steer: 0.0}
+    expect:
+      - {type: 9, data: "06ff 0000 03"}
+  - id: drive_full
+    command: {drive: 1.0, steer: 0.0}
+    expect:
+      - {type: 9, data: "e803 0000 04"}
+  - id: drive_negative_full
+    command: {drive: -1.0, steer: 0.0}
+    expect:
+      - {type: 9, data: "18fc 0000 05"}
+  - id: duty_rounds_up
+    note: 0.0006 is 0.6 of a raw step
+    command: {drive: 0.0006, steer: 0.0}
+    expect:
+      - {type: 9, data: "0100 0000 06"}
+  - id: duty_rounds_down
+    command: {drive: 0.0004, steer: 0.0}
+    expect:
+      - {type: 9, data: "0000 0000 07"}
+  - id: duty_above_one_is_refused
+    note: nothing is sent and the sequence stands still
+    command: {drive: 1.5, steer: 0.0}
+    expect: []
+  - id: duty_not_a_number_is_refused
+    command: {drive: .nan, steer: 0.0}
+    expect: []
+  - id: steer_joint_missing_is_refused
+    note: a partly set command
+    command: {joints: [drive], drive: 0.5}
+    expect: []
+  - id: joints_of_another_wheel_are_refused
+    command: {joints: [other_drive, other_steer], drive: 0.5, steer: 0.5}
+    expect: []
+  - id: steer_half
+    command: {drive: 0.0, steer: 0.5}
+    expect:
+      - {type: 9, data: "0000 f401 08"}
+    expect_inverted:
+      - {type: 9, data: "0000 0cfe 08"}
+  - id: steer_negative_full
+    command: {drive: 0.0, steer: -1.0}
+    expect:
+      - {type: 9, data: "0000 18fc 09"}
+    expect_inverted:
+      - {type: 9, data: "0000 e803 09"}
+  - id: drive_and_steer
+    command: {drive: 0.3, steer: -0.2}
+    expect:
+      - {type: 9, data: "2c01 38ff 0a"}
+    expect_inverted:
+      - {type: 9, data: "2c01 c800 0a"}
+  - id: sequence_wraps_from_255_to_1
+    note: 247 more commands make 257 frames; the last four carry 254, 255, 1, 2
+    command: {drive: 0.1, steer: 0.0, count: 247}
+    expect:
+      - {type: 9, data: "6400 0000 fe"}
+      - {type: 9, data: "6400 0000 ff"}
+      - {type: 9, data: "6400 0000 01"}
+      - {type: 9, data: "6400 0000 02"}
