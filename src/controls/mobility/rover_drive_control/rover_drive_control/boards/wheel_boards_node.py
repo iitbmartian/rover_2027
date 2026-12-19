@@ -21,8 +21,9 @@ made from the new values, and no motion goes out until an effort of zero arrives
 that fails keeps the old parts, the zero duties and the wait. A brake stays engaged through it.
 
 The boards send raw sensor frames: the drive's quadrature count becomes the wheel position and
-speed over drive_rate_window, and the steering's magnet angle, quadrature count and rate sensor go
-through the steering filter, whose noise values are the live steer_filter parameters (WheelTrack).
+speed over drive_rate_window, averaged with drive_speed_new_weight. The steering's magnet angle,
+quadrature count and rate sensor go through the steering filter, whose noise values are the live
+steer_filter parameters (WheelTrack).
 mobility/run_motor runs one motor alone and mobility/calibrate fits calibration values from the
 samples (WheelBench); the calibration.<wheel> parameters are applied to the raw values.
 A set is complete when every wheel sent a new sample, and is then

@@ -185,3 +185,14 @@ def test_a_change_is_refused_whole_when_one_value_of_it_is_bad(running):
     )
     assert not result.successful
     assert node.get_parameter("max_duty").value == 0.9
+
+
+@pytest.mark.limit(60)
+def test_the_speed_average_changes_live_and_a_bad_weight_is_refused(running):
+    _, node = running
+    assert not change(node, drive_speed_new_weight=0.2, drive_speed_weight_period=0.02)
+    average = node.tracks["fr"]._settings.drive.average
+    assert (average.new_weight, average.weight_period) == (0.2, 0.02)
+    assert node._restart.count == 0
+    assert change(node, drive_speed_new_weight=1.5)
+    assert node.tracks["fr"]._settings.drive.average.new_weight == 0.2

@@ -42,6 +42,8 @@ wheel_boards:
       max_duration: 10.0        # s
       record_folder: "~/.ros/wheel_runs"
     drive_rate_window: 0.02    # s over which the drive speed is taken from the counts
+    drive_speed_new_weight: 1.0  # the share of a new drive speed, 1.0: no averaging
+    drive_speed_weight_period: 0.01  # s between two speeds that the share holds for
     # The steering filter (rover_drive_control estimation/steer_filter.py), in rad. The values are the
     # wheel firmware's filter values of before the filter moved here (firmware/stm32/WHEEL_FIRMWARE_CONTEXT.md),
     # from the test rig; q is per second, the firmware added it once per ms. A wheel's own r_magnet and

@@ -10,6 +10,7 @@ from rover_node_kit.values.wheels import WHEELS
 from rover_drive_control.boards.wheel_track import WheelTrackSettings
 from rover_drive_control.calibration.wheel_calibration import MotorCalibration, WheelCalibration
 from rover_drive_control.estimation.drive_counter import DriveCounterSettings
+from rover_drive_control.estimation.speed_average import SpeedAverageSettings
 from rover_drive_control.estimation.steer_filter import SteerFilterNoise, SteerFilterSettings
 
 TARGETS = ("mock", "gazebo", "unity", "real")
@@ -28,6 +29,7 @@ POSITIVE = (
     "max_stamp_offset",
     "source_timeout",
     "drive_rate_window",
+    "drive_speed_weight_period",
     "health_timeout",
     "restart_delay",
     "run.default_duty",
@@ -35,6 +37,8 @@ POSITIVE = (
     "run.default_duration",
     "run.max_duration",
 )
+# how the drive speed is taken from the counts
+DRIVE_SPEED = ("drive_rate_window", "drive_speed_new_weight", "drive_speed_weight_period")
 # the steering filter's values, each above zero; the first five are the noise (rad units)
 STEER_FILTER = (
     "q_angle",
@@ -110,7 +114,8 @@ class WheelParameterTable:
     Live, applied at once: the duty values (max_duty, deadband, start_effort, stop_effort, the
     joints' own deadband), the pacing (update_rate, min_send_interval, repeat_after),
     effort_timeout,
-    the windows (feedback_max_wait, max_stamp_offset, drive_rate_window) and the timeouts
+    the windows (feedback_max_wait, max_stamp_offset, drive_rate_window), the average of the drive
+    speed (drive_speed_new_weight, drive_speed_weight_period) and the timeouts
     (source_timeout, health_timeout), restart_delay, and every steer_filter.<value> with the
     steer_filter.<wheel>.r_magnet and r_rate of each wheel.
     Restart, rebuilt restart_delay after the first change: feedback_source, the switches, the
@@ -130,6 +135,8 @@ class WheelParameterTable:
             rows[name] = (LIVE, Checks.number(name, above=0.0))
         rows["run.record_folder"] = (LIVE, CalibrationChecks.text("run.record_folder"))
         rows["max_duty"] = (LIVE, Checks.number("max_duty", above=0.0, at_most=1.0))
+        name = "drive_speed_new_weight"
+        rows[name] = (LIVE, Checks.number(name, above=0.0, at_most=1.0))
         rows["deadband"] = (LIVE, Checks.number("deadband", at_least=0.0, below=1.0))
         rows["start_effort"] = (LIVE, Checks.number("start_effort", at_least=0.0, below=1.0))
         rows["stop_effort"] = (LIVE, Checks.number("stop_effort", at_least=0.0, below=1.0))
@@ -284,8 +291,8 @@ class WheelEstimation:
 
     @staticmethod
     def names():
-        """The values that must be set: the common steering filter values and drive_rate_window."""
-        return ["drive_rate_window", *(f"steer_filter.{k}" for k in STEER_FILTER)]
+        """The values that must be set: those of the drive speed and the common steering filter."""
+        return [*DRIVE_SPEED, *(f"steer_filter.{k}" for k in STEER_FILTER)]
 
     @staticmethod
     def read(get, has, encoders):
@@ -330,7 +337,12 @@ class WheelEstimation:
             counts = calibration.steer.quad_counts_per_turn
             steer = replace(steer, encoder_counts_per_rev=counts)
         ticks = calibration.drive.quad_counts_per_turn or float(encoders["drive_ticks_per_rev"])
-        drive = DriveCounterSettings(ticks_per_rev=ticks, rate_window=common["drive_rate_window"])
+        average = SpeedAverageSettings(
+            new_weight=common["drive_speed_new_weight"],
+            weight_period=common["drive_speed_weight_period"],
+        )
+        window = common["drive_rate_window"]
+        drive = DriveCounterSettings(ticks_per_rev=ticks, rate_window=window, average=average)
         return WheelTrackSettings(drive=drive, steer=steer, calibration=calibration)
 
     @staticmethod

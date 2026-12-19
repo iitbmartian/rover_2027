@@ -119,7 +119,7 @@ name is refused with its reason and changes nothing.
 
 | Kind | Parameters | What happens |
 |---|---|---|
-| Live | `max_duty`, `deadband`, `joints.<joint>.deadband`, `start_effort`, `stop_effort`, `update_rate`, `min_send_interval`, `repeat_after`, `effort_timeout`, `feedback_max_wait`, `max_stamp_offset`, `drive_rate_window`, `steer_filter.*`, `steer_filter.<wheel>.r_magnet`, `steer_filter.<wheel>.r_rate`, `source_timeout`, `health_timeout`, `restart_delay`, `steer_end_stop`, `calibration.*`, `run.*` | applies at once; the brake, the hysteresis and the pacing keep their state |
+| Live | `max_duty`, `deadband`, `joints.<joint>.deadband`, `start_effort`, `stop_effort`, `update_rate`, `min_send_interval`, `repeat_after`, `effort_timeout`, `feedback_max_wait`, `max_stamp_offset`, `drive_rate_window`, `drive_speed_new_weight`, `drive_speed_weight_period`, `steer_filter.*`, `steer_filter.<wheel>.r_magnet`, `steer_filter.<wheel>.r_rate`, `source_timeout`, `health_timeout`, `restart_delay`, `steer_end_stop`, `calibration.*`, `run.*` | applies at once; the brake, the hysteresis and the pacing keep their state |
 | Restart | `feedback_source`, `send_on_arrival`, `brake_hold`, `require_health`, `feedback_on_complete`, `publish_on_new_data`, `state_depth`, `command_depth`, `topics.*`, `wheel.*`, `joints.<joint>.cmd_sign` | the node rebuilds its parts |
 
 A restart runs once, `restart_delay` (0.5 s) after the first change; changes inside that window share it. The node sends
@@ -170,6 +170,18 @@ has turned further than the play after a start. From then on the magnet is 0 to 
 behind it. At the two ends the gears touch and the filter uses both sensors, in between it uses the magnet and the rate
 sensor. A magnet further outside than `slip_limit` is a slip, and the filter lines up again. The drive has no magnet,
 and motor control does not compensate the play.
+
+## The drive speed
+
+The 16 bit counts are first made continuous, so their wrap is no jump. The speed over `drive_rate_window` is then
+averaged: `drive_speed_new_weight` is the share of a new speed per `drive_speed_weight_period`. The real rover uses
+1/20 per 10 ms, which shows 95% of a change after 0.6 s. With a larger share the speed follows faster and is less
+smooth. The simulators use 1.0, no averaging. Their drive gains are higher, and the lag makes their speed overshoot.
+The wheel's position is never averaged.
+
+The boards' own 130 degree steering stop takes the zero of a `verified` calibration from `wheel_boards`, and
+`ros2 param set /wheel_boards steer_end_stop false` switches it off
+([the frame](../../../../docs/hardware/board-firmware.md)).
 
 ## Settings
 

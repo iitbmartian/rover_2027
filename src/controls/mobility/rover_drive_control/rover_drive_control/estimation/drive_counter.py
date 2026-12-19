@@ -1,20 +1,22 @@
 """The wheel angle and speed from the drive's quadrature counts."""
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from rover_drive_control.boards.rate_window import RateWindow
 from rover_drive_control.estimation.count_unwrap import CountUnwrap, CountUnwrapSettings
+from rover_drive_control.estimation.speed_average import SpeedAverage, SpeedAverageSettings
 
 
 @dataclass(frozen=True)
 class DriveCounterSettings:
-    """Counts per wheel turn, the speed window and the counter."""
+    """Counts per wheel turn, the speed window, the counter and the average of the speed."""
 
     ticks_per_rev: float = 10562.0  # rover_motors.yaml encoders.drive_ticks_per_rev
     rate_window: float = 0.04  # s: one count per 40 ms is 0.0149 rad/s
     counts_range: float = 65536.0
     max_gap: float = 3.0
+    average: SpeedAverageSettings = field(default_factory=SpeedAverageSettings)
 
 
 @dataclass(frozen=True)
@@ -26,7 +28,9 @@ class DriveEstimate:
 
 
 class DriveCounter:
-    """Counts into a wheel angle and a speed over `rate_window` of board time.
+    """Counts into a wheel angle and a speed over `rate_window` of board time, then averaged.
+
+    The angle is never averaged, so no distance is lost.
 
     Example:
         >>> drive = DriveCounter(DriveCounterSettings())
@@ -38,15 +42,21 @@ class DriveCounter:
         self._settings = settings
         self._counts = CountUnwrap(CountUnwrapSettings(settings.counts_range, settings.max_gap))
         self._rate = RateWindow(settings.rate_window)
+        self._average = SpeedAverage(settings.average)
 
     def configure(self, settings):
-        """A new speed window and counts per turn while the counter runs; the count stays."""
+        """A new speed window, average and counts per turn while it runs; the count stays."""
         self._settings = settings
         self._rate.window = settings.rate_window
+        self._average.configure(settings.average)
 
     def update(self, count, t):
         """A raw count at sample time `t` (s)."""
         angle = self._counts.update(count, t) * 2.0 * math.pi / self._settings.ticks_per_rev
         if self._counts.restarted:
             self._rate.clear()
-        return DriveEstimate(angle, self._rate.add(t, angle))
+        speed = self._rate.add(t, angle)
+        if speed is None:
+            self._average.clear()
+            return DriveEstimate(angle, None)
+        return DriveEstimate(angle, self._average.update(speed, t))
