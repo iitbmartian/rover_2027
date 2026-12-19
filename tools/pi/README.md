@@ -173,8 +173,8 @@ rover bench stop                      # every board
 
 **The Bench is raw.** The duties go out as typed: -1..1, the sign is the direction and the size the PWM. An ODrive
 axis takes `input_velocity`. The clients show the raw fields of `hw/<board>/state`: encoder and magnet counts,
-currents, limit switches, rate. Signs, zeros, angles and speeds belong to mobility, which has `mobility/run_motor` and
-`mobility/calibrate` for them.
+currents, limit switches, rate. Signs, zeros, angles and speeds belong to mobility:
+`rover calibrate wheel` measures them.
 
 In front of each board node a command mux (`rover_can_boards`) picks the Bench or the controls: the Bench wins while it
 sends. The brake is above both: while it is engaged the board stays stopped, a run is refused, and engaging it ends
