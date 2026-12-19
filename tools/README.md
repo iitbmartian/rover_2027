@@ -92,7 +92,7 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 | `connect [computer] [--setup] [--wait <seconds>]` | open the shell of a rover computer, or list which ones answer |
 | `run <computer> -- <command ...>` | run one command on a rover computer, in its folder of the repository |
 | `copy <from> <to>` | copy files to or from a rover computer: pi:<path> is a path there |
-| `sync [computer] [-n] [--all] [--no-build] [--yes]` | copy this checkout to a rover computer and build there what changed |
+| `sync [computer] [-n] [--all] [--no-build] [--yes] [--force]` | copy this checkout to a rover computer and build there what changed |
 | `can start\|stop\|restart\|status [board ...] [--bus <bus>]` | every CAN bus, one bus or single boards |
 | `can doctor` | checklist of the CAN system: PASS, WARN or FAIL, each with a fix |
 | `stack start\|stop\|status\|watch\|record\|unrecord\|log\|joy [name]` | the whole rover stack, its recording, or the joystick of another computer |
@@ -157,6 +157,7 @@ rover run pi -- git status               # one command there, in the folder of t
 rover copy pi:bags/today ./bags/         # fetch a recording; a path there starts at the home folder
 rover sync -n                            # what copying your checkout to the Pi would change
 rover sync pi                            # the same list, then it asks, copies and builds what changed
+                                         # refused while the rover runs from that folder; --force copies anyway
 ```
 
 The setup asks for the first three numbers of the rover network, the user and the folder of the repository on the Pi,

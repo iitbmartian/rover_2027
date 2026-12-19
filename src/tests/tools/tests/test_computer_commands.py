@@ -1,6 +1,7 @@
 """rover run, copy and sync: the command lines, and that sync asks before it replaces files."""
 
 import shlex
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -79,8 +80,11 @@ def test_sync_runs_the_script_for_the_computer(dry):
 class FakePi:
     """Stands in for rsync and the look at the folder there."""
 
-    def __init__(self, monkeypatch, holds=sync.OURS, changes=(("changed", "README.md"),)):
+    def __init__(
+        self, monkeypatch, holds=sync.OURS, changes=(("changed", "README.md"),), running=()
+    ):
         self.copied = False
+        monkeypatch.setattr(sync, "running_from", lambda *a: list(running))
         monkeypatch.setattr(sync, "folder_holds", lambda *a: holds)
         self.changes = list(changes)
         monkeypatch.setattr(sync, "rsync", self.rsync)
@@ -135,6 +139,46 @@ def test_a_failed_build_is_a_failure_and_a_folder_with_a_space_is_found(dry, mon
     (script,) = shlex.split(asked[0])[2:]
     assert stop.value.code == 2
     assert script.startswith("set -o pipefail; cd ~/'my rover' && ")
+
+
+def test_sync_is_refused_while_the_rover_runs_there_unless_forced(dry, monkeypatch, capsys):
+    pi = FakePi(monkeypatch, running=["fr_board"])
+    assert "rover down" in pi.run(monkeypatch, "--yes") and not pi.copied
+    assert "fr_board" in capsys.readouterr().out
+    assert pi.run(monkeypatch, "-n") == 0 and not pi.copied  # a preview only says it
+    assert pi.run(monkeypatch, "--yes", "--force") == 0 and pi.copied
+
+
+def test_the_programs_of_the_folder_are_found_and_no_others(monkeypatch, tmp_path):
+    """The script itself, run by a shell here instead of over SSH."""
+    for name in ("my rover", "other"):
+        program = tmp_path / name / "install" / "a" / "lib" / "a" / f"node_{name[0]}"
+        program.parent.mkdir(parents=True)
+        program.write_text("import time\ntime.sleep(60)\n")
+    real = subprocess.run
+    monkeypatch.setattr(
+        sync.subprocess, "run", lambda c, **k: real(["bash", "-c", c[-1]], **k, check=False)
+    )
+    folder = tmp_path / "my rover"
+    assert sync.running_from("me@x", str(folder)) == []
+    sleeper = "import time; time.sleep(60)"
+    started = [
+        subprocess.Popen([sys.executable, next((tmp_path / name).rglob("node_*"))])
+        for name in ("my rover", "other")
+    ]
+    started += [
+        subprocess.Popen(
+            [sys.executable, "-c", sleeper, "ros2", "launch", "pkg", "x.py"], cwd=where
+        )
+        for where in (folder, tmp_path / "other")
+    ]
+    try:
+        assert sync.running_from("me@x", str(folder)) == ["launch pkg x.py", "node_m"]
+    finally:
+        for process in started:
+            process.kill()
+            process.wait()
+    assert sync.running_from("me@x", str(tmp_path / "missing")) == []
 
 
 def test_a_first_copy_replaces_nothing_and_does_not_ask(dry, monkeypatch):

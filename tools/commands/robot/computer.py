@@ -108,13 +108,14 @@ class CopyCommand(ComputerCommand):
 class SyncCommand(ComputerCommand):
     """Copies this checkout to a computer and builds there only what changed.
 
-    It lists what would change first and asks. The folder is the one of `rover connect --setup`.
+    It lists what would change first and asks, and refuses while rover programs run from that
+    folder. The folder is the one of `rover connect --setup`.
 
     Example: rover sync -n; rover sync pi
     """
 
     name = "sync"
-    usage = "sync [computer] [-n] [--all] [--no-build] [--yes]"
+    usage = "sync [computer] [-n] [--all] [--no-build] [--yes] [--force]"
     description = "copy this checkout to a rover computer and build there what changed"
     summary = "this checkout to a rover computer"
     see_also = ("connect", "run")
@@ -125,11 +126,12 @@ class SyncCommand(ComputerCommand):
         parser.add_argument("--all", action="store_true", help="build every package")
         parser.add_argument("--no-build", action="store_true", help="copy only")
         parser.add_argument("--yes", action="store_true", help="do not ask")
+        parser.add_argument("--force", action="store_true", help="also while the rover runs there")
 
     def act(self, args, computers) -> int:
         computers.reach(args.computer)
         given = {"-n": args.preview, "--all": args.all, "--no-build": args.no_build}
-        given |= {"--yes": args.yes}
+        given |= {"--yes": args.yes, "--force": args.force}
         options = [option for option, wanted in given.items() if wanted]
         script = self._context.repo / "tools" / "pi" / "sync.py"
         return self._do([self._context.python, script, "--computer", args.computer, *options])

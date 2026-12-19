@@ -5,9 +5,11 @@
     tools/pi/sync.py --dry-run  # show what would be copied and built
     tools/pi/sync.py --all      # copy, then build everything
     tools/pi/sync.py --yes      # without the question
+    tools/pi/sync.py --force    # also while rover programs run from that folder
 
 It lists what it would copy, replace and delete there, and asks first: others use that computer too.
-A folder that holds something else than this repository is refused. `rover sync` runs this script.
+A folder that holds something else than this repository is refused, and so is one that rover
+programs run from: their files would change under them. `rover sync` runs this script.
 
 The address and the folder of the Pi are the ones of `rover connect --setup pi`; --pi or PI names
 another Pi, --dir another folder.
@@ -104,6 +106,52 @@ def folder_holds(target, folder):
     return done.stdout.strip()
 
 
+def checked_folder(target, folder):
+    """What is in the folder there; stops for one that this must not touch."""
+    if folder.strip() in REFUSED:
+        sys.exit(f"{folder!r} is no folder of its own: name one with rover connect --setup")
+    holds = folder_holds(target, folder)
+    if holds == OTHER:
+        sys.exit(f"{folder} holds something else than this repository: nothing is copied")
+    return holds
+
+
+def running_from(target, folder):
+    """The rover programs that run from the folder there: its nodes, and launches started in it."""
+    there = SshCommand.folder(folder)
+    script = (
+        f"there=$(cd {there} 2>/dev/null && pwd -P) || exit 0\n"
+        "for p in /proc/[0-9]*; do\n"
+        "  words=$(tr '\\0' ' ' 2>/dev/null <$p/cmdline) || continue\n"
+        '  case "$words" in\n'
+        '  *"$there/install/"*) echo "${words#*"$there"/install/}" ;;\n'
+        '  *"ros2 launch "*) [ "$(readlink $p/cwd)" = "$there" ] && echo "x/${words#*ros2 }" ;;\n'
+        "  esac\n"
+        "done 2>/dev/null; true"
+    )
+    done = subprocess.run(
+        SshCommand(target, ask=True).run(script), stdout=subprocess.PIPE, text=True
+    )
+    if done.returncode:
+        sys.exit("the computer does not say what runs there: nothing is copied")
+    # <package>/lib/<package>/<program> <arguments>, or x/launch <package> <file>
+    found = {
+        line[2:].strip() if line.startswith("x/") else line.split(" ")[0].rsplit("/", 1)[-1]
+        for line in done.stdout.splitlines()
+        if line.strip()
+    }
+    return sorted(found)
+
+
+def refuse_while_running(args):
+    """Names the rover programs that run from the folder there; only a preview goes on."""
+    running = running_from(args.pi, args.dir)
+    if running:
+        print(f"running from that folder: {', '.join(running)}", flush=True)
+        if not args.dry_run:
+            sys.exit("nothing is copied: stop them with rover down, or use --force")
+
+
 def agreed(changes, folder, ask=input):
     """The person lets this change the files there. Without a terminal nobody can."""
     counts = {kind: sum(k == kind for k, _ in changes) for kind in ("new", "changed", "deleted")}
@@ -157,6 +205,7 @@ def main():
     )
     parser.add_argument("--computer", default="pi", help="its name in computers.yaml")
     parser.add_argument("--yes", action="store_true", help="do not ask")
+    parser.add_argument("--force", action="store_true", help="also while rover programs run there")
     parser.add_argument("--pi", default=os.environ.get("PI"), help="user@address")
     parser.add_argument("--dir", help="checkout folder on the Pi")
     parser.add_argument("-n", "--dry-run", action="store_true", help="show, copy and build nothing")
@@ -171,17 +220,15 @@ def main():
         args.dir = args.dir or computers.checkout_on(args.computer)
     except ComputersError as error:
         sys.exit(str(error))
-    if args.dir.strip() in REFUSED:
-        sys.exit(f"{args.dir!r} is no folder of its own: name one with rover connect --setup")
-    holds = folder_holds(args.pi, args.dir)
-    if holds == OTHER:
-        sys.exit(f"{args.dir} holds something else than this repository: nothing is copied")
+    holds = checked_folder(args.pi, args.dir)
     print(f"to {args.dir} on {args.computer}", flush=True)
 
     changes = rsync(args.pi, args.dir, dry_run=True)
     for kind, path in changes:
         print(f"{kind:8} {path}")
     print(f"{len(changes)} files {'would change' if args.dry_run else 'differ'}", flush=True)
+    if changes and not args.force:
+        refuse_while_running(args)
     if changes and not args.dry_run:
         # a first copy replaces nothing
         if holds == OURS and not args.yes and not agreed(changes, args.dir):
