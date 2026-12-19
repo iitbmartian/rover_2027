@@ -12,6 +12,7 @@
 /src/**/rover_can_bus/              @ramsinghal08 @RitvikNainawatee1
 /src/**/rover_health/           @PranavMintri
 /src/**/rover_joy/              @ramsinghal08
+/src/**/rover_cameras/          @ramsinghal08
 
 # controls
 /src/**/rover_drive_control/    @ApratimAnand336 @emphiasarmlorn
