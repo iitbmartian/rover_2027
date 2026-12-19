@@ -70,7 +70,7 @@ the `setup.apt` list of `tools/config.yaml`), hashes them and writes the build c
 
 | Where | What happens |
 |---|---|
-| `docker` workflow ([docker.yml](../../.github/workflows/docker.yml)), pull request changing an input | builds for amd64 and arm64, pushes nothing |
+| `docker` workflow ([docker.yml](../../.github/workflows/docker.yml)), pull request changing an input | builds for amd64 and arm64, each on its own kind of machine, and pushes nothing; skipped when the input hash is that of the base |
 | `docker` workflow, push to `main` changing an input | publishes `ghcr.io/<repository>/ci:jazzy` and `ci:<input hash>` |
 | `0 scope` of `CI` | picks `ci:<input hash>` when it is published, else `ros:jazzy-ros-base` |
 | `2 unit`, `3 ros2`, `3 firmware` | run in the picked image, then `tools/rover setup --ci`, which in the image only imports `deps/` |
