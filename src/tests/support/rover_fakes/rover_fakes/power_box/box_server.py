@@ -90,7 +90,9 @@ class BoxServer:
         self._clients.clear()
 
     async def _handle(self, client, path=None):
-        path = path if path is not None else client.request.path
+        if path is None:  # websockets 14 has request.path, the older legacy server has path
+            request = getattr(client, "request", None)
+            path = request.path if request is not None else client.path
         if path != self._path:
             await client.close(code=1008)  # only the one path is served
             return
