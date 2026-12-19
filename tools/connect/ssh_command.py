@@ -35,7 +35,8 @@ class SshCommand:
         return ["ssh", *self.options, self.target, script]
 
     def terminal(self, script) -> list:
-        """Run it with this terminal; a weak radio link has 15 s to come back."""
+        """Run it with this terminal; a weak radio link has 15 s to come back. It may ask for a
+        password."""
         options = ["ConnectTimeout=5", "ServerAliveInterval=5", "ServerAliveCountMax=3"]
         return ["ssh", "-t", *self._words(options), self.target, script]
 

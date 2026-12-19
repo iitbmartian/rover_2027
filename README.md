@@ -39,7 +39,7 @@ The full procedure, with the board checks and the safety list, is [tools/pi](too
 safety section before the first run: **the brake is not a power cut.**
 
 ```bash
-tools/pi/sync.py                # laptop, after `rover connect --setup pi`: copy your changes and build what changed
+rover sync pi                   # laptop, after `rover connect --setup pi`: copy your changes and build what changed
 ```
 
 On the Pi, after every boot:

@@ -4,6 +4,10 @@
     tools/pi/sync.py            # copy, then build what changed
     tools/pi/sync.py --dry-run  # show what would be copied and built
     tools/pi/sync.py --all      # copy, then build everything
+    tools/pi/sync.py --yes      # without the question
+
+It lists what it would copy, replace and delete there, and asks first: others use that computer too.
+A folder that holds something else than this repository is refused. `rover sync` runs this script.
 
 The address and the folder of the Pi are the ones of `rover connect --setup pi`; --pi or PI names
 another Pi, --dir another folder.
@@ -57,6 +61,8 @@ LIVE_SUFFIXES = {
     ".csv",
 }
 ALWAYS_BUILD = {"setup.py", "setup.cfg", "CMakeLists.txt", "package.xml"}
+REFUSED = ("", "~", "~/", "/", ".")  # --delete would empty the home folder or the disk
+NO_SUCH, OURS, OTHER = "missing", "repository", "something else"
 DEPENDENTS_PARTS = {"msg", "srv", "action", "include"}
 DEPENDENTS_FILES = {"package.xml", "CMakeLists.txt"}
 OUTSIDE_PACKAGES = {"configs": "rover_configs"}  # folders installed by a package elsewhere
@@ -81,6 +87,35 @@ def rsync(target, remote_dir, dry_run):
         elif flags[1:2] == "f":
             changes.append(("new" if "+++" in flags else "changed", path))
     return changes
+
+
+def folder_holds(target, folder):
+    """What is in the folder there: NO_SUCH (or empty), OURS or OTHER. Stops when SSH fails."""
+    there = SshCommand.folder(folder)
+    script = (
+        f'if [ -z "$(ls -A {there} 2>/dev/null)" ]; then echo {shlex.quote(NO_SUCH)}; '
+        f"elif [ -f {there}/tools/rover ]; then echo {shlex.quote(OURS)}; "
+        f"else echo {shlex.quote(OTHER)}; fi"
+    )
+    command = SshCommand(target, ask=True).run(script)
+    done = subprocess.run(command, stdout=subprocess.PIPE, text=True)
+    if done.returncode:
+        sys.exit("the computer does not answer: rover connect")
+    return done.stdout.strip()
+
+
+def agreed(changes, folder, ask=input):
+    """The person lets this change the files there. Without a terminal nobody can."""
+    counts = {kind: sum(k == kind for k, _ in changes) for kind in ("new", "changed", "deleted")}
+    question = (
+        f"copy {counts['new']} new files to {folder}, replace {counts['changed']} "
+        f"and delete {counts['deleted']}? [y/N] "
+    )
+    try:
+        return ask(question).strip().lower() in ("y", "yes")
+    except EOFError:
+        print("\nno terminal to ask in: use --yes")
+        return False
 
 
 def package_of(path):
@@ -120,6 +155,8 @@ def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
+    parser.add_argument("--computer", default="pi", help="its name in computers.yaml")
+    parser.add_argument("--yes", action="store_true", help="do not ask")
     parser.add_argument("--pi", default=os.environ.get("PI"), help="user@address")
     parser.add_argument("--dir", help="checkout folder on the Pi")
     parser.add_argument("-n", "--dry-run", action="store_true", help="show, copy and build nothing")
@@ -130,16 +167,27 @@ def main():
         profiles = Profiles.of(ROOT)
         profiles.take_over()
         computers = profiles.computers()
-        args.pi = args.pi or computers.reach("pi").target
-        args.dir = args.dir or computers.checkout_on("pi")
+        args.pi = args.pi or computers.reach(args.computer).target
+        args.dir = args.dir or computers.checkout_on(args.computer)
     except ComputersError as error:
         sys.exit(str(error))
-    print(f"to {args.dir} on the Pi", flush=True)
+    if args.dir.strip() in REFUSED:
+        sys.exit(f"{args.dir!r} is no folder of its own: name one with rover connect --setup")
+    holds = folder_holds(args.pi, args.dir)
+    if holds == OTHER:
+        sys.exit(f"{args.dir} holds something else than this repository: nothing is copied")
+    print(f"to {args.dir} on {args.computer}", flush=True)
 
-    changes = rsync(args.pi, args.dir, args.dry_run)
+    changes = rsync(args.pi, args.dir, dry_run=True)
     for kind, path in changes:
         print(f"{kind:8} {path}")
-    print(f"{len(changes)} files {'would change' if args.dry_run else 'copied'}")
+    print(f"{len(changes)} files {'would change' if args.dry_run else 'differ'}", flush=True)
+    if changes and not args.dry_run:
+        # a first copy replaces nothing
+        if holds == OURS and not args.yes and not agreed(changes, args.dir):
+            sys.exit("nothing is copied")
+        changes = rsync(args.pi, args.dir, dry_run=False)
+        print(f"{len(changes)} files copied", flush=True)
 
     build, dependents, removed = plan(changes)
     if args.no_build or (not args.all and not build):
@@ -161,7 +209,9 @@ def main():
         return
     clean = "".join(f"rm -rf build/{p} install/{p} && " for p in sorted(removed))
     remote = (
-        f"cd {args.dir} && {clean}source /opt/ros/jazzy/setup.bash && "
+        # pipefail: a failed build is a failure here too, not the success of tail
+        f"set -o pipefail; cd {SshCommand.folder(args.dir)} && {clean}"
+        "source /opt/ros/jazzy/setup.bash && "
         "colcon build --symlink-install --cmake-args -DBUILD_TESTING=OFF "
         f"--event-handlers console_cohesion- status- {selection} 2>&1 | tail -15"
     )
