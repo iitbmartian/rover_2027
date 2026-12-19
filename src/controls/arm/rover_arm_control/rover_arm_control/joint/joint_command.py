@@ -25,6 +25,15 @@ class JointCommand:
         self._stop_ramp = stop_ramp
         self._limiters = {a.name: SlewLimiter(ramp, ramp) for a in self._axes}
 
+    def retune(self, ramp, stop_ramp, old_tops, new_tops):
+        """New ramps and tops while the arm moves. Every axis keeps its value and ramps from there:
+        a higher top makes no jump, and a lower one holds at once."""
+        self._stop_ramp = stop_ramp
+        for axis, limiter in self._limiters.items():
+            limiter.rate = limiter.decel_rate = ramp
+            new, value = new_tops.get(axis, 0.0), limiter.value * old_tops.get(axis, 0.0)
+            limiter.value = max(-1.0, min(1.0, value / new)) if new > 0.0 else 0.0
+
     def step(self, deflections, tops, dt, braking=False):
         """{axis: value} after dt seconds. An axis missing from `deflections` is not deflected.
 

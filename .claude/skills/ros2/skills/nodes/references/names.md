@@ -160,9 +160,12 @@ leaves out queue depth, so a test compares each contract depth with the paramete
 
 ### `*` in a contract name
 
-When one thing exists per board, bus or wheel, write one entry with `*` instead of one entry each
-(`can/*/tx`, `can_bus_*/set_boards`, `hw/*/command`). List the boards of a bus with `can/*/tx`, not with
-one entry per board.
+When one thing exists per board, bus, wheel or computer, write one entry with `*` instead of one entry each
+(`can/*/tx`, `can_bus_*/set_boards`, `hw/*/command`, `health/computers/*`). List the boards of a bus with `can/*/tx`,
+not with one entry per board. A contract is general: it holds names, types, QoS and the owner (`by`), one
+entry for each family (`can/can0/health` and `can/can1/health` are `can/*/health`). A `note:` says what the name and
+type leave open; rates, rover names and details of other packages live in the YAML files and the README. The exact
+name of each instance is in `names.yaml` or the parameter files.
 
 - `contract_check`, `wiring_check`, `interface_check`, `frame_check` and `contract_problems` read `*` through one class,
   `NamePattern` (`rover_test_utils/name_pattern.py`), so every check agrees on what a pattern matches.

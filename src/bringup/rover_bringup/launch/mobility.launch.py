@@ -58,6 +58,7 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetRemap
 from rover_configs import ConfigFiles, PlainYaml
 from rover_drive_control.settings import NODE_FILES, PackageFiles
+from rover_node_kit.launch.restartable_node import RestartableNode
 from rover_node_kit.launch.settings_files import SettingsFiles
 from rover_teleop.launching.teleop_files import TeleopFiles
 
@@ -340,9 +341,9 @@ def simulation(plan):
 
 def adapter(plan):
     """wheel_boards, and the board emulator of a simulator: its package's launch file."""
-    boards = wheel_boards(params_of(plan), plan.remaps)
+    boards = RestartableNode.actions(lambda: wheel_boards(params_of(plan), plan.remaps))
     if plan.domain == "real":
-        return [boards]
+        return boards
     target = plan.target
     # unity setpoint and twist: Unity runs the wheel loops or follows cmd_vel, so no effort goes out
     sent = (
@@ -351,7 +352,7 @@ def adapter(plan):
         else plan.stepped
     )
     return [
-        boards,
+        *boards,
         include(
             target.package,
             target.launch_file,

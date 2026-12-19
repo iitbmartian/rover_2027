@@ -14,6 +14,7 @@ class StackCommand(Command):
     usage = "stack start|stop|status|watch|record|unrecord|log|joy [name]"
     description = "the whole rover stack, its recording, or the joystick of another computer"
     trailing = "words"
+    summary = "the whole rover stack, its recording, or the joystick"
 
     def arguments(self, parser):
         parser.add_argument("action", choices=[*self._context.settings.stack.actions, "joy"])

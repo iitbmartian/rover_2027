@@ -1,6 +1,6 @@
 # Health verdicts
 
-What `power_health`, `computer_health` and `health_summary` say, and why. Every verdict is only reported: nothing
+What `power_health` and `computer_health` say, and why. Every verdict is only reported: nothing
 stops or slows the rover because of it. Every limit is in [limits.yaml](../../../../configs/health/limits.yaml), and
 **every number there is a placeholder until the bench test** with the real battery and power box.
 
@@ -10,7 +10,6 @@ stops or slows the rover because of it. Every limit is in [limits.yaml](../../..
 |---|---|---|---|
 | `health/power` | `diagnostic_msgs/DiagnosticArray` | `power_health` | 1 Hz |
 | `health/computers` | `diagnostic_msgs/DiagnosticArray` | `computer_health` | 1 Hz |
-| `health/summary` | `diagnostic_msgs/DiagnosticArray` | `health_summary` | 1 Hz |
 
 The first status of each array is the whole domain: its `level` (ok, warn, error), a `message` that gives the reasons
 in words, and the `state` among its values. One status for each part follows. The array has the same shape as
@@ -53,7 +52,8 @@ The box temperature and humidity still are. If the box's buzzer sounds, the mess
 
 ## Computers: `health/computers`
 
-One status for each computer in `watched` of
+The Pi runs this node and reads the monitors of every computer over the shared ROS domain. One status for each
+computer in `watched` of
 [computer_health.yaml](../../../../configs/health/nodes/computer_health.yaml).
 
 | State | Level | Reads as | Order |
@@ -66,24 +66,6 @@ One status for each computer in `watched` of
 
 A computer that does not have the flags (Jetson, NUC) shows them as false. Load, memory and disk are shown and not
 judged.
-
-## Summary: `health/summary`
-
-The domains are `power`, `computers`, `mobility` (`mobility/health`), `can` (`can/can0/health`, the drive bus) and
-`can_second` (`can/can1/health`, the payload bus). The top status has the worst level, and its `state` is `<domain>:<state>`.
-
-| A domain that | Shows |
-|---|---|
-| reports | its level, `state` and message, as they came |
-| is `required` and silent for `summary_timeout`, or never reported | error, `silent` |
-| is not required and silent | `stale`, "not running", and does not count |
-
-`required` is `power` and `computers`, so a bench with no drive or CAN bus is not an error. `CanHealth` carries no
-level, so the summary makes one: an error for a manager that is not connected, a bus that is `bus off` or `not
-connected`, a driver whose diagnostics do not arrive, or a board in `BoardHealth` that is unhealthy or lost. A bus in
-`error warning` or `error passive` still carries traffic: it is a warning, `bus_warning`, as `can_supervisor` shows it.
-A manager that is not connected is one problem, not also a bus error. A board that is stopped by command, or not
-judged yet, is not an error.
 
 ## Not here
 

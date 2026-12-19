@@ -2,6 +2,6 @@
 computer_health:
   ros__parameters:
     rate: 1.0                   # Hz, how often the verdict is published
-    watched: [pi]               # computers that must publish; jetson and nuc join when their monitors run
+    watched: [pi]               # computers that must publish; add jetson and nuc once their monitors run
     qos_depth: 5                # depth of the subscriptions to the readings
     qos_reliability: best_effort   # as the publisher of the readings

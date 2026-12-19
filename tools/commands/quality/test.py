@@ -14,6 +14,17 @@ STAGES = ("lint", "unit", "ros2", "sim", "coverage")
 class TestCommand(Command):
     name = "test"
     trailing = "targets"
+    see_also = ("build", "check")
+    summaries = {
+        "test [package ...]": "all tests, or those of some packages",
+        "test sim --report": "simulator tests and a report",
+    }
+    form_examples = {
+        "test [package ...]": ("rover test rover_arm",),
+        f"test {'|'.join(STAGES)} [package ...]": ("rover test unit rover_arm",),
+        "test --layer <layer> [package ...]": ("rover test --layer unit",),
+        "test sim --report": ("rover test sim --report",),
+    }
     group = "Quality"
     usage = "test [stage] [package ...]"
     description = "all tests, one stage, or the tests of packages"
@@ -54,12 +65,14 @@ class TestCommand(Command):
 
     def _layer(self, layer, select, check=True) -> int:
         script = self._context.path("run_layer")
-        return self._context.ros.run([self._context.python, script, layer, *select], check=check)
+        return self._context.ros.run(
+            [self._context.python, script, layer, *select], check=check, timed=True
+        )
 
     def _gtest(self, layer, names) -> int:
         command = [self._context.python, self._context.path("gtest"), layer]
         command += ["--packages", *names] if names else []
-        return self._context.ros.run(command, check=False)
+        return self._context.ros.run(command, check=False, timed=True)
 
     def _stage(self, stage, names, select, packages) -> int:
         settings = self._context.settings.test
@@ -87,5 +100,5 @@ class TestCommand(Command):
     def _all(self, extra) -> int:
         default = ["--packages-select", *self._context.settings.test.colcon_packages]
         chosen = [] if "--packages-select" in extra else default
-        self._context.ros.run(["colcon", "test", *chosen, *extra])
+        self._context.ros.run(["colcon", "test", *chosen, *extra], timed=True)
         return self._context.ros.run(["colcon", "test-result", "--verbose"])

@@ -10,6 +10,15 @@ class CanCommand(Command):
     usage = "can start|stop|restart|status [board ...] [--bus <bus>]"
     description = "every CAN bus, one bus or single boards"
     trailing = "boards"
+    see_also = ("up", "status")
+    summaries = {
+        usage: "start, stop or ask the CAN managers",
+        "can doctor": "the CAN checklist, each with a fix",
+    }
+    form_examples = {
+        usage: ("rover can status", "rover can status wrist --bus arm"),
+        "can doctor": ("rover can doctor",),
+    }
 
     @property
     def forms(self) -> tuple:

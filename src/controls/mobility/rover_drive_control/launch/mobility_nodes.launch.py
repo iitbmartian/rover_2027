@@ -17,12 +17,15 @@ health:=true adds mobility_health to the nodes. nodes:=mobility_health alone wat
 runs elsewhere, for example the one a target of rover_bringup started.
 """
 
+from functools import partial
+
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from rover_drive_control.settings import NODE_FILES, PACKAGE, PackageFiles
 from rover_node_kit.launch.node_settings import NodeSettings
+from rover_node_kit.launch.restartable_node import RestartableNode
 
 
 class MobilityNodesLaunch:
@@ -62,7 +65,8 @@ class MobilityNodesLaunch:
         for argument, node in (("model", "model_joints"), ("health", "mobility_health")):
             if LaunchConfiguration(argument).perform(context).lower() == "true":
                 names.append(node)
-        return [self._node(name, settings) for name in dict.fromkeys(names)]
+        wanted = (partial(self._node, name, settings) for name in dict.fromkeys(names))
+        return [action for make in wanted for action in RestartableNode.actions(make)]
 
     def _node(self, name, settings):
         return Node(

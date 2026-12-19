@@ -4,6 +4,8 @@ import os
 import sys
 from pathlib import Path
 
+from shell.startup_file import StartupFile
+
 from ..base import Command
 from ..quality.check import Hooks
 
@@ -15,6 +17,8 @@ class SetupCommand(Command):
     group = "Workspace"
     usage = "setup [--ci]"
     description = "install what the repository needs (asks for sudo)"
+    summary = "install what the repository needs"
+    form_examples = {usage: ("rover setup",)}
 
     def arguments(self, parser):
         parser.add_argument("--ci", action="store_true", help="for the CI container: no git hooks")
@@ -27,6 +31,7 @@ class SetupCommand(Command):
             self._context.shell.run(["git", "lfs", "pull"])
         self._sources()
         if not args.ci:
+            self._panel_environment()
             self._developer_tools()
         return 0
 
@@ -66,6 +71,14 @@ class SetupCommand(Command):
                 context.shell.sudo(["apt-get", "update"])
         sys.exit(code)
 
+    def _panel_environment(self):
+        """The panel's environment: Textual from pip, the system packages (rclpy, rich) visible."""
+        shell, panel = self._context.shell, self._context.settings.panel
+        venv = Path(os.path.expanduser(panel.venv))
+        if not (venv / "bin" / "python").is_file():
+            shell.run(["python3", "-m", "venv", "--system-site-packages", venv])
+        shell.run([venv / "bin" / "python", "-m", "pip", "install", *panel.packages])
+
     def _developer_tools(self):
         shell = self._context.shell
         hooks = Hooks(self._context.settings.check.hooks)
@@ -84,4 +97,12 @@ class SetupCommand(Command):
         self._context.shell.run(["mkdir", "-p", folder])
         self._context.shell.run(["ln", "-sfn", self._context.path("launcher"), link])
         if str(folder) not in os.environ.get("PATH", "").split(os.pathsep):
-            print(f"{folder} joins the PATH at your next login")
+            self._add_to_path(folder)
+
+    def _add_to_path(self, folder):
+        """Put the link folder on the PATH of new shells, in ~/.bashrc or ~/.zshrc. A program
+        cannot change the PATH of the shell that started it, so the command to type is printed."""
+        startup = StartupFile.of_user()
+        if not startup.mentions(folder) and not self._context.shell.dry_run:
+            startup.add(f'export PATH="{folder}:$PATH"  # added by rover setup')
+        print(f"\nrover is linked in {folder}. In this terminal run: source {startup.path}")
