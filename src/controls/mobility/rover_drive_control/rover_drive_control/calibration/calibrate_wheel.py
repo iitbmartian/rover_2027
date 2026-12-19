@@ -13,7 +13,7 @@ from rover_node_kit.values.wheels import WHEELS
 from rover_drive_control.calibration.calibration_file import CalibrationFile
 from rover_drive_control.calibration.calibration_session import CalibrationSession, Request
 
-STEPS = ("zero", "current", "sign", "turns", "offset")
+STEPS = ("zero", "current", "sign", "turns", "offset", "backlash")
 MOTORS = {"steer": 1, "drive": 2}  # wheel.steer_motor and wheel.drive_motor of the target's file
 RUN_SECONDS = 2.0
 TIMEOUT = 10.0  # s for a service to answer
@@ -43,9 +43,13 @@ class RoverServices:
         answer = self._call(self._calibrate, request)
         return answer.success, answer.message, yaml.safe_load(answer.values) or {}
 
-    def run(self, wheel, motor):
+    def run(self, wheel, motor, duty=0.0):
         request = RunMotor.Request(
-            wheel=wheel, motor=MOTORS[motor], duration=RUN_SECONDS, confirm=True
+            wheel=wheel,
+            motor=MOTORS[motor],
+            duty=float(duty),
+            duration=RUN_SECONDS,
+            confirm=True,
         )
         answer = self._call(self._run, request)
         if answer.success:

@@ -6,7 +6,7 @@ Each value gets a row in the record:
 |---|---|---|---|
 
 The wheel sensors of the real rover are in `configs/mobility/calibration.yaml`. Measure them with
-`rover calibrate wheel <wheel> steer|drive zero|current|sign|turns|offset`
+`rover calibrate wheel <wheel> steer|drive zero|current|sign|turns|offset|backlash`
 ([Calibrate a wheel](../../../../../../src/controls/mobility/rover_drive_control/README.md#calibrate-a-wheel)); it
 shows the old and new value and writes after a yes.
 

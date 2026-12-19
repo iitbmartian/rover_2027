@@ -69,6 +69,11 @@ works as [driver](../can/driver.md#heartbeats) and [manager](../can/manager.md#h
 two random numbers, the board answers with the sum, and the node publishes the verdict on `hw/<board>/health`. For
 the wheel class the verdict also needs the protocol version, the `config_hash` of the launch and no `restarted` bit.
 
+### Where the steering sensors sit
+
+The AS5600 is taken to read the output of the gear train and the quadrature encoder the motor. Nobody has confirmed
+this for any wheel; `calibration.yaml`'s `backlash` rests on it.
+
 ### The motor sensor frame
 
 The wheel boards speak protocol 3: they send what their sensors read, as counts, and ROS does the estimation

@@ -12,11 +12,14 @@ PREPARE = {
 }
 
 
+BACKLASH_RUNS = (0.1, -0.1, 0.1)  # duty: forward, back, forward
+
+
 @dataclass(frozen=True)
 class Request:
     wheel: str
     motor: str  # steer or drive
-    step: str  # zero, current, sign, turns or offset
+    step: str  # zero, current, sign, turns, offset or backlash
     turns: float = 0.0
     dry_run: bool = False
 
@@ -55,6 +58,8 @@ class CalibrationSession:
         """Bring the motor to the state the step reads. (False, why) when that did not happen."""
         if request.step == "sign":
             return self._run(request)
+        if request.step == "backlash":
+            return self._run_both_ways(request)
         self._ask(PREPARE[request.step].format(**vars(request)) + " Press Enter. ")
         if request.step in ("turns", "offset"):
             ok, why, _ = self._rover.calibrate(request.wheel, request.motor, "mark")
@@ -63,10 +68,24 @@ class CalibrationSession:
             return ok, why
         return True, ""
 
-    def _run(self, request):
+    def _allowed(self, request, times):
         self._say("Warning: the motor will move by itself. Lift the wheels off the ground and")
         self._say("keep the power stop in reach.")
-        if not self._yes(f"Run the {request.wheel} {request.motor} motor now?"):
+        return self._yes(f"Run the {request.wheel} {request.motor} motor {times}?")
+
+    def _run_both_ways(self, request):
+        if request.motor != "steer":
+            return False, "the drive has no magnet, so its play cannot be measured"
+        if not self._allowed(request, "forward, back and forward"):
+            return False, "the motor was not run"
+        ok, why, _ = self._rover.calibrate(request.wheel, request.motor, "mark")
+        for duty in BACKLASH_RUNS:
+            if ok:
+                ok, why = self._rover.run(request.wheel, request.motor, duty)
+        return ok, why
+
+    def _run(self, request):
+        if not self._allowed(request, "now"):
             return False, "the motor was not run"
         ok, why = self._rover.run(request.wheel, request.motor)
         if not ok:

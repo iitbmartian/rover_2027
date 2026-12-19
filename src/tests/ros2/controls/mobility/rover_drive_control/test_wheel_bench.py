@@ -174,3 +174,20 @@ def test_the_offset_is_how_much_further_the_magnet_turned_than_the_quadrature(be
     assert found == pytest.approx(100 * 360 / 4096, abs=0.1)
     drive = call(calibrate, CalibrateWheel.Request(wheel="fr", motor=2, step="offset"))
     assert not drive.success and "drive" in drive.message
+
+
+@pytest.mark.limit(60)
+def test_the_backlash_is_fitted_from_the_samples_and_becomes_a_live_value(bench):
+    rig, _, calibrate = bench
+    assert call(calibrate, CalibrateWheel.Request(wheel="fl", motor=1, step="mark")).success
+    encoder = [*range(0, 2000, 100), *range(2000, 1000, -100), *range(1000, 2100, 100)]
+    out = encoder[0]
+    for count in encoder:  # 200 quadrature counts of play, about 4.5 degrees
+        out = min(max(out, count - 100), count + 100)
+        feed(rig, round(out * 4096 / 16128), count)
+        settle(0.02)
+    answer = call(calibrate, CalibrateWheel.Request(wheel="fl", motor=1, step="backlash"))
+    assert answer.success, answer.message
+    assert yaml.safe_load(answer.values)["backlash"] == pytest.approx(4.5, abs=2.5)
+    drive = call(calibrate, CalibrateWheel.Request(wheel="fl", motor=2, step="backlash"))
+    assert not drive.success and "drive" in drive.message
