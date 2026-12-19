@@ -2,6 +2,7 @@
 """Run one test layer over the packages, with junit files and a summary table.
 
 usage: run_layer.py <unit|ros|rostest|system|ros2|sim> [--packages NAME ...] [--cov] [--graph]
+                    [--jobs N]
 
 unit, ros2 and sim are the folders of src/tests; ros and rostest are the two markers of ros2.
 system is src/tests/ros2/system, which ros2 includes: a suite runs when --packages names one of
@@ -11,6 +12,8 @@ runs none of them fails. Needs the workspace sourced. Results go to test-results
 the job summary. --cov records coverage, child processes included. --graph watches the node graph
 of each launch test and reports ends that cannot talk. `rover test sim --report` writes the
 report of a simulator run from the junit files.
+The ros layer runs several suites at once, each in its own ROS domain. Those on the virtual CAN
+bus take turns, and launch tests run alone, since they judge timing. --jobs 1: one at a time.
 """
 
 import argparse
@@ -21,7 +24,9 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -34,6 +39,9 @@ TESTS = REPO / "src" / "tests"
 HERE = Path(__file__).resolve().parent
 RESULTS = REPO / "test-results"
 COVERAGE = RESULTS / "coverage"
+ON_THE_BUS = re.compile(r"\b(require_bus|vcan0|firmware_boards)\b")
+MOST_JOBS = 3  # suites at once: each starts several nodes, and a starved node fails its test
+FIRST_DOMAIN = 40
 NO_TESTS = 5  # pytest exit code when nothing matched the marker
 STAGES = {
     "unit": ("unit", ["unit"]),
@@ -154,12 +162,25 @@ def coverage_env():
     return {
         "PYTHONPATH": str(HERE / "covhook") + (os.pathsep + path if path else ""),
         "COVERAGE_PROCESS_START": str(HERE / "coveragerc"),
+        # the default tracer more than doubles the CPU of a drive stack, and its loops then run late
+        "COVERAGE_CORE": os.environ.get("COVERAGE_CORE", "sysmon"),
         "ROVER_COVERAGE_DIR": str(COVERAGE),
         "ROVER_REPO": str(REPO),
     }
 
 
-def run_pytest(suite, target, marker, tag, env):
+def execute(cmd, suite, env, whole):
+    """The exit code. whole: print the output in one piece at the end, for suites side by side."""
+    if not whole:
+        return subprocess.run(cmd, cwd=suite, env=env).returncode
+    done = subprocess.run(
+        cmd, cwd=suite, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+    )
+    print(f"\n=== {Path(suite).name}\n{done.stdout}", end="", flush=True)
+    return done.returncode
+
+
+def run_pytest(suite, target, marker, tag, env, whole=False):
     junit = RESULTS / f"{tag}.xml"
     cache = RESULTS / "cache" / tag
     shutil.rmtree(cache, ignore_errors=True)
@@ -170,7 +191,7 @@ def run_pytest(suite, target, marker, tag, env):
         cmd = [sys.executable, "-m", "pytest", str(target), "-m", marker, "-q", "-rs"]
         cmd += ["-o", f"cache_dir={cache}", f"--junitxml={out}"]
         cmd += ["--last-failed", "--last-failed-no-failures", "none"] if retry else []
-        code = subprocess.run(cmd, cwd=suite, env=env).returncode
+        code = execute(cmd, suite, env, whole)
         return (code, *read_junit(out))
 
     return with_retry(run)
@@ -209,8 +230,48 @@ def run_marker(name, suite, marker, a, env, graphs):
     return results
 
 
+def on_the_bus(suite):
+    """The suite uses vcan0, which every process of this machine shares."""
+    return any(ON_THE_BUS.search(p.read_text("utf-8")) for p in suite.rglob("test_*.py"))
+
+
+def side_by_side(chosen, run, jobs):
+    """run(name, suite, domain) of every suite, in the order of chosen. At most jobs at once, and
+    one on the bus at a time."""
+    bus = threading.Lock()
+    numbered = [(name, suite, FIRST_DOMAIN + n) for n, (name, suite) in enumerate(chosen)]
+
+    def one(item):
+        return run(*item)
+
+    def in_turn(items):
+        with bus:
+            return [one(item) for item in items]
+
+    waiting = [item for item in numbered if on_the_bus(item[1])]
+    free = [item for item in numbered if item not in waiting]
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        # the bus suites are one task, the longest, so it starts first
+        serial = pool.submit(in_turn, waiting)
+        others = [pool.submit(one, item) for item in free]
+        done = dict(zip((i[0] for i in waiting), serial.result(), strict=True))
+        done |= {item[0]: task.result() for item, task in zip(free, others, strict=True)}
+    return [done[name] for name, _ in chosen]
+
+
+def run_ros_suite(name, suite, env, domain):
+    """The row and retries of one suite that runs beside others."""
+    env = {**env, "ROS_DOMAIN_ID": str(domain), "ROS_LOCALHOST_ONLY": "1"}
+    return summed(name, suite, ["ros"], [run_pytest(suite, suite, "ros", f"{name}-ros", env, True)])
+
+
 def run_package(name, suite, markers, a, env, graphs):
     results = [r for m in markers for r in run_marker(name, suite, m, a, env, graphs)]
+    return summed(name, suite, markers, results)
+
+
+def summed(name, suite, markers, results):
+    """(row of the table, retried tests) of one package."""
     passed = sum(r.passed for r in results)
     failed = [f for r in results for f in r.failed]
     skipped = sum(r.skipped for r in results)
@@ -253,6 +314,7 @@ def arguments():
     ap.add_argument("--packages", nargs="*", help="only these packages")
     ap.add_argument("--cov", action="store_true", help="record coverage")
     ap.add_argument("--graph", action="store_true", help="watch the graph of each launch test")
+    ap.add_argument("--jobs", type=int, help=f"ros: suites at once, at most {MOST_JOBS} by default")
     return ap.parse_args()
 
 
@@ -264,10 +326,14 @@ def main():
     if a.layer == "sim":
         env["ROVER_SIM"] = "1"
     rows, retried, graphs = [], [], []
-    for name, suite in selected(a.layer, folder, a.packages):
-        if not any(suite.rglob("test_*.py")):
-            continue  # a folder of gtests alone
-        row, again = run_package(name, suite, markers, a, env, graphs)
+    # a folder of gtests alone has no test_*.py
+    chosen = [s for s in selected(a.layer, folder, a.packages) if any(s[1].rglob("test_*.py"))]
+    jobs = a.jobs or max(1, min(MOST_JOBS, (os.cpu_count() or 1) - 1))
+    if a.layer == "ros" and jobs > 1:
+        found = side_by_side(chosen, lambda n, s, d: run_ros_suite(n, s, env, d), jobs)
+    else:
+        found = (run_package(name, suite, markers, a, env, graphs) for name, suite in chosen)
+    for row, again in found:
         retried += again
         if row[-1]:
             rows.append(row)
