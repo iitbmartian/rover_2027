@@ -196,7 +196,8 @@ def test_a_live_value_acts_at_once_and_starts_no_restart(ros, tmp_path):
 def test_a_restart_value_sends_the_stop_rebuilds_and_waits_for_a_zero_command(ros, tmp_path, board):
     case = CASES[board]
     book = BoardCaseBook.of(board)
-    frame = next(c for c in book.rx if c.expect)
+    # one frame of each type: frames the board sends together give one state, once all are there
+    cycle = {c.type: c for c in reversed(book.rx) if c.expect}.values()
     side, node = started(board, tmp_path)
     with ros.running(side), node:
         wait_for(side.ready, 10.0, "the node")
@@ -214,7 +215,8 @@ def test_a_restart_value_sends_the_stop_rebuilds_and_waits_for_a_zero_command(ro
         # the rebuilt node publishes on the new topic only
         before = len(side.messages(f"hw/{board}/{NEXT_STATE}"))
         old = len(side.messages(f"hw/{board}/state"))
-        side.feed.publish(can_frame(book.node_id, frame.type, frame.data, frame.stamp))
+        for frame in cycle:
+            side.feed.publish(can_frame(book.node_id, frame.type, frame.data, frame.stamp))
         wait_for(lambda: len(side.messages(f"hw/{board}/{NEXT_STATE}")) > before, 5.0, "new state")
         assert len(side.messages(f"hw/{board}/state")) == old
 
