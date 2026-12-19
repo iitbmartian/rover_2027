@@ -19,8 +19,9 @@ from the repo, so a change here reaches everyone.
 | `CanFrame` | One CAN frame, received from or to be sent on the bus by `rover_can_bus` |
 | `CanHealth`, `BoardHealth`, `CanTypeStats` | Health and traffic of the CAN bus and its boards, from `can_manager` |
 | `CanBusStats`, `CanBoardStats` | Counts and timings of one bus and of each of its boards, on `can/<bus>/bus_stats`, from the driver |
-| `BatteryReadings` | One sample of the Daly BMS in physical units: pack voltage, current, charge, cells and temperatures, for `health/battery` |
-| `PowerBoxReadings` | One sample of the power box: rail voltages and currents, temperature, humidity, buzzer state and link quality, for `health/power_box` |
+| `BatteryReadings` | Not published any more. One sample of the Daly BMS in physical units: pack voltage, current, charge, cells and temperatures, for `health/battery` |
+| `PowerBoxReadings` | Not published any more. One sample of the power box: rail voltages and currents, temperature, humidity, buzzer state and link quality, for `health/power_box` |
+| `PowerBoxStatus` | One sample of the power box: the current, the battery voltage, the temperature and the humidity, for `health/power_box`. It replaces `PowerBoxReadings` and `BatteryReadings`, which nothing publishes any more |
 | `ComputerReadings` | One sample of a computer: temperatures, throttle and under-voltage flags, frequency, load, memory, disk and supply voltages, for `health/computers/<name>` |
 
 | Service | Purpose |

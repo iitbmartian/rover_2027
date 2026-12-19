@@ -1,11 +1,10 @@
-"""Which health nodes a computer runs: the Pi all four, every other computer only its monitor."""
+"""Which health nodes a computer runs: the Pi all three, every other computer only its monitor."""
 
 HUB = "pi"  # the computer that the power box reaches by Wi-Fi, and that judges and summarises
 MONITOR = "computer_monitor"
 NODES = (
     "power_box_bridge",
     MONITOR,
-    "power_health",
     "computer_health",
 )
 
@@ -14,9 +13,9 @@ class NodeChoice:
     """The nodes of one computer, from the nodes argument of the launch file.
 
     Example:
-        NodeChoice("pi").nodes("")                   # all four
+        NodeChoice("pi").nodes("")                   # all three
         NodeChoice("jetson").nodes("")               # ("computer_monitor",)
-        NodeChoice("jetson").nodes("power_health")   # RuntimeError: the Pi runs it
+        NodeChoice("jetson").nodes("computer_health")   # RuntimeError: the Pi runs it
         NodeChoice("jetson").graph_name(MONITOR)     # "computer_monitor_jetson"
     """
 

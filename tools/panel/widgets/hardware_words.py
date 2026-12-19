@@ -4,7 +4,6 @@ from rich.text import Text
 
 from ..data.hardware_data import DoctorLines
 from .run_words import RunWords
-from .words import BLOCKS
 
 GREY = "grey50"
 BUS_COLOURS = {
@@ -25,7 +24,6 @@ DOCTOR_COLOURS = {"PASS": "green", "WARN": "yellow", "FAIL": "bold red"}
 VERDICT_COLOURS = {"ok": "green", "warn": "yellow", "error": "bold red"}
 VERDICT_MARKS = {"ok": "●", "warn": "◐", "error": "✗"}
 COLUMNS = (("board", 9), ("bus", 5), ("state", 12), ("age", 6), ("hash", 5), ("bits", 13))
-CELL_LOW, CELL_HIGH = 3.0, 4.2  # V, only the height of a bar: nothing is judged here
 
 
 class BusWords:
@@ -98,57 +96,17 @@ class BoardWords:
         )
 
 
-class CellWords:
-    """The cells of the pack as bars two lines high, and a line of their spread."""
-
-    @classmethod
-    def lines(cls, cells) -> Text:
-        volts = [v for v in cells.volts if v == v]
-        if not volts:
-            return Text("no cell readings", GREY)
-        low, high = min(volts), max(volts)
-        top, bottom = Text(no_wrap=True), Text(no_wrap=True)
-        for v in cells.volts:
-            level = round(max(0.0, min(1.0, (v - CELL_LOW) / (CELL_HIGH - CELL_LOW))) * 16)
-            colour = GREY if cells.stale else "yellow" if high > low and v == low else "green"
-            top.append(cls._block(level - 8) + " ", colour)
-            bottom.append(cls._block(level) + " ", colour)
-        text = Text(no_wrap=True)
-        text.append_text(top)
-        text.append("\n")
-        text.append_text(bottom)
-        text.append(
-            f"\n{len(volts)}x {low:.2f}-{high:.2f} V  Δ {(high - low) * 1000:.0f} mV",
-            GREY if cells.stale else "dim",
-        )
-        return text
-
-    @staticmethod
-    def _block(level) -> str:
-        """A block of 0 to 8 eighths, empty below 1."""
-        level = max(0, min(8, level))
-        return BLOCKS[level - 1] if level else " "
-
-
 class PowerWords:
-    """The power box: its readings and one line for each rail."""
+    """The power box: its temperature and humidity."""
 
     @staticmethod
     def lines(power) -> Text:
         if not power.known:
             return Text("no power box readings", GREY)
-        base = GREY if power.stale else ""
         text = Text(no_wrap=True, overflow="ellipsis")
-        text.append(f"{power.temperature:.1f} °C  {power.humidity:.0f} %RH", base)
-        alarm = power.buzzer not in ("", "off")
-        text.append("\nbuzzer ", "dim")
-        text.append(power.buzzer, GREY if power.stale else "bold red" if alarm else "")
-        text.append(f"  Wi-Fi {power.wifi} dBm", base or "dim")
-        for rail in power.rails:
-            text.append(f"\n{rail.name:<5} ", GREY if power.stale else "dim")
-            text.append(f"{rail.volts:5.2f} V", base)
-            if rail.amps is not None:
-                text.append(f"  {rail.amps:4.1f} A", base)
+        text.append(
+            f"{power.temperature:.1f} °C  {power.humidity:.0f} %RH", GREY if power.stale else ""
+        )
         return text
 
 

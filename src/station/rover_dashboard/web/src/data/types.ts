@@ -59,15 +59,7 @@ export interface ArmStatus { mode: string; brake: boolean; ready_boards: string[
 
 export interface DiagnosticStatus { level: number; name: string; message: string; values: { key: string; value: string }[] }
 export interface DiagnosticArray { status: DiagnosticStatus[] } // the whole domain first
-export interface BatteryReadings {
-  voltage: number; current: number; soc: number; remaining_capacity: number; cycles: number;
-  cell_voltages: ArrayLike<number>; cell_temperatures: ArrayLike<number>;
-  charge_mos: number; discharge_mos: number; bms_age: number; // s, -1: never heard
-}
-export interface PowerBoxReadings {
-  rail_names: string[]; rail_voltages: ArrayLike<number>; rail_currents: ArrayLike<number>;
-  temperature: number; humidity: number; buzzer_alarm: number; uptime: number; wifi_rssi: number; link_loss: number;
-}
+export interface PowerBoxStatus { current: number; battery_voltage: number; temperature: number; humidity: number }
 export interface ComputerReadings {
   name: string; cpu_temperature: number; cpu_frequency: number; throttled: boolean; under_voltage: boolean;
   under_voltage_since_boot: boolean; load_1m: number; memory_used: number; disk_used: number; uptime: number;

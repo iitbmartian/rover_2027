@@ -150,21 +150,12 @@ export class MockSource implements DataSource {
     this.emit(t.wrist, { board: "wrist", motor1: motor(10432, 212), motor2: motor(9981, 208) });
     this.emit(t.base, { board: "base", motor1: motor(5120, 190), motor2: motor(NaN, NaN) });
 
-    const volts = [3.98, 3.99, 3.97, 3.85, 3.98, 3.99];
-    this.emit(t.battery, {
-      voltage: 23.76, current: 6.2 + speed * 8, soc: 0.71, remaining_capacity: 14.2, cycles: 38, bms_age: 0.6,
-      cell_voltages: volts, cell_temperatures: [31, 29], charge_mos: 1, discharge_mos: 1,
-    });
-    this.emit(t.power_box, {
-      rail_names: ["battery", "current_sensor"], rail_voltages: [23.7, 2.71], rail_currents: [NaN, 6.3],
-      temperature: 34.5, humidity: 48, buzzer_alarm: 0, uptime: 1800 + this.time, wifi_rssi: -58, link_loss: 0.01,
-    });
+    this.emit(t.power_box, { current: 6.2 + speed * 8, battery_voltage: 23.7, temperature: 34.5, humidity: 48 });
     this.emit(t.computer_pi, {
       name: "pi", cpu_temperature: 57, cpu_frequency: 2400, throttled: false, under_voltage: false, under_voltage_since_boot: true,
       load_1m: 1.84, memory_used: 0.37, disk_used: 0.62, uptime: 8000 + this.time, voltage_names: [], voltages: [],
     });
     const status = (name: string, level: number, message: string) => ({ name, level, message, values: [] });
-    this.emit(t.health_power, { status: [status("health/power", 1, "cells differ by 0.14 V")] });
     this.emit(t.health_computers, { status: [status("health/computers", 1, "pi: an under-voltage happened since boot")] });
     this.emit(t.health_mobility, { status: [status("mobility/health", 0, "ok")] });
   }

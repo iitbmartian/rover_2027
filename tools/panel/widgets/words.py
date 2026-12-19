@@ -88,10 +88,9 @@ class TopBarText:
         battery = snap.battery
         if not battery.known:
             return Text("no battery", "grey50")
-        colour = "red" if battery.percent < 15 else "yellow" if battery.percent < 30 else "green"
         text = Text()
-        text.append(f"{battery.volts:.1f} V {battery.percent:.0f} %", f"bold {colour}")
-        text.append(" " + Spark.line(battery.volts_trace.values, 8), colour)
+        text.append(f"{battery.volts:.1f} V", "bold green")
+        text.append(" " + Spark.line(battery.volts_trace.values, 8), "green")
         return text
 
     @staticmethod
@@ -209,19 +208,13 @@ class CommandWords:
 
 
 class BatteryWords:
-    """The battery box: charge bar and the two readings."""
+    """The battery box: the voltage and the current."""
 
     @staticmethod
     def lines(battery, width) -> Text:
         if not battery.known:
             return Text("battery: no readings", "grey50")
-        colour = "red" if battery.percent < 15 else "yellow" if battery.percent < 30 else "green"
-        room = max(4, width - 22)
-        filled = round(room * battery.percent / 100)
         text = Text()
-        text.append("█" * filled, colour)
-        text.append("░" * (room - filled), "grey37")
-        text.append(f" {battery.percent:3.0f} %  ", f"bold {colour}")
         text.append(f"{battery.volts:.1f} V ", "bold cyan")
         text.append(f"{battery.amps:+.1f} A", "bold magenta")
         return text

@@ -58,19 +58,18 @@ class Readings:
         self._wheels = {w: WheelBook(w, self._times) for w in WHEELS}
         self._volts = Series(self._times.battery_span, self._times.battery_gap)
         self._amps = Series(self._times.battery_span, self._times.battery_gap)
-        self._charge = None  # (percent, time)
+        self._heard = None  # when the battery was last read
         self._buses = {}  # name -> (connected, state, time)
         self._command = (0.0, 0.0, 0.0)
         self._mode = ""
         self.changes = 0  # grows with every reading
 
-    def battery(self, volts, amps, charge):
-        """charge: 0 to 1."""
+    def battery(self, volts, amps):
         now = self._clock()
         with self._lock:
             self._volts.add(now, volts)
             self._amps.add(now, amps)
-            self._charge = (charge, now)
+            self._heard = now
             self.changes += 1
 
     def wheel(self, name, angle, speed, valid):
@@ -116,7 +115,7 @@ class Readings:
     def battery_view(self) -> BatteryView:
         now = self._clock()
         with self._lock:
-            if self._charge is None or now - self._charge[1] > self._times.battery_stale:
+            if self._heard is None or now - self._heard > self._times.battery_stale:
                 return BatteryView(
                     volts_trace=self._trace(self._volts, now),
                     amps_trace=self._trace(self._amps, now),
@@ -125,7 +124,6 @@ class Readings:
                 True,
                 self._volts.last() or 0.0,
                 self._amps.last() or 0.0,
-                self._charge[0] * 100.0,
                 self._trace(self._volts, now),
                 self._trace(self._amps, now),
             )
