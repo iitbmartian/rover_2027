@@ -87,10 +87,17 @@ class BoxServer:
             self.port = server.sockets[0].getsockname()[1]
             self._ready.set()
             await self._stopped.wait()
+            # websockets 10 (Ubuntu 24.04) on Python 3.12 waits for the clients to leave before it
+            # disconnects them, so it would never stop: take no new client, then close the others
+            server.close()
+            await asyncio.sleep(0)
+            await asyncio.gather(*(c.close(code=1001) for c in list(self._clients)))
         self._clients.clear()
 
     async def _handle(self, client, path=None):
-        path = path if path is not None else client.request.path
+        if path is None:  # websockets 14 has request.path, the older legacy server has path
+            request = getattr(client, "request", None)
+            path = request.path if request is not None else client.path
         if path != self._path:
             await client.close(code=1008)  # only the one path is served
             return
