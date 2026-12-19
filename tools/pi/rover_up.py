@@ -364,7 +364,8 @@ class UpApp:
             ]
             words = ["image_transport", "republish", "raw", "compressed", "--ros-args", *names]
             programs["camera"] = program("camera", "ros2", "run", *words)
-        health = ["rover_bringup", "health.launch.py"]
+        # the file of the fake box also holds the url that points the bridge at it
+        health = ["rover_bringup", "health.launch.py", f"params:={REPO / SIM_BATTERY}"]
         programs["health"] = program("health", "ros2", "launch", *health)
         box = ["rover_fakes", "fake_power_box", "--ros-args", "--params-file", REPO / SIM_BATTERY]
         programs["made up battery"] = program("battery", "ros2", "run", *box)

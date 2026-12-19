@@ -9,7 +9,7 @@ on them. The states and their rules are in [HEALTH.md](docs/HEALTH.md). The ESP3
 
 | Node | Runs on | Reads | Publishes |
 |---|---|---|---|
-| `power_box_bridge` | the Pi | UDP packets of the power box ESP32, [described here](../../../docs/hardware/power_box_packet.md) | `health/battery` ([BatteryReadings](../../interfaces/rover_msgs/msg/BatteryReadings.msg)), `health/power_box` ([PowerBoxReadings](../../interfaces/rover_msgs/msg/PowerBoxReadings.msg)) |
+| `power_box_bridge` | the Pi | the lines of the power box ESP32, which it reads as a WebSocket client, [described here](../../../docs/hardware/power_box_packet.md) | `health/battery` ([BatteryReadings](../../interfaces/rover_msgs/msg/BatteryReadings.msg)), `health/power_box` ([PowerBoxReadings](../../interfaces/rover_msgs/msg/PowerBoxReadings.msg)) |
 | `computer_monitor` | every computer, the Pi and each other computer to watch | `/sys`, `/proc`, `vcgencmd` where there is one | `health/computers/<computer>` ([ComputerReadings](../../interfaces/rover_msgs/msg/ComputerReadings.msg)), and a log line every `log_period` |
 | `power_health` | the Pi | `health/battery`, `health/power_box` | `health/power` (DiagnosticArray) |
 | `computer_health` | the Pi | `health/computers/<name>` of each watched computer | `health/computers` (DiagnosticArray) |
@@ -41,6 +41,9 @@ To try the bridge with no power box, in a second terminal:
 ros2 run rover_fakes fake_power_box --ros-args --params-file <rover_fakes share>/config/fake_power_box.yaml
 ```
 
+The fake is a WebSocket server on 127.0.0.1:8081. Start the bridge with `params:=<that file>` (the file also
+holds the `url` of the bridge) so that it connects there.
+
 ## Settings
 
 Every value is in `configs/health/` ([README](../../../configs/README.md#health)), with its unit and source. A node
@@ -48,7 +51,7 @@ started without its files stops and names the missing parameter.
 
 | Setting | File | Value |
 |---|---|---|
-| `udp_port` | `power_box.yaml` | 4210, a placeholder until the sketch exists |
+| `url`, `reconnect_first`, `reconnect_max`, `reconnect_factor`, `ping_interval`, `ping_timeout` | `power_box.yaml` | `ws://192.168.69.121/power_box`, the fixed address of the sketch; retry after 1 s, doubling up to 15 s; a ping every 5 s |
 | `zero_volts`, `sensitivity` | `power_box.yaml` | 2.5 V, 0.033 V/A: the current is `abs(volts - zero_volts) / sensitivity` |
 | `computer`, `cpu_patterns` | `computers.yaml` | which sensor is the CPU on the pi, the jetson and the nuc (jetson and nuc are placeholders) |
 
@@ -60,7 +63,8 @@ started without its files stops and names the missing parameter.
 | `power_box/link_stats.py` | `LinkStats`: packet rate, loss from sequence gaps, restarts, age |
 | `power_box/current_sensor.py` | `CurrentSensor`: sensor volts to amps |
 | `power_box/mapping.py` | `PacketMapper`: a packet to the values of the two readings |
-| `power_box/power_box_bridge_node.py` | the node: a UDP socket, the decoder and two publishers |
+| `power_box/power_box_bridge_node.py` | the node: the link, the decoder and two publishers |
+| `power_box/box_link.py` | `BoxLink`: the WebSocket client in its own thread, reconnecting with a back-off (`Backoff`) |
 | `computer/probes.py` | `ComputerProbes`: temperatures, throttle flags, load, memory, disk and supply voltages |
 | `computer/log_line.py` | `LogLine`: the text of the log line |
 | `computer/computer_monitor_node.py` | the node: a timer, the probes and one publisher |
