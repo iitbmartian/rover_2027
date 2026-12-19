@@ -8,23 +8,12 @@
 
 #include "main.h"
 #include "CANSPI.h"
+#include "board_config.h"
 #include <stdbool.h>
 #include <stdint.h>
 
-/* CAN node and message IDs --------------------------------------------------*/
-#define gripper 10
-
-// received
-#define HEARTBEAT 0b00000   //heartbeat received, type 0
-#define PWM 0b10010         //motor + servo command, type 18
-// sent
-#define HEARTBEATED 0b00001 //heartbeat sent back, type 1
-#define SENSORS_1 0b01100   //motor: TIM2 encoder + PB0 current, type 12, same layout as the wheel nodes
-#define SENSORS_2 0b01101   //second channel: TIM3 encoder + PB1 current, type 13
-
-#define MAKE_ARBITRATION_ID(node, msg) (((node) << 5) | (msg))
-
-#define PWM_FRAME_DLC 3            // data0 = motor dir, data1 = motor pwm, data2 = servo position
+/* CAN: node id, message types and lengths are in board_config.h ---------------*/
+#define MAKE_ARBITRATION_ID(node, msg) (((node) << ID_SHIFT) | (msg))
 
 /* Motor and servo -----------------------------------------------------------*/
 #define MOTOR_PWM_CH TIM_CHANNEL_3 // N20: TIM5 CH3 (PA2), direction DIR1 (PA4), duty 0-255 = compare value
@@ -36,13 +25,10 @@
 /* Sensors -------------------------------------------------------------------*/
 #define QUAD_TIM_1 htim2
 #define QUAD_TIM_2 htim3
-// Sent for sensors this board doesn't have, read as NaN (same values as the wheel nodes)
-#define MAGNET_INVALID 0xFFFF
-#define RATE_INVALID (-32768)
 
 /* Timing --------------------------------------------------------------------*/
-#define CAN_TX_PERIOD_MS 10        // 100 Hz sensor frames, same as the wheel nodes (BOARD_PERIOD_MS)
-#define CMD_TTL_MS 200             // motor stops if no command arrives within this time (the servo holds)
+#define CAN_TX_PERIOD_MS BOARD_PERIOD_MS // 100 Hz sensor frames, same as the wheel nodes
+#define CMD_TTL_MS COMMAND_TIMEOUT_MS    // motor stops if no command arrives within this time (the servo holds)
 #define CAN_RX_MAX_PER_PASS 8      // CAN_ProcessRx drains at most this many frames per main-loop pass
 // MCP2515 health: one 7-register SPI read every CAN_HEALTH_PERIOD_MS (catches a chip reset, a
 // wrong mode, bus-off, dead SPI or an un-ACKed TXB0 / TXB1) -> CANSPI_Recover(). Same as the wheel nodes.
@@ -63,11 +49,12 @@ extern volatile uint16_t adc_buf[2];
 extern volatile bool CAN_checker;
 extern volatile uint32_t can_init_attempts;
 extern volatile uint32_t last_cmd_tick;
+extern volatile bool motors_timed_out;
 
 /* Functions -----------------------------------------------------------------*/
 // CAN
 void CAN_Send_Msgs(void);
-void CAN_Heartbeat(void);
+void CAN_Heartbeat(uint16_t sum);
 void CAN_ProcessRx(void);
 void CAN_FlushRx(void);
 void CAN_ConfigFilters(void);
