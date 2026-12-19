@@ -108,6 +108,16 @@ def test_down_goes_to_the_computer_of_each_process_top_first(dry):
     assert ssh[1].endswith("tools/rover down --here --plain boards")
 
 
+def test_down_without_a_name_stops_every_process_of_the_rover(dry):
+    code, lines = dry("down", "--computer", "laptop")
+    asked = " ".join(commands(lines))
+    assert code == 0, lines
+    for process in ("nav", "loops", "drive", "arm", "boards", "can", "camera", "health"):
+        assert f" {process}" in asked
+    assert any(line.startswith("$ stop teleop") for line in lines)
+    assert " sim" not in asked
+
+
 def test_down_here_stops_the_process_named_only(dry):
     code, lines = dry("down", "drive", "--here", "--plain")
     assert code == 0
