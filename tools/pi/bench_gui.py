@@ -4,9 +4,10 @@
 python3 tools/pi/bench_gui.py [--pi user@pi-address] [--max-duty 0.4] [--boards br,wrist]
 
 Runs on the operator computer, in the Pi's ROS domain (export ROS_DOMAIN_ID=10), or on the Pi.
-Running motors needs `~/rover.sh start boards` on the Pi, angle and speed of the wheels
-`~/rover.sh start loops` (README.md here, section 7). --pi lets the Check sensors button ask a wheel
-board for its AS5600, IMU and I2C state over SSH, which ROS does not carry.
+Running motors needs `~/rover_2027/tools/pi/rover.sh start boards` on the Pi, angle and speed of the
+wheels `~/rover_2027/tools/pi/rover.sh start loops` (README.md here, section 7). --pi lets the Check
+sensors button ask a wheel board for its AS5600, IMU and I2C state over SSH, which ROS does not
+carry.
 
 The boxes, limits and rules are those of the dashboard's Bench and of F3 of the rover panel: it is
 the same BenchSession, with the forms of configs/bench/boards.yaml. A run lasts its time and ends; a

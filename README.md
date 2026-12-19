@@ -45,7 +45,7 @@ PI=<user>@<pi-address> tools/pi/sync.py   # laptop: copy your changes to the Pi 
 On the Pi, after every boot:
 
 ```bash
-cd ~/rover_2027_main           # rover build put install/setup.bash in ~/.bashrc
+cd ~/rover_2027                # rover build put install/setup.bash in ~/.bashrc
 sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh   # brings up can0, 500 kbit/s
 rover stack start input=none   # CAN, boards and drive stack; the brake starts released
 rover can doctor               # PASS, WARN or FAIL for every bus and board, with the fix

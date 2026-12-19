@@ -110,7 +110,8 @@ What to expect:
   state. Stop the script and start it again, then reload the page.
 - **Link lost:** no ROS data arrives at all, so the stack on the Pi is stopped or the laptop is on another network.
 - **Brake (X):** shows the brake from `safety/brake`. Without `rover up`, pressing it only logs an error, since the
-  bridge allows no service call. Brake with the joystick (Start toggles it) or `~/rover.sh brake` on the Pi.
+  bridge allows no service call. Brake with the joystick (Start toggles it) or
+  `~/rover_2027/tools/pi/rover.sh brake` on the Pi.
 - **Drive keys, steering modes, CAN buttons, goals and routes** send nothing, for the same reason.
 - **+ Topic** in the top bar adds a panel that shows any topic as text; add as many as needed. Each has Pause,
   Close and Pop out, and keeps its topic after a reload. Odometry shows the pose and twist only.
