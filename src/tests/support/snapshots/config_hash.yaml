@@ -1,5 +1,5 @@
 # config_hash of each wheel board, as the launch gives it to the board node (rover_configs, configs/ today)
-fr: 25957
-fl: 51486
-br: 6749
-bl: 23207
+fr: 30243
+fl: 55896
+br: 2331
+bl: 18913

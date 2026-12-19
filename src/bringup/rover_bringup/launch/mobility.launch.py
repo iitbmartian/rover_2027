@@ -365,9 +365,12 @@ def adapter(plan):
 
 
 def params_of(plan):
-    """The parameter entries of wheel_boards, a later file winning: the limits, the target's file,
-    extra_params, then the clock."""
-    files = [limits_file(), *plan.overrides]
+    """The parameter entries of wheel_boards, a later file winning: the limits, the real rover's
+    sensor calibration, the target's file, extra_params, then the clock."""
+    calibration = []
+    if plan.domain == "real":  # a simulator's counts need none
+        calibration = [str(ConfigFiles().path("mobility/calibration.yaml"))]
+    files = [limits_file(), *calibration, *plan.overrides]
     return [*files, {"use_sim_time": plan.sim_time}]
 
 

@@ -181,7 +181,7 @@ bl_board:
     - fresh_start
     ready.protocol.field: heartbeat_reply.protocol_version
     ready.protocol.reason: protocol version {value}
-    ready.protocol.equals: 2
+    ready.protocol.equals: 3
     ready.configuration.field: heartbeat_reply.config_hash
     ready.configuration.reason: flashed with another configuration
     ready.fresh_start.status: restarted

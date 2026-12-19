@@ -1,4 +1,4 @@
-# The wheel_board project (the four wheels, protocol 2), checked as built for fl. The headers of the
+# The wheel_board project (the four wheels, protocol 3), checked as built for fl. The headers of the
 # other wheels are held to configs/ by src/tests/unit/config/rover_configs/test_wheel_board_headers.py.
 board: wheel_board
 link: can
@@ -12,9 +12,9 @@ settings:                       # every #define of the header; ros: where ROS ho
   BOARD_PLACEHOLDER: {value: 1}
   MAGNET_LOST_MS: {value: 200}
   BOARD_NAME: {value: "fl"}
-  CONFIG_HASH: {value: 51486}
+  CONFIG_HASH: {value: 55896}
   PROTOCOL_VERSION:
-    value: 2
+    value: 3
     ros: {file: configs/can/boards.yaml, key: classes.wheel.ready.protocol.equals}
   NODE_ID:
     value: 2
@@ -65,7 +65,6 @@ settings:                       # every #define of the header; ros: where ROS ho
   CRYSTAL_HZ: {value: 8000000}
   INVERT_DRIVE_MOTOR: {value: 0}
   INVERT_STEER_MOTOR: {value: 0}
-  INVERT_DRIVE_ENCODER: {value: 0}
   INVERT_STEER_SENSOR: {value: 0}
   STEER_ZERO_COUNTS: {value: 319}
   DRIVE_CURRENT_OFFSET: {value: 0.0}
@@ -87,4 +86,4 @@ talk:
     message: heartbeat
     values: {first: 1, second: 2}
     reply: heartbeat_reply
-    expect: {sum: 3, state: 0, protocol_version: 2, config_hash: 51486, last_sequence: 0, overflows: 0}
+    expect: {sum: 3, state: 0, protocol_version: 3, config_hash: 55896, last_sequence: 0, overflows: 0}

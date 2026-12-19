@@ -71,15 +71,16 @@ the wheel class the verdict also needs the protocol version, the `config_hash` o
 
 ### The motor sensor frame
 
-The wheel boards speak protocol 2: they send what their sensors read, as counts, and ROS does the estimation
-(`estimation/` of `rover_drive_control`). The board applies the steering zero and the inverts.
+The wheel boards speak protocol 3: they send what their sensors read, as counts, and ROS does the estimation
+(`estimation/` of `rover_drive_control`). The counts are as read:
+ROS applies the zero and the sensor inverts (`configs/mobility/calibration.yaml`).
 
 | Byte | Holds | Unknown |
 |---|---|---|
 | 0 | bits 0 to 5: board time in ms modulo 64; bit 6 `limit1`; bit 7 `limit2` | |
 | 1 | current, int8: 0.1 A per count steering, 0.25 A drive | -128 |
 | 2, 3 | quadrature count, uint16, wraps | |
-| 4, 5 | steering magnet angle, 0 to 4095 per turn, from the front | 0xFFFF (always on the drive) |
+| 4, 5 | steering magnet angle as read, 0 to 4095 per turn | 0xFFFF (always on the drive) |
 | 6, 7 | steering rate, int16 in 1/16 deg/s | -32768 (always on the drive) |
 
 ## The chain of a wheel

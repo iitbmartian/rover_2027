@@ -43,7 +43,7 @@ def test_a_header_names_its_board_and_node(config, wheel):
 @pytest.mark.parametrize("wheel", WHEELS)
 def test_a_header_has_the_protocol_version_and_the_config_hash_of_ros(config, wheel):
     found = header(wheel)
-    assert found["PROTOCOL_VERSION"] == config.protocol_version == 2
+    assert found["PROTOCOL_VERSION"] == config.protocol_version == 3
     assert found["CONFIG_HASH"] == config_hash(config, wheel)
 
 

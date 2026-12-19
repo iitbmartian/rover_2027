@@ -93,52 +93,52 @@ rx:
   - id: reply_ready
     note: a reply publishes nothing, it only changes the flags of the next state
     type: 6
-    data: "0500 0002 $hash 0300"
+    data: "0500 0003 $hash 0300"
     expect: {}
   - id: reply_restarted
     note: bit 0 of the state byte, the node follows the bit (the 1 s hold is the board's)
     type: 6
-    data: "0500 0102 $hash 0300"
+    data: "0500 0103 $hash 0300"
     expect: {}
   - id: reply_ready_again
     type: 6
-    data: "0500 0002 $hash 0300"
+    data: "0500 0003 $hash 0300"
     expect: {}
   - id: reply_limit_bits
     note: bits 1 and 2 are the limit switches
     type: 6
-    data: "0500 0602 $hash 0300"
+    data: "0500 0603 $hash 0300"
     expect: {}
   - id: reply_steer_cut
     type: 6
-    data: "0500 0802 $hash 0300"
+    data: "0500 0803 $hash 0300"
     expect: {}
   - id: reply_magnet_lost
     type: 6
-    data: "0500 1002 $hash 0300"
+    data: "0500 1003 $hash 0300"
     expect: {}
   - id: reply_motors_timed_out
     note: bit 5, the motors timed out
     type: 6
-    data: "0500 2002 $hash 0300"
+    data: "0500 2003 $hash 0300"
     expect: {}
   - id: reply_other_config_hash
     note: the board was flashed with another configuration
     type: 6
-    data: "0500 0002 $hash1 0300"
+    data: "0500 0003 $hash1 0300"
     expect: {}
   - id: reply_other_protocol_version
     type: 6
-    data: "0500 0001 $hash 0300"
+    data: "0500 0002 $hash 0300"
     expect: {}
   - id: reply_ready_before_a_short_one
     type: 6
-    data: "0500 0002 $hash 0300"
+    data: "0500 0003 $hash 0300"
     expect: {}
   - id: reply_short_frame_is_ignored
     note: 7 bytes are refused, a restarted bit in them changes nothing
     type: 6
-    data: "0500 0102 $hash 03"
+    data: "0500 0103 $hash 03"
     expect: {}
 
 tx:

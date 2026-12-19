@@ -37,6 +37,12 @@ wheel_boards:
     feedback_max_wait: 0.05
     max_stamp_offset: 0.5
     source_timeout: 0.15        # s, a wheel with no state this long is dropped
+    run:                        # one motor alone on the bench (mobility/run_motor)
+      default_duty: 0.1
+      max_duty: 0.2
+      default_duration: 2.0     # s
+      max_duration: 10.0        # s
+      record_folder: "~/.ros/wheel_runs"
     drive_rate_window: 0.04    # s over which the drive speed is taken from the counts
     # The steering filter (rover_drive_control estimation/steer_filter.py), in rad. The values are the
     # wheel firmware's filter values of before the filter moved here (firmware/stm32/WHEEL_FIRMWARE_CONTEXT.md),

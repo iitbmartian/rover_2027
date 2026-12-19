@@ -2,10 +2,12 @@
 and a speed, the steering through its filter, and the limits and currents of every state."""
 
 import math
+from dataclasses import replace
 
 import pytest
 from builtin_interfaces.msg import Time
 from rover_drive_control.boards.wheel_track import WheelTrack, WheelTrackSettings
+from rover_drive_control.calibration.wheel_calibration import MotorCalibration, WheelCalibration
 from rover_drive_control.estimation.drive_counter import DriveCounterSettings
 from rover_msgs.msg import Stm32MotorState
 
@@ -19,14 +21,14 @@ def stamp(seconds):
     return Time(sec=int(seconds), nanosec=int(round((seconds % 1.0) * 1e9)))
 
 
-def motors(t, *, count=0, magnet=0, rate=0.0, limit1=0, limit2=0, board=None):
+def motors(t, *, count=0, magnet=0, rate=0.0, limit1=0, limit2=0, board=None, steer_count=None):
     """The two motors of a state received at t seconds; the board's clock runs with t."""
     ms = float(round(t * 1000.0) % 64 if board is None else board)
     steer = Stm32MotorState(
         stamp=stamp(t),
         board_time=ms,
         board_time_range=64.0,
-        encoder=float(count % 65536),
+        encoder=float((count if steer_count is None else steer_count) % 65536),
         encoder_range=65536.0,
         magnet=float(magnet),
         magnet_range=4096.0,
@@ -95,7 +97,8 @@ def test_a_steering_angle_past_half_a_turn_is_negative():
 
 def test_the_steering_follows_a_turn_and_reports_its_rate():
     track = WheelTrack(SETTINGS)
-    run(track, 100, magnet=lambda i: 1000 + 4 * i, rate=0.0)
+    counts = 16128 / 4096  # quadrature counts per magnet count: both sensors see the same turn
+    run(track, 100, magnet=lambda i: 1000 + 4 * i, steer_count=lambda i: round(4 * i * counts))
     assert track.angle is not None and track.angle > 1000 * TURN / 4096
 
 
@@ -162,3 +165,31 @@ def test_a_new_setting_applies_while_the_track_runs_and_keeps_the_position():
         WheelTrackSettings(drive=DriveCounterSettings(ticks_per_rev=1000.0, rate_window=0.1))
     )
     assert track.position == position
+
+
+def calibrated(**steer):
+    calibration = WheelCalibration(
+        steer=MotorCalibration(**steer), drive=MotorCalibration(quad_sign=-1, current_gain=2.0)
+    )
+    return WheelTrack(replace(SETTINGS, calibration=calibration))
+
+
+def test_the_calibration_gives_the_angle_from_the_zero_and_turns_the_drive_over():
+    track = calibrated(magnet_zero=1024)
+    run(track, 11, magnet=2048, count=lambda i: 10 * i, steer_count=0)
+    assert track.angle == pytest.approx(math.pi / 2, abs=1e-3)
+    assert track.position == pytest.approx(-TURN * 100.0 / 1000.0)
+    assert track.drive_current == 2.0
+
+
+def test_sensors_that_disagree_leave_the_angle_unknown_until_calibrated_again():
+    track = calibrated()
+    run(track, 40, magnet=lambda i: 20 * i, count=0)  # the quadrature never moves
+    assert track.disagrees and track.angle is None and not track.magnet_ok
+    run(track, 5, magnet=0, count=0)
+    assert track.angle is None
+    track.configure(
+        replace(SETTINGS, calibration=WheelCalibration(MotorCalibration(magnet_zero=1)))
+    )
+    run(track, 5, magnet=1, count=0)
+    assert not track.disagrees and track.angle == pytest.approx(0.0, abs=1e-3)

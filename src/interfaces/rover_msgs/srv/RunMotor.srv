@@ -1,0 +1,13 @@
+# Runs one wheel motor alone on the bench, or stops the run. Served by wheel_boards of
+# rover_drive_control as mobility/run_motor. The other motors are held at zero and drive efforts are
+# ignored while it runs. It ends by time, stop, a limit switch, the brake or a lost board.
+string wheel       # fr, fl, br or bl
+uint8 motor        # 1 or 2, as on the board
+float64 duty       # -0.2 to 0.2, positive as a positive joint effort; 0: 0.1
+float64 duration   # s, at most 10; 0: 2
+bool stop          # true: end the run now, the other fields are not read
+bool confirm       # true: a person at the rover confirms that the motor may move
+---
+bool success
+string message     # what happened, or the reason for a refusal
+string record      # the CSV the run's samples are written to, with a .yaml summary beside it

@@ -45,7 +45,6 @@ CLASS_KEY = f"classes.{WHEEL_CLASS}"
 CALIBRATION = {
     "invert_drive_motor": ("invert.drive_motor", bool),
     "invert_steer_motor": ("invert.steer_motor", bool),
-    "invert_drive_encoder": ("invert.drive_encoder", bool),
     "invert_steer_sensor": ("invert.steer_sensor", bool),
     "steer_zero": ("steer_zero", float),
     "drive_current_offset": ("current.drive_offset", float),
