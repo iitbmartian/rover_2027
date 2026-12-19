@@ -7,11 +7,12 @@ class Remote:
     """Runs `tools/rover <action> --here <processes>` on a computer of computers.yaml.
 
     Every computer has the same checkout and the same `rover`, so a process runs the same
-    everywhere. --here keeps the other computer from placing the processes again.
+    everywhere. --here keeps the other computer from placing the processes again, and --computer
+    tells it its name, which the health monitor is named after.
 
     Example:
-        >>> Remote(shell, computers).run("pi", "up", ["can", "boards"])
-        $ ssh <user>@<pi-address> 'cd ~/rover_2027_main && tools/rover up --here --plain can boards'
+        >>> Remote(shell, computers).run("pi", "up", ["can"])
+        $ ssh <user>@<address> 'cd ~/rover && tools/rover up can --here --plain --computer pi'
         0
     """
 
@@ -20,11 +21,12 @@ class Remote:
         self._computers = computers
 
     def command(self, computer, action, processes, flags=()) -> list:
-        """The ssh command line, one string for the far side."""
-        target = self._computers.get(computer)
-        words = [action, "--here", "--plain", *flags, *processes]
+        """The ssh command line, one string for the far side. ComputersError without an address."""
+        target = self._computers.reach(computer)
+        # the processes first: `rover up` followed by an option is the dashboard
+        words = [action, *processes, "--here", "--plain", "--computer", computer, *flags]
         # the checkout stays unquoted so that ~ is the far home folder
-        far = f"cd {self._computers.checkout} && tools/rover " + " ".join(
+        far = f"cd {self._computers.checkout_on(computer)} && tools/rover " + " ".join(
             shlex.quote(str(w)) for w in words
         )
         return ["ssh", "-o", "BatchMode=yes", target.target, far]

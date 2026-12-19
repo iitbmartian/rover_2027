@@ -155,6 +155,7 @@ up:
 processes:  # rover up|down|restart|status|logs
   processes: configs/stack/processes.yaml
   computers: configs/stack/computers.yaml
+  addresses: ~/.config/rover/computers.yaml  # outside git: this repository is public
   state: ~/.rover  # processes/<process>.pid, logs/<process>.log and lock
 
 panel:  # rover panel, and rover alone on a terminal

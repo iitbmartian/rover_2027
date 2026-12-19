@@ -14,6 +14,11 @@ def own_home(tmp_path, monkeypatch):
     """The processes keep pid files, logs and a lock under ~/.rover: a running rover on this
     computer must not change what these tests see."""
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("ROVER_COMPUTER", raising=False)
+    own = tmp_path / ".config" / "rover" / "computers.yaml"
+    own.parent.mkdir(parents=True)
+    own.write_text("computers: {pi: {address: 10.0.0.2, user: me, checkout: ~/rover}}")
+    return own
 
 
 REPO = Path(__file__).resolve().parents[4]
@@ -62,10 +67,40 @@ def test_up_with_a_process_starts_processes_not_the_dashboard(dry):
 def test_up_from_the_laptop_goes_to_each_computer_over_ssh(dry):
     code, lines = dry("up", "nav", "--computer", "laptop")
     ssh = commands(lines)
-    assert code == 0 and len(ssh) == 2
-    assert ssh[0].endswith("cd ~/rover_2027_main && tools/rover up --here --plain can boards")
-    assert "<pi-address>" in ssh[0] and "<nuc-address>" in ssh[1]
-    assert ssh[1].endswith("tools/rover up --here --plain loops drive localization nav")
+    assert code == 0 and len(ssh) == 1  # the Pi runs everything
+    assert (
+        " me@10.0.0.2 cd ~/rover && tools/rover up can boards loops drive localization nav"
+        in ssh[0]
+    )
+    assert ssh[0].endswith(" --here --plain --computer pi")
+
+
+def test_the_far_command_starts_processes_and_not_the_dashboard(dry):
+    """What the Pi is sent, run as the Pi runs it."""
+    (ssh,) = commands(dry("up", "health", "--computer", "laptop")[1])
+    code, lines = dry(*ssh.split("tools/rover ")[1].split())
+    assert code == 0
+    assert "health.launch.py computer:=pi" in "\n".join(lines) and DASHBOARD not in "\n".join(lines)
+
+
+def test_up_without_the_address_starts_nothing_and_says_where_it_goes(dry, own_home):
+    own_home.unlink()
+    code, lines = dry("up", "drive", "--computer", "laptop")
+    assert code == 1 and not commands(lines)
+    assert "pi has no address" in "\n".join(lines)
+
+
+def test_down_still_stops_the_rest_when_a_computer_has_no_address(dry, own_home):
+    own_home.unlink()
+    code, lines = dry("down", "--computer", "laptop")
+    assert code == 1 and "pi has no address" in "\n".join(lines)
+    assert any(line.startswith("$ stop teleop") for line in lines)
+
+
+def test_on_the_pi_everything_starts_without_ssh(dry):
+    code, lines = dry("up", "drive", "health", "--computer", "pi")
+    assert code == 0 and not any("ssh" in line for line in lines)
+    assert any("health.launch.py computer:=pi" in line for line in lines)
 
 
 def test_a_simulator_starts_every_process_here_and_ignores_the_computers(dry):
@@ -104,15 +139,15 @@ def test_down_goes_to_the_computer_of_each_process_top_first(dry):
     code, lines = dry("down", "boards", "drive", "--computer", "laptop")
     ssh = commands(lines)
     assert code == 0
-    assert ssh[0].endswith("tools/rover down --here --plain drive")
-    assert ssh[1].endswith("tools/rover down --here --plain boards")
+    assert len(ssh) == 1
+    assert ssh[0].endswith("tools/rover down drive boards --here --plain --computer pi")
 
 
 def test_down_without_a_name_stops_every_process_of_the_rover(dry):
     code, lines = dry("down", "--computer", "laptop")
     asked = " ".join(commands(lines))
     assert code == 0, lines
-    for process in ("nav", "loops", "drive", "arm", "boards", "can", "camera", "health"):
+    for process in ("nav", "loops", "drive", "arm", "boards", "can", "health"):
         assert f" {process}" in asked
     assert any(line.startswith("$ stop teleop") for line in lines)
     assert " sim" not in asked
@@ -139,7 +174,7 @@ def test_status_lists_every_process_with_its_computer(dry):
     for name in ("can", "boards", "loops", "drive", "teleop", "nav", "camera", "health"):
         assert name in text
     assert "sim " not in text  # the simulator is no process of the rover
-    assert "jetson" in text and "wheel_controller" not in text
+    assert "pi" in text and "wheel_controller" not in text
 
 
 def test_status_verbose_lists_the_nodes(dry):
@@ -148,7 +183,9 @@ def test_status_verbose_lists_the_nodes(dry):
 
 def test_logs_of_a_remote_process_are_read_there(dry):
     code, lines = dry("logs", "nav", "-f", "--computer", "laptop")
-    assert code == 0 and commands(lines)[0].endswith("tools/rover logs --here --plain -f nav")
+    assert code == 0 and commands(lines)[0].endswith(
+        "tools/rover logs nav --here --plain --computer pi -f"
+    )
 
 
 def test_the_index_lists_the_process_commands(dry):

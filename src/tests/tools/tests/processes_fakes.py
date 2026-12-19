@@ -156,3 +156,18 @@ class Rig:
 
     def states(self):
         return {name: state for name, state, _ in self.out.steps}
+
+
+def split_computers():
+    """A rover whose processes are spread over three computers, all with an address."""
+    from stack.computers import Computer, Computers
+
+    found = [
+        Computer("pi", ("can", "boards", "health"), "<pi-address>", "<user>"),
+        Computer("jetson", ("camera", "health"), "<jetson-address>", "<user>"),
+        Computer(
+            "nuc", ("loops", "drive", "arm", "localization", "nav", "health"), "<nuc-address>"
+        ),
+        Computer("laptop", ("teleop",)),
+    ]
+    return Computers(found, 10, 42, "~/rover")

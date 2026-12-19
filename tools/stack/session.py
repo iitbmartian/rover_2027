@@ -45,6 +45,9 @@ class Session:
                 return self._finish(self._runner.up(names, extra), names, "up", began)
             order = self._processes.start_order(names, self._simulator)
             steps = self._computers.steps(order, self._this_name(), self._simulator)
+            for step in steps:  # all of them can be reached, before the first one starts
+                if step.computer != self._this:
+                    self._computers.reach(step.computer)
         except (ProcessesError, ComputersError) as error:
             self._out.error(str(error))
             return 1
@@ -82,12 +85,18 @@ class Session:
             return 1
         began, failed = time.monotonic(), 0
         for step in steps:
-            failed = self._on(step, "down", None) or failed  # the others still stop
+            try:
+                code = self._on(step, "down", None)
+            except ComputersError as error:
+                self._out.error(f"{', '.join(step.processes)}: {error}")
+                code = 1
+            failed = code or failed  # the others still stop
         return self._finish(failed, names, "down", began)
 
     def _every(self) -> list:
-        """Every process, without the simulator on the rover: no computer of it runs one."""
-        return [n for n in self._processes.names if self._simulator or n != SIM]
+        """Every process that a computer of the rover runs; on a simulator all of them."""
+        names = self._processes.names
+        return [n for n in names if self._simulator or self._computers.runs(n)]
 
     def restart(self, names, here=False) -> int:
         """Stop the processes named, then start them again."""

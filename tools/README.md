@@ -151,16 +151,28 @@ rover panel --computer laptop            # say which computer of configs/stack t
 rover panel --demo                       # sample data, without a rover
 ```
 
-The processes can be run without a screen too. Put the addresses of the computers in
-[computers.yaml](../configs/stack/computers.yaml) first:
+The processes can be run without a screen too. [computers.yaml](../configs/stack/computers.yaml) says which computer
+runs each one: the Pi runs all of them but the joystick. The address of the Pi stays out of git, in
+`~/.config/rover/computers.yaml` on your laptop:
+
+```yaml
+this: laptop                             # which computer this one is
+computers:
+  pi: {address: <pi-address>, user: <user>, checkout: <folder of the repository on the Pi>}
+```
+
+Then, on the laptop:
 
 ```bash
-export ROVER_COMPUTER=laptop             # which computer this is: pi, jetson, nuc or laptop
 rover status --watch                     # what runs, and where
-rover up boards                          # one process and what it needs
+rover up boards                          # one process and what it needs, on the Pi over SSH
+rover up drive                           # CAN, boards, wheel loops and drive
 rover logs boards -f
 rover down                               # every process
 ```
+
+`rover up` asks for no password: `rover up <user>@<pi> --setup` installs the SSH key once. On the Pi itself use the same
+commands with `this: pi` in its own file. `rover down` stops what `rover up` started, not a stack from `rover stack`.
 
 On a terminal `rover` alone opens the panel (`rover panel`): one full-screen view of the rover with the brake, battery,
 CAN buses and processes always at the top, tabs F1 to F6, and the keys of each screen in the footer. F1 Overview shows the
