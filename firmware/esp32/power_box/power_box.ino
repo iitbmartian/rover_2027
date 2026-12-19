@@ -210,7 +210,7 @@ static bool requestDue(uint32_t now, uint8_t * cmd)
 
 enum Alarm : uint8_t { ALARM_OFF = 0, ALARM_UNDER_VOLTAGE = 1, ALARM_BMS_SILENT = 2 };
 
-static uint8_t alarm = ALARM_OFF;
+static uint8_t activeAlarm = ALARM_OFF;
 static bool buzzerOn = false;
 static bool alarmPending = false;  // under the limit, not for long enough yet
 static uint32_t pendingMs = 0;     // when it went under
@@ -226,7 +226,7 @@ static void updateBuzzer(uint32_t now, float batteryVolts)
 {
   const bool alive = bmsAlive(now);
   // an alarm that is on ends only above the limit plus the hysteresis
-  const float limit = ALARM_VOLTS + (alarm != ALARM_OFF ? ALARM_HYSTERESIS_V : 0.0f);
+  const float limit = ALARM_VOLTS + (activeAlarm != ALARM_OFF ? ALARM_HYSTERESIS_V : 0.0f);
   const bool batteryLow = isLow(batteryVolts, limit);
   // both must agree while the BMS answers; without its pack voltage the battery pin decides alone
   const bool packKnown = alive && !isnan(bms.packVolts);
@@ -235,11 +235,11 @@ static void updateBuzzer(uint32_t now, float batteryVolts)
 
   if (wanted == ALARM_OFF) {
     alarmPending = false;
-    alarm = ALARM_OFF;
+    activeAlarm = ALARM_OFF;
     buzzerOn = false;
     return;
   }
-  if (alarm == ALARM_OFF) {  // a new dip: wait out the debounce
+  if (activeAlarm == ALARM_OFF) {  // a new dip: wait out the debounce
     if (!alarmPending) {
       alarmPending = true;
       pendingMs = now;
@@ -248,13 +248,13 @@ static void updateBuzzer(uint32_t now, float batteryVolts)
       return;
     }
     alarmPending = false;
-    alarm = wanted;
+    activeAlarm = wanted;
     alarmStartMs = now;
-  } else if (alarm != wanted) {  // the pattern changes, and starts over
-    alarm = wanted;
+  } else if (activeAlarm != wanted) {  // the pattern changes, and starts over
+    activeAlarm = wanted;
     alarmStartMs = now;
   }
-  const bool silent = alarm == ALARM_BMS_SILENT;
+  const bool silent = activeAlarm == ALARM_BMS_SILENT;
   const uint32_t onMs = silent ? SILENT_BEEP_ON_MS : BEEP_ON_MS;
   const uint32_t offMs = silent ? SILENT_BEEP_OFF_MS : BEEP_OFF_MS;
   buzzerOn = (uint32_t)(now - alarmStartMs) % (onMs + offMs) < onMs;
@@ -308,7 +308,7 @@ static void buildPacket(uint32_t now)
   addWhole((long)sequence++);
   addWhole((long)(now / 1000));
   addWhole(wifiRssi);
-  addWhole(alarm);
+  addWhole(activeAlarm);
   addFloat(bmsHeard ? (float)(uint32_t)(now - bmsLastMs) / 1000.0f : -1.0f, 1);
   addFloat(sensorPinMv / 1000.0f * (float)SENSOR_FACTOR, 3);
   addFloat(batteryPinMv / 1000.0f * (float)BATTERY_FACTOR, 3);
