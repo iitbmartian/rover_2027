@@ -2,20 +2,14 @@
 a file of this person's own, since the repository is public."""
 
 import os
-import re
 import socket
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 import yaml
 
-# no leading dash: the target is a word of an ssh command line
-WORD = re.compile(r"[A-Za-z0-9_<][A-Za-z0-9_.:<>-]*")
-OWN_KEYS = ("address", "user", "checkout")
-
-
-class ComputersError(Exception):
-    """computers.yaml is wrong, or this computer is not one of them."""
+from .network import ComputersError, Network
+from .own_file import Own, OwnFile
 
 
 @dataclass(frozen=True)
@@ -25,6 +19,7 @@ class Computer:
     address: str = ""  # empty: not given yet, or the computer the command runs on
     user: str = ""
     checkout: str = ""  # empty: the checkout of the others
+    number: int | None = None  # the last number of its address on the rover network
 
     @property
     def target(self) -> str:
@@ -51,6 +46,7 @@ class Computers:
     def __init__(self, computers, domain, sim_domain, checkout, sim_computer="pi", own="", this=""):
         """own: the file the addresses come from, for a person. this: the name of this computer."""
         self._own, self._this = own, this
+        self.network = Network()
         self._computers = {c.name: c for c in computers}
         self.domain = domain
         self.sim_domain = sim_domain
@@ -60,17 +56,17 @@ class Computers:
     @classmethod
     def load(cls, path: Path, own: Path | None = None):
         """own: the file with the addresses, which may be missing."""
+        return cls.joined(path, OwnFile(own).read() if own else Own(), own or "")
+
+    @classmethod
+    def joined(cls, path: Path, own: Own, own_path=""):
+        """The computers of the file in git with the values of one person."""
         if not path.is_file():
             raise ComputersError(f"{path} is missing")
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         try:
             found = [
-                Computer(
-                    name,
-                    tuple(body["processes"]),
-                    str(body.get("address", "")),
-                    str(body.get("user", "")),
-                )
+                Computer(name, tuple(body["processes"]), number=body.get("number"))
                 for name, body in data["computers"].items()
             ]
             stands_for = str(data.get("sim_computer", "pi"))
@@ -78,45 +74,35 @@ class Computers:
                 raise ComputersError(f"{path}: sim_computer {stands_for} is no computer of it")
             domain, sim_domain = int(data["domain"]), int(data["sim_domain"])
             checkout = data["checkout"]
+            network = Network.parse(data["network"])
+            network.check({c.name: c.number for c in found})
         except (KeyError, TypeError, AttributeError, ValueError) as error:
             raise ComputersError(f"{path}: {error!r} is missing or of the wrong kind") from error
-        found, this = cls._with_own(found, own)
-        return cls(found, domain, sim_domain, checkout, stands_for, own or "", this)
-
-    @classmethod
-    def _with_own(cls, computers, path):
-        """(the computers with their addresses, the name of this computer or "")."""
-        if path is None or not path.is_file():
-            return computers, ""
-        try:
-            data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        except (OSError, yaml.YAMLError) as error:
-            raise ComputersError(f"{path} cannot be read: {error}") from error
-        known = {c.name: c for c in computers}
-        try:
-            given, this = data.get("computers") or {}, str(data.get("this") or "")
-            if not isinstance(given, dict):
-                raise TypeError("computers is no table")
-            for name in [*given, *([this] if this else [])]:
-                if name not in known:
-                    raise ComputersError(
-                        f"{path}: {name} is not a computer; they are {', '.join(known)}"
-                    )
-            for name, body in given.items():
-                known[name] = replace(known[name], **cls._own_values(path, name, body))
-        except (TypeError, AttributeError, ValueError) as error:
-            raise ComputersError(f"{path}: {error} (a value of the wrong kind)") from error
-        return list(known.values()), this
+        network = replace(network, prefix=own.network)
+        found = cls._with_own(found, network, own, own_path)
+        made = cls(found, domain, sim_domain, checkout, stands_for, own_path, own.this)
+        made.network = network
+        return made
 
     @staticmethod
-    def _own_values(path, name, body) -> dict:
-        values = {key: str(value) for key, value in body.items()}
-        for key, value in values.items():
-            if key not in OWN_KEYS:
-                raise ComputersError(f"{path}: {name}: {key} is not one of {', '.join(OWN_KEYS)}")
-            if key != "checkout" and not WORD.fullmatch(value):
-                raise ComputersError(f"{path}: {name}: {value!r} is no {key}")
-        return values
+    def _with_own(computers, network, own, path) -> list:
+        """The computers with their addresses: the one given, else the number on the network."""
+        known = {c.name: replace(c, address=network.address(c.number)) for c in computers}
+        for name in [*own.computers, *([own.this] if own.this else [])]:
+            if name not in known:
+                raise ComputersError(
+                    f"{path}: {name} is not a computer; they are {', '.join(known)}"
+                )
+        for name, values in own.computers.items():
+            known[name] = replace(known[name], **values)
+        taken = {}
+        for computer in known.values():
+            if computer.address and computer.address in taken:
+                raise ComputersError(
+                    f"{path}: {taken[computer.address]} and {computer.name} have one address"
+                )
+            taken[computer.address] = computer.name
+        return list(known.values())
 
     @property
     def names(self) -> tuple:
@@ -147,7 +133,10 @@ class Computers:
         """A computer that has an address; refused with where to put it."""
         computer = self.get(name)
         if not computer.address:
-            raise ComputersError(f"{name} has no address: put it in {self._own or 'the own file'}")
+            raise ComputersError(
+                f"{name} has no address: rover connect --setup {name} asks for it and keeps it in "
+                f"{self._own or 'the own file'}"
+            )
         return computer
 
     def checkout_on(self, name) -> str:

@@ -89,6 +89,7 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 | Command | Does |
 |---|---|
 | `sim [world] [--headless] [--autonomy]` | start the simulator |
+| `connect [computer] [--setup] [--wait <seconds>]` | open the shell of a rover computer, or list which ones answer |
 | `can start\|stop\|restart\|status [board ...] [--bus <bus>]` | every CAN bus, one bus or single boards |
 | `can doctor` | checklist of the CAN system: PASS, WARN or FAIL, each with a fix |
 | `stack start\|stop\|status\|watch\|record\|unrecord\|log\|joy [name]` | the whole rover stack, its recording, or the joystick of another computer |
@@ -142,6 +143,28 @@ stops the stack on the Pi over SSH. Ctrl+C ends the page and the joystick; the s
 While it runs, its port and token are in `~/.config/rover/server.json`, readable by you alone. `rover panel` on the same
 laptop and ROS domain finds it there and uses the same Bench, so both may be open and run different boards.
 
+## Reach the computers
+
+```bash
+rover connect --setup pi                 # once per laptop; again when the address changes
+rover connect pi                         # waits while the Pi boots, then opens its shell
+rover connect                            # who answers, with its folder, branch and clock
+ssh rover-pi                             # the same entry for ssh, scp, rsync and editors
+```
+
+The setup asks for the first three numbers of the rover network, the user and the folder of the repository on the Pi,
+and for the Pi's password once. It writes three things on your laptop, none of them in git:
+
+| File | Holds |
+|---|---|
+| `~/.config/rover/computers.yaml` | the network, the users, the folders and which computer this one is |
+| `~/.ssh/config.d/rover` | the entry `rover-pi`, read through one `Include` line in `~/.ssh/config` |
+| `~/.ssh/rover_ed25519` | the key of this laptop for the rover |
+
+The last number of each address is in [computers.yaml](../configs/stack/computers.yaml). To add a computer, give it a
+free number of its band there, then run the setup on each laptop. `rover up`, the panel's parameters and
+`tools/pi/sync.py` use the same address and folder.
+
 ## The terminal panel
 
 ```bash
@@ -152,14 +175,7 @@ rover panel --demo                       # sample data, without a rover
 ```
 
 The processes can be run without a screen too. [computers.yaml](../configs/stack/computers.yaml) says which computer
-runs each one: the Pi runs all of them but the joystick. The address of the Pi stays out of git, in
-`~/.config/rover/computers.yaml` on your laptop:
-
-```yaml
-this: laptop                             # which computer this one is
-computers:
-  pi: {address: <pi-address>, user: <user>, checkout: <folder of the repository on the Pi>}
-```
+runs each one: the Pi runs all of them but the joystick. Set up the laptop once, as [below](#reach-the-computers).
 
 Then, on the laptop:
 
@@ -171,8 +187,7 @@ rover logs boards -f
 rover down                               # every process
 ```
 
-`rover up` asks for no password: `rover up <user>@<pi> --setup` installs the SSH key once. On the Pi itself use the same
-commands with `this: pi` in its own file. `rover down` stops what `rover up` started, not a stack from `rover stack`.
+On the Pi itself use the same commands with `this: pi` in its own file. `rover down` stops what `rover up` started, not a stack from `rover stack`.
 
 On a terminal `rover` alone opens the panel (`rover panel`): one full-screen view of the rover with the brake, battery,
 CAN buses and processes always at the top, tabs F1 to F6, and the keys of each screen in the footer. F1 Overview shows the

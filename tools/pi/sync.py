@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Copy this checkout to the Pi and rebuild only the packages that changed.
 
-    PI=<user>@<pi-address> tools/pi/sync.py            # copy, then build what changed
-    PI=<user>@<pi-address> tools/pi/sync.py --dry-run  # show what would be copied and built
-    PI=<user>@<pi-address> tools/pi/sync.py --all      # copy, then build everything
+    tools/pi/sync.py            # copy, then build what changed
+    tools/pi/sync.py --dry-run  # show what would be copied and built
+    tools/pi/sync.py --all      # copy, then build everything
+
+The address and the folder of the Pi are the ones of `rover connect --setup pi`; --pi or PI names
+another Pi, --dir another folder.
 
 The build is always `colcon build --symlink-install`, without tests. A package is rebuilt only
 when a change needs it: an edit to an existing Python, YAML or launch file is live at once
@@ -22,6 +25,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(1, str(ROOT / "tools"))
+
+from connect.profiles import Profiles  # noqa: E402
+from connect.ssh_command import SshCommand  # noqa: E402
+from stack.network import ComputersError  # noqa: E402
+
 EXCLUDES = [
     "/build",
     "/install",
@@ -59,6 +68,7 @@ def rsync(target, remote_dir, dry_run):
     command = ["rsync", "-ac", "--delete", "--itemize-changes", "--out-format=%i %n"]
     command += [f"--exclude={e}" for e in EXCLUDES]
     command += ["-n"] if dry_run else []
+    command += ["-e", SshCommand(target, ask=True).shell]
     command += [f"{ROOT}/", f"{target}:{remote_dir}/"]
     out = subprocess.run(command, check=True, capture_output=True, text=True).stdout
     changes = []
@@ -110,14 +120,21 @@ def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--pi", default=os.environ.get("PI"), help="user@address, or set PI")
-    parser.add_argument("--dir", default="~/rover_2027_main", help="checkout folder on the Pi")
+    parser.add_argument("--pi", default=os.environ.get("PI"), help="user@address")
+    parser.add_argument("--dir", help="checkout folder on the Pi")
     parser.add_argument("-n", "--dry-run", action="store_true", help="show, copy and build nothing")
     parser.add_argument("--all", action="store_true", help="build every package")
     parser.add_argument("--no-build", action="store_true", help="copy only")
     args = parser.parse_args()
-    if not args.pi:
-        sys.exit("say which Pi: PI=<user>@<pi-address> or --pi")
+    try:
+        profiles = Profiles.of(ROOT)
+        profiles.take_over()
+        computers = profiles.computers()
+        args.pi = args.pi or computers.reach("pi").target
+        args.dir = args.dir or computers.checkout_on("pi")
+    except ComputersError as error:
+        sys.exit(str(error))
+    print(f"to {args.dir} on the Pi", flush=True)
 
     changes = rsync(args.pi, args.dir, args.dry_run)
     for kind, path in changes:
@@ -148,7 +165,8 @@ def main():
         "colcon build --symlink-install --cmake-args -DBUILD_TESTING=OFF "
         f"--event-handlers console_cohesion- status- {selection} 2>&1 | tail -15"
     )
-    sys.exit(subprocess.run(["ssh", args.pi, f"bash -lc {shlex.quote(remote)}"]).returncode)
+    command = SshCommand(args.pi, ask=True).run(f"bash -lc {shlex.quote(remote)}")
+    sys.exit(subprocess.run(command).returncode)
 
 
 if __name__ == "__main__":

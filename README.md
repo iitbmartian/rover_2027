@@ -39,7 +39,7 @@ The full procedure, with the board checks and the safety list, is [tools/pi](too
 safety section before the first run: **the brake is not a power cut.**
 
 ```bash
-PI=<user>@<pi-address> tools/pi/sync.py   # laptop: copy your changes to the Pi and build what changed
+tools/pi/sync.py                # laptop, after `rover connect --setup pi`: copy your changes and build what changed
 ```
 
 On the Pi, after every boot:
@@ -78,11 +78,12 @@ rover panel --sim gazebo               # the panel on the simulator
 rover panel --demo                     # the panel with sample data, without a rover
 ```
 
-To start parts of the rover from the laptop without a screen, put the address of the Pi in
-`~/.config/rover/computers.yaml` once ([how](tools/README.md#the-terminal-panel)). The Pi runs every process but the
-joystick:
+To reach the Pi and start parts of the rover from the laptop without a screen
+([more](tools/README.md#reach-the-computers)). The Pi runs every process but the joystick:
 
 ```bash
+rover connect --setup pi               # once per laptop: address, SSH entry and key
+rover connect pi                       # the shell of the Pi; without a name, who answers
 rover up drive                         # CAN, every board (the arm's too), wheel loops and drive, on the Pi
 rover up teleop                        # the joystick, on this laptop
 rover status                           # what runs, and where
