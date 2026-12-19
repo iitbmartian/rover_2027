@@ -29,12 +29,25 @@ def inputs(files):
     return sorted(p for p in files if is_input(p))
 
 
+def apt_list(repo):
+    config = yaml.safe_load((Path(repo) / CONFIG).read_text(encoding="utf-8"))
+    return "".join(f"{name}\n" for name in config["setup"]["apt"]).encode()
+
+
+def content(repo, path):
+    """What counts of an input, line endings made LF: of tools/config.yaml the apt list alone, as
+    the image holds nothing else of it."""
+    if path == CONFIG:
+        return apt_list(repo)
+    return (Path(repo) / path).read_bytes().replace(b"\r\n", b"\n")
+
+
 def input_hash(repo, files):
     """Twelve hex digits over the paths and contents of the inputs, line endings made LF."""
     digest = hashlib.sha256()
     for path in inputs(files):
         digest.update(path.encode() + b"\0")
-        digest.update((Path(repo) / path).read_bytes().replace(b"\r\n", b"\n") + b"\0")
+        digest.update(content(repo, path) + b"\0")
     return digest.hexdigest()[:12]
 
 
@@ -44,16 +57,14 @@ def write_context(repo, files, out):
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    config = yaml.safe_load((Path(repo) / CONFIG).read_text(encoding="utf-8"))
-    apt = "".join(f"{name}\n" for name in config["setup"]["apt"])
-    (out / "apt.txt").write_bytes(apt.encode())  # LF on Windows too: apt reads a CR as a name
+    (out / "apt.txt").write_bytes(apt_list(repo))  # LF on Windows too: apt reads a CR as a name
     (out / "deps").mkdir()
     for path in inputs(files):
         if path.startswith("docker/") or path == CONFIG:
             continue
         target = out / ("manifests/" + path if path.endswith("package.xml") else path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes((Path(repo) / path).read_bytes().replace(b"\r\n", b"\n"))
+        target.write_bytes(content(repo, path))
     return out
 
 
