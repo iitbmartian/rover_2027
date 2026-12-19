@@ -97,9 +97,21 @@ class LiveSide(Probe):
         ]
 
     def dump(self):
-        answer = self.call(Trigger, f"{self.node}/dump", Trigger.Request())
-        assert answer.success
-        return answer.message
+        """A restart of the node builds this service again and loses a question that is under way,
+        so one without an answer is asked again."""
+        answers = []
+
+        def asked():
+            try:
+                answer = self.call(Trigger, f"{self.node}/dump", Trigger.Request(), timeout=1.0)
+            except AssertionError:
+                return False
+            answers.append(answer)
+            return True
+
+        wait_for(asked, 5.0, f"the answer of {self.node}/dump")
+        assert answers[0].success
+        return answers[0].message
 
     def dump_value(self, key):
         """The text after `key` on its line of the dump."""
