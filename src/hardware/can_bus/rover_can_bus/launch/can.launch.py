@@ -32,7 +32,7 @@ from launch.actions import (
 )
 from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import ComposableNodeContainer, Node
+from launch_ros.actions import ComposableNodeContainer, LoadComposableNodes, Node
 from launch_ros.descriptions import ComposableNode
 from rover_configs import CanSelection, LaunchFiles
 from rover_configs.can_parameters import SupervisorParameters
@@ -168,7 +168,8 @@ class CanLaunch:
         ]
 
     def _container(self, drivers, respawn, restarts):
-        """One component container with every driver, and what starts the next one when it dies."""
+        """One component container, a load of each driver into it, and what starts the next
+        container when this one dies."""
         # A new name after each death: the dead container's services stay listed for a while, and a
         # load request sent to them is never answered.
         container = self._values["container"]
@@ -178,20 +179,28 @@ class CanLaunch:
             executable="component_container",
             name=name,
             namespace="",
-            composable_node_descriptions=[
-                ComposableNode(
-                    package="rover_can_bus",
-                    plugin="rover_can_bus::CanBusNode",
-                    name=bus.driver,
-                    parameters=parameters,
-                    extra_arguments=[{"use_intra_process_comms": True}],
-                )
-                for bus, parameters in drivers
-            ],
+            composable_node_descriptions=[],
             output="screen",
         )
+        # One load for each driver. The loads of one action go out one after the other and wait for
+        # each answer without end, so a lost answer for can0 would leave can1 without its driver.
+        loads = [
+            LoadComposableNodes(
+                target_container=name,
+                composable_node_descriptions=[
+                    ComposableNode(
+                        package="rover_can_bus",
+                        plugin="rover_can_bus::CanBusNode",
+                        name=bus.driver,
+                        parameters=parameters,
+                        extra_arguments=[{"use_intra_process_comms": True}],
+                    )
+                ],
+            )
+            for bus, parameters in drivers
+        ]
         if not respawn:
-            return [process]
+            return [process, *loads]
 
         def restart(event, context):
             if context.is_shutdown:
@@ -204,6 +213,7 @@ class CanLaunch:
         return [
             RegisterEventHandler(OnProcessExit(target_action=process, on_exit=restart)),
             process,
+            *loads,
         ]
 
     def _supervisor(self, files, selection, value, flags):
