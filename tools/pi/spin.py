@@ -4,7 +4,8 @@
 python3 spin.py fr          # forward, 30 % duty, 2 s
 python3 spin.py br -300     # backward
 Wheels off the ground. Ctrl+C stops; the board also stops 200 ms after the last frame.
-Stop the ROS stack first (bash ~/rover.sh stop): its zero frames would fight this.
+Stop the ROS stack first (bash ~/rover_2027/tools/pi/rover.sh stop): its zero frames would fight
+this.
 """
 
 import socket

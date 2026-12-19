@@ -32,7 +32,7 @@ Copy the checkout from your computer to the Pi (add `-n` to preview):
 
 ```bash
 rsync -avc --exclude=/build --exclude=/install --exclude=/log --exclude=/test-results --exclude=/bags \
-  --exclude=/.git --exclude=__pycache__ --exclude=/firmware ./ <user>@<pi-address>:~/rover_2027_main/
+  --exclude=/.git --exclude=__pycache__ --exclude=/firmware ./ <user>@<pi-address>:~/rover_2027/
 ```
 
 In zsh write `"${HOST}:path"`, not `$HOST:path`: zsh reads `:r` after a variable as a modifier.
@@ -40,11 +40,10 @@ In zsh write `"${HOST}:path"`, not `$HOST:path`: zsh reads `:r` after a variable
 On the Pi:
 
 ```bash
-cd ~/rover_2027_main
+cd ~/rover_2027
 tools/rover setup                       # once, needs internet and sudo
 source ~/.bashrc                        # puts rover on the PATH in this terminal
 rover build                             # new terminals then source install/setup.bash
-cp tools/pi/{rover.sh,spin.py,wheel_gui.py,record_bag.py} ~/
 echo 'export ROS_DOMAIN_ID=10' >> ~/.bashrc
 ```
 
@@ -69,7 +68,7 @@ build:
 ## 2. After every reboot
 
 ```bash
-cd ~/rover_2027_main                    # rover build put install/setup.bash in ~/.bashrc
+cd ~/rover_2027                         # rover build put install/setup.bash in ~/.bashrc
 sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh
 ip -details link show can0 | grep -E "state|bitrate"      # UP, ERROR-ACTIVE, 500000
 ```
@@ -152,7 +151,7 @@ Keyboard window, with `input:=none` for mobility so only one input drives:
 
 ```bash
 ssh -Y <user>@<pi-address>
-cd ~/rover_2027_main
+cd ~/rover_2027
 ros2 launch rover_teleop teleop.launch.py input:=keyboard      # X brake, W S drive, A D steer, 1-4 mode
 ```
 
@@ -170,9 +169,9 @@ python3 tools/pi/bench_gui.py --pi <user>@<pi-address>        # --boards br,wris
 
 | Boards | Start on the Pi | Boxes |
 |---|---|---|
-| wheels, duty | `~/rover.sh start boards`: CAN and the board nodes | drive, steer (duty) and seconds |
-| wheels, angle and speed | `~/rover.sh start loops`: boards, `wheel_boards`, `wheel_controller` | angle (deg, + left) and speed (wheel rad/s, + forward), no seconds |
-| wrist, base | `~/rover.sh start boards`, with `can1` up | motor1, motor2 (duty) and seconds |
+| wheels, duty | `~/rover_2027/tools/pi/rover.sh start boards`: CAN and the board nodes | drive, steer (duty) and seconds |
+| wheels, angle and speed | `~/rover_2027/tools/pi/rover.sh start loops`: boards, `wheel_boards`, `wheel_controller` | angle (deg, + left) and speed (wheel rad/s, + forward), no seconds |
+| wrist, base | `~/rover_2027/tools/pi/rover.sh start boards`, with `can1` up | motor1, motor2 (duty) and seconds |
 | shoulder, elbow | the same | speed (motor turn/s) and seconds |
 
 - The boxes, limits, start values and readings to draw are in [configs/bench/boards.yaml](../../configs/bench/boards.yaml),
@@ -209,8 +208,8 @@ raise the angle. It has no brake of its own once mobility is stopped.
 **Drive motor only, no ROS** (stop the stack first):
 
 ```bash
-bash ~/rover.sh stop
-python3 ~/spin.py br 100       # 10 % forward for 2 s; -100 backward
+bash ~/rover_2027/tools/pi/rover.sh stop
+python3 ~/rover_2027/tools/pi/spin.py br 100       # 10 % forward for 2 s; -100 backward
 ```
 
 **Drive with some boards missing:** needs no setting. A wheel whose board is silent or not healthy gets no command from
@@ -222,14 +221,14 @@ To keep the brake from holding the wheels with the motors on the bench, set `bra
 ## 8. Record and stop
 
 ```bash
-mkdir -p ~/bags
 rover stack record <name>    # every topic but the raw CAN frames, plus candump; rover stack unrecord closes it
 candump -l can0                                               # every CAN frame, in this folder
 df -h ~                                                       # a bag grows about 1 GB an hour
 ```
 
 Close the bag with Ctrl+C (or `pkill -INT -f record_bag.py`) before powering off. If power was lost, rebuild its
-index on a computer with `ros2 bag reindex <folder> sqlite3`. Stop the stack with `bash ~/rover.sh stop`.
+index on a computer with `ros2 bag reindex <folder> sqlite3`. Bags and logs are in `~/rover_data`. Stop the stack
+with `bash ~/rover_2027/tools/pi/rover.sh stop`.
 
 ## Troubleshooting
 
@@ -241,6 +240,6 @@ index on a computer with `ros2 bag reindex <folder> sqlite3`. Stop the stack wit
 | `config_hash ..., the launch has ...` | set `CONFIG_HASH` and reflash |
 | all motor frames zero | brake on, or that board unhealthy or not ready |
 | steering angle unknown or wrong | AS5600 magnet or wiring; steering zero |
-| a launch ignores Ctrl+C when started in the background | `bash ~/rover.sh stop` |
+| a launch ignores Ctrl+C when started in the background | `bash ~/rover_2027/tools/pi/rover.sh stop` |
 | Pi over 80 C or under-voltage | add cooling, use a 5 V 5 A supply |
 | Pi unreachable over SSH | `hostname -I` on the Pi; put both on the same network |

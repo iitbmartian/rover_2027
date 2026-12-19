@@ -111,7 +111,7 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--pi", default=os.environ.get("PI"), help="user@address, or set PI")
-    parser.add_argument("--dir", default="~/rover_2027_main", help="checkout folder on the Pi")
+    parser.add_argument("--dir", default="~/rover_2027", help="checkout folder on the Pi")
     parser.add_argument("-n", "--dry-run", action="store_true", help="show, copy and build nothing")
     parser.add_argument("--all", action="store_true", help="build every package")
     parser.add_argument("--no-build", action="store_true", help="copy only")

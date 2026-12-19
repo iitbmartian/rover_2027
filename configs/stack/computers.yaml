@@ -9,4 +9,4 @@ computers:
 domain: 10        # ROS domain of the rover
 sim_domain: 42    # ROS domain of a simulator, never the rover's
 sim_computer: pi  # on a simulator the laptop stands for this computer: the health monitor is named after it
-checkout: ~/rover_2027_main   # the checkout on every computer; `rover` is tools/rover in it
+checkout: ~/rover_2027        # the checkout on every computer; `rover` is tools/rover in it
