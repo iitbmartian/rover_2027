@@ -28,6 +28,9 @@ class CheckCommand(Command):
     group = "Quality"
     usage = "check [--rules]"
     description = "style hooks and repository rules; --rules for the rules alone"
+    summary = "style hooks and repository rules"
+    see_also = ("test", "build")
+    form_examples = {usage: ("rover check", "rover check --rules")}
 
     def arguments(self, parser):
         parser.add_argument("--rules", action="store_true", help="repository rules only")

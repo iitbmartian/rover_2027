@@ -31,8 +31,3 @@ computer_health:
     cpu_temperature.error: 80.0   # degC. PLACEHOLDER
     cpu_temperature.margin: 3.0   # degC
     silent_timeout: 5.0         # s without a reading from a watched computer; the monitors publish at 1 Hz
-
-health_summary:
-  ros__parameters:
-    required: [power, computers]   # domains whose silence is an error; mobility, can and can_second may be off
-    summary_timeout: 5.0        # s, an older verdict counts as none; the managers publish at 1 Hz

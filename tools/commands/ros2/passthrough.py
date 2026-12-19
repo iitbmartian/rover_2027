@@ -16,9 +16,10 @@ class Ros2Command(Command):
     usage = "ros2 <anything>"
     description = "any ros2 command, with ROS and the workspace sourced"
     passthrough = True
+    summary = "any ros2 command, ROS sourced"
 
     def run(self, args) -> int:
         return self.ros2(args.words)
 
-    def ros2(self, words) -> int:
-        return self._context.ros.run(["ros2", *words], check=False, cwd=Path.cwd())
+    def ros2(self, words, timed=False) -> int:
+        return self._context.ros.run(["ros2", *words], check=False, cwd=Path.cwd(), timed=timed)

@@ -20,7 +20,6 @@ NODE_FILES = {
     "computer_monitor": ("health/computers.yaml", "health/nodes/computer_monitor.yaml"),
     "power_health": ("health/limits.yaml", "health/nodes/power_health.yaml"),
     "computer_health": ("health/limits.yaml", "health/nodes/computer_health.yaml"),
-    "health_summary": ("health/limits.yaml", "health/nodes/health_summary.yaml"),
 }
 RELIABILITY = {
     "best_effort": QoSReliabilityPolicy.BEST_EFFORT,

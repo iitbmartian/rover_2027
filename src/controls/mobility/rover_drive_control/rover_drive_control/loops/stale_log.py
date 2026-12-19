@@ -25,6 +25,10 @@ class StaleLog:
         self._said = set()  # the wheels reported lost and not yet back
         self._last = {}  # wheel -> when a line about it was last logged
 
+    def set_period(self, period):
+        """The s between two lines about the same wheel, from now on."""
+        self._period = period
+
     def lines(self, stale, now):
         """[(level, text)] for the changes since the last call; stale: a StaleFeedback."""
         wheels = stale.wheels()

@@ -14,6 +14,11 @@ Setup links the command into `~/.local/bin`. From then on `rover <command>` work
 checkout you stand in. ROS is sourced for you. A link made before the launcher moved into `tools/` is renewed by
 running `tools/rover setup` again.
 
+Setup and build each add one line to your shell's startup file: `~/.zshrc` for zsh, `~/.bashrc` for any other
+shell. Setup puts `~/.local/bin` on the `PATH`, and a build sources this checkout's `install/setup.bash` (or `.zsh`).
+Each line goes in once, and new terminals then start ready. The first time, run the line the command prints in the
+terminal you are in. CI runs (`CI` set) and `--dry-run` leave the file as it is.
+
 For tab completion of commands, stages, options, launch names and packages, add this line to `~/.bashrc`:
 
 ```bash
@@ -31,7 +36,7 @@ with Ctrl+C, and start the simulator with `--headless`.
 
 | Command | Does |
 |---|---|
-| `rover build [package]` | build everything, or one package and what it needs |
+| `rover build [package]` | build everything, or one package and what it needs; new shells then source the checkout |
 | `rover test [package]` | all tests, or one package's |
 | `rover test lint`, `unit`, `ros2` | one CI stage |
 | `rover test sim --report` | simulator tests, with a report for your pull request |
@@ -85,6 +90,14 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 | `can start\|stop\|restart\|status [board ...] [--bus <bus>]` | every CAN bus, one bus or single boards |
 | `can doctor` | checklist of the CAN system: PASS, WARN or FAIL, each with a fix |
 | `stack start\|stop\|status\|watch\|record\|unrecord\|log\|joy [name]` | the whole rover stack, its recording, or the joystick of another computer |
+| `panel [--sim gazebo\|unity] [--computer <name>] [--demo]` | the rover in one terminal screen: processes, wheels, battery, brake, driving |
+| `up [user@pi] [--setup] [--sim [gazebo\|unity]]` | the whole rover from the laptop: dashboard, the Pi's stack, joystick and bench |
+| `up <process ...> [name=value] [--sim gazebo\|unity] [--here]` | start processes, only where nodes are missing, on their computers |
+| `down [process ...] [--sim gazebo\|unity] [--here]` | stop processes; the processes above keep running and report it |
+| `restart <process ...> [--sim gazebo\|unity] [--here]` | stop and start processes again |
+| `status [-v] [--watch] [--sim gazebo\|unity]` | the processes of the rover and their state; -v lists the nodes |
+| `logs <process> [-f]` | the log of a process, on the computer that runs it |
+| `params watch\|apply\|diff\|save [--target real\|gazebo\|unity\|mock]` | YAML values on the running nodes: at every save or once, compared, or written back |
 
 ### ROS 2
 
@@ -108,6 +121,29 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 
 `--dry-run` before the command prints what would run. Words after `--` go to colcon, or for `sim` to the launch
 file. `test lint <package>` runs the hooks on that package, and the repository rules on everything.
+
+On a terminal `rover` alone opens the panel (`rover panel`): one full-screen view of the rover with the brake, battery,
+CAN buses and processes always at the top, tabs F1 to F6, and the keys of each screen in the footer. F1 Overview shows the
+processes (Enter starts or stops one), the four wheels with their graphs, the command and the battery; F full set,
+B bench set and Ctrl+X stop all (on every screen) ask first, W A S D drive while a key repeats and the rover stops 0.3 s after the last
+repeat, 1-4 choose the steering mode, + and - the speed scale, J keys or joystick. X is the brake and R the recording on every screen,
+T the next colours, ? the help and Q leaves the panel; capital and small letters do the same: quitting stops nothing on the rover. The panel needs Textual:
+`rover setup` makes `~/.rover/venv` (with the system packages, for ROS) and installs the versions pinned under
+`panel` in [config.yaml](config.yaml). Without it `rover panel` says so and names the fix. `rover panel --demo` shows
+moving sample data without a rover. The output and `rover help` use `rich` (`python3-rich`, installed by
+`rover setup`) for panels and colour; in a pipe, in CI or without `rich` they print plain text.
+
+| Screen | Shows | Keys |
+|---|---|---|
+| F1 Overview | processes, wheels, command, battery, events | W A S D drive, 1-4 mode, + - scale, J joystick |
+| F2 Run | each process with its nodes, and its live log | U up, D down, E restart, L follow, / filter |
+| F3 Bench | any board by hand with one form (wheels, wrist, base, shoulder, elbow) | Space stops every board; only the buttons run a motor |
+| F4 Hardware | CAN buses, boards, the verdicts of `rover_health`, battery, power box, computers | G start, K stop, E restart a board, D `rover can doctor`, H health |
+| F5 Params | every value: edited, on the rover, in the file | Enter edit, Ctrl+A apply, Ctrl+S save, Ctrl+E apply and restart, Ctrl+Z revert |
+| F6 Topics | every topic with its true rate; images are only read while selected | / filter, Enter shows the messages |
+
+The heart in the top bar is the verdict of the health nodes: green, yellow, red, or grey when none is heard. It is only
+shown: nothing in the panel acts on it, and only X engages the brake.
 
 ## CAN buses
 

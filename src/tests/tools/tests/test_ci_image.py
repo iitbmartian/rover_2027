@@ -37,7 +37,6 @@ def listing(repo):
         ("docker/Dockerfile.ci", True),
         ("deps/a.repos", True),
         ("src/a/package.xml", True),
-        ("tools/config.yaml", True),
         ("src/tests/tools/run/gate.py", False),
         ("README.md", False),
     ],
@@ -48,6 +47,15 @@ def test_what_changes_the_hash(tmp_path, name, changes):
     path = repo / name
     path.write_text(path.read_text() + "\n# changed\n")
     assert (ci_image.input_hash(repo, listing(repo)) != before) is changes
+
+
+def test_only_the_apt_list_of_the_settings_changes_the_hash(tmp_path):
+    repo = tree(tmp_path)
+    before = ci_image.input_hash(repo, listing(repo))
+    write(repo, {"tools/config.yaml": CONFIG + "panel:\n  theme: dark\n"})
+    assert ci_image.input_hash(repo, listing(repo)) == before
+    write(repo, {"tools/config.yaml": CONFIG.replace("git-lfs", "git-lfs, ccache")})
+    assert ci_image.input_hash(repo, listing(repo)) != before
 
 
 def test_line_endings_do_not_change_the_hash(tmp_path):
