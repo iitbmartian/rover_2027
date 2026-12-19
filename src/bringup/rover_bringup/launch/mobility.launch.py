@@ -37,7 +37,7 @@ file, extra_params, the clock (use_sim_time), then the files this launch writes 
 to win: remote for the wheel loops and the health node, publish_tf false for the odometry, the
 lockstep settings, publish_effort false for the Unity adapter. The teleop and brake nodes take the
 domain's file, extra_params and the clock. The drive nodes use placeholder names, mapped by
-rover_drive_control config/names.yaml; configs/mobility/names.yaml renames the exact names.
+configs/mobility/nodes/names.yaml; configs/mobility/names.yaml renames the exact names.
 """
 
 import os
@@ -142,8 +142,7 @@ ARGUMENTS = [  # name, default, choices, description
         "",
         None,
         "the drive nodes to start, commas, empty: all the target runs. "
-        "wheel_controller,mobility_health runs the loops on setpoints sent by another program "
-        "(tools/pi/bench_gui.py), with no swerve_kinematics",
+        "wheel_controller,mobility_health runs the loops alone, with no swerve_kinematics",
     ),
     ("keyboard_prefix", "gnome-terminal --wait --", None, "terminal for keyboard_terminal"),
     (
@@ -365,9 +364,12 @@ def adapter(plan):
 
 
 def params_of(plan):
-    """The parameter entries of wheel_boards, a later file winning: the limits, the target's file,
-    extra_params, then the clock."""
-    files = [limits_file(), *plan.overrides]
+    """The parameter entries of wheel_boards, a later file winning: the limits, the real rover's
+    sensor calibration, the target's file, extra_params, then the clock."""
+    calibration = []
+    if plan.domain == "real":  # a simulator's counts need none
+        calibration = [str(ConfigFiles().path("mobility/calibration/wheels.yaml"))]
+    files = [limits_file(), *calibration, *plan.overrides]
     return [*files, {"use_sim_time": plan.sim_time}]
 
 

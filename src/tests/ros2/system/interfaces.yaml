@@ -37,6 +37,8 @@ topics:
 services:
   mobility/set_steer_mode: {type: rover_msgs/srv/SetSteerMode}  # served by swerve_kinematics, called by the teleops
   safety/brake_request: {type: std_srvs/srv/SetBool}  # served by brake, called by the teleops
+  bench/run: {type: rover_msgs/action/BenchRun}  # action served by bench of rover_bench, real rover only
+  bench/stop_all: {type: std_srvs/srv/Trigger}  # served by bench of rover_bench, real rover only
 
 # topics every running drive stack has, whatever its target
 every_target: [cmd_vel_teleop, cmd_vel_nav, cmd_vel, safety/brake,

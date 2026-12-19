@@ -28,8 +28,8 @@ def process(*needs):
 def test_the_file_lists_every_process_of_the_plan():
     names = set(load_processes().names)
     assert names == {
-        "can", "boards", "loops", "drive", "arm", "teleop", "localization", "nav", "camera",
-        "health", "sim",
+        "can", "boards", "bench", "loops", "drive", "arm", "teleop", "localization", "nav",
+        "camera", "health", "sim",
     }  # fmt: skip
 
 
@@ -56,6 +56,12 @@ def test_a_simulator_stands_in_for_can_and_boards():
     assert processes.start_order(["loops"], "gazebo") == ["sim", "loops"]
     assert processes.start_order(["arm"], "gazebo") == ["sim", "arm"]
     assert processes.needs_of("loops") == ("boards",)
+
+
+def test_the_bench_runs_on_the_boards_and_never_on_a_simulator():
+    processes = load_processes()
+    assert processes.start_order(["bench"]) == ["can", "boards", "bench"]
+    assert "bench" not in processes.start_order(["drive", "bench"], "gazebo")
 
 
 def test_an_unknown_process_is_refused_with_the_known_ones():

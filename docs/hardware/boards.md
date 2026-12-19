@@ -1,15 +1,15 @@
 # The boards: what each does and how it is driven
 
 The CAN boards of the rover, their peripherals and motors, the protocol every board speaks and the rules for adding one.
-The package that serves them is [rover_can_boards](../../src/hardware/can_bus/rover_can_boards/README.md); the bus is
-[rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md) and [docs/can](../can/README.md). What the
+The package that serves them is [rover_can_boards](../../src/hardware/can/rover_can_boards/README.md); the bus is
+[rover_can_bus](../../src/hardware/can/rover_can_bus/README.md) and [docs/can](../can/README.md). What the
 firmware must do, and the checks on a real board: [board-firmware](board-firmware.md).
 
 ## Who owns what
 
 | Part | Owns |
 |---|---|
-| board node `<board>_board` (`rover_can_boards`) | decoding and encoding the frames of its board with the protocol's own scaling, the heartbeat and its verdict, the safe frame while the brake is engaged. No signs, limits, pacing or joint names |
+| board node `<board>_board` (`rover_can_boards`) | decoding and encoding the frames of its board with the protocol's own scaling, the heartbeat and its verdict, the safe frame at a restart. No signs, limits, pacing or joint names |
 | `wheel_boards` (`rover_drive_control`) | the mobility physics and safety of the wheels: deadband, maximum duty, start and stop effort, send pacing, the effort timeout, the health gate, which motor steers and which drives, the sign of each duty |
 | `arm_boards` (`rover_arm_control`) | the arm's: which board motor each arm motor drives and its sign, the zero lock, the command age, the ODrive start sequence, turns from gear ratio and offset, limits |
 | `configs/can/boards.yaml` | board facts only: bus, node id, class, frame layouts with their decode and encode rules, the firmware's own calibration. It is the only place for each board's topic names (`defaults.topics`) |
@@ -27,7 +27,7 @@ classes, `odrive_axis_node` for `odrive`. The topics are `hw/<board>/state`, `co
 
 | Class | Boards (node id, bus) | Controller | Message pair | Taken from |
 |---|---|---|---|---|
-| `wheel` | `fr` 1, `fl` 2, `br` 3, `bl` 4 on `can0` | STM32 Black Pill (`boards.yaml`: `stm32f401ccu`, 8 MHz) | `Stm32BoardState`, `Stm32BoardCommand` | the wheel firmware |
+| `wheel` | `fr` 1, `fl` 2, `br` 3, `bl` 4 on `can0` | STM32 Black Pill (`boards.yaml`: `stm32f401ccu`, 8 MHz) | `Stm32BoardState`, `Stm32BoardCommand` | the wheel firmware (`firmware/stm32/wheel_board`) |
 | `wrist` | `wrist` 9 on `can1` | STM32 Black Pill, F401 by the firmware folder name, crystal unknown | the same | the wrist firmware |
 | `base` | `base` 8 on `can1` (the firmware uses 9: not confirmed) | STM32 Black Pill, chip and crystal unknown | the same | the link base firmware |
 | `odrive` | `shoulder` 6, `elbow` 7 on `can1` | ODrive, CANSimple | `OdriveAxisState`, `OdriveAxisCommand` | the ODrive's own protocol |
@@ -52,10 +52,9 @@ the board.
 
 | Class | Frame (type) | Direction | Bytes |
 |---|---|---|---|
-| wheel | `sensors` (4) | in, every 20 ms | 8: `motor2.current` and `motor1.current` int16 x 0.01 A, `motor2.velocity` int16 x 0.001 rad/s, `motor1.angle` int16 x 0.0001 rad; -32768 is unknown |
+| wheel | `motor1_sensors` (12), `motor2_sensors` (13) | in, every 10 ms | 8 each, the [motor sensor frame](#the-motor-sensor-frame): steering, then drive |
 | wheel | `motors` (9) | out, every 10 ms | 5: `motor2.duty`, `motor1.duty` int16 of 1000, sequence 1 to 255 (0 is the safe frame) |
 | wheel | `heartbeat` (2), `heartbeat_reply` (6) | out, in | 2: two numbers; 8: their sum, state bits, protocol version, config hash, last sequence, overflows |
-| wheel | `limit` (10) | in, on a change | 2: `motor1.limit1`, `motor1.limit2` |
 | wrist | `feedback` (2) | in, every 200 ms | 8: `motor1.angle`, `motor2.angle`, `motor1.current`, `motor2.current`, uint16 each (counts, raw ADC) |
 | wrist, base | `motors` (18) | out | 4: direction byte and PWM byte of each motor; all zero is the safe frame |
 | wrist, base | `heartbeat` (0), `heartbeat_reply` (1) | out, in | 2 bytes, answer of 2 bytes (wrist) or 1 byte (base) |
@@ -70,17 +69,38 @@ works as [driver](../can/driver.md#heartbeats) and [manager](../can/manager.md#h
 two random numbers, the board answers with the sum, and the node publishes the verdict on `hw/<board>/health`. For
 the wheel class the verdict also needs the protocol version, the `config_hash` of the launch and no `restarted` bit.
 
+### Where the steering sensors sit
+
+The AS5600 is taken to read the output of the gear train and the quadrature encoder the motor. Nobody has confirmed
+this for any wheel; `backlash` in `configs/mobility/calibration/wheels.yaml` rests on it.
+
+### The motor sensor frame
+
+The wheel boards speak protocol 3: they send what their sensors read, as counts, and ROS does the estimation
+(`estimation/` of `rover_drive_control`). The counts are as read:
+ROS applies the zero and the sensor inverts (`configs/mobility/calibration/wheels.yaml`).
+
+| Byte | Holds | Unknown |
+|---|---|---|
+| 0 | bits 0 to 5: board time in ms modulo 64; bit 6 `limit1`; bit 7 `limit2` | |
+| 1 | current, int8: 0.1 A per count steering, 0.25 A drive | -128 |
+| 2, 3 | quadrature count, uint16, wraps | |
+| 4, 5 | steering magnet angle as read, 0 to 4095 per turn | 0xFFFF (always on the drive) |
+| 6, 7 | steering rate, int16 in 1/16 deg/s | -32768 (always on the drive) |
+
 ## The chain of a wheel
 
-1. `wheel_boards` reads `mobility/effort_cmd` and publishes `hw/<w>/command`.
-2. `<w>_board` encodes it and publishes `can/<w>/tx`; `rover_can_bus` writes it to the wheel board.
-3. The wheel board answers on the bus; `rover_can_bus` publishes `can/<w>/rx`.
-4. `<w>_board` decodes it and publishes `hw/<w>/state` and `hw/<w>/health`, which `wheel_boards` reads.
+1. `wheel_boards` reads `mobility/effort_cmd` and publishes `hw/<w>/controls_command` (`hw/<w>/command` on a simulator,
+   which has no mux).
+2. `<w>_command_mux` passes it on as `hw/<w>/command`, or the Bench's `hw/<w>/bench_command` while that one is fresh.
+3. `<w>_board` encodes it and publishes `can/<w>/tx`; `rover_can_bus` writes it to the wheel board.
+4. The wheel board answers on the bus; `rover_can_bus` publishes `can/<w>/rx`.
+5. `<w>_board` decodes it and publishes `hw/<w>/state` and `hw/<w>/health`, which `wheel_boards` reads.
 
-`hardware.launch.py` starts the drivers, managers and board nodes, and `mobility.launch.py domain:=real` starts `wheel_boards`
+`hardware.launch.py` starts the drivers, managers, board nodes, muxes and the Bench, and `mobility.launch.py domain:=real` starts `wheel_boards`
 and the other controls (two launches, run both). `wheel_boards` sends nothing to a wheel whose `hw/<w>/health` is not ready. While `safety/brake` is engaged
-the board node sends zero duty. Without the rover, `ros2 launch rover_fakes bench.launch.py` runs the same nodes on fake
-wheel boards. The arm's chain is `arm_joint_control` on `arm/motor_command`, `arm_boards`, the board nodes.
+each mux sends zero duty to its board, above the Bench and the controls; the board node knows no brake. Without the
+rover, `ros2 launch rover_fakes bench.launch.py` runs the same nodes on fake wheel boards. The arm's chain is `arm_joint_control` on `arm/motor_command`, `arm_boards`, the board nodes.
 
 ## Add a board or a class
 

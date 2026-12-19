@@ -11,7 +11,7 @@ import json
 from rover_configs.wheel_boards.config_loader import ConfigLoader
 
 HEARTBEAT_REPLY = "heartbeat_reply"
-RECEIVED = ("sensors", "limit", HEARTBEAT_REPLY)
+RECEIVED = ("motor1_sensors", "motor2_sensors", HEARTBEAT_REPLY)
 SENT = ("motors", "heartbeat")
 
 

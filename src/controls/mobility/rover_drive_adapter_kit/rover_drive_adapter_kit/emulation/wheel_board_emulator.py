@@ -6,9 +6,14 @@
 The emulator speaks the topics of the real board nodes, so everything above it (wheel_controller,
 wheel_boards) is the same on every target. A board's command is motor1 = steering duty and
 motor2 = drive duty (configs/can/boards.yaml); a command older than command_timeout counts as zero
-duty, as on the board. A state carries the steering angle in motor1.angle (rad, positive to the
-left) and the wheel speed in motor2.velocity (rad/s, positive forward), both stamped with the
-sample time. The deadband, max_duty and signs of the wheel boards belong to wheel_boards.
+duty, as on the board. A state carries what the boards send, as raw sensor values (issue 164): per
+motor the board time (ms modulo 64) and the quadrature count, and
+for the steering the magnet angle in
+counts from the front (positive to the left) and the rate in rad/s. The counts per turn are those of
+rover_motors.yaml (encoders), so wheel_boards reads the angle and the speed back with its own
+estimators. All are stamped with the sample time. The deadband, max_duty and signs of the wheel
+boards
+belong to wheel_boards.
 """
 
 import math
@@ -28,6 +33,9 @@ from sensor_msgs.msg import JointState
 from rover_drive_adapter_kit.emulation.joint_ingest import JointIngest
 from rover_drive_adapter_kit.emulation.joint_map import JointMap
 
+TURN = 2.0 * math.pi
+BOARD_TIME_RANGE = 64  # ms: the board sends its clock in 6 bits
+COUNT_RANGE = 65536  # a quadrature count is 16 bits
 COMMAND_TOPIC = "hw/{w}/command"
 STATE_TOPIC = "hw/{w}/state"
 HEALTH_TOPIC = "hw/{w}/health"
@@ -39,7 +47,6 @@ MOVED = (
     "start_effort",
     "stop_effort",
     "source_timeout",
-    "publish_on_new_data",
 )
 
 
@@ -78,6 +85,7 @@ class WheelBoardEmulator(Node):
                 raise ValueError(
                     f"parameter {key} of {name} moved to the wheel_boards block of the same file"
                 )
+        self.encoders = RoverValues.motors()["encoders"]
         limits = RoverValues.plausible_limits()  # rover_description/config/rover_motors.yaml
         self.max_angle, self.max_speed = limits["max_joint_angle"], limits["max_joint_speed"]
         required = RequiredSettings(self, self.SETTINGS_FILE).read
@@ -90,7 +98,6 @@ class WheelBoardEmulator(Node):
         self._read_joint_maps(default_topic, joint_defaults or {})
         self.pos, self.vel, self.drive_pos, self.src_time = {}, {}, {}, {}
         self.new_joints = set()
-        self.new_data = False
         self._duty = dict.fromkeys(JOINTS, 0.0)
         self._duty_time = {}  # wheel -> when its command arrived
         self._stamp = {}  # wheel -> stamp of its command
@@ -184,15 +191,31 @@ class WheelBoardEmulator(Node):
             key=lambda t: t.nanoseconds,
             default=self.get_clock().now(),
         ).to_msg()
-        msg = Stm32BoardState(board=wheel, frame="sensors")
+        msg = Stm32BoardState(board=wheel, frame="motor1_sensors")
         msg.header.stamp = sample
+        board_time = float((sample.sec * 1000 + sample.nanosec // 1_000_000) % BOARD_TIME_RANGE)
         for motor in (msg.motor1, msg.motor2):
             motor.stamp = sample
             motor.angle = motor.angle_range = motor.velocity = motor.current = math.nan
+            motor.magnet = motor.magnet_range = motor.rate = math.nan
             motor.limit1 = motor.limit2 = 0
-        msg.motor1.angle = float(self.pos[steer])
-        msg.motor2.velocity = float(self.vel[drive])
+            motor.board_time = board_time
+            motor.board_time_range = float(BOARD_TIME_RANGE)
+            motor.encoder_range = float(COUNT_RANGE)
+        steer_angle = float(self.pos[steer])
+        magnet_turn = self.encoders["steer_mag_counts_per_rev"]
+        msg.motor1.magnet = float(round(steer_angle / TURN * magnet_turn) % magnet_turn)
+        msg.motor1.magnet_range = float(magnet_turn)
+        msg.motor1.rate = float(self.vel.get(steer, 0.0))
+        msg.motor1.encoder = self._count(steer_angle, self.encoders["steer_quad_counts_per_rev"])
+        drive_angle = float(self.drive_pos.get(drive, 0.0))
+        msg.motor2.encoder = self._count(drive_angle, self.encoders["drive_ticks_per_rev"])
         return msg
+
+    @staticmethod
+    def _count(angle, counts_per_turn):
+        """The free running quadrature count of an angle, wrapped at COUNT_RANGE."""
+        return float(round(angle / TURN * counts_per_turn) % COUNT_RANGE)
 
     def publish_health(self):
         """Every board is ready while the node runs."""

@@ -68,10 +68,10 @@ def rig(ros, **overrides):
         yield node, side, joints
 
 
-def keep_sending(side, joints, duty, angle=0.5, speed=0.0):
+def keep_sending(side, joints, duty, angle=0.5, speed=0.0, turned=0.0):
     def send():
         state = JointState(name=SIM_STEER + SIM_DRIVE)
-        state.position = [angle] * 4 + [0.0] * 4
+        state.position = [angle] * 4 + [turned] * 4
         state.velocity = [0.0] * 4 + [speed] * 4
         joints.publish(state)
         side.send(steer=duty, drive=duty)
@@ -81,14 +81,18 @@ def keep_sending(side, joints, duty, angle=0.5, speed=0.0):
 
 def test_four_states_come_from_one_joint_message_in_the_boards_units(ros):
     with rig(ros) as (_node, side, joints):
-        keep_sending(side, joints, 0.0, angle=0.5, speed=3.0)
+        keep_sending(side, joints, 0.0, angle=0.5, speed=3.0, turned=1.0)
         wait_for(side.all_states, 10, "a state of every wheel")
         wait_for(side.all_health, 10, "the health of every wheel")
         states = {w: side.states(w)[-1] for w in WHEELS}
         health = {w: side.health(w)[-1] for w in WHEELS}
     # the steering joints of the geometry turn the other way, the wheel of br too
-    assert [states[w].motor1.angle for w in WHEELS] == pytest.approx([-0.5] * 4)
-    assert [states[w].motor2.velocity for w in WHEELS] == pytest.approx([3.0, 3.0, 3.0, -3.0])
+    turn = 2.0 * math.pi
+    magnet = round(-0.5 / turn * 4096) % 4096
+    assert [states[w].motor1.magnet for w in WHEELS] == [magnet] * 4
+    counts = round(1.0 / turn * 10562)
+    drive = [states[w].motor2.encoder for w in WHEELS]
+    assert drive == [counts, counts, counts, -counts % 65536]
     assert all(s.board == w for w, s in states.items())
     assert all(s.motor2.stamp.sec + s.motor2.stamp.nanosec > 0 for s in states.values())
     assert all(math.isnan(s.motor1.current) and s.motor1.limit1 == 0 for s in states.values())

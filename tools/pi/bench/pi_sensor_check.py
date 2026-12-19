@@ -7,11 +7,60 @@ the request is sent with cansend on the Pi and the reply read with candump there
 import re
 import subprocess
 import threading
-
-from bench.wheel_frames import SensorCheck
+from dataclasses import dataclass
 
 LISTEN_SECONDS = 1.5  # candump gives up after this
 FRAME = re.compile(r"\b([0-9A-Fa-f]{3})#([0-9A-Fa-f]*)\s*$")
+SENSOR_CHECK_BYTES = 4  # firmware CAN_Send_SensorCheck
+MAGNET_DETECTED, MAGNET_TOO_WEAK, MAGNET_TOO_STRONG = 0x20, 0x10, 0x08  # AS5600 STATUS bits
+BNO_FUSION_RUNNING = 5  # BNO055 SYS_STATUS
+
+
+@dataclass(frozen=True)
+class SensorCheck:
+    """The board's reply to a sensor check: the AS5600 magnet, the BNO055 and the I2C errors.
+
+    Example:
+        >>> SensorCheck.from_bytes(bytes([0x20, 5, 1, 0])).problems()
+        ()
+    """
+
+    magnet_detected: bool
+    magnet_too_weak: bool
+    magnet_too_strong: bool
+    bno_status: int
+    bno_ok: bool
+    i2c_errors: int  # low byte of the board's count
+
+    @classmethod
+    def from_bytes(cls, data):
+        """Decode the 4 reply bytes; ValueError for another length."""
+        if len(data) != SENSOR_CHECK_BYTES:
+            raise ValueError(f"a sensor check reply has 4 bytes, got {len(data)}")
+        magnet, bno, bno_ok, errors = data
+        return cls(
+            magnet_detected=bool(magnet & MAGNET_DETECTED),
+            magnet_too_weak=bool(magnet & MAGNET_TOO_WEAK),
+            magnet_too_strong=bool(magnet & MAGNET_TOO_STRONG),
+            bno_status=bno,
+            bno_ok=bool(bno_ok),
+            i2c_errors=errors,
+        )
+
+    def problems(self):
+        """What is wrong, in words; empty when all is well."""
+        found = []
+        if not self.magnet_detected:
+            found.append("no magnet")
+        if self.magnet_too_weak:
+            found.append("magnet too weak")
+        if self.magnet_too_strong:
+            found.append("magnet too strong")
+        if self.bno_status != BNO_FUSION_RUNNING or not self.bno_ok:
+            found.append("IMU not running")
+        if self.i2c_errors:
+            found.append(f"{self.i2c_errors} I2C errors")
+        return tuple(found)
 
 
 class PiSensorCheck:
@@ -43,7 +92,7 @@ class PiSensorCheck:
             if not found or int(found.group(1), 16) != can_id:
                 continue
             data = bytes.fromhex(found.group(2))
-            if len(data) == 4:
+            if len(data) == SENSOR_CHECK_BYTES:
                 return SensorCheck.from_bytes(data)
         return None
 

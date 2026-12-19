@@ -1,0 +1,24 @@
+# How `rover calibrate wheel` turns a motor. It asks the Bench for every run, so the boxes of
+# configs/bench/boards.yaml limit the duty. Read at every calibration: a change needs no build and no restart.
+# What a calibration measures is in wheels.yaml beside this file.
+runs:
+  duty: 0.1            # 0 to 1, steps sign and backlash
+  seconds: 2.0         # s, steps sign and backlash
+  hold: 2.0            # s of one request to the Bench, asked for again at half of it: a calibration that dies
+                       # or loses the network stops the motor within it; at most max_seconds of the box
+  still_seconds: 1.0   # s, step harmonics: a steering that turned less than still_counts in it is at its end
+  still_counts: 60     # quadrature counts
+  record_folder: ~/.ros/wheel_runs   # the samples of every run and the reports, on the computer that calibrates
+# Step harmonics: each steering is turned from end to end.
+# defaults: every wheel. wheels: what one wheel has different, for example
+#   br: {duty: 0.3, pass_seconds: 40.0}
+harmonics:
+  defaults:
+    duty: 0.4            # 0 to 1
+    passes: 3            # from one end to the other and back; the last of them check the fit
+    pass_seconds: 30.0   # s, the longest one way. The end of the travel ends it earlier
+  wheels:
+    fr: {}               # calibrated on the rover, 2026-12-19
+    fl: {}               # not run on the rover yet
+    br: {}               # calibrated on the rover, 2026-12-19
+    bl: {}               # not run on the rover yet

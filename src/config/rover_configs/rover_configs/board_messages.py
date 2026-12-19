@@ -5,7 +5,17 @@ fields of the two pairs in docs/plans/2026-12-14-sensors-actuators-restructure.m
 boards.yaml fills one state field (rx) or reads one command field (tx).
 """
 
-MOTOR_STATE = ("angle", "velocity", "current", "limit1", "limit2")
+MOTOR_STATE = (
+    "angle",
+    "velocity",
+    "current",
+    "limit1",
+    "limit2",
+    "board_time",
+    "encoder",
+    "magnet",
+    "rate",
+)
 SENSORS = ("magnetic_encoder_status", "imu_status", "imu_ok", "i2c_errors")
 
 # messages -> the state fields an rx frame field may fill
@@ -26,7 +36,9 @@ STATE = {
 }
 # messages -> the command fields a tx frame field may read
 COMMAND = {
-    "stm32": frozenset(("motor1.duty", "motor2.duty", "request_check")),
+    "stm32": frozenset(
+        ("motor1.duty", "motor2.duty", "request_check", "end_zero", "end_invert", "end_limit")
+    ),
     "odrive": frozenset(
         (
             "estop",

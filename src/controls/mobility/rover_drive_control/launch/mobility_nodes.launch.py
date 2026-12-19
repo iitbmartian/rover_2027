@@ -1,4 +1,4 @@
-"""Start this package's drive nodes alone: values from configs/mobility/nodes/, names from config/.
+"""Start this package's drive nodes alone: values and names from configs/mobility/nodes/.
 
 ros2 launch rover_drive_control mobility_nodes.launch.py
 ros2 launch rover_drive_control mobility_nodes.launch.py model:=true
@@ -10,8 +10,7 @@ Needs an adapter that gives wheel feedback. Without the brake node the drive cou
 released and moves on the first command, with no way to brake. The whole stack of a target is
 started by rover_bringup mobility.launch.py, which also sets the arguments params, late_params,
 names and use_sim_time of NodeSettings in rover_node_kit.
-A node's files are the rover limits, its own file (configs/mobility/nodes/, or config/model.yaml
-for model_joints), then those arguments.
+A node's files are the rover limits, its own file, then those arguments.
 
 health:=true adds mobility_health to the nodes. nodes:=mobility_health alone watches a stack that
 runs elsewhere, for example the one a target of rover_bringup started.

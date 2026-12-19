@@ -11,4 +11,4 @@ uint64 wrong_replies            # replies with a wrong sum or length, since star
 int8 restarted                  # 1 while the board says it restarted, 0 not, -1 not reported
 int32 protocol_version          # protocol version the board reports; -1: not reported
 int64 config_hash               # configuration hash the board reports; -1: not reported
-string[] flags                  # status bits set, named by the class (steer_cut, filter_fault, motors_timed_out)
+string[] flags                  # status bits set, named by the class (steer_cut, filter_fault or magnet_lost, motors_timed_out)

@@ -45,7 +45,7 @@ PI=<user>@<pi-address> tools/pi/sync.py   # laptop: copy your changes to the Pi 
 On the Pi, after every boot:
 
 ```bash
-cd ~/rover_2027_main           # rover build put install/setup.bash in ~/.bashrc
+cd ~/rover_2027                # rover build put install/setup.bash in ~/.bashrc
 sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh   # brings up can0, 500 kbit/s
 rover stack start input=none   # CAN, boards and drive stack; the brake starts released
 rover can doctor               # PASS, WARN or FAIL for every bus and board, with the fix
@@ -65,7 +65,7 @@ rover stack joy                # the Logitech F310: Start releases and engages t
 | Right stick, LT and RT, D-pad, X B Y A | arm joints |
 
 Stop with `rover stack stop`. Record with `rover stack record <name>`; the bags stay on the Pi.
-One board on the bench, without the drive stack: `rover stack start boards` and `tools/pi/bench_gui.py`
+One board by hand, on the running stack: `rover stack start`, then `rover bench br 0.2 0 2`
 ([section 7](tools/pi/README.md#7-test-one-board)).
 
 ## Development

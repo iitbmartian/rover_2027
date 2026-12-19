@@ -294,7 +294,7 @@ def test_examples_come_from_the_docstring_for_a_command_with_one_form(index):
     stack = index.commands["stack"].entries[0]
     assert stack.examples == (
         "rover stack start input=none",
-        "rover stack start boards",
+        "rover stack start health",
         "rover stack joy",
     )
     up = index.commands["up"].entries

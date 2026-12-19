@@ -1,0 +1,67 @@
+# rover_bench
+
+The Bench of the real rover: the action server with which a person runs any board by hand, raw, for a time. It sends each
+run to the command mux of the board in [rover_can_boards](../can/rover_can_boards/README.md), which lets it win over
+the controls. Simulators start no Bench: they take `hw/<board>/command` directly.
+
+```bash
+ros2 launch rover_bench bench.launch.py          # the node bench; rover_bringup hardware.launch.py includes it
+ros2 action send_goal --feedback bench/run rover_msgs/action/BenchRun \
+  "{board: fr, motor1_duty: 0.2, motor2_duty: .nan, input_velocity: .nan, seconds: 1.0}"
+ros2 service call bench/stop_all std_srvs/srv/Trigger
+```
+
+## How it works
+
+- `bench` serves `bench/run` (`rover_msgs/BenchRun`). A goal names a board, the raw values (`motor1_duty`,
+  `motor2_duty` of an STM32 board, `input_velocity` of an ODrive axis; NaN: not sent) and the seconds. A value beyond
+  its box, a run longer than `max_seconds`, all zeros, an unknown board, a board whose mux does not listen or an
+  engaged brake ends the goal at once as `refused` with the reason.
+- The brake is above the Bench: engaging it ends every run, and releasing it starts none again.
+- Every `tick_period` (0.02 s) the bench sends the run on `hw/<board>/bench_command`, as typed: no sign or scale.
+  When the time is up, or on a cancel or `bench/stop_all`, it sends `zero_frames` zeros, then nothing, and the mux hands
+  the board back to the controls.
+- An ODrive axis is first asked into closed loop at zero speed, with the numbers of `configs/arm/boards.yaml`.
+  Its `hw/<board>/state` says when it is there.
+- The feedback gives the seconds left and who drives the board, from the mux's `hw/<board>/command_source`.
+- Names, times, forms and limits come from `configs/bench/boards.yaml`, through the parameter file of `rover_configs`
+  (`bench_parameters.py`). The clients read the same file.
+
+## Live parameters
+
+Every value is a parameter of the node `bench` and can change while it runs. A new value is checked first; a wrong one is
+refused with the reason. `BenchParameterTable` lists the kind and check of each.
+
+| Kind | Parameters | What happens |
+|---|---|---|
+| Live | `tick_period` (0.005 to 0.05 s), `zero_frames`, `restart_delay`, `odrive.*`, `<board>.seconds`, `<board>.<box>.max`, `.default`, `.max_seconds`, `.unit` | applies at once; a run beyond a lowered limit ends with its zeros |
+| Restart | `run_action`, `stop_all_service`, every topic, `command_depth`, `boards`, `<board>.message`, `<board>.boxes` | every run ends with its zeros, then the action, service and topics are rebuilt; a goal meanwhile is refused with `the bench is restarting` |
+
+A `default` stays within its `max`: to lower `max` below it, lower `default` first. A rebuild that fails is logged and the
+old boards keep working. Values set live last until the node stops; the file keeps them.
+
+```bash
+ros2 param set /bench fr.motor1.max 0.5     # at once
+ros2 param set /bench fr.motor1.max 0.1     # refused while fr.motor1.default is 0.2
+ros2 param set /bench run_action bench/go   # ends every run, then rebuilds
+```
+
+## Where things are
+
+| Looking for | File |
+|---|---|
+| the node: action, service, ticks, rebuild | `src/bench/bench_node.cpp` |
+| its parameters, and the kind and check of each | `include/rover_bench/bench/`, `src/bench/bench_parameters.cpp`, `src/bench/bench_parameter_table_logic.cpp` |
+| runs, limits, zeros after a run, no ROS | `include/rover_bench/runs/run_schedule.hpp`, `src/runs/run_schedule_logic.cpp` |
+| the boxes of a board, no ROS | `include/rover_bench/forms/board_form.hpp`, `src/forms/board_form_logic.cpp` |
+| values into a command message, ODrive start | `include/rover_bench/commands/command_maker.hpp` |
+| launch | `launch/bench.launch.py` |
+| topics, service, action | `contract.yaml` |
+
+## Tests
+
+| Suite | Checks |
+|---|---|
+| `src/tests/unit/hardware/rover_bench/` | `RunSchedule`, `BoardForm`, `CommandMaker`, `BenchParameterTable` (gtest) |
+| `src/tests/ros2/hardware/rover_bench/test_bench_node.py` | the action: commands, zeros, quiet; cancel; stop all; refused over the limit, for an unknown board, for a board without a mux and with the brake engaged; the brake ends a run; a lowered limit ends a run, a wrong value is refused, a new name rebuilds the node, a failed rebuild keeps the old boards |
+| `src/tests/ros2/hardware/rover_bench/test_launch.py` | the bench starts and matches `contract.yaml` |

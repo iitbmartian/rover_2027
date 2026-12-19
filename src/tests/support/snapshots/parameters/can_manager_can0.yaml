@@ -27,26 +27,30 @@ can_manager_can0:
     class:
       wheel:
         rx:
-        - sensors
+        - motor1_sensors
+        - motor2_sensors
         - heartbeat_reply
-        - limit
         tx:
         - motors
+        - steer_end
         - heartbeat
         message:
-          sensors:
-            type: 4
+          motor1_sensors:
+            type: 12
+            length: 8
+          motor2_sensors:
+            type: 13
             length: 8
           motors:
             type: 9
             length: 5
+          steer_end:
+            type: 10
+            length: 4
           heartbeat:
             type: 2
             length: 2
           heartbeat_reply:
             type: 6
             length: 8
-          limit:
-            type: 10
-            length: 2
     driver_node: can_bus_can0

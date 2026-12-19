@@ -13,7 +13,7 @@ install(PROGRAMS
   scripts/mobility_health
   scripts/wheel_boards
   DESTINATION lib/${PROJECT_NAME})
-install(DIRECTORY config launch DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
 install(FILES contract.yaml DESTINATION share/${PROJECT_NAME})
 
 ament_package()

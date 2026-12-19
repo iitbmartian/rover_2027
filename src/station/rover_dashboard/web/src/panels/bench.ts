@@ -1,21 +1,29 @@
-// The bench: any board by hand, each with the same form, whose boxes the server gives
-// (configs/bench/boards.yaml). Polling /api/bench is the deadman, so it runs only while this panel is
-// on screen.
+// The bench: any board by hand, raw, each with the same form, whose boxes the server gives
+// (configs/bench/boards.yaml): motor1 and motor2 duty (sign: direction, size: PWM) or an ODrive axis's
+// input_velocity, sent as typed. The server sends them as a goal of the bench node's bench/run; the
+// node checks the limits and says the time left, who commands the board, and how the run ended.
+// The readings are the raw fields of hw/<board>/state. Polling /api/bench is the deadman, so it
+// runs only while this panel is on screen.
 import type { App, Panel } from "../app";
 import { type BenchBoard, type BenchState, NOT_RUNNING, readNumber } from "../data/launcher";
 import { button, el, text } from "../ui/dom";
 import type { Context } from ".";
 import { notice } from "./launch";
 
-type Mode = "duty" | "loops";
 const POLL = 200; // ms
 const shown = new Set<() => boolean>();
 /** True while a bench panel is on screen: typing and Space then belong to it, not to driving. */
 export const benchShown = () => [...shown].some((visible) => visible());
 
+/** The run as the bench node tells it: time left and who commands the board, or how it ended. */
+export function runWords(now: BenchBoard): string {
+  const source = now.source ? `, source ${now.source}` : "";
+  if (now.active) return `running, ${now.remaining.toFixed(1)} s left${source}`;
+  return now.outcome ? `last run ${now.outcome}${source}` : source.replace(/^, /, "");
+}
+
 export function benchPanel(app: App, { visible }: Context): Panel {
   const { launcher, store } = app;
-  let mode: Mode = "duty";
   let data: BenchState | undefined;
   let failure = "";
   let busy = false;
@@ -51,23 +59,19 @@ export function benchPanel(app: App, { visible }: Context): Panel {
 
     /** The boxes and buttons of the form the server describes: one box and button for each motor. */
     function draw(now: BenchBoard) {
-      const key = JSON.stringify([now.boxes, now.timed, now.seconds]);
+      const key = JSON.stringify([now.boxes, now.seconds]);
       if (key === drawn) return;
       drawn = key;
       const field = (name: string, unit: string, value: number) =>
         ({ name, unit, input: el("input", { value: String(value), size: "6", "aria-label": `${board} ${name}` }) });
       const fields = now.boxes.map((b) => field(b.name, b.unit, b.default));
-      const seconds = now.timed ? field("seconds", "", now.seconds) : undefined;
+      const seconds = field("seconds", "", now.seconds);
       const run = (chosen: typeof fields) => {
         try {
-          const blocker = data?.blocker || data?.boards[board]?.blocker;
-          if (blocker) throw new Error(blocker);
-          if (now.timed && data?.brake) throw new Error("the brake is engaged");
+          if (data?.blocker) throw new Error(data.blocker);
+          // the brake is above the Bench: the bench node refuses the run and gives the reason
           const values = Object.fromEntries(chosen.map((f) => [f.name, readNumber(f.name, f.input.value)]));
-          const body = { board, values, seconds: seconds ? readNumber("seconds", seconds.input.value) : null };
-          send(board, "run", body).then((sent) => {
-            if (sent && !now.timed && data?.brake !== false) say(board, "the brake is engaged: the loops hold");
-          });
+          send(board, "run", { board, values, seconds: readNumber("seconds", seconds.input.value) });
         } catch (error) {
           say(board, (error as Error).message);
         }
@@ -75,7 +79,7 @@ export function benchPanel(app: App, { visible }: Context): Panel {
       const buttons = fields.length > 1 ? fields.map((f) => button(f.name, () => run([f]))) : [];
       const limits = now.boxes.map((b) => `${b.name} at most ${Number(b.max.toPrecision(3))} ${b.unit}`).join(", ");
       form.replaceChildren(el("div", { class: "bench-row" },
-        ...[...fields, ...(seconds ? [seconds] : [])].flatMap((f) => [el("label", {}, `${f.name} ${f.unit}`.trim(), " ", f.input)]),
+        ...[...fields, seconds].flatMap((f) => [el("label", {}, `${f.name} ${f.unit}`.trim(), " ", f.input)]),
         el("div", { class: "buttons" }, ...buttons, button(buttons.length ? "Both" : "Run", () => run(fields)),
           button("Stop", () => { send(board, "stop", { board }); }, "bad")),
         el("span", { class: "meta" }, limits)));
@@ -84,31 +88,17 @@ export function benchPanel(app: App, { visible }: Context): Panel {
       el("header", {}, el("h2", {}, board)),
       lines, form,
       el("div", { class: "buttons" },
-        ...(first.loops ? [button("Check sensors", () => { send(board, "check", { board }); })] : []), message));
+        ...(first.checks ? [button("Check sensors", () => { send(board, "check", { board }); })] : []), message));
     return { root, lines, message, draw };
   }
   const cards: Record<string, ReturnType<typeof card>> = {}; // made when the server first names the board
   const grid = el("div", { class: "bench-grid" });
 
   const stopButton = button("STOP ALL (Space)", () => { stopAll(); }, "bad big");
-  const modeButton = (label: string, to: Mode) => button(label, async () => {
-    if (mode === to) return;
-    if (!confirm("This restarts what runs on the Pi. Continue?")) return;
-    mode = to;
-    data = undefined;
-    try {
-      await launcher.post("/api/action", { action: to === "duty" ? "bench" : "bench_loops" });
-    } catch (error) {
-      store.log((error as Error).message, "warn");
-      failure = (error as Error).message;
-    }
-    launcher.refresh();
-  });
-  const duty = modeButton("Duty", "duty"), loops = modeButton("Wheels by angle and speed", "loops");
   const brakeText = el("b");
   const banner = el("div", { class: "bench-banner", role: "alert" });
   const body = el("div", { class: "column" },
-    el("div", { class: "buttons bench-top" }, stopButton, duty, loops,
+    el("div", { class: "buttons bench-top" }, stopButton,
       el("span", { class: "grow" }),
       brakeText, button("Engage brake", () => brake(true)), button("Release brake", () => brake(false))),
     banner,
@@ -127,10 +117,8 @@ export function benchPanel(app: App, { visible }: Context): Panel {
 
   async function poll() {
     busy = true;
-    const asked = mode;
     try {
-      const reply = await launcher.get<BenchState>(`/api/bench?mode=${asked}`);
-      if (asked === mode) data = reply;
+      data = await launcher.get<BenchState>("/api/bench");
       failure = "";
     } catch (error) {
       failure = (error as Error).message;
@@ -168,11 +156,8 @@ export function benchPanel(app: App, { visible }: Context): Panel {
       text(missing, here && !failure ? "Asking the server..." : failure || NOT_RUNNING);
       return;
     }
-    duty.setAttribute("aria-pressed", String(mode === "duty"));
-    loops.setAttribute("aria-pressed", String(mode === "loops"));
     const b = data.brake;
-    text(brakeText, (b === null ? "brake: not heard" : b ? "BRAKE ENGAGED" : "brake released") +
-      (data.brake_answer ? `  (${data.brake_answer})` : ""));
+    text(brakeText, b === null ? "brake: not heard" : b ? "BRAKE ENGAGED" : "brake released");
     brakeText.className = b === false ? "ok" : "bad";
     const words = failure || data.blocker;
     text(banner, words);
@@ -180,7 +165,7 @@ export function benchPanel(app: App, { visible }: Context): Panel {
     for (const [board, now] of Object.entries(data.boards)) {
       if (!cards[board]) grid.append((cards[board] = card(board, now)).root);
       const c = cards[board];
-      text(c.lines, [...now.lines, ...(now.blocker && !data.blocker ? [now.blocker] : [])].join("\n"));
+      text(c.lines, [runWords(now), ...now.lines].filter(Boolean).join("\n"));
       c.root.classList.toggle("active", now.active);
       c.draw(now);
     }

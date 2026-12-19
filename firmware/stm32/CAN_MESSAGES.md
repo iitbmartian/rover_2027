@@ -140,20 +140,11 @@ These boards send no protocol version or config hash, so ROS cannot tell which f
 The edits below are for `configs/can/boards.yaml` of the wheel-sensors branch. Edits 5.1, 5.3 and 5.4 were tried in a
 scratch copy: the config loads and the repository's own consistency check finds no problem.
 
-### 5.1 Wheels: steering zeros (do this before driving)
+### 5.1 Wheels: steering zeros
 
-`configs/mobility/calibration.yaml` still has the old zeros, and ROS uses them even though they are marked
-`unverified`. With them, a straight wheel reads as far off:
-
-| Wheel | `magnet_zero` in ROS | Measured 2026-12-13 | Straight wheel reads as |
-|---|---|---|---|
-| fr | 1724 | **811** | -80 degrees |
-| fl | 319 | **3466** | -83 degrees |
-| br | 3589 | **2148** | -127 degrees |
-| bl | 3292 | **989** | +158 degrees |
-
-Enter the measured values, or measure again with `rover calibrate wheel`. Measure again if a magnet or a steering
-part was moved since.
+Done: `configs/mobility/calibration/wheels.yaml` has the zeros measured on 2026-12-13 (fr 811, fl 3466, br 2148,
+bl 989), marked `unverified`. Check with each wheel straight that its angle reads 0 before driving, and measure again
+with `rover calibrate wheel` if a magnet or a steering part was moved since.
 
 ### 5.2 Wheels: raw current (ROS and firmware have to change together)
 
@@ -176,7 +167,7 @@ configuration". So in the same step set `CONFIG_HASH` in each wheel's `board_con
 Any other change to the wheel class or a wheel's calibration can give other values: calculate them again from the
 final config. Until this is done, do not use the wheel currents in ROS for anything.
 
-Amps are then made in ROS, as `(raw - current_offset) * current_gain` in `calibration.yaml`. The offset is the raw
+Amps are then made in ROS, as `(raw - current_offset) * current_gain` in `configs/mobility/calibration/wheels.yaml`. The offset is the raw
 reading with the motor off, the gain is amps per raw step. Both still have to be measured.
 
 ### 5.3 Link base
@@ -251,7 +242,7 @@ command.
 - `class_frames.py` lists the old `feedback` and `limit` names of `wrist` and `base`.
 - Comments say the link base firmware uses node 9 (`configs/README.md`, `configs/arm/README.md`,
   `configs/can/boards.yaml`). It uses 5.
-- ROS sends a steering stop frame (type 10, `steer_end`) to the wheels every second. This firmware ignores it: **there
+- This firmware ignores the steering stop frame (type 10, `steer_end`), which ROS no longer sends: **there
   is no 130 degree stop on the board, only the limit switches.**
 - The wheel-sensors branch has its own wheel firmware, `firmware/stm32/wheel_board`, which sends a scaled, signed current.
   It matches that branch's config without 5.2. Choose one of the two and flash it on all four wheels.

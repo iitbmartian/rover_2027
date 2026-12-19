@@ -1,7 +1,8 @@
 """joint_states for the robot model, from the drive's joints and the suspension.
 
 The one publisher of joint_states. rover_bringup mobility.launch.py starts it on every target,
-mobility_nodes.launch.py with model:=true. Values are in config/model.yaml.
+mobility_nodes.launch.py with model:=true. The values:
+configs/mobility/nodes/model.yaml.
 """
 
 from rclpy.node import Node

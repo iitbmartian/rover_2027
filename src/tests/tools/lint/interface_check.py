@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Compare the repository with src/tests/ros2/system/interfaces.yaml, the one list of names.
 
-Every topic and service name of a contract.yaml, a names.yaml (of a package, and the drive stack's
-configs/mobility/names.yaml) and a system expectations.yaml that the list covers has the listed
+Every topic and service name of a contract.yaml, a names.yaml (of a package, and the two of the
+drive stack in configs/mobility) and a system expectations.yaml that the list covers has the listed
 type. Names under its prefixes are all listed.
 """
 
@@ -17,7 +17,7 @@ sys.path.append(str(REPO / "src" / "tests" / "support" / "rover_test_utils" / "r
 from interfaces import InterfaceList  # noqa: E402
 
 LIST = "src/tests/ros2/system/interfaces.yaml"
-DRIVE_NAMES = "configs/mobility/names.yaml"
+DRIVE_NAMES = ("configs/mobility/names.yaml", "configs/mobility/nodes/names.yaml")
 
 
 class InterfaceCheck:
@@ -52,8 +52,8 @@ class InterfaceCheck:
                 yield where, entry["name"], entry["type"]
 
     def _drive_names(self):
-        path = self._root / DRIVE_NAMES
-        return [path] if path.is_file() else []
+        paths = [self._root / name for name in DRIVE_NAMES]
+        return [path for path in paths if path.is_file()]
 
     def _exact_names(self, data):
         """The names on the right of a names file, in any of its two shapes."""

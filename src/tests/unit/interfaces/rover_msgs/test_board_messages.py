@@ -33,6 +33,19 @@ def test_stm32_motor_state():
         *((n, "double") for n in ("angle", "angle_range", "velocity", "current")),
         ("limit1", "int8"),
         ("limit2", "int8"),
+        # the generic motor sensor frame, appended
+        *(
+            (n, "double")
+            for n in (
+                "board_time",
+                "board_time_range",
+                "encoder",
+                "encoder_range",
+                "magnet",
+                "magnet_range",
+                "rate",
+            )
+        ),
     ]
 
 
@@ -62,6 +75,9 @@ def test_stm32_board_command():
         ("motor1", "rover_msgs/Stm32MotorCommand"),
         ("motor2", "rover_msgs/Stm32MotorCommand"),
         ("request_check", "boolean"),
+        ("end_zero", "int32"),
+        ("end_invert", "int8"),
+        ("end_limit", "int8"),
     ]
 
 

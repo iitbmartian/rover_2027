@@ -206,10 +206,20 @@ def modules(rig):
     return rig.modules()
 
 
+def send(rig, wheel, frame, now=None, age=0.0, steer_flags=0):
+    """One frame of the book: the two motor sensor frames of a board, `age` s more before now."""
+    steer = bytearray(frame_bytes(frame["steer"]))
+    steer[0] |= steer_flags
+    rig.motor_frames(wheel, bytes(steer), frame_bytes(frame["drive"]), frame["age"] + age, now)
+
+
 def feed_all(rig, wheels, age=None):
+    """The frames of every wheel in time order, so each set of them completes together."""
     now = rig.probe.get_clock().now()
-    for wheel, spec in wheels.items():
-        rig.sensors(wheel, frame_bytes(spec["data"]), (age or {}).get(wheel, 0.0), now)
+    for index in range(max(len(spec["frames"]) for spec in wheels.values())):
+        for wheel, spec in wheels.items():
+            send(rig, wheel, spec["frames"][index], now, (age or {}).get(wheel, 0.0))
+        settle(0.01)
 
 
 def same(got, want):
@@ -244,11 +254,18 @@ def test_four_ready_wheels_become_one_feedback(sensed):
 def stream(rig, case):
     now = rig.probe.get_clock().now()
     for frame in case["frames"]:
-        rig.sensors(case["wheel"], frame_bytes(frame["data"]), frame["age"], now)
+        send(rig, case["wheel"], frame, now)
+
+
+def within(found, expect):
+    return all(
+        math.isclose(getattr(found, name), want["value"], abs_tol=want["abs"])
+        for name, want in expect.items()
+    )
 
 
 @pytest.mark.limit(60)
-def test_the_rate_window_and_the_wheel_angle_follow_the_stamps(sensed):
+def test_the_counts_and_the_stamps_give_the_rates_and_the_wheel_angle(sensed):
     case = FEEDBACK["rates"]
     sensed.report()
     settle(0.2)
@@ -256,21 +273,25 @@ def test_the_rate_window_and_the_wheel_angle_follow_the_stamps(sensed):
 
     def values():
         found = modules(sensed).get(case["wheel"])
-        return found and all(same(getattr(found, k), v) for k, v in case["expect"].items())
+        return found and within(found, case["expect"])
 
     wait_for(values, 10.0, f"the values {case['expect']}")
 
 
 @pytest.mark.limit(60)
-def test_a_gap_longer_than_the_source_timeout_adds_nothing_to_the_wheel_angle(sensed):
+def test_the_motion_of_a_pause_is_in_the_wheel_angle(sensed):
     case = FEEDBACK["gap"]
     sensed.report()
     settle(0.2)
     stream(sensed, case)
-    settle(0.05)
-    got = modules(sensed)[case["wheel"]]
-    assert same(got.drive_position, case["expect"]["drive_position"])
-    assert same(got.drive_velocity, case["expect"]["drive_velocity"])
+    wait_for(
+        lambda: (
+            case["wheel"] in modules(sensed)
+            and within(modules(sensed)[case["wheel"]], case["expect"])
+        ),
+        10.0,
+        f"the values {case['expect']}",
+    )
 
 
 def absent(rig, wheel, others):
@@ -298,18 +319,17 @@ def test_a_wheel_that_cannot_be_used_is_not_in_the_feedback(sensed, name):
 
 
 @pytest.mark.limit(60)
-def test_a_limit_frame_between_two_sensors_frames_shows_in_the_flags(sensed):
-    case = FEEDBACK["limit_between_two_sensors_frames"]
+def test_a_pressed_switch_in_the_next_frame_shows_in_the_flags(sensed):
+    case = FEEDBACK["limit_in_the_next_frame"]
     wheel, mask = case["wheel"], WheelModuleState.LIMIT_SWITCH | WheelModuleState.LIMIT_LEFT
     sensed.report()
     settle(0.2)
-    data = frame_bytes(FEEDBACK["complete_set"]["wheels"][wheel]["data"])
-    sensed.sensors(wheel, data)
+    frame = FEEDBACK["complete_set"]["wheels"][wheel]["frames"][-1]
+    send(sensed, wheel, frame)
     wait_for(lambda: wheel in modules(sensed), 10.0, "the wheel in the feedback")
     assert modules(sensed)[wheel].flags & mask == case["flags_before"]
-    sensed.limit(wheel, frame_bytes(case["limit"]))
-    settle(0.05)
-    sensed.sensors(wheel, data)
+    settle(0.02)
+    send(sensed, wheel, frame, steer_flags=case["steer_flags"])
     wait_for(
         lambda: (
             wheel in modules(sensed) and modules(sensed)[wheel].flags & mask == case["flags_after"]
@@ -320,16 +340,18 @@ def test_a_limit_frame_between_two_sensors_frames_shows_in_the_flags(sensed):
 
 
 @pytest.mark.limit(60)
-def test_a_limit_frame_alone_is_no_new_sample(sensed):
-    wheel = "br"
+def test_a_switch_on_a_repeated_sample_adds_nothing_to_the_wheel_angle(sensed):
+    case = FEEDBACK["limit_without_a_new_sample"]
+    wheel = case["wheel"]
     sensed.report()
     settle(0.2)
-    data = frame_bytes(FEEDBACK["complete_set"]["wheels"][wheel]["data"])
-    sensed.sensors(wheel, data)
+    for frame in FEEDBACK["complete_set"]["wheels"][wheel]["frames"]:
+        send(sensed, wheel, frame)
+        settle(0.02)
     wait_for(lambda: wheel in modules(sensed), 10.0, "the wheel in the feedback")
     position = modules(sensed)[wheel].drive_position
     for _ in range(3):
-        sensed.limit(wheel, frame_bytes("0100"))
+        sensed.limit(wheel, case["steer_flags"])
         settle(0.02)
     assert modules(sensed).get(wheel) is None or same(
         modules(sensed)[wheel].drive_position, position
@@ -341,7 +363,7 @@ def test_the_status_bits_of_a_board_show_in_the_flags(sensed):
     wheel = "fl"
     sensed.report(flags={wheel: ["steer_cut"]})
     settle(0.2)
-    sensed.sensors(wheel, frame_bytes(FEEDBACK["complete_set"]["wheels"][wheel]["data"]))
+    send(sensed, wheel, FEEDBACK["complete_set"]["wheels"][wheel]["frames"][-1])
     wait_for(lambda: wheel in modules(sensed), 10.0, "the wheel in the feedback")
     assert modules(sensed)[wheel].flags & WheelModuleState.STEER_CUT
 

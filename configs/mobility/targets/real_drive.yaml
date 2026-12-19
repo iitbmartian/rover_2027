@@ -18,7 +18,7 @@ wheel_controller:
     # mode limits the current. The steering gains below are stable on the MODEL up to 150 ms of delay.
     # They are calculated from the datasheets and an assumed delay, NOT yet checked on the rover:
     # recalculate and check them as the README says before relying on them.
-    # four periods of 20 Hz wheel data, the slowest expected [OPEN Q16]
+    # the wheel data comes at 100 Hz; four periods of the 20 Hz it had before [OPEN Q16]
     feedback_timeout: 0.2
     # Lower drive gains than in the simulators: 20 Hz data and a 0.1 s speed window make about
     # 0.1 s of delay, and the simulator gains oscillate with it. Retune on the rover.
@@ -40,30 +40,46 @@ wheel_controller:
     fr_drive: {kp: 0.01, kv: 0.1, i_limit: 0.1}
 
 # The real rover's wheel boards (rover_drive_control wheel_boards): efforts to duties and back from board
-# states. Duties go to hw/<w>/command already signed; the board node only encodes them. Read at start.
+# states. Duties go to hw/<w>/controls_command already signed; the board node's command mux passes them
+# on as hw/<w>/command, which the board node only encodes. Read at start.
 wheel_boards:
   ros__parameters:
     feedback_source: real      # what mobility/wheel_feedback names as its source
     update_rate: 100.0         # [ELEC] commands at 100 Hz; Hz of the feedback while no set completes
-    # true: a new mobility/effort_cmd (and a brake that engages) is sent at once, the timer only
-    # repeats. false: only the timer sends, at update_rate, and the two settings below are unused
-    send_on_arrival: true
+    # a new mobility/effort_cmd (and a brake that engages) is sent at once, the timer only repeats
     # The next two go with update_rate: min_send_interval at most 1/update_rate, repeat_after from
     # 1/update_rate to effort_timeout.
     min_send_interval: 0.008   # s, smallest spacing of two sends (not for an engaging brake)
     repeat_after: 0.02         # s without a new effort before the last one is repeated at update_rate
     effort_timeout: 0.25       # s without an effort, then zeros; also how long the sent effort counts as fresh
-    brake_hold: false          # a brake sends zero duty; true passes the controller's braking effort
     max_duty: 0.9              # [OPEN Q3]
     deadband: 0.05             # [OPEN Q3, Q22] duty needed to overcome static friction
     start_effort: 0.15         # an effort from this size turns the duty on
     stop_effort: 0.12         # and one below this turns it off, in between it holds (no chatter)
-    publish_on_new_data: false
-    feedback_on_complete: true # publish as soon as every wheel has new data
     feedback_max_wait: 0.06    # s without a complete set, then the timer publishes what is fresh
     max_stamp_offset: 0.5      # s, a sample stamped further from the node clock is dropped
     source_timeout: 0.15       # s without data of a wheel: dropped, and its wheel angle holds
-    steer_rate_window: 0.04    # s over which the steering rate is taken from the angle
+    drive_rate_window: 0.04    # s over which the drive speed is taken from the counts
+    # The steering filter (rover_drive_control estimation/steer_filter.py), in rad. The values are the
+    # wheel firmware's filter values of before the filter moved here (firmware/stm32/WHEEL_FIRMWARE_CONTEXT.md),
+    # from the test rig; q is per second, the firmware added it once per ms. A wheel's own r_magnet and
+    # r_rate replace the common ones.
+    steer_filter:
+      q_angle: 1.0             # rad^2 per s
+      q_rate: 10.0             # (rad/s)^2 per s
+      r_encoder: 2.353e-06          # rad^2, the steering quadrature
+      r_magnet: 4.518e-06           # rad^2, the AS5600
+      r_rate: 2.471e-06             # (rad/s)^2, the BNO055 gyro
+      motor_time_constant: 0.15  # s, the rate decays with it
+      slip_limit: 0.1745       # rad (10 deg): encoder and magnet further apart than this anchor the encoder again
+      slip_hold: 1.0           # s the slip stays reported
+      magnet_timeout: 0.2      # s without a magnet reading restarts the filter
+      encoder_stall: 3.0       # s with the same count and the encoder is not fused
+      max_step: 0.05           # s, the longest predict step over a gap between two frames
+      fr: {r_magnet: 3.311e-05, r_rate: 2.4e-06}
+      fl: {r_magnet: 4.518e-06, r_rate: 2.471e-06}
+      br: {r_magnet: 1.482e-06, r_rate: 2.283e-06}
+      bl: {r_magnet: 2.955e-05, r_rate: 2.259e-06}
     require_health: true       # a wheel counts and is commanded only while hw/<w>/health is ready
     health_timeout: 2.0        # s, an older hw/<w>/health counts as none
     restart_delay: 0.5         # s from the first change of a restart parameter to the restart (switches, depths, topics, wheel map, signs); changes inside it share it
@@ -72,7 +88,7 @@ wheel_boards:
     state_depth: 5
     command_depth: 1           # only the newest command
     topics:                    # {w} is the wheel name; the board nodes' topics of configs/can/boards.yaml
-      command: hw/{w}/command
+      command: hw/{w}/controls_command  # an input of the board node's command mux
       state: hw/{w}/state
       health: hw/{w}/health
     wheel:                     # the same for every wheel board

@@ -171,32 +171,32 @@ manager:
       - {t: 0.40, from: board, type: 1, data: "0000 0000 0800"}
     expect: {state: lost, reason_has: no frame for more than}
 
-# sensor: a wheel board's replies and sensors frames at times, and the flags of each state that a
-# sensors frame gives (1 is ready), as wheel_sensor judges them (the board holds `restarted` for
+# sensor: a wheel board's replies and motor1_sensors frames at times, and the flags of each state that a
+# sensor frame gives (1 is ready), as wheel_sensor judges them (the board holds `restarted` for
 # 1 s after its first reply, the node follows the bit).
 sensor:
   - id: restarted_bit_holds_the_board_not_ready
     board: fr
     config_hash: 46956
     frames:
-      - {t: 0.0, type: 6, data: "0500 0101 6cb7 0300"}
-      - {t: 0.2, type: 4, data: "0000 0000 0000 0000", flags: 0}
-      - {t: 0.9, type: 4, data: "0000 0000 0000 0000", flags: 0}
-      - {t: 1.0, type: 6, data: "0500 0001 6cb7 0300"}
-      - {t: 1.1, type: 4, data: "0000 0000 0000 0000", flags: 1}
+      - {t: 0.0, type: 6, data: "0500 0103 6cb7 0300"}
+      - {t: 0.2, type: 12, data: "0000 0000 0000 0000", flags: 0}
+      - {t: 0.9, type: 12, data: "0000 0000 0000 0000", flags: 0}
+      - {t: 1.0, type: 6, data: "0500 0003 6cb7 0300"}
+      - {t: 1.1, type: 12, data: "0000 0000 0000 0000", flags: 1}
   - id: other_config_hash_is_not_ready_until_the_right_one_comes
     board: fr
     config_hash: 46956
     frames:
-      - {t: 0.0, type: 6, data: "0500 0001 6db7 0300"}
-      - {t: 0.1, type: 4, data: "0000 0000 0000 0000", flags: 0}
-      - {t: 0.2, type: 6, data: "0500 0001 6cb7 0300"}
-      - {t: 0.3, type: 4, data: "0000 0000 0000 0000", flags: 1}
+      - {t: 0.0, type: 6, data: "0500 0003 6db7 0300"}
+      - {t: 0.1, type: 12, data: "0000 0000 0000 0000", flags: 0}
+      - {t: 0.2, type: 6, data: "0500 0003 6cb7 0300"}
+      - {t: 0.3, type: 12, data: "0000 0000 0000 0000", flags: 1}
   - id: no_reply_yet_is_not_ready
     board: fr
     config_hash: 46956
     frames:
-      - {t: 0.0, type: 4, data: "0000 0000 0000 0000", flags: 0}
+      - {t: 0.0, type: 12, data: "0000 0000 0000 0000", flags: 0}
 
 # odrive: a heartbeat at t, then silence. The axis is ready for 0.5 s (heartbeat_timeout); the
 # check timer (check_period 0.5 s) then publishes the numbers of the last heartbeat once, with

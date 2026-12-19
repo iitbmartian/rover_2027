@@ -10,6 +10,7 @@
   <exec_depend>rover_description</exec_depend>
   <exec_depend>rover_can_bus</exec_depend>
   <exec_depend>rover_can_boards</exec_depend>
+  <exec_depend>rover_bench</exec_depend>
   <exec_depend>rover_configs</exec_depend>
   <exec_depend>rclcpp_components</exec_depend>
   <exec_depend>rover_node_kit</exec_depend>

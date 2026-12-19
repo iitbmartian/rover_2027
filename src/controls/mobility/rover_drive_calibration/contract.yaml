@@ -1,0 +1,13 @@
+# calibrate_wheel is started by a person with `rover calibrate wheel`, never by a launch file, and
+# ends with the step. It reads the board of the wheel named on the command line.
+package: rover_drive_calibration
+status: active
+subscribes:
+  - {topic: hw/fr/state, type: rover_msgs/msg/Stm32BoardState, only: fr, qos: "reliable, depth 100", note: "the raw sensor values every fit reads"}
+  - {topic: hw/fl/state, type: rover_msgs/msg/Stm32BoardState, only: fl, qos: "reliable, depth 100", note: "the raw sensor values every fit reads"}
+  - {topic: hw/br/state, type: rover_msgs/msg/Stm32BoardState, only: br, qos: "reliable, depth 100", note: "the raw sensor values every fit reads"}
+  - {topic: hw/bl/state, type: rover_msgs/msg/Stm32BoardState, only: bl, qos: "reliable, depth 100", note: "the raw sensor values every fit reads"}
+  - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, note: "a motor runs only while the drive asks for no motion"}
+publishes: []
+# client of bench/run (rover_msgs/action/BenchRun, served by the bench node of rover_bench): every motor run of a
+# calibration. The name is node.run_action of configs/bench/boards.yaml

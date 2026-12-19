@@ -45,6 +45,7 @@ with Ctrl+C, and start the simulator with `--headless`.
 | `rover sim [world]` | start the Gazebo simulator; `--headless` for no window, `--autonomy` adds the autonomy stack |
 | `rover can start`, `stop`, `restart`, `status [board ...]` | every CAN bus or single boards |
 | `rover can doctor` | checklist of the CAN system, a fix for every WARN and FAIL |
+| `rover calibrate wheel <wheel> steer|drive <step>` | measure a wheel sensor calibration, written after a yes |
 | `rover topics`, `nodes`, `graph` | look at the running system |
 | `rover launch <name>` | start a launch file by its short name |
 | `rover bag record`, `play` | record or replay |
@@ -89,7 +90,11 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 | `sim [world] [--headless] [--autonomy]` | start the simulator |
 | `can start\|stop\|restart\|status [board ...] [--bus <bus>]` | every CAN bus, one bus or single boards |
 | `can doctor` | checklist of the CAN system: PASS, WARN or FAIL, each with a fix |
+| `calibrate wheel <wheel> steer\|drive zero\|current\|sign\|turns\|offset\|backlash\|harmonics [--turns N] [--duty D] [--dry-run]` | measure a wheel's sensor calibration, written only after a yes |
 | `stack start\|stop\|status\|watch\|record\|unrecord\|log\|joy [name]` | the whole rover stack, its recording, or the joystick of another computer |
+| `bench <board> <motor1> <motor2> <seconds>` | run one board by hand for a time, through the bench node |
+| `bench <board> --velocity <v> <seconds>` | run an ODrive axis, in turn/s |
+| `bench stop` | stop every board the bench runs |
 | `panel [--sim gazebo\|unity] [--computer <name>] [--demo]` | the rover in one terminal screen: processes, wheels, battery, brake, driving |
 | `up [user@pi] [--setup] [--sim [gazebo\|unity]]` | the whole rover from the laptop: dashboard, the Pi's stack, joystick and bench |
 | `up <process ...> [name=value] [--sim gazebo\|unity] [--here]` | start processes, only where nodes are missing, on their computers |

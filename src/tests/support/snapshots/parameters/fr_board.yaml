@@ -14,7 +14,6 @@ fr_board:
     restart_delay: 0.5
     state_topic: hw/fr/state
     command_topic: hw/fr/command
-    brake_topic: safety/brake
     state_depth: 10
     command_depth: 1
     accept_commands: true
@@ -55,48 +54,95 @@ fr_board:
     tx.heartbeat.field.second.offset: 1
     tx.heartbeat.field.second.type: uint8
     rx_frames:
-    - sensors
-    - limit
-    rx.sensors.type: 4
-    rx.sensors.length: 8
-    rx.sensors.fields:
-    - motor2.current
-    - motor1.current
-    - motor2.velocity
-    - motor1.angle
-    rx.sensors.field.motor2.current.offset: 0
-    rx.sensors.field.motor2.current.type: int16
-    rx.sensors.field.motor2.current.scale: 0.01
-    rx.sensors.field.motor2.current.invalid: -32768
-    rx.sensors.field.motor2.current.unit: A
-    rx.sensors.field.motor1.current.offset: 2
-    rx.sensors.field.motor1.current.type: int16
-    rx.sensors.field.motor1.current.scale: 0.01
-    rx.sensors.field.motor1.current.invalid: -32768
-    rx.sensors.field.motor1.current.unit: A
-    rx.sensors.field.motor2.velocity.offset: 4
-    rx.sensors.field.motor2.velocity.type: int16
-    rx.sensors.field.motor2.velocity.scale: 0.001
-    rx.sensors.field.motor2.velocity.invalid: -32768
-    rx.sensors.field.motor2.velocity.unit: rad/s
-    rx.sensors.field.motor1.angle.offset: 6
-    rx.sensors.field.motor1.angle.type: int16
-    rx.sensors.field.motor1.angle.scale: 0.0001
-    rx.sensors.field.motor1.angle.invalid: -32768
-    rx.sensors.field.motor1.angle.unit: rad
-    rx.limit.type: 10
-    rx.limit.length: 2
-    rx.limit.fields:
+    - motor1_sensors
+    - motor2_sensors
+    rx.motor1_sensors.type: 12
+    rx.motor1_sensors.length: 8
+    rx.motor1_sensors.fields:
+    - motor1.board_time
     - motor1.limit1
     - motor1.limit2
-    rx.limit.field.motor1.limit1.offset: 0
-    rx.limit.field.motor1.limit1.type: uint8
-    rx.limit.field.motor1.limit1.unit: pressed
-    rx.limit.field.motor1.limit2.offset: 1
-    rx.limit.field.motor1.limit2.type: uint8
-    rx.limit.field.motor1.limit2.unit: pressed
+    - motor1.current
+    - motor1.encoder
+    - motor1.magnet
+    - motor1.rate
+    rx.motor1_sensors.period: 0.01
+    rx.motor1_sensors.field.motor1.board_time.offset: 0
+    rx.motor1_sensors.field.motor1.board_time.type: uint8
+    rx.motor1_sensors.field.motor1.board_time.mask: 63
+    rx.motor1_sensors.field.motor1.board_time.unit: count
+    rx.motor1_sensors.field.motor1.board_time.range: 64
+    rx.motor1_sensors.field.motor1.limit1.offset: 0
+    rx.motor1_sensors.field.motor1.limit1.type: uint8
+    rx.motor1_sensors.field.motor1.limit1.mask: 64
+    rx.motor1_sensors.field.motor1.limit1.unit: pressed
+    rx.motor1_sensors.field.motor1.limit2.offset: 0
+    rx.motor1_sensors.field.motor1.limit2.type: uint8
+    rx.motor1_sensors.field.motor1.limit2.mask: 128
+    rx.motor1_sensors.field.motor1.limit2.unit: pressed
+    rx.motor1_sensors.field.motor1.current.offset: 1
+    rx.motor1_sensors.field.motor1.current.type: int8
+    rx.motor1_sensors.field.motor1.current.scale: 0.1
+    rx.motor1_sensors.field.motor1.current.invalid: -128
+    rx.motor1_sensors.field.motor1.current.unit: A
+    rx.motor1_sensors.field.motor1.encoder.offset: 2
+    rx.motor1_sensors.field.motor1.encoder.type: uint16
+    rx.motor1_sensors.field.motor1.encoder.unit: count
+    rx.motor1_sensors.field.motor1.magnet.offset: 4
+    rx.motor1_sensors.field.motor1.magnet.type: uint16
+    rx.motor1_sensors.field.motor1.magnet.invalid: 65535
+    rx.motor1_sensors.field.motor1.magnet.unit: count
+    rx.motor1_sensors.field.motor1.magnet.range: 4096
+    rx.motor1_sensors.field.motor1.rate.offset: 6
+    rx.motor1_sensors.field.motor1.rate.type: int16
+    rx.motor1_sensors.field.motor1.rate.scale: 0.00109083
+    rx.motor1_sensors.field.motor1.rate.invalid: -32768
+    rx.motor1_sensors.field.motor1.rate.unit: rad/s
+    rx.motor2_sensors.type: 13
+    rx.motor2_sensors.length: 8
+    rx.motor2_sensors.fields:
+    - motor2.board_time
+    - motor2.limit1
+    - motor2.limit2
+    - motor2.current
+    - motor2.encoder
+    - motor2.magnet
+    - motor2.rate
+    rx.motor2_sensors.period: 0.01
+    rx.motor2_sensors.field.motor2.board_time.offset: 0
+    rx.motor2_sensors.field.motor2.board_time.type: uint8
+    rx.motor2_sensors.field.motor2.board_time.mask: 63
+    rx.motor2_sensors.field.motor2.board_time.unit: count
+    rx.motor2_sensors.field.motor2.board_time.range: 64
+    rx.motor2_sensors.field.motor2.limit1.offset: 0
+    rx.motor2_sensors.field.motor2.limit1.type: uint8
+    rx.motor2_sensors.field.motor2.limit1.mask: 64
+    rx.motor2_sensors.field.motor2.limit1.unit: pressed
+    rx.motor2_sensors.field.motor2.limit2.offset: 0
+    rx.motor2_sensors.field.motor2.limit2.type: uint8
+    rx.motor2_sensors.field.motor2.limit2.mask: 128
+    rx.motor2_sensors.field.motor2.limit2.unit: pressed
+    rx.motor2_sensors.field.motor2.current.offset: 1
+    rx.motor2_sensors.field.motor2.current.type: int8
+    rx.motor2_sensors.field.motor2.current.scale: 0.25
+    rx.motor2_sensors.field.motor2.current.invalid: -128
+    rx.motor2_sensors.field.motor2.current.unit: A
+    rx.motor2_sensors.field.motor2.encoder.offset: 2
+    rx.motor2_sensors.field.motor2.encoder.type: uint16
+    rx.motor2_sensors.field.motor2.encoder.unit: count
+    rx.motor2_sensors.field.motor2.magnet.offset: 4
+    rx.motor2_sensors.field.motor2.magnet.type: uint16
+    rx.motor2_sensors.field.motor2.magnet.invalid: 65535
+    rx.motor2_sensors.field.motor2.magnet.unit: count
+    rx.motor2_sensors.field.motor2.magnet.range: 4096
+    rx.motor2_sensors.field.motor2.rate.offset: 6
+    rx.motor2_sensors.field.motor2.rate.type: int16
+    rx.motor2_sensors.field.motor2.rate.scale: 0.00109083
+    rx.motor2_sensors.field.motor2.rate.invalid: -32768
+    rx.motor2_sensors.field.motor2.rate.unit: rad/s
     tx_frames:
     - motors
+    - steer_end
     tx.motors.type: 9
     tx.motors.length: 5
     tx.motors.fields:
@@ -123,13 +169,28 @@ fr_board:
     - 1
     - 255
     tx.motors.field.sequence.unit: count
+    tx.steer_end.type: 10
+    tx.steer_end.length: 4
+    tx.steer_end.fields:
+    - end_zero
+    - end_invert
+    - end_limit
+    tx.steer_end.field.end_zero.offset: 0
+    tx.steer_end.field.end_zero.type: uint16
+    tx.steer_end.field.end_zero.unit: count
+    tx.steer_end.field.end_invert.offset: 2
+    tx.steer_end.field.end_invert.type: uint8
+    tx.steer_end.field.end_invert.unit: bits
+    tx.steer_end.field.end_limit.offset: 3
+    tx.steer_end.field.end_limit.type: uint8
+    tx.steer_end.field.end_limit.unit: bits
     status.field: heartbeat_reply.state
     status.names:
     - restarted
     - limit_left
     - limit_right
     - steer_cut
-    - filter_fault
+    - magnet_lost
     - motors_timed_out
     ready.conditions:
     - protocol
@@ -137,7 +198,7 @@ fr_board:
     - fresh_start
     ready.protocol.field: heartbeat_reply.protocol_version
     ready.protocol.reason: protocol version {value}
-    ready.protocol.equals: 1
+    ready.protocol.equals: 3
     ready.configuration.field: heartbeat_reply.config_hash
     ready.configuration.reason: flashed with another configuration
     ready.fresh_start.status: restarted

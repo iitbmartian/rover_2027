@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>rover_drive_calibration</name>
+  <version>0.1.0</version>
+  <description>Measures the calibration of the wheel sensors, with motor runs through the Bench.</description>
+  <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
+  <license>TODO</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>rover_configs</exec_depend>
+  <exec_depend>rover_drive_control</exec_depend>
+  <exec_depend>rover_msgs</exec_depend>
+  <exec_depend>rover_node_kit</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>python3-matplotlib</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

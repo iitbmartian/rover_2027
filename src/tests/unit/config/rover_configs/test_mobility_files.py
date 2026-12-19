@@ -19,12 +19,12 @@ SETTINGS = REPO / "src/controls/mobility/rover_drive_control/rover_drive_control
 FILES = ConfigFiles(share=None)
 
 
-def tuned_files():
-    """TUNED_FILES of settings.py: node name -> path below configs/."""
+def node_files():
+    """NODE_FILES of settings.py: node name -> path below configs/."""
     for statement in ast.parse(SETTINGS.read_text(encoding="utf-8")).body:
-        if isinstance(statement, ast.Assign) and statement.targets[0].id == "TUNED_FILES":
+        if isinstance(statement, ast.Assign) and statement.targets[0].id == "NODE_FILES":
             return ast.literal_eval(statement.value)
-    raise AssertionError("settings.py has no TUNED_FILES")
+    raise AssertionError("settings.py has no NODE_FILES")
 
 
 def parameters(relative, node):
@@ -34,23 +34,29 @@ def parameters(relative, node):
 
 
 def node_parameters(node):
-    return parameters(tuned_files()[node], node)
+    return parameters(node_files()[node], node)
 
 
-NODES = ["swerve_kinematics", "wheel_controller", "wheel_odometry", "mobility_health"]
+NODES = [
+    "swerve_kinematics",
+    "wheel_controller",
+    "wheel_odometry",
+    "mobility_health",
+    "model_joints",
+]
 
 
 @pytest.mark.parametrize("node", NODES)
 def test_every_node_file_exists_and_holds_the_block_of_its_node(node):
-    relative = tuned_files()[node]
+    relative = node_files()[node]
     assert relative.startswith("mobility/nodes/")
     assert node_parameters(node)
 
 
 def test_the_node_folder_holds_the_files_of_the_table_and_no_other():
-    listed = {Path(p).name for p in tuned_files().values()}
+    listed = {Path(p).name for p in node_files().values()}
     found = {p.name for p in (REPO / "configs/mobility/nodes").glob("*.yaml")}
-    assert found == listed
+    assert found == {*listed, "names.yaml"}
 
 
 def test_the_keys_two_nodes_repeat_agree():
@@ -59,7 +65,8 @@ def test_the_keys_two_nodes_repeat_agree():
     for key in ("zero_command", "cmd_vel_stamped"):
         assert health[key] == steering[key], key
     assert health["cmd_vel_timeout"] == steering["command_timeout"]
-    feedback = {node: node_parameters(node)["feedback_msg"] for node in tuned_files()}
+    heard = [node for node in NODES if node != "model_joints"]
+    feedback = {node: node_parameters(node)["feedback_msg"] for node in heard}
     assert len(set(feedback.values())) == 1, feedback
 
 
@@ -113,8 +120,8 @@ def test_the_real_target_is_one_file_with_a_block_per_node():
     real = blocks("mobility/targets/real_drive.yaml")
     assert sorted(real) == ["wheel_boards", "wheel_controller", "wheel_odometry"]
     given = real["wheel_boards"]["ros__parameters"]
-    assert {"source_timeout", "feedback_max_wait", "steer_rate_window"} <= set(given)
-    assert {"update_rate", "command_depth", "brake_hold", "max_duty"} <= set(given)
+    assert {"source_timeout", "feedback_max_wait", "drive_rate_window"} <= set(given)
+    assert {"update_rate", "command_depth", "require_health", "max_duty"} <= set(given)
 
 
 def test_the_joint_plants_are_in_the_plant_package_and_not_in_the_motors_file():
