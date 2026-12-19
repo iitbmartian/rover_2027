@@ -320,8 +320,8 @@ jobs:
           arduino-cli core install esp32:esp32@3.3.13 --additional-urls "$url"
       - name: Install the Arduino libraries of the ESP32 boards
         if: contains(needs.scope.outputs.chips, 'esp32')
-        # the DHT11 and the BLE stack of the power box (see firmware/esp32/power_box/README.md)
-        run: arduino-cli lib install "DHT sensor library" "Adafruit Unified Sensor" "NimBLE-Arduino"
+        # the DHT11, the BLE stack and the WebSocket server of the power box (see firmware/esp32/power_box/README.md)
+        run: arduino-cli lib install "DHT sensor library" "Adafruit Unified Sensor" "NimBLE-Arduino" "WebSockets"
       # blocking: each imported project compiles and links, and its host tests pass
       - name: Build the imported projects
         if: needs.scope.outputs.projects != ''
