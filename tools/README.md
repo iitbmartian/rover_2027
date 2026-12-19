@@ -14,6 +14,11 @@ Setup links the command into `~/.local/bin`. From then on `rover <command>` work
 checkout you stand in. ROS is sourced for you. A link made before the launcher moved into `tools/` is renewed by
 running `tools/rover setup` again.
 
+Setup and build each add one line to your shell's startup file: `~/.zshrc` for zsh, `~/.bashrc` for any other
+shell. Setup puts `~/.local/bin` on the `PATH`, and a build sources this checkout's `install/setup.bash` (or `.zsh`).
+Each line goes in once, and new terminals then start ready. The first time, run the line the command prints in the
+terminal you are in. CI runs (`CI` set) and `--dry-run` leave the file as it is.
+
 For tab completion of commands, stages, options, launch names and packages, add this line to `~/.bashrc`:
 
 ```bash
@@ -31,7 +36,7 @@ with Ctrl+C, and start the simulator with `--headless`.
 
 | Command | Does |
 |---|---|
-| `rover build [package]` | build everything, or one package and what it needs |
+| `rover build [package]` | build everything, or one package and what it needs; new shells then source the checkout |
 | `rover test [package]` | all tests, or one package's |
 | `rover test lint`, `unit`, `ros2` | one CI stage |
 | `rover test sim --report` | simulator tests, with a report for your pull request |
