@@ -1,0 +1,89 @@
+# The terminal panel
+
+The whole rover in one terminal screen: processes, wheels, boards, parameters and topics.
+
+## Usage
+
+```bash
+rover panel                     # the real rover; `rover` alone does the same
+rover panel --sim gazebo        # a simulator, or unity
+rover panel --demo              # moving sample data, without a rover
+```
+
+It needs the Python environment that `rover setup` makes in `~/.rover/venv`, and `rover build` for the real rover.
+Capital and small letters do the same everywhere.
+
+## Keys on every screen
+
+| Key | Does |
+|---|---|
+| **X** | **brake on, or off when it is on** |
+| **Ctrl+X** | **stop all processes, after a question** |
+| F1 to F6 | change the screen |
+| R | start or stop a recording |
+| T | next colours |
+| ? | help |
+| Q | leave the panel; the rover keeps running |
+
+The top bar always shows the brake, battery, CAN buses, processes and the health verdict: green, yellow, red, or grey when
+none is heard. The verdict is only shown. **Only a person engages the brake.**
+
+## The screens
+
+| Screen | Shows | Keys |
+|---|---|---|
+| F1 Overview | processes, four wheels with graphs, command, battery, events | Enter process up or down, F full set, B bench set |
+| F2 Run | each process with its nodes, and its live log | U up, D down, E restart, L follow, / filter, Enter nodes |
+| F3 Bench | one board by hand, with its readings | Space or Escape stops every board, W next board, M mode, P stop this board |
+| F4 Hardware | CAN buses, boards, battery, power box, computers | G start, K stop, E restart a board, D doctor, H health |
+| F5 Params | every value: edited, on the rover, in the file | Enter edit, Ctrl+A apply, Ctrl+S save, Ctrl+E apply and restart, Ctrl+Z revert |
+| F6 Topics | every topic with its rate | / filter, Enter shows the messages |
+
+**Full set** starts the drive, the arm and the joystick. **Bench set** starts the boards alone. Both ask first.
+
+## Drive from F1
+
+| Key | Does |
+|---|---|
+| W A S D | drive and steer while the key repeats |
+| 1 to 4 | steering mode |
+| + and - | speed scale |
+| J | keys or joystick |
+
+A terminal sends no key release, so the rover stops 0.3 s after the last repeat.
+
+## Bench
+
+Lift the wheel first. Only the buttons run a motor. With the dashboard open on the same laptop and ROS domain, both use one
+Bench. Each can run a different board, and a board that one of them runs is refused to the other. Limits, boxes and the
+list of boards: [Test one board](../pi/README.md#7-test-one-board).
+
+## Debugging
+
+| You see | Do |
+|---|---|
+| `the panel's environment is missing` | `rover setup` |
+| `no Pi is known here` | `rover connect --setup pi` |
+| no readings at all | `rover status`: do the processes run, and is the domain 10? |
+| a board shows `LOST` | no heartbeat reply for more than 1 s: `rover can doctor` |
+
+## Where things are
+
+| For | Open |
+|---|---|
+| the app, the tabs and the shared keys | `app.py` |
+| one screen | `screens/<name>.py` |
+| tables, graphs, boxes and words | `widgets/` |
+| what the screens may ask of the rover | `data/hub.py`; the real one is `data/rover_hub.py` |
+| the readings, without a terminal | the other files of `data/` |
+| the colours, the sets, the versions | `panel` in [config.yaml](../config.yaml) |
+
+A screen reads a snapshot from the hub ten times a second and asks the hub to act. `--demo` and the tests give it a sample
+hub, so a screen can be built without a rover.
+
+## Tests
+
+```bash
+source install/setup.bash
+~/.rover/venv/bin/python -m pytest src/tests/tools/panel
+```
