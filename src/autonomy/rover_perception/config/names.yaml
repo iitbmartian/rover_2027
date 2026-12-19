@@ -1,0 +1,9 @@
+# The exact names behind the placeholders of each node. The camera names are those of
+# rover_gazebo and rover_slam.
+red_zone:
+  color_image: camera/image_raw
+  depth_image: camera/depth_image
+  camera_info: camera/camera_info
+  zone_points: red_zone/points
+  zone_overlay: red_zone/overlay
+  calibrate: red_zone/calibrate

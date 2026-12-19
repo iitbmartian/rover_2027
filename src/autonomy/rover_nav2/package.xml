@@ -26,6 +26,8 @@
   <test_depend>lifecycle_msgs</test_depend>
   <test_depend>rover_drive_kinematics</test_depend>
   <test_depend>rtabmap_util</test_depend>
+  <test_depend>rover_perception</test_depend>
+  <test_depend>sensor_msgs_py</test_depend>
   <export>
     <build_type>ament_cmake</build_type>
   </export>

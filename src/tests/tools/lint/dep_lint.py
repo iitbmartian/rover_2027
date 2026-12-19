@@ -39,6 +39,7 @@ KEYS = {
     "numpy": ["python3-numpy"],
     "pytest": ["python3-pytest"],
     "scipy": ["python3-scipy"],
+    "sklearn": ["python3-sklearn"],
     "serial": ["python3-serial"],
     "websockets": ["python3-websockets"],
     "cv2": ["python3-opencv", "cv_bridge"],
