@@ -57,7 +57,7 @@ lists every option. On Windows use `tools\rover.cmd`, or for all checks
 
 `python3 src/tests/tools/run/affected.py origin/main` prints the selection CI uses.
 
-[docs/ci/selection.md](../../docs/ci/selection.md) says which packages and boards a change selects.
+[docs/ci/selection.md](../../docs/ci/selection.md) says which packages, boards and imported firmware projects a change selects.
 
 ## What the runners enforce
 

@@ -34,7 +34,8 @@ def _chip_headers(board):
 
 def board_problems(board):
     if not (board.folder / MANIFEST).is_file():
-        return [f"has no {MANIFEST}"]
+        listed = f"firmware/{board.chip}/imported.txt"
+        return [f"has no {MANIFEST}: add it, or list the folder in {listed} for a compile check"]
     found = []
     if board.data.get("board") != board.name:
         found.append(f"{MANIFEST}: board must be the folder name")

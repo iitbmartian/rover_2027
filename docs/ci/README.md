@@ -13,7 +13,8 @@ this page to understand a run, then open the page that answers your question.
 
 A **job** is one box on the run page, on its own fresh machine. An arrow means the next job waits for the one
 before it. `scope` reads the change and prints three values used below: `packages` (ROS packages to test),
-`boards` and `chips` (firmware boards to test, and their chip families).
+`boards`, `projects` and `chips` (firmware boards to test, imported firmware projects to compile, and their chip
+families).
 
 <p align="center"><img src="diagrams/jobs.svg" alt="Job graph: an event starts 0 scope, then 1 lint. 2 unit and 3 ros2 follow when packages is not empty, 3 firmware when chips is not empty. gate always runs. badges runs after a green gate on a push to main."></p>
 
@@ -35,7 +36,8 @@ In `ci.yml` terms:
 
 `2 unit`, `3 ros2` and `3 firmware` run side by side. A skipped job is normal when the change does not reach it.
 `gate` accepts a skip only in that case, and fails for any other result than success
-([gate](stages.md#gate)). **The repository holds no firmware board yet, so `3 firmware` is skipped in every run.**
+([gate](stages.md#gate)). The repository holds no firmware board yet, so `3 firmware` runs only to compile imported
+projects: those a pull request changes, and all of them on `main`, weekly and manual runs.
 
 ## The jobs
 
@@ -45,7 +47,7 @@ In `ci.yml` terms:
 | [`1 lint`](stages.md#1-lint) | style, secrets and repository rules, on the whole repository |
 | [`2 unit`](stages.md#2-unit) | logic tests in Python and C++ |
 | [`3 ros2`](stages.md#3-ros2) | nodes, launch files and whole launched systems |
-| [`3 firmware`](stages.md#3-firmware) | firmware boards against their ROS drivers |
+| [`3 firmware`](stages.md#3-firmware) | firmware boards against their ROS drivers, imported projects compiled |
 | [`gate`](stages.md#gate) | one verdict for the run, then coverage |
 | [`badges`](stages.md#badges) | publishes the coverage badge and table of `main` |
 

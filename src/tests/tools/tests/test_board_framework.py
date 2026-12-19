@@ -89,6 +89,7 @@ def test_a_complete_board_passes_the_rule(tmp_path):
         ({f"{SUITE}/test_talk.py": None}, "test_talk.py is missing"),
         ({f"{SUITE}/host.cpp": None}, "host.cpp is missing"),
         ({f"{BOARD}/board.yaml": None}, "has no board.yaml"),
+        ({f"{BOARD}/board.yaml": None}, "or list the folder in firmware/stm32/imported.txt"),
         ({f"{BOARD}/board.yaml": MANIFEST.replace("link: can", "link: usb")}, "link"),
         ({f"{BOARD}/board.yaml": MANIFEST.replace("board: lamp", "board: x")}, "folder"),
         ({f"{BOARD}/logic.c": "#include <Arduino.h>\n"}, "chip header Arduino.h"),

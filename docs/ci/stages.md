@@ -98,14 +98,22 @@ python3 -m pytest src/tests/support/boards/sample/suite/sample/test_talk.py -rs 
 
 ## 3 firmware
 
-<p align="center"><img src="diagrams/firmware-steps.svg" alt="Steps of 3 firmware: install dependencies and compilers, create vcan0, build the board drivers, test the boards, keep results."></p>
+<p align="center"><img src="diagrams/firmware-steps.svg" alt="Steps of 3 firmware: install dependencies when boards are selected, install compilers, build the imported projects and run their host tests, then for boards create vcan0, build the board drivers and test the boards, keep results."></p>
 
-Steps: install dependencies and the compilers of the selected chips, create `vcan0`, build the board drivers, test
-the boards, keep the results (always).
+Steps: install the compilers of the selected chips and build the imported projects. For boards, also install
+dependencies, create `vcan0`, build the board drivers and test the boards. Keep the results (always).
 
 | Checks | Command | Fails when |
 |---|---|---|
+| each selected imported project: compile, link, host tests | `python3 src/tests/tools/run/project_build.py --projects "<chip>/<name>"` | a compile or link error, a failing host test, an unknown STM32 part, a missing compiler |
 | each selected board: settings, frames, talk, build | `python3 src/tests/tools/run/board_runner.py test --boards "<name>"` | a test fails, or is skipped for a missing compiler or bus |
+
+An imported project is a folder that `firmware/<chip>/imported.txt` lists. The board tests need a `board.yaml`,
+so an imported project gets a compile check instead. STM32 projects build with `arm-none-eabi-gcc` from their
+CubeMX layout, ESP32 sketches with `arduino-cli`. A host test is a `*_host_test.c` or `*_offline_test.c` in the
+project folder, built with `gcc` and run. Warnings are counted in the summary table and pass. A pull
+request compiles the projects it changes, so an old project cannot block other work. Runs on `main`, weekly and
+manual runs compile every one.
 
 [Firmware tests](../../src/tests/ros2/firmware/README.md) describes the four tests, how to run them and how to add a
 board.

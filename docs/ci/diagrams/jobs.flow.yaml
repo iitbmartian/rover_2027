@@ -13,7 +13,7 @@ nodes:
   lint:     {kind: check, col: 1, row: 2, width: 240, text: 1 lint, note: "needs: scope"}
   unit:     {kind: test, col: 0, row: 3, width: 240, text: 2 unit, note: "needs: scope, lint\nPython and C++ logic"}
   ros2:     {kind: test, col: 1, row: 3, width: 240, text: 3 ros2, note: "needs: scope, lint\nnodes, launch files, systems"}
-  firmware: {kind: test, col: 2, row: 3, width: 240, text: 3 firmware, note: "needs: scope, lint\nboards against their drivers"}
+  firmware: {kind: test, col: 2, row: 3, width: 240, text: 3 firmware, note: "needs: scope, lint\nboards, imported projects"}
   gate:     {kind: check, col: 1, row: 4, width: 520, text: gate, note: "needs: scope, lint, unit, ros2, firmware\nif: always(), so every run gets one verdict"}
   publish:  {kind: decision, col: 1, row: 5, text: "Publish badges?", note: "gate succeeded, push to main of\niitbmartian/rover_2027, not cancelled"}
   badges:   {kind: step, col: 1, row: 6, width: 240, text: badges, note: "needs: gate"}
