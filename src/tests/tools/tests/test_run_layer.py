@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 import run_layer
 from tree import write
@@ -84,3 +86,45 @@ def test_a_package_of_the_config_group_has_its_suite_run():
         run_layer.suites("unit")["rover_configs"]
         == run_layer.TESTS / "unit" / "config" / "rover_configs"
     )
+
+
+def test_suites_run_at_once_but_those_on_the_bus_take_turns(tmp_path):
+    for name, text in (("a", FILE), ("bus1", "# vcan0"), ("b", FILE), ("bus2", "require_bus()")):
+        write(tmp_path, {f"{name}/test_x.py": text})
+    chosen = [(name, tmp_path / name) for name in ("a", "bus1", "b", "bus2")]
+    together, on_bus, domains = threading.Barrier(3, timeout=10), [], []
+
+    def run(name, suite, domain):
+        domains.append(domain)
+        if name.startswith("bus"):
+            on_bus.append(name)
+            assert len(on_bus) == 1  # the other bus suite waits
+        if name != "bus2":
+            together.wait()  # passes only when a, b and one bus suite run at the same time
+        if name.startswith("bus"):
+            on_bus.remove(name)
+        return name
+
+    assert run_layer.side_by_side(chosen, run, 3) == ["a", "bus1", "b", "bus2"]
+    assert len(set(domains)) == 4  # no suite hears another
+
+
+def test_the_suites_of_the_can_bus_are_known():
+    suites = run_layer.suites("ros2")
+    assert run_layer.on_the_bus(suites["rover_can_bus"])
+    assert run_layer.on_the_bus(suites["rover_can_boards"])
+    assert not run_layer.on_the_bus(suites["rover_teleop"])
+
+
+def test_a_failure_in_a_suite_beside_others_is_raised(tmp_path):
+    def run(name, suite, domain):
+        raise OSError("no pytest")
+
+    with pytest.raises(OSError):
+        run_layer.side_by_side([("a", tmp_path)], run, 2)
+
+
+def test_coverage_uses_the_tracer_that_leaves_the_loops_their_time(monkeypatch, tmp_path):
+    monkeypatch.setattr(run_layer, "COVERAGE", tmp_path)
+    monkeypatch.delenv("COVERAGE_CORE", raising=False)
+    assert run_layer.coverage_env()["COVERAGE_CORE"] == "sysmon"

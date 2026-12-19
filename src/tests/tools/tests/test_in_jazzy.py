@@ -23,9 +23,9 @@ import in_jazzy  # noqa: E402
     ],
 )
 def test_what_changes_the_image(tmp_path, monkeypatch, name, changes):
-    write(tmp_path, {name: "one"})
+    write(tmp_path, {name: "setup: {apt: [one]}"})
     monkeypatch.setattr(in_jazzy, "file_list", lambda repo: [name])
     before = in_jazzy.image_tag(tmp_path)
-    write(tmp_path, {name: "two"})
+    write(tmp_path, {name: "setup: {apt: [two]}"})
     assert (in_jazzy.image_tag(tmp_path) != before) is changes
     assert before.startswith("rover-jazzy:")

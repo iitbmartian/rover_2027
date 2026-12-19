@@ -172,11 +172,16 @@ jobs:
           retention-days: 14
 
   ros2:
-    name: 3 ros2
+    # two machines at the same time: the nodes, and everything that starts launch files
+    name: 3 ros2 ${{ matrix.part }}
     needs: [scope, lint]
     if: needs.scope.outputs.packages != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false # the other part still says what it found
+      matrix:
+        part: [nodes, launch]
     container:
       image: ${{ needs.scope.outputs.image }}
       options: --cap-add NET_ADMIN --shm-size=1g
@@ -206,6 +211,7 @@ jobs:
       - name: Build packages
         run: tools/rover build -- --event-handlers console_cohesion+ ${BUILD:+--packages-up-to $BUILD --packages-ignore $IGNORE}
       - name: Check the dependency graph
+        if: matrix.part == 'nodes'
         shell: bash
         run: |
           source /opt/ros/jazzy/setup.bash
@@ -213,6 +219,7 @@ jobs:
           { echo '### package graph'; echo '```text'; cat graph.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           rosdep check --from-paths src --ignore-src --rosdistro jazzy
       - name: Test nodes
+        if: matrix.part == 'nodes'
         shell: bash
         run: |
           # shellcheck disable=SC2086
@@ -221,6 +228,7 @@ jobs:
           # shellcheck disable=SC2086
           python3 src/tests/tools/run/gtest.py ros2 --packages $NAMES
       - name: Test launch files
+        if: matrix.part == 'launch'
         shell: bash
         run: |
           source install/setup.bash
@@ -228,13 +236,14 @@ jobs:
           python3 src/tests/tools/run/run_layer.py rostest --cov --graph --packages $NAMES
       # blocking: each launched system against its expectations.yaml
       - name: Test the launched systems
+        if: matrix.part == 'launch'
         shell: bash
         run: |
           source install/setup.bash
           # shellcheck disable=SC2086
           python3 src/tests/tools/run/run_layer.py system --cov --packages $NAMES
       - name: Prove the firmware tests on the sample board
-        if: needs.scope.outputs.names == '' || contains(needs.scope.outputs.names, 'rover_can_bus')
+        if: matrix.part == 'launch' && (needs.scope.outputs.names == '' || contains(needs.scope.outputs.names, 'rover_can_bus'))
         shell: bash
         run: |
           source install/setup.bash
@@ -259,7 +268,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: results-ros2
+          name: results-ros2-${{ matrix.part }}
           path: |
             test-results
             log
@@ -306,8 +315,8 @@ jobs:
           arduino-cli core install esp32:esp32@3.3.13 --additional-urls "$url"
       - name: Install the Arduino libraries of the ESP32 boards
         if: contains(needs.scope.outputs.chips, 'esp32')
-        # the DHT11 of the power box, and the library it needs
-        run: arduino-cli lib install "DHT sensor library" "Adafruit Unified Sensor"
+        # the DHT11 and the BLE stack of the power box (see firmware/esp32/power_box/README.md)
+        run: arduino-cli lib install "DHT sensor library" "Adafruit Unified Sensor" "NimBLE-Arduino"
       - name: Create the virtual CAN bus
         run: |
           apt-get install -y iproute2 kmod
@@ -419,7 +428,7 @@ jobs:
       - name: Fetch the test results
         uses: actions/download-artifact@v7
         with:
-          pattern: "*results*" # results-unit, results-ros2 and firmware-results
+          pattern: "*results*" # results-unit, results-ros2-* and firmware-results
           path: stage-results
       - name: Fetch the coverage numbers
         uses: actions/download-artifact@v7
