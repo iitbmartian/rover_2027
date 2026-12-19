@@ -51,7 +51,8 @@ def test_the_own_files_come_first_then_given_files_and_the_clock(monkeypatch):
 
 def test_the_placeholders_become_the_exact_names(monkeypatch):
     remaps = dict(started(monkeypatch)["arm_joint_control"]["remappings"])
-    assert remaps == {
+    own = {name: exact for name, exact in remaps.items() if not name.startswith("hw/")}
+    assert own == {
         "jog": "arm/jog",
         "mode_in_use": "arm/mode",
         "motor_command": "arm/motor_command",
@@ -65,7 +66,7 @@ def test_arm_boards_loads_the_boards_file_and_names_every_board_topic(monkeypatc
     assert remaps["motor_command"] == "arm/motor_command"
     assert remaps["arm_state"] == "arm/state"
     for board in ("wrist", "base", "shoulder", "elbow"):
-        assert remaps[f"{board}_command"] == f"hw/{board}/command"
+        assert remaps[f"{board}_command"] == f"hw/{board}/controls_command"
         assert remaps[f"{board}_health"] == f"hw/{board}/health"
     assert remaps["shoulder_state"] == "hw/shoulder/state"
 

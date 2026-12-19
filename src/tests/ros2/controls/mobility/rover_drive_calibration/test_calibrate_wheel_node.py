@@ -21,7 +21,6 @@ from rover_drive_calibration.session.wheel_config import RUNS_FILE, WHEELS_FILE,
 from rover_msgs.msg import Stm32BoardCommand, Stm32BoardState
 from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import (
-    NodeProcess,
     Probe,
     contract_problems,
     load_contract,
@@ -107,7 +106,7 @@ class Rig:
 @pytest.fixture
 def rig(ros, tmp_path):
     made = Rig(tmp_path / "runs")
-    with ros.running(made.board, made.node), NodeProcess(BenchProcess.argv(tmp_path)) as bench:
+    with ros.running(made.board, made.node), BenchProcess.running(tmp_path) as bench:
         made.ready()
         yield made
         assert bench.alive(), bench.output()
