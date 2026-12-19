@@ -8,6 +8,7 @@ from dataclasses import dataclass
 FLAG_NAMES = ((1, "ready"), (2, "LIMIT LEFT"), (4, "LIMIT RIGHT"), (8, "steer cut"))
 FLAG_NAMES += ((16, "filter fault"),)
 RATE_WINDOW = 1.0  # s of states counted for the rate
+LOST_AFTER = 1.0  # s without a right heartbeat reply
 PROBLEM_WIDTH = 48  # characters of a sensor check problem, so the panel keeps its width
 
 
@@ -23,6 +24,22 @@ class WheelState:
 
 
 @dataclass(frozen=True)
+class BoardHealth:
+    """One hw/<w>/health: the heartbeat as the board's node judged it, which loses no reply.
+
+    Example:
+        BoardHealth(True, "", 0.02, 3, 0x1234, ())
+    """
+
+    ready: bool
+    reason: str
+    last_age: float  # s since the newest right reply when it was sent, NaN: none yet
+    protocol: int  # -1: not reported
+    config_hash: int  # -1: not reported
+    bits: tuple
+
+
+@dataclass(frozen=True)
 class WheelView:
     """Everything known of one wheel at one moment, with ages in s (None: never heard)."""
 
@@ -32,7 +49,8 @@ class WheelView:
     rate: float  # states per second
     stale: bool
     reply: object  # HeartbeatReply or None
-    reply_age: float | None
+    health: BoardHealth | None
+    heartbeat_age: float | None  # s since the newest right reply, from either of the two
     limit: object  # LimitState or None
     sent: object  # MotorsSent or None
     sent_age: float | None
@@ -72,6 +90,9 @@ class WheelBook:
     def take_reply(self, wheel, reply, now):
         self._keep(wheel, "reply", reply, now)
 
+    def take_health(self, wheel, health, now):
+        self._keep(wheel, "health", health, now)
+
     def take_limit(self, wheel, limit, now):
         self._keep(wheel, "limit", limit, now)
 
@@ -103,6 +124,9 @@ class WheelBook:
         arrivals = [t for t in self._arrivals[wheel] if t > now - RATE_WINDOW]
         check, problem = value("check") or (None, "")
         effort_age = age("effort")
+        ages = [age("reply")]
+        if value("health") and math.isfinite(value("health").last_age):
+            ages.append(age("health") + value("health").last_age)
         fresh_effort = effort_age is not None and effort_age < self.stale_after
         return WheelView(
             wheel=wheel,
@@ -111,7 +135,8 @@ class WheelBook:
             rate=len(arrivals) / RATE_WINDOW,
             stale=state_age is None or state_age > self.stale_after,
             reply=value("reply"),
-            reply_age=age("reply"),
+            health=value("health"),
+            heartbeat_age=min((a for a in ages if a is not None), default=None),
             limit=value("limit"),
             sent=value("sent"),
             sent_age=age("sent"),
@@ -167,16 +192,22 @@ class WheelText:
 
     @staticmethod
     def _reply_lines(view):
-        reply = view.reply
-        if reply is None:
+        reply, age = view.reply, view.heartbeat_age
+        if age is None:
             lines = ["no heartbeat reply"]
         else:
+            newest = view.health or reply
+            known = newest.config_hash >= 0
+            parts = [f"hash 0x{newest.config_hash:04x}  protocol {newest.protocol}"] * known
+            if reply is not None:  # only the frame itself has these two
+                parts.append(f"seq {reply.last_sequence}  overflows {reply.overflows}")
+            parts.append(f"({age:.1f} s ago){'  LOST' if age > LOST_AFTER else ''}")
             lines = [
-                f"heartbeat hash 0x{reply.config_hash:04x}  protocol {reply.protocol}"
-                f"  seq {reply.last_sequence}  overflows {reply.overflows}"
-                f"  ({view.reply_age:.1f} s ago)",
-                f"state     {', '.join(reply.bits) or 'none'}",
+                f"heartbeat {'  '.join(parts)}",
+                f"state     {', '.join(newest.bits) or 'none'}",
             ]
+        if view.health is not None and view.health.reason:
+            lines.append(f"not ready {view.health.reason}")
         if view.limit is not None:
             side = {True: "pressed", False: "free"}
             lines.append(f"limits    left {side[view.limit.left]}  right {side[view.limit.right]}")

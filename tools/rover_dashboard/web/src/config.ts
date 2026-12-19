@@ -1,6 +1,6 @@
 import { parse } from "yaml";
 import dashboardText from "../../config/dashboard.yaml?raw";
-import limitsText from "../../../../../configs/mobility/limits.yaml?raw";
+import limitsText from "../../../../configs/mobility/limits.yaml?raw";
 
 export interface Camera { id: string; name: string; pan?: boolean; tilt?: boolean; image?: string }
 

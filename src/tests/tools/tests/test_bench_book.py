@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "tools" / "pi"))
-from bench.wheel_book import WheelBook, WheelText
+from bench.wheel_book import BoardHealth, WheelBook, WheelText
 from bench.wheel_frames import HeartbeatReply, LimitState, MotorsSent, SensorCheck
 
 pytestmark = pytest.mark.unit
@@ -79,3 +79,32 @@ def test_a_long_check_problem_is_cut_short(book):
     book.take_check("br", None, 1.0, "ssh to someone@somewhere failed: " + "x" * 100)
     line = WheelText.lines(book.view("br", 1.0))[-1]
     assert len(line) < 70 and line.endswith("...")
+
+
+def heard(book, at, last_age=0.02, ready=True, reason=""):
+    health = BoardHealth(ready, reason, last_age, 1, 0x1234, ("steer_cut",))
+    book.take_health("br", health, at)
+
+
+def test_the_heartbeat_holds_when_the_frames_are_dropped(book):
+    book.take_reply("br", HeartbeatReply(0, 1, 0x5476, 9, 0, ()), 1.0)
+    heard(book, 3.0)
+    view = book.view("br", 3.1)
+    assert view.heartbeat_age == pytest.approx(0.12)
+    assert "LOST" not in "\n".join(WheelText.lines(view))
+
+
+def test_the_board_node_alone_is_enough_for_the_heartbeat(book):
+    heard(book, 3.0)
+    text = "\n".join(WheelText.lines(book.view("br", 3.1)))
+    assert "0x1234" in text and "steer_cut" in text and "no heartbeat" not in text
+
+
+def test_a_heartbeat_that_is_really_lost_reads_as_lost(book):
+    heard(book, 3.0, last_age=4.0, ready=False, reason="no reply")
+    assert "LOST" in "\n".join(WheelText.lines(book.view("br", 3.1)))
+
+
+def test_a_board_that_never_replied_has_no_heartbeat(book):
+    heard(book, 3.0, last_age=math.nan, ready=False, reason="never heard")
+    assert "no heartbeat reply" in "\n".join(WheelText.lines(book.view("br", 3.1)))

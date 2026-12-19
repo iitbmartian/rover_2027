@@ -8,6 +8,8 @@ from .computers import ComputersError
 from .graph import Classifier
 from .processes import ProcessesError
 
+SIM = "sim"  # the process that is the simulator
+
 
 class Session:
     """The processes asked for, on this computer and on the others.
@@ -67,7 +69,7 @@ class Session:
 
     def down(self, names, here=False) -> int:
         """Stop the processes named only. No names: every process."""
-        names = list(names) or list(self._processes.names)
+        names = list(names) or self._every()
         try:
             if here:
                 self._processes.check_names(names)
@@ -82,6 +84,10 @@ class Session:
         for step in steps:
             failed = self._on(step, "down", None) or failed  # the others still stop
         return self._finish(failed, names, "down", began)
+
+    def _every(self) -> list:
+        """Every process, without the simulator on the rover: no computer of it runs one."""
+        return [n for n in self._processes.names if self._simulator or n != SIM]
 
     def restart(self, names, here=False) -> int:
         """Stop the processes named, then start them again."""
@@ -123,7 +129,7 @@ class Session:
         snapshot = self._graph.snapshot()
         states = Classifier(self._processes, self._simulator).all(snapshot)
         # on a simulator the processes it stands in for are hidden; on the rover the simulator is
-        hidden = set(self._processes.stand_ins()) if self._simulator else {"sim"}
+        hidden = set(self._processes.stand_ins()) if self._simulator else {SIM}
         rows = []
         for name, depth in self._processes.tree():
             if name in hidden:

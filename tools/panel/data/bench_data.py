@@ -253,14 +253,14 @@ class FakeBench:
         forms = BenchFiles.forms()
         from bench.bench_commands import RunSchedule, SetpointBook, SetpointLimits
         from bench.board_book import BoardBook
-        from bench.wheel_book import WheelBook, WheelText
+        from bench.wheel_book import BoardHealth, WheelBook, WheelText
         from up.bench_session import BenchSession, BenchTimes
 
         self._clock, self._brake, self._loops_up = clock, brake, loops_up
         self._wheels = tuple(b for b, f in forms.items() if f.loops)
         self.book = WheelBook(self._wheels)
         self.others = BoardBook({b: f for b, f in forms.items() if not f.loops})
-        self._text = WheelText.lines
+        self._text, self._health = WheelText.lines, BoardHealth
         self.sent, self.setpoints = [], []
         self.node = SimpleNamespace(
             frames=dict.fromkeys(self._wheels),
@@ -273,6 +273,7 @@ class FakeBench:
             send=self.sent.append,
             send_setpoints=lambda *words: self.setpoints.append(words),
             brake=brake(),
+            listening=lambda board: True,
         )
         self.session = BenchSession(
             forms,
@@ -313,6 +314,8 @@ class FakeBench:
                 bits=("ready", "armed"),
             )
             self.book.take_reply(wheel, reply, now)
+            health = self._health(True, "", 0.01, reply.protocol, reply.config_hash, reply.bits)
+            self.book.take_health(wheel, health, now)
             self.book.take_limit(wheel, SimpleNamespace(left=False, right=False), now)
         count = 1000.0 + 200.0 * math.sin(now / 2)
         motors = [

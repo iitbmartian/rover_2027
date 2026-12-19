@@ -6,7 +6,6 @@ import time
 import rclpy
 from bench.bench_link import BRAKE, BRAKE_REQUEST
 from bench.bench_parts import BenchParts
-from rclpy.executors import SingleThreadedExecutor
 from rclpy.signals import SignalHandlerOptions
 from rover_node_kit.node.qos import LATCHED, STATE_SUB
 from std_msgs.msg import Bool
@@ -15,9 +14,9 @@ from std_srvs.srv import SetBool
 from params.param_client import ParamClient
 from up.drive_session import DriveSession, DriveTimes
 from up.nav_side import NavSide
+from up.spinner import Spinner
 
 ANSWER_WAIT = 3.0  # s for the brake node to answer
-SPINS = 10  # callbacks per round while the bench is open: about 800 messages a second come in
 
 
 class RosSide:
@@ -32,7 +31,7 @@ class RosSide:
         """max_duty: of a wheel on the Bench, None for the one in configs/bench. settings: the
         target's drive settings file. joystick(): True while it drives."""
         rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
-        self._executor = SingleThreadedExecutor()
+        self._executor = Spinner()
         self._node = rclpy.create_node("rover_up")
         self._brake = None
         for qos in (STATE_SUB, LATCHED):  # latched or live, as BrakeFollower
@@ -112,8 +111,7 @@ class RosSide:
         next_look = 0.0
         while self._going:
             with self.bench.lock:
-                for _ in range(SPINS if self.bench.open else 3):
-                    self._executor.spin_once(timeout_sec=0.0)
+                self._executor.round()
                 now = time.monotonic()
                 if now >= next_look:
                     next_look = now + 0.5
@@ -127,5 +125,6 @@ class RosSide:
         self._thread.join(2.0)
         self.drive.shut()
         self.bench.shut()
+        self._executor.close()
         self._node.destroy_node()
         rclpy.try_shutdown()

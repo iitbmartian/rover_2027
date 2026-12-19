@@ -201,7 +201,7 @@ def test_the_rover_hub_stops_the_bench_before_a_set(name):
         pytest.skip(str(error))
     order = []
     hub = object.__new__(RoverHub)
-    hub._simulator = ""
+    hub._simulator, hub._domain = "", "no dashboard here"
     hub._ros = SimpleNamespace(bench=SimpleNamespace(shut=lambda: order.append("shut")))
     hub._settings = SimpleNamespace(sets={"full": [], "bench": []})
     hub._processes_action = lambda *args: order.append("set")
@@ -216,6 +216,7 @@ def test_the_rover_hub_refuses_without_a_bench():
     except ImportError as error:
         pytest.skip(str(error))
     hub = object.__new__(RoverHub)
+    hub._domain = "no dashboard here"
     hub._simulator, hub._ros, hub._problem = "", None, "no ROS readings: run `rover build`"
     assert "no ROS" in hub.bench_poll("duty").problem
     with pytest.raises(ValueError, match="no ROS"):

@@ -21,7 +21,7 @@ from std_srvs.srv import SetBool
 from .bench_commands import AxisSpeed
 from .board_book import BoardBook
 from .board_forms import ODRIVE
-from .wheel_book import WheelBook, WheelText
+from .wheel_book import BoardHealth, WheelBook, WheelText
 
 # topics: rover_can_boards contract.yaml, configs/mobility/names.yaml
 STATE, HEALTH, COMMAND = "hw/{}/state", "hw/{}/health", "hw/{}/command"
@@ -121,6 +121,15 @@ class BenchNode(Node):
 
     def _on_health(self, wheel, msg):
         self.ready[wheel] = msg.ready
+        health = BoardHealth(
+            msg.ready,
+            msg.reason,
+            msg.last_age,
+            msg.protocol_version,
+            msg.config_hash,
+            tuple(msg.flags),
+        )
+        self.book.take_health(wheel, health, self._now())
 
     def _on_frame(self, wheel, msg):
         try:
@@ -195,7 +204,15 @@ class BenchNode(Node):
                 f"another node commands {board} ({', '.join(names)}): stop it first. "
                 "Only the boards process may run"
             )
+        if self.count_subscribers(topic) == 0:
+            return f"no board node hears {board}: start the boards process first"
         return "" if board in self.frames else self.others.problem(board)
+
+    def listening(self, board):
+        """True once the node of a board has found this sender. What is sent before is lost."""
+        odrive = self.forms[board].message == ODRIVE
+        kind = OdriveAxisCommand if odrive else Stm32BoardCommand
+        return self._sender(COMMAND.format(board), kind, COMMANDS).get_subscription_count() > 0
 
     def setpoint_blocker(self):
         """Why setpoints may not be sent now, or ""."""

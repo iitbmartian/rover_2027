@@ -2,7 +2,7 @@
 
 How to set up the Pi, check the four wheel boards, drive, test one wheel and record.
 
-**From the laptop, in one command:** [`rover up`](../../src/station/rover_dashboard/README.md#the-whole-rover-from-the-laptop)
+**From the laptop, in one command:** [`rover up`](../rover_dashboard/README.md#the-whole-rover-from-the-laptop)
 does sections 2, 5 and 7 from the dashboard. The rest of this page is the same work by hand.
 
 ## Safety first
@@ -192,6 +192,10 @@ python3 tools/pi/bench_gui.py --pi <user>@<pi-address>        # --boards br,wris
 - In angle and speed the loops of `wheel_controller` drive the wheel, so release the brake first. Speed alone holds the
   angle measured when it is sent. The loops give a wheel with an unknown steering angle zero effort on both motors, so
   the Bench refuses it. The real-rover steering gains are still to be checked (Safety first): start with one wheel, lifted.
+- The panel and the dashboard share one Bench while `rover up` runs on the same laptop and ROS domain: both may be open,
+  each with its own mode and boards. A board that one of them runs is refused to the other until it stops.
+- The seconds of a run count from when the board's node listens. A run that is cut short says why beside `running`.
+- The heartbeat shown is the one the board's node judged (`hw/<board>/health`); `LOST` is more than 1 s without a reply.
 - The Bench refuses a board that another node commands (`wheel_boards`, `arm_boards`), and setpoints while
   `swerve_kinematics` runs. On a lost link a wheel board stops its motors 200 ms after the last motors frame, and the
   loops hold the wheels still 0.3 s after the last setpoint.

@@ -27,7 +27,9 @@ class BenchWords:
             return text.append("no readings", "dim")
         for number, line in enumerate(board.lines):
             style = ""
-            bad = "LIMIT" in line or "OLD" in line or line.startswith("no ")
+            bad = any(w in line for w in ("LIMIT", "OLD", "LOST", "(stopped")) or line.startswith(
+                "no"
+            )
             if bad or (line.startswith("board ") and " not ready" in line):
                 style = "red"
             elif line.startswith(("running", "setpoint")) and board.active:

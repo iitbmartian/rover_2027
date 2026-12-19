@@ -9,6 +9,7 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
+from up.bench_session import WEB
 from up.jobs import Busy
 
 LARGEST_BODY = 10_000  # bytes
@@ -54,9 +55,12 @@ class Routes:
             ("POST", "/api/params/apply"): lambda q, b: self._results(self._s.page().apply, b),
             ("POST", "/api/params/save"): lambda q, b: self._results(self._s.page().save, b),
             ("POST", "/api/params/restart"): lambda q, b: self._results(self._s.page().restart, b),
-            ("GET", "/api/bench"): lambda q, b: self._s.bench().poll(q.get("mode", "")),
+            ("GET", "/api/bench"): lambda q, b: self._s.bench().poll(
+                q.get("mode", ""), q.get("page", WEB)
+            ),
             ("POST", "/api/bench/run"): self._run,
             ("POST", "/api/bench/stop"): self._stop,
+            ("POST", "/api/bench/leave"): lambda q, b: self._s.bench().leave(self._page(b)),
             ("POST", "/api/bench/check"): lambda q, b: self._s.check_sensors(b.get("board")),
         }
 
@@ -87,6 +91,11 @@ class Routes:
             raise ValueError(f"{name} is a word")
         return body[name]
 
+    @classmethod
+    def _page(cls, body):
+        """The Bench screen that asks: the dashboard unless it says."""
+        return cls._text({"page": WEB, **body}, "page")
+
     @staticmethod
     def _number(body, name, optional=False):
         value = body.get(name)
@@ -112,7 +121,7 @@ class Routes:
             raise ValueError("values is the number of each box")
         numbers = {name: self._number(values, name) for name in values}
         seconds = self._number(body, "seconds", optional=True)
-        self._s.bench().run(body.get("board"), numbers, seconds)
+        self._s.bench().run(body.get("board"), numbers, seconds, self._page(body))
 
     def _stop(self, query, body):
         bench, board = self._s.bench(), body.get("board")

@@ -31,11 +31,11 @@ The page opens on the **Launch** screen.
 | Bench | stops mobility, starts the boards alone | stops the joystick |
 | Stop all | stops the stack and closes a recording | stops the joystick |
 
-- **Bench screen:** what [bench_gui.py](../../../tools/pi/README.md#7-test-one-board) does, with the same limits.
+- **Bench screen:** what [bench_gui.py](../pi/README.md#7-test-one-board) does, with the same limits.
   Switching to Angle and speed starts the wheel loops on the Pi. Every motor stops when the screen is left or the
   window loses focus, and one second after the page stops answering.
 - **Health screen:** battery, cells, power box and computers, with the verdicts of
-  [rover_health](../../hardware/rover_health/README.md), which Full stack and Bench start on the Pi. The battery is in
+  [rover_health](../../src/hardware/rover_health/README.md), which Full stack and Bench start on the Pi. The battery is in
   the top bar too. The limits are placeholders until the bench test of the power box.
 - **Parameters screen (F9):** every value of the YAML files in one tree, with its meaning, the value on the rover and the
   value in the file. One value that several nodes use is one row.
@@ -64,6 +64,8 @@ The page opens on the **Launch** screen.
   "No data" for its boards.
 - **Two bench windows:** the Bench screen can stay open beside `bench_gui.py`. It shows the readings and sends nothing
   while the other one is sending.
+- **With the panel:** `rover panel` on this laptop uses this same Bench while `rover up` runs, so both may be open and run
+  different boards.
 - **Page without data:** the page gets a new bridge by itself about 8 s after parts start on the Pi, whoever started
   them.
 - **Closing:** Ctrl+C ends the page and the joystick. The stack on the Pi keeps running and the brake stays as it
@@ -71,14 +73,14 @@ The page opens on the **Launch** screen.
 - **Who can press the buttons:** only the browser that `rover up` opened on this laptop. The page on another device
   shows data alone.
 - `--setup` copies your SSH key, and installs `rover-can.service`, which brings up CAN at every boot
-  ([install_can_service.sh](../../../tools/pi/install_can_service.sh)). It lets the Pi's user restart that one service
+  ([install_can_service.sh](../pi/install_can_service.sh)). It lets the Pi's user restart that one service
   without a password. Run it again after a change of `configs/can/buses.yaml` or `driver.yaml`.
 
 Without `rover up` the page is **view only**, as below.
 
 ## On the laptop, with the rover
 
-The Pi runs the rover stack (CAN, actuators, sensors, mobility; [tools/pi](../../../tools/pi/README.md)), the laptop the
+The Pi runs the rover stack (CAN, actuators, sensors, mobility; [tools/pi](../pi/README.md)), the laptop the
 joystick and the dashboard, both with `ROS_DOMAIN_ID=10` on the same network.
 
 Once on the laptop:
@@ -92,7 +94,7 @@ rover build                                  # the rover's message types, which 
 Every time, after the stack on the Pi is up:
 
 ```bash
-src/station/rover_dashboard/start.sh
+tools/rover_dashboard/start.sh
 ```
 
 It starts the view-only bridge (port 8765) and the web page (port 5173), installing the page's packages the first time.
@@ -101,9 +103,9 @@ Open **http://localhost:5173**. Ctrl+C stops both.
 | To | Do |
 |---|---|
 | open it on another device on the rover network | go to `http://<laptop address>:5173` (the script prints the address). If it does not load, `sudo ufw allow 5173/tcp && sudo ufw allow 8765/tcp` on the laptop |
-| keep it to this laptop | `ADDRESS=127.0.0.1 src/station/rover_dashboard/start.sh` |
-| use the build of another checkout | `WORKSPACE=~/monorepo/rover_2027_gains src/station/rover_dashboard/start.sh` |
-| use another ROS domain | `DOMAIN=<n> src/station/rover_dashboard/start.sh` (it uses 10 whatever the shell exports) |
+| keep it to this laptop | `ADDRESS=127.0.0.1 tools/rover_dashboard/start.sh` |
+| use the build of another checkout | `WORKSPACE=~/monorepo/rover_2027_gains tools/rover_dashboard/start.sh` |
+| use another ROS domain | `DOMAIN=<n> tools/rover_dashboard/start.sh` (it uses 10 whatever the shell exports) |
 
 What to expect:
 - **Panels empty after the Pi restarts:** a bridge started before the Pi's stack passes on only the latched brake
@@ -122,13 +124,13 @@ The bridge started by hand, with the same settings as the script:
 source /opt/ros/jazzy/setup.bash && source install/setup.bash && export ROS_DOMAIN_ID=10
 ros2 run foxglove_bridge foxglove_bridge --ros-args -p address:=0.0.0.0 -p port:=8765 \
   -p "client_topic_whitelist:=['^$']" -p "service_whitelist:=['^$']" -p "capabilities:=['connectionGraph']"
-cd src/station/rover_dashboard/web && npm install && npm run dev -- --host 0.0.0.0
+cd tools/rover_dashboard/web && npm install && npm run dev -- --host 0.0.0.0
 ```
 
 ## With the simulator
 
 Start the simulator (`rover sim flat -- publish_odom:=true`, or `rover sim marsyard --autonomy --headless --
-publish_odom:=true` for the map and planned path), then `DOMAIN=0 src/station/rover_dashboard/start.sh`
+publish_odom:=true` for the map and planned path), then `DOMAIN=0 tools/rover_dashboard/start.sh`
 (0, or the `ROS_DOMAIN_ID` the simulator was started with). Drive with the simulator's teleop window. The mouse wheel zooms the map;
 **Global costmap** and **Local costmap** are a few Mbit/s each, so they are sent only while shown.
 
@@ -137,7 +139,7 @@ publish_odom:=true` for the map and planned path), then `DOMAIN=0 src/station/ro
 Add `?source=mock` to the address for a made up rover.
 
 ```bash
-cd src/station/rover_dashboard/web
+cd tools/rover_dashboard/web
 npm install
 npm test
 npm run build    # static files in web/dist
