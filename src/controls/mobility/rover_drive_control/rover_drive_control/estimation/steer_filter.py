@@ -3,7 +3,7 @@
 import math
 from dataclasses import dataclass, field
 
-from rover_drive_control.estimation.backlash_watch import BacklashWatch
+from rover_drive_control.estimation.play_band import PlayBand
 
 TURN = 2.0 * math.pi
 _COUNT = TURN / 4096.0  # rad of one AS5600 count, the unit of the firmware's values
@@ -78,7 +78,8 @@ class SteerFilter:
     `magnet_timeout` without one, anchors the encoder to the magnet and anchors it again after a
     slip, and leaves the encoder out after `encoder_stall`. The encoder count is the continuous one
     of `CountUnwrap`; the angle is the raw sensor angle, not zeroed. With a `backlash`, the encoder
-    is left out after a turn around until the play is taken up, and then anchored again.
+    is anchored once the gears are pressed one way (`PlayBand`). From then on the magnet is 0 to
+    the play ahead of it: the encoder is fused while the gears touch and left out between.
 
     Example:
         >>> steer = SteerFilter(SteerFilterSettings())
@@ -99,13 +100,18 @@ class SteerFilter:
         self._encoder_moved = 0.0
         self._encoder_zero = 0.0  # the count at which the encoder reads the angle 0
         self._anchored = False
-        self._play = BacklashWatch(self._play_counts())
-        self._in_play = False
+        self._anchor_readings = 0  # magnet readings the anchor is the mean of
+        self._play = PlayBand(self._play_counts())
+        self._ahead = 0.0  # counts the output is ahead of the encoder, inside the play
 
     def configure(self, settings):
-        """New noise and limits while the filter runs; its state stays."""
+        """New noise and limits while the filter runs; its state stays. A new play lines the
+        encoder up again."""
+        before = self._play_counts()
         self._s = settings
-        self._play.width = self._play_counts()
+        if self._play_counts() != before:
+            self._play = PlayBand(self._play_counts())
+            self._anchored = False
 
     def _play_counts(self):
         return self._s.backlash * self._s.encoder_counts_per_rev / TURN
@@ -147,18 +153,19 @@ class SteerFilter:
         if self._encoder is None or encoder != self._encoder:
             self._encoder_moved = time
         self._encoder = encoder
-        self._in_play = self._play.update(encoder)
-        if self._in_play:
-            self._anchored = False  # the output lags the motor: the old anchor no longer holds
+        self._ahead = self._play.update(encoder)
 
     def _encoder_angle(self):
-        """The angle the encoder reads, 0..2 pi."""
-        return ((self._encoder - self._encoder_zero) * TURN / self._s.encoder_counts_per_rev) % TURN
+        """The output angle the encoder stands for, 0..2 pi."""
+        counts = self._encoder + self._ahead - self._encoder_zero
+        return (counts * TURN / self._s.encoder_counts_per_rev) % TURN
 
     def _anchor(self, angle):
-        """Make the encoder read `angle` at its present count."""
-        self._encoder_zero = self._encoder - angle * self._s.encoder_counts_per_rev / TURN
+        """Make the encoder stand for the output angle `angle` at its present count."""
+        counts = angle * self._s.encoder_counts_per_rev / TURN
+        self._encoder_zero = self._encoder + self._ahead - counts
         self._anchored = True
+        self._anchor_readings = 1
 
     def _predict(self, time):
         dt = min(time - self._predicted, self._s.max_step)
@@ -188,7 +195,7 @@ class SteerFilter:
         self._check_finite()
 
     def _fuse_encoder(self, time):
-        if self._in_play:
+        if not self._play.touching:
             return  # the magnet alone says where the output is
         if not self._anchored:
             self._anchor(self._theta)
@@ -204,14 +211,36 @@ class SteerFilter:
             self._p11, self._p12 = self._s.noise.r_magnet, 0.0
             self._p22 = self._s.initial_rate_variance
             self._predicted = time
-            if self._encoder is not None and not self._in_play:
+            if self._encoder is not None and self._play.touching:
                 self._anchor(angle)
             return
-        if self._anchored and abs(_wrap_diff(self._encoder_angle(), angle)) > self._s.slip_limit:
-            self._anchor(angle)
+        if self._anchored and self._outside_play(angle) > self._s.slip_limit:
+            self._play.clear()
+            self._anchored = False
+            if self._play.touching:  # no play: the encoder is lined up at once
+                self._anchor(angle)
             self.slips += 1
             self._slip_time = time
+        else:
+            self._refine_anchor(time, angle)
         self._update_angle(_wrap_diff(angle, self._theta), self._s.noise.r_magnet)
+
+    def _refine_anchor(self, time, angle):
+        """Take one more magnet reading into the anchor, which stays through every turn around, so
+        the noise of a single reading would stay with it. Only a turning motor surely presses the
+        gears: the ground can push a parked wheel across the play."""
+        turning = self._encoder_moved == time
+        if not (self._anchored and self._s.backlash > 0.0 and self._play.touching and turning):
+            return
+        self._anchor_readings += 1
+        off = _wrap_diff(angle, self._encoder_angle()) * self._s.encoder_counts_per_rev / TURN
+        self._encoder_zero -= off / self._anchor_readings
+
+    def _outside_play(self, angle):
+        """How far (rad) the magnet's angle is from anything the encoder and the play allow."""
+        counts_to_rad = TURN / self._s.encoder_counts_per_rev
+        ahead = _wrap_diff(angle, self._encoder_angle()) + self._ahead * counts_to_rad
+        return max(-ahead, ahead - self._s.backlash)
 
     def _fuse_rate(self, rate):
         s = self._p22 + self._s.noise.r_rate

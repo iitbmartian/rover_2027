@@ -71,8 +71,9 @@ the wheel class the verdict also needs the protocol version, the `config_hash` o
 
 ### Where the steering sensors sit
 
-The AS5600 is taken to read the output of the gear train and the quadrature encoder the motor. Nobody has confirmed
-this for any wheel; `backlash` in `configs/mobility/calibration/wheels.yaml` rests on it.
+The AS5600 reads the output of the gear train, on the wheel side, and the quadrature encoder the motor (told by the
+team on 2026-12-19, not measured). `backlash` in
+`configs/mobility/calibration/wheels.yaml` rests on it.
 
 ### The motor sensor frame
 

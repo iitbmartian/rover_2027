@@ -138,6 +138,13 @@ calibration changes or `wheel_boards` restarts. `rover calibrate wheel` measures
 [rover_drive_calibration](../rover_drive_calibration/README.md). To run one motor by hand, use the
 [Bench](../../../hardware/rover_bench/README.md).
 
+`backlash` (degrees, steering only, 0 until measured) is the play of the gear train. The filter lines the encoder up
+with the magnet with the gears pressed one way, the first time the motor has turned further than the play after a
+start. From then on the magnet is 0 to `backlash` ahead of the encoder, never behind it. At the two ends the gears touch
+and the filter uses both sensors, in between it uses the magnet and the rate sensor. A magnet further outside than
+`slip_limit` is a slip, and the filter lines up again. The drive has no magnet, and motor control does not compensate
+the play.
+
 ## Settings
 
 Every value is in a YAML file, and a node started without its file stops and names the missing parameter. The tuned

@@ -70,7 +70,7 @@ and `read_scale` of `configs/mobility/targets/real_drive.yaml`, which `wheel_boa
 | `turns` | `quad_counts_per_turn` | |
 | `current` | `current_offset` | at rest |
 | `offset` | `magnet_to_quad_offset` | degrees the magnet turned further than the quadrature. A record only: the steering filter does not use it |
-| `backlash` | `backlash` | degrees of play in the gears. After a turn around the filter leaves the encoder out until the motor has turned that far. This takes the magnet to sit on the output and the encoder on the motor, which nobody has confirmed: if it is wrong, the fit comes out near 0 |
+| `backlash` | `backlash` | degrees of play in the gears. The filter uses the encoder only where the gears touch. This takes the magnet to sit on the output and the encoder on the motor, as the team says: if it is wrong, the fit comes out near 0 |
 | `harmonics` | `harmonic_a1` to `harmonic_b2` | AS5600 counts: the error of the magnet that repeats with every turn, such as that of a magnet off its centre. The angle at `magnet_zero` stays the same |
 
 `harmonics` turns the steering to both ends with `duty`, `passes` and `pass_seconds`, the same for every wheel unless
