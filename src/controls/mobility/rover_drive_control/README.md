@@ -132,7 +132,7 @@ the wait stays. An engaged brake stays engaged.
 
 `wheel_boards` serves `mobility/run_motor` (`rover_msgs/srv/RunMotor`): one motor of one wheel moves, the others are
 held at zero and drive efforts are ignored. It is refused without `confirm`, with the brake engaged, while the rover is
-driven, with a board that is not ready, above `run.max_duty` (0.2) or `run.max_duration` (10 s). It ends by time,
+driven, with a board that is not ready, above `run.max_duty` (0.7) or `run.max_duration` (30 s), or read after its `expires`. It ends by time,
 `stop: true`, a limit switch being pressed, the brake or a lost board, and then holds zeros until a zero effort. The
 samples go to `run.record_folder` as `<time>_<wheel>_motor<n>.csv` with a `.yaml` summary.
 
@@ -157,6 +157,7 @@ rover calibrate wheel fl steer zero                # wheel straight and still; a
 rover calibrate wheel fl drive turns --turns 10    # turn the wheel by hand
 rover calibrate wheel fl steer offset              # turn the steering by hand; after the sign
 rover calibrate wheel fl steer backlash            # runs the motor forward, back and forward
+rover calibrate wheel fl steer harmonics           # turns the steering from end to end, three times
 rover calibrate wheel fl steer current --dry-run   # show the value, write nothing
 ```
 
@@ -168,6 +169,14 @@ It is a record only: the steering filter does not use it.
 leaves the encoder out until the motor has turned that far, then anchors it to the magnet again. This takes the
 magnet to sit on the output and the encoder on the motor, which nobody has confirmed: if it is wrong, the fit comes out
 near 0. The drive has no magnet, and motor control does not compensate the play.
+
+`harmonics` (steering only, AS5600 counts, 0 until measured) is the error of the magnet that repeats with every turn,
+such as that of a magnet off its centre. The steering runs to both ends as `configs/mobility/harmonics.yaml` says: `duty`,
+`passes` and `pass_seconds`, the same for every wheel unless the wheel has its own. `--duty` replaces the duty once. A
+run ends at a limit switch, when the motor stops turning or after `pass_seconds`, and Ctrl-C stops the motor. On a busy computer `wheel_boards` can be late: a run it reads after 20 s is refused. The fit compares
+the magnet with the quadrature count, and the angle at `magnet_zero` stays the same. The
+report (a CSV per degree, a text and a graph) goes to `run.record_folder`. A fit is refused when fewer than 200
+degrees were seen, when the sensors do not follow each other or when the error does not repeat.
 
 The boards' own 130 degree steering stop takes the zero of a `verified` calibration from `wheel_boards`, and
 `ros2 param set /wheel_boards steer_end_stop false` switches it off

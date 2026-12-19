@@ -2,7 +2,12 @@
 and the summary of a run."""
 
 import pytest
-from rover_drive_control.bench.independent_run import IndependentRun, RunLimits, RunState
+from rover_drive_control.bench.independent_run import (
+    EndOfTravel,
+    IndependentRun,
+    RunLimits,
+    RunState,
+)
 from rover_drive_control.bench.sample_recorder import Sample, SampleRecorder
 
 pytestmark = pytest.mark.unit
@@ -90,3 +95,26 @@ def test_the_recorder_writes_the_samples_and_a_summary(tmp_path):
     assert summary["samples"] == 4 and summary["quad_counts"] == 136
     assert summary["magnet_counts"] == 30 and summary["current_mean"] == 1.0
     assert path.with_suffix(".yaml").exists()
+
+
+@pytest.mark.parametrize("way", [1, -1])
+def test_the_end_of_the_travel_is_where_the_motor_stops_turning(way):
+    end = EndOfTravel()
+    for i in range(300):  # 300 counts/s over the wrap, then still with a count of noise
+        end.take(i * 0.01, (65500 + way * 3 * i) % 65536)
+        assert not end.reached
+    for i in range(300, 390):
+        end.take(i * 0.01, (65500 + way * 900 + i % 2) % 65536)
+    assert not end.reached
+    for i in range(390, 430):
+        end.take(i * 0.01, (65500 + way * 900 + i % 2) % 65536)
+    assert end.reached
+
+
+def test_a_motor_that_never_turns_is_at_its_end_after_a_second_and_unknown_counts_say_nothing():
+    end = EndOfTravel()
+    end.take(0.0, float("nan"))
+    end.take(5.0, 10.0)
+    assert not end.reached
+    end.take(6.0, 10.0)
+    assert end.reached

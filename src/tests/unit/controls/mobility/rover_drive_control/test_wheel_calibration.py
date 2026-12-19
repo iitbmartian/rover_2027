@@ -3,6 +3,7 @@ angle sensors of the steering move together."""
 
 import pytest
 from rover_drive_control.calibration.agreement_check import AgreementCheck, AgreementSettings
+from rover_drive_control.calibration.harmonic_correction import HarmonicCorrection
 from rover_drive_control.calibration.wheel_calibration import MotorCalibration
 
 pytestmark = pytest.mark.unit
@@ -18,6 +19,17 @@ def test_the_default_calibration_changes_nothing():
 def test_the_magnet_is_signed_then_zeroed_and_wraps(raw, sign, found):
     calibration = MotorCalibration(magnet_zero=304, magnet_sign=sign)
     assert calibration.magnet(raw) == found
+
+
+@pytest.mark.parametrize("sign", [1, -1])
+def test_the_harmonics_change_the_angle_but_not_the_zero(sign):
+    harmonics = HarmonicCorrection(a1=40.0, b1=-15.0, a2=8.0, b2=3.0)
+    calibration = MotorCalibration(magnet_zero=304, magnet_sign=sign, harmonics=harmonics)
+    raw_zero = sign * 304 % 4096
+    assert calibration.magnet(raw_zero) == pytest.approx(0.0, abs=1e-9)
+    raw = (raw_zero + 2048) % 4096
+    moved = harmonics.at(raw) - harmonics.at(raw_zero)
+    assert calibration.magnet(raw) == pytest.approx(2048 - sign * moved)
 
 
 def test_an_inverted_count_wraps_at_65536_and_the_rate_turns_over():

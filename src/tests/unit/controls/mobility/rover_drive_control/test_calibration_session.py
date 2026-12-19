@@ -6,6 +6,7 @@ import yaml
 from rover_configs import ConfigFiles
 from rover_drive_control.calibration.calibration_file import CalibrationFile
 from rover_drive_control.calibration.calibration_session import CalibrationSession, Request
+from rover_drive_control.calibration.harmonic_settings import HarmonicSettings
 
 pytestmark = pytest.mark.unit
 
@@ -52,8 +53,9 @@ class Rover:
             return True, "collecting", {}
         return (False, self._refuse, {}) if self._refuse else (True, "fitted", self._values)
 
-    def run(self, wheel, motor, duty=0.0):
+    def run(self, wheel, motor, duty=0.0, seconds=2.0, until_end=False):
         self.duties.append(duty)
+        self.how = seconds, until_end
         self.calls.append(("run", wheel, motor))
         return True, "running"
 
@@ -153,3 +155,76 @@ def test_the_backlash_step_is_for_the_steering_and_runs_nothing_without_a_yes(tm
         )
         assert found.do(Request("fl", name, "backlash")) == 1
     assert rover.calls == [] and path.read_text() == TEXT
+
+
+class Report:
+    """A harmonics report that is read, or that is missing."""
+
+    def __init__(self, path):
+        self.path = path
+
+    @property
+    def text(self):
+        if self.path != "fitted":
+            raise FileNotFoundError(self.path)
+        return "the values"
+
+    def draw(self):
+        return "graph.png"
+
+
+HARMONICS = {"harmonic_a1": 41.5, "harmonic_b1": -3.0, "harmonic_a2": 1.0, "harmonic_b2": 0.0}
+
+
+TURNS = HarmonicSettings(duty=0.15, passes=3, pass_seconds=30.0)
+
+
+def harmonics(tmp_path, rover, answers, **request):
+    path = tmp_path / "calibration.yaml"
+    path.write_text(TEXT)
+    said, replies = [], iter(answers)
+    found = CalibrationSession(
+        rover, CalibrationFile(path), lambda _: next(replies), said.append, "2027-01-02", Report
+    )
+    fields = {"wheel": "fl", "motor": "steer", "step": "harmonics", "harmonics": TURNS, **request}
+    return found.do(Request(**fields)), path, said
+
+
+def test_the_harmonics_step_runs_end_to_end_shows_the_report_and_writes_after_a_yes(tmp_path):
+    rover = Rover(HARMONICS)
+    code, path, said = harmonics(tmp_path, rover, ["y", "y", "n"])
+    assert code == 0
+    assert [c[0] for c in rover.calls] == ["mark", *["run"] * 6, "harmonics"]
+    assert rover.duties == [0.15, -0.15] * 3 and rover.how == (30.0, True)
+    assert "the values" in said and "graph: graph.png" in said
+    found = motor(path.read_text(), "fl", "steer")
+    assert {k: found[k] for k in HARMONICS} == HARMONICS
+
+
+def test_the_harmonics_step_moves_nothing_without_a_yes_and_is_for_the_steering(tmp_path):
+    for name, answers in (("steer", ["n"]), ("drive", [])):
+        rover = Rover(HARMONICS)
+        code, path, _ = harmonics(tmp_path, rover, answers, motor=name)
+        assert code == 1 and rover.calls == [] and path.read_text() == TEXT
+
+
+def test_a_harmonics_dry_run_or_refused_fit_writes_nothing(tmp_path):
+    code, path, _ = harmonics(tmp_path, Rover(HARMONICS), ["y"], dry_run=True)
+    assert code == 0 and path.read_text() == TEXT
+    code, path, said = harmonics(tmp_path, Rover(refuse="120 of 360 degrees"), ["y"])
+    assert code == 1 and path.read_text() == TEXT and "120 of 360" in said[-1]
+
+
+def test_a_refused_run_ends_the_harmonics_step(tmp_path):
+    rover = Rover(HARMONICS)
+    rover.run = lambda *_: (False, "the brake is engaged")
+    code, path, said = harmonics(tmp_path, rover, ["y"])
+    assert code == 1 and "brake" in said[-1] and path.read_text() == TEXT
+
+
+def test_a_missing_report_is_said_and_the_values_can_still_be_written(tmp_path):
+    rover = Rover(HARMONICS)
+    rover.calibrate = lambda *a: (True, "elsewhere", HARMONICS)
+    code, path, said = harmonics(tmp_path, rover, ["y", "y", "n"])
+    assert code == 0 and any("no graph of elsewhere" in line for line in said)
+    assert motor(path.read_text(), "fl", "steer")["harmonic_a1"] == 41.5

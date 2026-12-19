@@ -1,0 +1,14 @@
+# How `rover calibrate wheel <wheel> steer harmonics` turns each steering. Read at every calibration,
+# so a change needs no build and no restart. What a calibration measures is in calibration.yaml.
+#
+# defaults: every wheel. wheels: what one wheel has different, for example
+#   br: {duty: 0.3, pass_seconds: 40.0}
+defaults:
+  duty: 0.4            # 0 to 1; wheel_boards refuses more than run.max_duty of targets/real_drive.yaml
+  passes: 3            # from one end to the other and back; the last of them check the fit
+  pass_seconds: 30.0   # s, the longest one way; at most run.max_duration. The end of the travel ends it earlier
+wheels:
+  fr: {}               # calibrated on the rover, 2026-12-19
+  fl: {}               # not run on the rover yet
+  br: {}               # calibrated on the rover, 2026-12-19
+  bl: {}               # not run on the rover yet
