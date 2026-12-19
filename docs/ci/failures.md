@@ -19,10 +19,10 @@ gh pr checks <pr number>
 gh run list --workflow ci.yml --branch <branch> --limit 5
 gh run view <run id>                  # jobs and failed steps
 gh run view <run id> --log-failed     # the log of the failed steps
-gh run download <run id> --name results-ros2 --dir <folder outside the repository>
+gh run download <run id> --name results-ros2-launch --dir <folder outside the repository>
 ```
 
-The artifacts are `results-unit`, `results-ros2` and `firmware-results`, kept 14 days.
+The artifacts are `results-unit`, `results-ros2-nodes`, `results-ros2-launch` and `firmware-results`, kept 14 days.
 
 ## Reproduce it
 
