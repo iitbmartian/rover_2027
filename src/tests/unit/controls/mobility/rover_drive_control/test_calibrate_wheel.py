@@ -45,7 +45,7 @@ class Rover:
     def __init__(self, calibrate=ZERO, run=None, served=True):
         self._answers = {CalibrateWheel: calibrate, RunMotor: run}
         self._served = served
-        self.clients, self.closed = {}, []
+        self.made, self.closed = {}, []
 
     def init(self):
         pass
@@ -54,8 +54,8 @@ class Rover:
         return self
 
     def create_client(self, kind, name):
-        self.clients[kind] = Client(name, self._answers[kind], self._served)
-        return self.clients[kind]
+        self.made[kind] = Client(name, self._answers[kind], self._served)
+        return self.made[kind]
 
     def spin_until_future_complete(self, node, future, timeout_sec):
         pass
@@ -96,7 +96,7 @@ def command(monkeypatch, tmp_path):
 def test_a_zero_is_asked_of_the_steering_motor_and_written_after_a_yes(command):
     rover = Rover()
     assert command(rover, ["", "y", "n"], "fl", "steer", "zero") == 0
-    (asked,) = rover.clients[CalibrateWheel].requests
+    (asked,) = rover.made[CalibrateWheel].requests
     assert (asked.wheel, asked.motor, asked.step) == ("fl", 1, "zero")
     written = yaml.safe_load(command.path.read_text(encoding="utf-8"))
     calibration = written["wheel_boards"]["ros__parameters"]["calibration"]
@@ -113,16 +113,16 @@ def test_a_dry_run_shows_the_value_and_writes_nothing(command, capsys):
 def test_the_sign_step_runs_the_drive_motor_with_the_confirmation_of_the_person(command):
     rover = Rover(run=RunMotor.Response(success=False, message="the brake is on"))
     assert command(rover, ["y"], "br", "drive", "sign") == 1
-    (asked,) = rover.clients[RunMotor].requests
+    (asked,) = rover.made[RunMotor].requests
     assert (asked.wheel, asked.motor, asked.duty, asked.confirm) == ("br", 2, 0.0, True)
     assert asked.duration == 2.0
-    assert rover.clients[CalibrateWheel].requests == []
+    assert rover.made[CalibrateWheel].requests == []
 
 
 def test_a_motor_that_is_not_allowed_to_run_is_not_asked_to(command):
     rover = Rover(run=RunMotor.Response(success=True, message="running"))
     assert command(rover, ["n"], "br", "drive", "sign") == 1
-    assert rover.clients[RunMotor].requests == []
+    assert rover.made[RunMotor].requests == []
 
 
 @pytest.mark.parametrize(
@@ -152,7 +152,7 @@ def test_the_turns_step_needs_the_turns_made(command, capsys, words):
     rover = Rover()
     assert command(rover, [], "fl", "drive", "turns", *words) == 2
     assert "--turns above 0" in capsys.readouterr().err
-    assert rover.clients == {}
+    assert rover.made == {}
 
 
 @pytest.mark.parametrize("words", [("xx", "steer", "zero"), ("fl", "wing", "zero")])
