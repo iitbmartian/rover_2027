@@ -22,7 +22,7 @@ How the Jetson, the NUC and the Pi share the work and connect to each other: unk
 | STM32 | wheels, wrist and link base, on the CAN bus | [firmware](../../firmware/README.md) |
 | ESP32, classic, Arduino core | the ESP32 boards | team knowledge |
 | ESP32 | biobox and others | [firmware](../../firmware/README.md) |
-| ESP32, DOIT ESP32 DEVKIT V1 | the power box: battery and current sensing, DHT11, buzzers, BLE link to the Daly BMS, Wi-Fi to the Pi | [power_box_packet](power_box_packet.md); sketch in [power_box](../../firmware/esp32/power_box/README.md), written and not yet flashed |
+| ESP32, DOIT ESP32 DEVKIT V1 | the power box: battery and current sensing, DHT11, buzzers, BLE link to the Daly BMS, a WebSocket server on Wi-Fi at a fixed address | [power_box_packet](power_box_packet.md); sketch in [power_box](../../firmware/esp32/power_box/README.md), written and not yet flashed |
 
 The four wheel boards are `stm32f401ccu` in [boards.yaml](../../configs/can/boards.yaml); chip and crystal of the other boards: unknown.
 The firmware source is outside this repository today.
