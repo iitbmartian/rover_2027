@@ -45,6 +45,8 @@ with Ctrl+C, and start the simulator with `--headless`.
 | `rover sim [world]` | start the Gazebo simulator; `--headless` for no window, `--autonomy` adds the autonomy stack |
 | `rover can start`, `stop`, `restart`, `status [board ...]` | every CAN bus or single boards |
 | `rover can doctor` | checklist of the CAN system, a fix for every WARN and FAIL |
+| `rover up <user>@<pi>` | the dashboard in the browser, with the Pi's stack, the joystick and the Bench |
+| `rover panel` | the rover in one terminal screen |
 | `rover topics`, `nodes`, `graph` | look at the running system |
 | `rover launch <name>` | start a launch file by its short name |
 | `rover bag record`, `play` | record or replay |
@@ -122,6 +124,44 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 `--dry-run` before the command prints what would run. Words after `--` go to colcon, or for `sim` to the launch
 file. `test lint <package>` runs the hooks on that package, and the repository rules on everything.
 
+## The dashboard
+
+```bash
+rover up <user>@<pi> --setup             # once per Pi: an SSH key, and CAN at every boot
+rover up <user>@<pi>                     # every time; later `rover up` alone remembers the Pi
+rover up --pi-repo <folder>              # another checkout on the Pi
+rover up --no-browser                    # print the address, open no browser
+rover up --sim gazebo --world marsyard   # a simulator instead of the Pi; --autonomy, --headless
+rover up --sim unity
+tools/rover_dashboard/start.sh           # the page alone, to look: it commands nothing
+```
+
+`rover up <user>@<pi>` serves the web page of [rover_dashboard](rover_dashboard/README.md) on this laptop and starts and
+stops the stack on the Pi over SSH. Ctrl+C ends the page and the joystick; the stack on the Pi keeps running.
+
+While it runs, its port and token are in `~/.config/rover/server.json`, readable by you alone. `rover panel` on the same
+laptop and ROS domain finds it there and uses the same Bench, so both may be open and run different boards.
+
+## The terminal panel
+
+```bash
+rover panel                              # the real rover; `rover` alone does the same
+rover panel --sim gazebo                 # or unity
+rover panel --computer laptop            # say which computer of configs/stack this is
+rover panel --demo                       # sample data, without a rover
+```
+
+The processes can be run without a screen too. Put the addresses of the computers in
+[computers.yaml](../configs/stack/computers.yaml) first:
+
+```bash
+export ROVER_COMPUTER=laptop             # which computer this is: pi, jetson, nuc or laptop
+rover status --watch                     # what runs, and where
+rover up boards                          # one process and what it needs
+rover logs boards -f
+rover down                               # every process
+```
+
 On a terminal `rover` alone opens the panel (`rover panel`): one full-screen view of the rover with the brake, battery,
 CAN buses and processes always at the top, tabs F1 to F6, and the keys of each screen in the footer. F1 Overview shows the
 processes (Enter starts or stops one), the four wheels with their graphs, the command and the battery; F full set,
@@ -137,7 +177,7 @@ moving sample data without a rover. The output and `rover help` use `rich` (`pyt
 |---|---|---|
 | F1 Overview | processes, wheels, command, battery, events | W A S D drive, 1-4 mode, + - scale, J joystick |
 | F2 Run | each process with its nodes, and its live log | U up, D down, E restart, L follow, / filter |
-| F3 Bench | any board by hand with one form (wheels, wrist, base, shoulder, elbow) | Space stops every board; only the buttons run a motor |
+| F3 Bench | any board by hand with one form (wheels, wrist, base, shoulder, elbow), shared with an open dashboard | Space stops every board; only the buttons run a motor |
 | F4 Hardware | CAN buses, boards, the verdicts of `rover_health`, battery, power box, computers | G start, K stop, E restart a board, D `rover can doctor`, H health |
 | F5 Params | every value: edited, on the rover, in the file | Enter edit, Ctrl+A apply, Ctrl+S save, Ctrl+E apply and restart, Ctrl+Z revert |
 | F6 Topics | every topic with its true rate; images are only read while selected | / filter, Enter shows the messages |
@@ -170,7 +210,10 @@ shortcuts and bag options. A missing key stops the command with its name.
 | a command | `commands/<workspace\|create\|quality\|robot\|ros2>/` |
 | the files of a new package | `commands/create/templates/` |
 | the web page of `rover up` | [`rover_dashboard/`](rover_dashboard/README.md) |
+| the server of `rover up`, the Bench and the Pi scripts | [`pi/`](pi/README.md) |
 | the terminal panel | `panel/` |
+| live parameters | `params/` |
+| the processes of `rover up <process>` and the computers they run on | `stack/` |
 
 A new command is a subclass of `Command` ([base.py](commands/base.py)) with its group and description, one entry
 in `COMMANDS` of `command_index.py`, and its row in the table above. A new shortcut or launch name is one line of

@@ -64,8 +64,42 @@ rover stack joy                # the Logitech F310: Start releases and engages t
 | Start | brake, and release |
 | Right stick, LT and RT, D-pad, X B Y A | arm joints |
 
+### Dashboard and panel
+
+Two screens show and run the rover from the laptop. Both need `rover build` here; the dashboard also needs Node.js 20 and
+`ros-jazzy-foxglove-bridge`.
+
+```bash
+rover up <user>@<pi-address> --setup   # once per Pi: an SSH key, and CAN at every boot
+rover up <user>@<pi-address>           # the dashboard in the browser; the address is remembered
+rover panel                            # the same rover in one terminal screen
+rover up --sim gazebo                  # the dashboard on the simulator
+rover panel --sim gazebo               # the panel on the simulator
+rover panel --demo                     # the panel with sample data, without a rover
+```
+
+To test one board, wheels lifted:
+
+```bash
+rover stack start boards               # Pi: CAN and the boards, nothing that drives
+rover can doctor                       # Pi: every connected board says PASS
+rover up <user>@<pi-address>           # laptop: then Bench in the page
+rover panel                            # laptop: or F3
+rover stack stop                       # Pi: at the end
+```
+
+| Screen | Use it to |
+|---|---|
+| [Dashboard](tools/rover_dashboard/README.md) | start and stop the Pi's stack, drive, change parameters, see the map and cameras |
+| [Panel](tools/README.md#the-terminal-panel) | do the same in a terminal, with every process, board and topic |
+| Bench, in both (F7 and F3) | run one board by hand, wheels lifted |
+
+Both may be open together on one laptop: they share one Bench. Closing them leaves the stack on the Pi running.
+
+### Stop, record, test one board
+
 Stop with `rover stack stop`. Record with `rover stack record <name>`; the bags stay on the Pi.
-One board on the bench, without the drive stack: `rover stack start boards` and `tools/pi/bench_gui.py`
+One board on the bench, without the drive stack: `rover stack start boards`, then Bench in the dashboard or the panel
 ([section 7](tools/pi/README.md#7-test-one-board)).
 
 ## Development
@@ -98,6 +132,8 @@ Everything else: `rover help`.
 | `package 'twist_mux' not found`, or another package | `tools/rover setup` installs the missing ROS packages |
 | the rover does not move | the brake is on: `Start` on the gamepad, or `X` in the keyboard window |
 | laptop and Pi do not see each other's topics | the same `ROS_DOMAIN_ID` on both, and the same network |
+| the panel says `heartbeat ... LOST` | no reply for over 1 s: `rover can doctor` names the board and the fix |
+| a Bench run is refused or cut short | the screen says why: the brake, another program that commands the board, or no board node |
 | `can0` is down or `ERROR-PASSIVE` | run `setup_can.sh` again; `ERROR-PASSIVE` means no board answers: check power and wiring |
 | `rover can doctor` says a board is not ready | its firmware `CONFIG_HASH` differs from `configs/`: reflash it ([tools/pi](tools/pi/README.md#3-flash-the-boards)) |
 | a wheel steers away from its target | a wheel direction is reversed: `cmd_sign` of the wheel in [real_drive.yaml](configs/mobility/targets/real_drive.yaml) |
@@ -115,7 +151,7 @@ Everything else: `rover help`.
 | `src/tests/` | every test, the fakes and the CI tools |
 | `configs/` | the values to tune: CAN ids, boards, limits, gains, safety |
 | `firmware/` | STM32 and ESP32 board code, built outside colcon |
-| `tools/` | the `rover` command and the Pi scripts |
+| `tools/` | the `rover` command, the dashboard, the terminal panel and the Pi scripts |
 | `docs/` | how the code is organised, CAN, hardware, test records |
 
 [docs/structure](docs/structure/README.md) lists every package with its launch file and README.
