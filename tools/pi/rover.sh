@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # Start, check and stop the rover stack on the Pi. Needs no internet.
-#   ~/rover_2027/tools/pi/rover.sh start [full|boards|loops|health] | stop | status | watch | brake | log
+#   ~/rover_2027/tools/pi/rover.sh start [full|health] | stop | status | watch | brake | log
 #     | record [name] | unrecord
-# start full (the default): the whole stack. boards: the CAN buses and the board nodes only (the arm boards too when
-# can1 is up), for duty tests
-# (bench_gui.py, wheel_gui.py). loops: boards plus the adapter and the wheel loops with no
-# swerve_kinematics, for wheel setpoints from bench_gui.py. Each of them also starts health.
+# start full (the default): the whole stack, and health. The Bench (bench_gui.py, rover up) runs on the
+# same stack: a board or wheel it commands is its own until it stops, then mobility has it again.
 # health: battery, power box and computer readings alone (rover_health). It only reads.
 # record: every topic but the raw CAN frame topics (rosbag), and every CAN frame of each bus that is up
 # (candump), into ~/rover_data/bags/<date>_<name>/.
@@ -51,16 +49,16 @@ start_health() { # it only reads, so a rover without it still starts
     fi
 }
 
-start() { # full | boards | loops | health
+start() { # full | health
     local part=${1:-full}
     case "$part" in
-    full | boards | loops) ;;
+    full) ;;
     health)
         start_health
         return
         ;;
     *)
-        echo "use: $0 start [full|boards|loops|health]"
+        echo "use: $0 start [full|health]"
         exit 1
         ;;
     esac
@@ -68,21 +66,14 @@ start() { # full | boards | loops | health
         echo "can0 is down. Run: sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh"
         exit 1
     fi
-    if [ "$ARM" = true ] && { [ "$part" = full ] || ip link show can1 2>/dev/null | grep -q "state UP"; }; then
-        launch rover_bringup hardware.launch.py buses:= # every board; boards and loops: when can1 is up
+    if [ "$ARM" = true ]; then
+        launch rover_bringup hardware.launch.py buses:= # every board
     else
         launch rover_bringup hardware.launch.py boards:=$BOARDS
     fi
-    case "$part" in
-    full) launch rover_bringup mobility.launch.py domain:=real input:="$INPUT" arm:="$ARM" ;;
-    loops)
-        launch rover_bringup mobility.launch.py domain:=real input:=none \
-            drive_nodes:=wheel_controller,mobility_health
-        ;;
-    esac
+    launch rover_bringup mobility.launch.py domain:=real input:="$INPUT" arm:="$ARM"
     start_health
-    [ "$part" != full ] || [ "$INPUT" != joy ] || [ -e /dev/input/js0 ] ||
-        echo "WARNING: no gamepad at /dev/input/js0"
+    [ "$INPUT" != joy ] || [ -e /dev/input/js0 ] || echo "WARNING: no gamepad at /dev/input/js0"
     sleep 6
     status
 }
@@ -171,7 +162,7 @@ record) record "$2" ;;
 unrecord) unrecord ;;
 log) grep -hE "ERROR|Traceback|process has died" "$DATA"/logs/rover_*.log | tail -20 ;;
 *)
-    echo "use: $0 start [full|boards|loops|health] | stop | restart-can | status | watch | brake | log | record [name] | unrecord"
+    echo "use: $0 start [full|health] | stop | restart-can | status | watch | brake | log | record [name] | unrecord"
     exit 1
     ;;
 esac

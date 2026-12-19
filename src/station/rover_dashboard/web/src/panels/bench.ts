@@ -91,18 +91,11 @@ export function benchPanel(app: App, { visible }: Context): Panel {
   const grid = el("div", { class: "bench-grid" });
 
   const stopButton = button("STOP ALL (Space)", () => { stopAll(); }, "bad big");
-  const modeButton = (label: string, to: Mode) => button(label, async () => {
+  // The Bench runs on the full stack, so a mode only changes the form: nothing restarts on the Pi.
+  const modeButton = (label: string, to: Mode) => button(label, () => {
     if (mode === to) return;
-    if (!confirm("This restarts what runs on the Pi. Continue?")) return;
     mode = to;
     data = undefined;
-    try {
-      await launcher.post("/api/action", { action: to === "duty" ? "bench" : "bench_loops" });
-    } catch (error) {
-      store.log((error as Error).message, "warn");
-      failure = (error as Error).message;
-    }
-    launcher.refresh();
   });
   const duty = modeButton("Duty", "duty"), loops = modeButton("Wheels by angle and speed", "loops");
   const brakeText = el("b");

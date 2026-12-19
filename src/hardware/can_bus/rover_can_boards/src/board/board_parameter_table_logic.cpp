@@ -136,7 +136,7 @@ std::map<std::string, Row> named_rows()
   rows["node_id"] = restart(Checks::whole_number("node_id", 0, 255));
   for (const char * name :
     {"rx_topic", "tx_topic", "health_topic", "diagnostics_topic", "state_topic", "command_topic",
-      "brake_topic", "dump_service"})
+      "bench_command_topic", "bench_release_topic", "brake_topic", "dump_service"})
   {
     rows[name] = restart(topic_name(name));
   }

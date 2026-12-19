@@ -95,6 +95,9 @@ void BoardNode<Fields>::create_parts()
 {
   rx_.reset();
   command_.reset();
+  bench_command_.reset();
+  bench_release_.reset();
+  bench_watch_timer_.reset();
   brake_live_.reset();
   brake_latched_.reset();
   tx_.reset();
@@ -117,6 +120,13 @@ void BoardNode<Fields>::create_parts()
     command_ = create_subscription<Command>(
       settings_.command_topic, reliable(settings_.command_depth),
       [this](typename Command::ConstSharedPtr command) {on_command(*command);});
+    bench_command_ = create_subscription<Command>(
+      settings_.bench_command_topic, reliable(settings_.command_depth),
+      [this](typename Command::ConstSharedPtr command) {on_bench_command(*command);});
+    bench_release_ = create_subscription<std_msgs::msg::Empty>(
+      settings_.bench_release_topic, reliable(10),
+      [this](std_msgs::msg::Empty::ConstSharedPtr) {on_bench_release();});
+    start_timer(bench_watch_timer_, 1.0, [this]() {on_bench_watch();});
   }
   // a live and a latched subscription: a latched one alone never hears a publisher that is not
   // latched, and a live one alone misses what was sent before the start
@@ -245,11 +255,70 @@ void BoardNode<Fields>::on_data(const CanFrame & frame)
 template<typename Fields>
 void BoardNode<Fields>::on_command(const Command & command)
 {
+  if (priority_.from_mobility() == CommandPriority::Verdict::kDrop) {
+    ++counts_.mobility_dropped;
+    RCLCPP_DEBUG(command_log_, "command dropped, the Bench holds the board");
+    return;
+  }
   if (brake_) {
     RCLCPP_DEBUG(command_log_, "command answered with the safe frames, the brake is engaged");
     send_safe_frames(counts_.brake_frames_sent);
     return;
   }
+  pass(command);
+}
+
+template<typename Fields>
+void BoardNode<Fields>::on_bench_command(const Command & command)
+{
+  const bool held = priority_.source() == CommandSource::kBench;
+  const CommandPriority::Verdict verdict = priority_.from_bench(Fields::is_zero(command));
+  if (verdict == CommandPriority::Verdict::kRefuse) {
+    const std::string why = "the brake ended the Bench run: the Bench waits for a zero command";
+    ++counts_.commands_refused;
+    counts_.last_tx_refusal = why;
+    events_.refusal("tx", why, steady_ns());
+    RCLCPP_WARN_THROTTLE(command_log_, *get_clock(), 5000, "Bench command refused: %s", why.c_str());
+    send_safe_frames(counts_.brake_frames_sent);
+    return;
+  }
+  if (!held) {
+    RCLCPP_INFO(command_log_, "the Bench holds the board, mobility's commands are dropped");
+  }
+  ++counts_.bench_commands;
+  pass(command);  // the brake does not hold the Bench back
+}
+
+template<typename Fields>
+void BoardNode<Fields>::on_bench_release()
+{
+  hand_back("the Bench released the board");
+}
+
+template<typename Fields>
+void BoardNode<Fields>::on_bench_watch()
+{
+  if (priority_.bench_involved() && bench_command_ && bench_command_->get_publisher_count() == 0) {
+    hand_back("the Bench went away");
+  }
+}
+
+template<typename Fields>
+void BoardNode<Fields>::hand_back(const char * why)
+{
+  const bool ran = priority_.source() == CommandSource::kBench;
+  if (!priority_.release()) {
+    return;
+  }
+  if (ran) {
+    send_safe_frames(counts_.stop_frames_sent);
+  }
+  RCLCPP_INFO(command_log_, "%s, the board follows mobility again", why);
+}
+
+template<typename Fields>
+void BoardNode<Fields>::pass(const Command & command)
+{
   if (waiting_for_zero_) {
     if (!Fields::is_zero(command)) {
       const std::string why = "waiting for a zero command after a restart";
@@ -292,6 +361,10 @@ void BoardNode<Fields>::on_brake(bool engaged)
   brake_ = engaged;
   events_.brake(engaged, steady_ns());
   RCLCPP_DEBUG(brake_log_, "brake %s", engaged ? "engaged" : "released");
+  if (engaging && priority_.brake_engaged()) {
+    RCLCPP_INFO(
+      brake_log_, "brake engaged: the Bench run stopped, the Bench waits for a zero command");
+  }
   if (engaging) {
     send_safe_frames(counts_.brake_frames_sent);
   }
@@ -602,6 +675,11 @@ std::string BoardNode<Fields>::dump_text() const
     {"tx_topic", settings_.tx_topic},
     {"state_topic", settings_.state_topic},
     {"command_topic", settings_.command_topic},
+    {"bench_command_topic", settings_.bench_command_topic},
+    {"bench_release_topic", settings_.bench_release_topic},
+    {"command_source", CommandPriority::name(priority_.source())},
+    {"bench_commands", std::to_string(counts_.bench_commands)},
+    {"mobility_dropped", std::to_string(counts_.mobility_dropped)},
     {"health_topic", settings_.health_topic},
     {"brake_topic", settings_.brake_topic},
     {"dump_service", settings_.dump_service},

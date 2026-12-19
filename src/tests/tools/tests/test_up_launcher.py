@@ -152,25 +152,19 @@ def test_no_joystick_without_a_brake():
     assert not joystick.running
 
 
-def test_bench_stops_the_joystick_and_the_driving_stack():
-    pi, joystick = FakePi(running=PARTS), FakeJoystick()
-    joystick.running = True
-    press(pi, "bench", joystick)
-    assert pi.asked == ["stop", "start boards"] and not joystick.running
-
-
-def test_bench_does_not_start_beside_a_stack_that_would_not_stop():
+def test_the_bench_has_no_stack_of_its_own():
+    """The Bench runs on the full stack and has priority there, so nothing starts a second one."""
     pi = FakePi(running=PARTS)
-    pi.deaf = True
-    with pytest.raises(LinkError, match="still running"):
-        press(pi, "bench")
-    assert pi.asked == ["stop"]
-
-
-def test_bench_loops_after_the_boards_adds_the_loops():
-    pi = FakePi(running=PARTS[:1])
-    press(pi, "bench_loops")
-    assert pi.asked == ["start loops"] and pi.loops
+    controller = Controller(
+        pi,
+        FakeJoystick(),
+        lambda: None,
+        lambda: None,
+        "rover-can.service",
+        lambda: pi.brake,
+        sleep=lambda s: None,
+    )
+    assert "bench" not in controller.actions and "bench_loops" not in controller.actions
 
 
 def test_a_board_is_restarted_on_the_pi_and_an_odd_name_is_not():

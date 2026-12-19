@@ -14,6 +14,12 @@
 // sent at once. While safety/brake is engaged the node sends the class's safe frames instead, once
 // when the brake engages and for each command.
 //
+// Bench: hw/<board>/bench_command (same message) wins over hw/<board>/command (CommandPriority).
+// The first Bench command takes the board; mobility's commands are dropped until the Bench sends
+// hw/<board>/bench_release, its publisher goes away (checked every second) or the brake engages.
+// A Bench command passes while the brake is engaged. A brake that engages during a Bench run
+// stops it, hands the board back and refuses the Bench until it sends a zero command.
+//
 // Live parameters: BoardParameterTable gives every parameter a kind. A live value acts at once
 // (diagnostics_rate, health_period, heartbeat.period, heartbeat.timeout, restart_delay, the trace
 // and the size of the event ring). A change of any other value restarts the node's parts once,
@@ -41,6 +47,7 @@
 #include "rover_can_boards/board/board_counts.hpp"
 #include "rover_can_boards/board/board_diagnostics.hpp"
 #include "rover_can_boards/board/board_parameters.hpp"
+#include "rover_can_boards/board/command_priority.hpp"
 #include "rover_can_boards/codec/frame_decoder.hpp"
 #include "rover_can_boards/codec/frame_encoder.hpp"
 #include "rover_can_boards/codec/safe_frames.hpp"
@@ -52,6 +59,7 @@
 #include "rover_msgs/msg/board_heartbeat.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 #include "std_msgs/msg/bool.hpp"
+#include "std_msgs/msg/empty.hpp"
 #include "std_srvs/srv/trigger.hpp"
 
 namespace rover_can_boards
@@ -75,6 +83,11 @@ private:
   void on_reply(const rover_msgs::msg::CanFrame & frame);
   void on_data(const rover_msgs::msg::CanFrame & frame);
   void on_command(const Command & command);
+  void on_bench_command(const Command & command);
+  void on_bench_release();
+  void on_bench_watch();
+  void hand_back(const char * why);
+  void pass(const Command & command);
   void on_brake(bool engaged);
   void on_heartbeat();
   void on_report();
@@ -119,12 +132,15 @@ private:
   BoardCounts counts_;
   bool brake_ = false;
   bool waiting_for_zero_ = false;
+  CommandPriority priority_;
   bool published_ready_ = false;
   std::string published_reason_;
   bool published_any_ = false;
 
   rclcpp::Subscription<rover_msgs::msg::CanFrame>::SharedPtr rx_;
   typename rclcpp::Subscription<Command>::SharedPtr command_;
+  typename rclcpp::Subscription<Command>::SharedPtr bench_command_;
+  rclcpp::Subscription<std_msgs::msg::Empty>::SharedPtr bench_release_;
   rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr brake_live_;
   rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr brake_latched_;
   rclcpp::Publisher<rover_msgs::msg::CanFrame>::SharedPtr tx_;
@@ -135,6 +151,7 @@ private:
   rclcpp::TimerBase::SharedPtr heartbeat_timer_;
   rclcpp::TimerBase::SharedPtr report_timer_;
   rclcpp::TimerBase::SharedPtr diagnostics_timer_;
+  rclcpp::TimerBase::SharedPtr bench_watch_timer_;
 };
 
 }  // namespace rover_can_boards

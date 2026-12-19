@@ -47,7 +47,7 @@ class PiLink:
     Example:
         link = PiLink("pi@192.168.1.5", values)
         link.probe().parts["mobility"]
-        link.script(["start", "boards"], print)
+        link.script(["start", "full"], print)
     """
 
     def __init__(self, host, values, run=subprocess.run, popen=subprocess.Popen):

@@ -26,7 +26,7 @@ class FakeNode:
     def __init__(self):
         self.brake, self.brake_answer, self.busy = None, "", {}
         self.loops_busy = ""
-        self.sent, self.setpoints, self.brakes = [], [], []
+        self.sent, self.setpoints, self.brakes, self.released = [], [], [], []
 
     def lines(self, board, now):
         return [f"readings of {board}"]
@@ -45,6 +45,12 @@ class FakeNode:
 
     def send(self, values):
         self.sent.append(values)
+
+    def release(self, board):
+        self.released.append(board)
+
+    def release_setpoints(self):
+        self.released.append("setpoints")
 
     def send_setpoints(self, names, position, velocity):
         self.setpoints.append(names)
@@ -155,18 +161,37 @@ def test_another_sender_stops_a_run_and_refuses_the_next(bench):
         bench.session.run("br", {"drive": 0.2}, 1.0)
 
 
-def test_the_brake_stops_a_duty_run(bench):
+def test_a_brake_press_stops_a_duty_run_and_hands_the_board_back(bench):
     bench.open(DUTY)
     bench.session.run("br", {"drive": 0.2}, 60.0)
+    bench.run(0.2, DUTY)
     bench.node.brake = True
     bench.run(0.2, DUTY)
     assert bench.node.sent[-1] == {"br": ZERO}
-    with pytest.raises(ValueError, match="brake"):
-        bench.session.run("br", {"drive": 0.2}, 1.0)
+    assert "br" in bench.node.released
+
+
+def test_a_run_goes_while_the_brake_is_engaged(bench):
+    bench.open(DUTY)
+    bench.node.brake = True
+    bench.run(0.2, DUTY)
+    bench.session.run("br", {"drive": 0.2}, 60.0)
+    bench.run(0.2, DUTY)
+    assert bench.node.sent[-1]["br"] != ZERO
+
+
+def test_a_stop_sends_the_zeros_then_hands_the_board_back(bench):
+    bench.open(DUTY)
+    bench.session.run("br", {"drive": 0.2}, 60.0)
+    bench.run(0.2, DUTY)
+    bench.session.stop("br")
+    bench.run(2.0, DUTY)
+    assert bench.node.sent[-1] == {"br": ZERO}
+    assert bench.node.released == ["br"]
 
 
 @pytest.mark.parametrize(
-    "values", [(0.5, 0.0, 1.0), (NAN, 0.0, 1.0), (0.1, 0.1, 6.0), (0.1, 0.0, None)]
+    "values", [(1.5, 0.0, 1.0), (NAN, 0.0, 1.0), (0.1, 0.1, 6.0), (0.1, 0.0, None)]
 )
 def test_the_limits_of_the_old_window_hold(bench, values):
     bench.open(DUTY)

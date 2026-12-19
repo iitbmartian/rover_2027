@@ -9,6 +9,8 @@ subscribes:
   - {topic: safety/brake, type: std_msgs/msg/Bool, note: "true stops; live and latched publishers are both heard"}
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, note: "from the adapter (wheel_boards, or the simulator's adapter)"}
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState}
+  - {topic: mobility/bench_setpoints, type: sensor_msgs/msg/JointState, note: "wheel_controller: the Bench's setpoints; they win for the wheels they name until mobility/bench_release, the Bench's publisher goes, or the brake is engaged"}
+  - {topic: mobility/bench_release, type: std_msgs/msg/Empty, note: "wheel_controller: every Bench wheel follows swerve_kinematics again"}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, only: "wheel_boards", note: "from wheel_controller; zero after effort_timeout"}
   - {topic: hw/fr/state, type: rover_msgs/msg/Stm32BoardState, only: "wheel_boards", qos: "reliable, depth state_depth", note: "of fr, from its board node or the simulator's board emulator"}
   - {topic: hw/fl/state, type: rover_msgs/msg/Stm32BoardState, only: "wheel_boards", qos: "reliable, depth state_depth", note: "of fl, from its board node or the simulator's board emulator"}

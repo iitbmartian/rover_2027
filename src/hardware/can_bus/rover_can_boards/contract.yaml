@@ -11,13 +11,29 @@ status: active
 subscribes:
   - {topic: can/*/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", note: "one topic per board: the frames of the board, from rover_can_bus; the node reads its heartbeat reply and its data frames"}
   - {topic: hw/fr/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: fr, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/fr/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: fr, note: "the Bench; wins over hw/fr/command until bench_release, the Bench going away or a brake that engages; passes while the brake is engaged"}
+  - {topic: hw/fr/bench_release, type: std_msgs/msg/Empty, qos: "reliable", only: fr, note: "the Bench hands the board back to hw/fr/command"}
   - {topic: hw/fl/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: fl, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/fl/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: fl, note: "the Bench; wins over hw/fl/command until bench_release, the Bench going away or a brake that engages; passes while the brake is engaged"}
+  - {topic: hw/fl/bench_release, type: std_msgs/msg/Empty, qos: "reliable", only: fl, note: "the Bench hands the board back to hw/fl/command"}
   - {topic: hw/br/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: br, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/br/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: br, note: "the Bench; wins over hw/br/command until bench_release, the Bench going away or a brake that engages; passes while the brake is engaged"}
+  - {topic: hw/br/bench_release, type: std_msgs/msg/Empty, qos: "reliable", only: br, note: "the Bench hands the board back to hw/br/command"}
   - {topic: hw/bl/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: bl, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/bl/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: bl, note: "the Bench; wins over hw/bl/command until bench_release, the Bench going away or a brake that engages; passes while the brake is engaged"}
+  - {topic: hw/bl/bench_release, type: std_msgs/msg/Empty, qos: "reliable", only: bl, note: "the Bench hands the board back to hw/bl/command"}
   - {topic: hw/wrist/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: wrist, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/wrist/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: wrist, note: "the Bench; wins over hw/wrist/command until bench_release, the Bench going away or a brake that engages; passes while the brake is engaged"}
+  - {topic: hw/wrist/bench_release, type: std_msgs/msg/Empty, qos: "reliable", only: wrist, note: "the Bench hands the board back to hw/wrist/command"}
   - {topic: hw/base/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: base, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/base/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: base, note: "the Bench; wins over hw/base/command until bench_release, the Bench going away or a brake that engages; passes while the brake is engaged"}
+  - {topic: hw/base/bench_release, type: std_msgs/msg/Empty, qos: "reliable", only: base, note: "the Bench hands the board back to hw/base/command"}
   - {topic: hw/shoulder/command, type: rover_msgs/msg/OdriveAxisCommand, qos: "reliable, depth 1", only: shoulder, note: "read only with accept_commands true; encoded into CANSimple frames and sent at once"}
+  - {topic: hw/shoulder/bench_command, type: rover_msgs/msg/OdriveAxisCommand, qos: "reliable, depth 1", only: shoulder, note: "the Bench; wins over hw/shoulder/command until bench_release, the Bench going away or a brake that engages; passes while the brake is engaged"}
+  - {topic: hw/shoulder/bench_release, type: std_msgs/msg/Empty, qos: "reliable", only: shoulder, note: "the Bench hands the board back to hw/shoulder/command"}
   - {topic: hw/elbow/command, type: rover_msgs/msg/OdriveAxisCommand, qos: "reliable, depth 1", only: elbow, note: "read only with accept_commands true; encoded into CANSimple frames and sent at once"}
+  - {topic: hw/elbow/bench_command, type: rover_msgs/msg/OdriveAxisCommand, qos: "reliable, depth 1", only: elbow, note: "the Bench; wins over hw/elbow/command until bench_release, the Bench going away or a brake that engages; passes while the brake is engaged"}
+  - {topic: hw/elbow/bench_release, type: std_msgs/msg/Empty, qos: "reliable", only: elbow, note: "the Bench hands the board back to hw/elbow/command"}
   - {topic: safety/brake, type: std_msgs/msg/Bool, qos: "reliable", note: "a live and a latched subscription; engaged: the node sends the safe frames of its class once, and for each command"}
 publishes:
   - {topic: hw/fr/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: fr, note: "the newest value of every field, once per data frame received"}

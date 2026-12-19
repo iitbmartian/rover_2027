@@ -15,7 +15,7 @@ from rover_msgs.msg import (
 )
 from rover_node_kit.node.qos import LATCHED, STATE_SUB
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Bool
+from std_msgs.msg import Bool, Empty
 from std_srvs.srv import SetBool
 
 from .bench_commands import AxisSpeed
@@ -24,10 +24,14 @@ from .board_forms import ODRIVE
 from .wheel_book import WheelBook, WheelText
 
 # topics: rover_can_boards contract.yaml, configs/mobility/names.yaml
-STATE, HEALTH, COMMAND = "hw/{}/state", "hw/{}/health", "hw/{}/command"
+STATE, HEALTH = "hw/{}/state", "hw/{}/health"
+# the Bench's own inputs of a board node: they win over hw/<board>/command until a release
+BENCH_COMMAND, BENCH_RELEASE = "hw/{}/bench_command", "hw/{}/bench_release"
 RX, TX = "can/{}/rx", "can/{}/tx"
 READY, LIMIT_LEFT, LIMIT_RIGHT = 1, 2, 4  # bits of the flags that WheelBook keeps
-SETPOINTS, EFFORT = "mobility/wheel_setpoints", "mobility/effort_cmd"
+# the Bench's own inputs of wheel_controller: they win over swerve_kinematics, wheel by wheel
+SETPOINTS, SETPOINT_RELEASE = "mobility/bench_setpoints", "mobility/bench_release"
+EFFORT = "mobility/effort_cmd"
 BRAKE, BRAKE_REQUEST = "safety/brake", "safety/brake_request"
 # a busy link drops old samples instead of queueing them
 SAMPLES = QoSProfile(depth=10, reliability=ReliabilityPolicy.BEST_EFFORT)
@@ -184,31 +188,21 @@ class BenchNode(Node):
         return self.book.angle(wheel, now)
 
     # -- why not ---------------------------------------------------------------------------------
+    # The board nodes and wheel_controller give the Bench priority over mobility and the arm, so
+    # only a second Bench window is in the way.
     def blocker(self, board):
         """Why a board may not be commanded now, or ""."""
-        topic = COMMAND.format(board)
-        if self.others_publishing(topic):
-            names = self.names_publishing(topic)
-            if self.get_name() in names:
-                return "another bench window is open (bench_gui.py, or rover up): close it"
-            return (
-                f"another node commands {board} ({', '.join(names)}): stop it first. "
-                "Only the boards process may run"
-            )
+        if self.others_publishing(BENCH_COMMAND.format(board)):
+            return "another bench window is open (bench_gui.py, or rover up): close it"
         return "" if board in self.frames else self.others.problem(board)
 
     def setpoint_blocker(self):
         """Why setpoints may not be sent now, or ""."""
         if self.others_publishing(SETPOINTS):
-            return (
-                "swerve_kinematics sends the setpoints: on the Pi run "
-                "~/rover_2027/tools/pi/rover.sh stop, then "
-                "~/rover_2027/tools/pi/rover.sh start loops"
-            )
+            return "another bench window is open (bench_gui.py, or rover up): close it"
         if self.count_subscribers(SETPOINTS) == 0:
             return (
-                "no wheel_controller hears the setpoints: on the Pi run "
-                "~/rover_2027/tools/pi/rover.sh start loops"
+                "no wheel_controller hears the Bench setpoints: start the stack (rover stack start)"
             )
         return ""
 
@@ -226,7 +220,7 @@ class BenchNode(Node):
             for box in form.boxes:
                 duty = float(boxes[box.name]) * self._sign(board, box)
                 getattr(msg, box.motor).duty = duty
-            self._sender(COMMAND.format(board), Stm32BoardCommand, COMMANDS).publish(msg)
+            self._sender(BENCH_COMMAND.format(board), Stm32BoardCommand, COMMANDS).publish(msg)
 
     def _sign(self, board, box):
         if board in self.frames:
@@ -243,7 +237,7 @@ class BenchNode(Node):
         msg.header.stamp = stamp
         for name, value in fields.items():
             setattr(msg, name, float(value) if name == "input_velocity" else int(value))
-        self._sender(COMMAND.format(board), OdriveAxisCommand, COMMANDS).publish(msg)
+        self._sender(BENCH_COMMAND.format(board), OdriveAxisCommand, COMMANDS).publish(msg)
 
     def send_setpoints(self, names, position, velocity):
         msg = JointState()
@@ -252,6 +246,14 @@ class BenchNode(Node):
         msg.position = [float(v) for v in position]
         msg.velocity = [float(v) for v in velocity]
         self._sender(SETPOINTS, JointState, 10).publish(msg)
+
+    def release(self, board):
+        """Give a board back to mobility or the arm. Sent after the zeros of a stop."""
+        self._sender(BENCH_RELEASE.format(board), Empty, COMMANDS).publish(Empty())
+
+    def release_setpoints(self):
+        """Give every wheel back to swerve_kinematics."""
+        self._sender(SETPOINT_RELEASE, Empty, COMMANDS).publish(Empty())
 
     def request_brake(self, engage):
         """Ask the brake node to engage (True) or release; the answer lands in brake_answer."""

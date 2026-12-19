@@ -56,8 +56,8 @@ def test_stop_and_stop_all_send_zeros_at_once(runs):
 @pytest.mark.parametrize(
     ("board", "values", "seconds", "reason"),
     [
-        ("br", {"drive": 0.5}, 1.0, "drive is at most 0.4"),
-        ("br", {"steer": -0.41}, 1.0, "steer is at most 0.4"),
+        ("br", {"drive": 1.5}, 1.0, "drive is at most 1 duty"),
+        ("br", {"steer": -1.01}, 1.0, "steer is at most 1 duty"),
         ("br", {"drive": 0.0, "steer": 0.0}, 1.0, "every value is 0"),
         ("br", {"drive": 0.2}, 0.0, "above 0"),
         ("br", {"drive": 0.2}, 601.0, "600 s"),

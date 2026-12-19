@@ -15,6 +15,8 @@ names:
   mobility/steer_rate_cmd: mobility/steer_rate_cmd
   mobility/state: mobility/state
   mobility/wheel_setpoints: mobility/wheel_setpoints
+  mobility/bench_setpoints: mobility/bench_setpoints
+  mobility/bench_release: mobility/bench_release
   mobility/joint_states: mobility/joint_states
   mobility/wheel_feedback: mobility/wheel_feedback
   mobility/effort_cmd: mobility/effort_cmd

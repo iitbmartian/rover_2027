@@ -75,6 +75,12 @@ void BoardParameters::read_node()
   above_zero("restart_delay", s.restart_delay);
   s.state_topic = required<std::string>("state_topic", "topic of the board's state");
   s.command_topic = required<std::string>("command_topic", "topic of the board's commands");
+  s.bench_command_topic = optional<std::string>(
+    "bench_command_topic", "topic of the Bench's commands, which win over command_topic")
+    .value_or("hw/" + s.board + "/bench_command");
+  s.bench_release_topic = optional<std::string>(
+    "bench_release_topic", "std_msgs/Empty: the Bench hands the board back")
+    .value_or("hw/" + s.board + "/bench_release");
   s.brake_topic = required<std::string>("brake_topic", "topic of the brake");
   s.state_depth = required<int64_t>("state_depth", "history of the state topic");
   in_range("state_depth", s.state_depth, 1, kMaxValue);

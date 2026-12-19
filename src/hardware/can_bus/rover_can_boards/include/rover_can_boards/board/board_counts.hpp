@@ -24,6 +24,8 @@ struct BoardCounts
   uint64_t brake_frames_sent = 0;
   uint64_t restarts = 0;          // rebuilds after a change of a restart parameter
   uint64_t stop_frames_sent = 0;  // safe frames sent for a restart or for a command held back
+  uint64_t mobility_dropped = 0;  // mobility commands dropped while the Bench held the board
+  uint64_t bench_commands = 0;    // commands of the Bench that passed
   std::string last_rx_refusal;
   std::string last_tx_refusal;
 };

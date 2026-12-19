@@ -261,7 +261,7 @@ class FakeBench:
         self.book = WheelBook(self._wheels)
         self.others = BoardBook({b: f for b, f in forms.items() if not f.loops})
         self._text = WheelText.lines
-        self.sent, self.setpoints = [], []
+        self.sent, self.setpoints, self.released = [], [], []
         self.node = SimpleNamespace(
             frames=dict.fromkeys(self._wheels),
             brake_answer="",
@@ -272,6 +272,8 @@ class FakeBench:
             setpoint_blocker=self._setpoint_blocker,
             send=self.sent.append,
             send_setpoints=lambda *words: self.setpoints.append(words),
+            release=self.released.append,
+            release_setpoints=lambda: self.released.append("setpoints"),
             brake=brake(),
         )
         self.session = BenchSession(
@@ -287,10 +289,7 @@ class FakeBench:
     def _setpoint_blocker(self):
         if self._loops_up():
             return ""
-        return (
-            "no wheel_controller hears the setpoints: on the Pi run "
-            "~/rover_2027/tools/pi/rover.sh start loops"
-        )
+        return "no wheel_controller hears the Bench setpoints: start the stack (rover stack start)"
 
     def _lines(self, board, now):
         if board in self._wheels:

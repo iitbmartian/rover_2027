@@ -1,6 +1,11 @@
 """The bench behind the dashboard's Bench and the panel's F3: any board by hand. No ROS.
 
 The page polls; when the polls stop, every motor stops (page closed, browser hung, laptop asleep).
+
+The board nodes and wheel_controller give the Bench priority over mobility and the arm: a board the
+Bench has commanded is the Bench's until it is released. A stop sends its zeros, then the release,
+so mobility gets the board back. A run goes even while the brake is engaged; engaging the brake
+stops every run, and the board nodes hand the boards back.
 """
 
 import math
@@ -45,6 +50,10 @@ class BenchSession:
         self._node = None
         self._mode = DUTY
         self._made = self._polled = self._next_send = 0.0
+        self._held = set()  # boards the Bench has commanded and not released
+        self._releasing = set()  # boards to release once their zeros are sent
+        self._setpoints_sent = False  # the loops hold Bench setpoints
+        self._braked = False  # the brake as seen at the last send
 
     # -- the page ------------------------------------------------------------------------------
     def poll(self, mode):
@@ -129,8 +138,6 @@ class BenchSession:
             if self._looped(board):
                 self._set_point(board, values, now)
                 return
-            if self._node.brake:
-                raise ValueError("the brake is engaged")
             if seconds is None:
                 raise ValueError("seconds is not a number")
             self._runs.start(board, values, seconds, now)
@@ -158,6 +165,8 @@ class BenchSession:
         with self._lock:
             self._runs.stop(board)
             self._setpoints.clear(board)
+            if board in self._held:
+                self._releasing.add(board)
 
     def stop_all(self):
         """Every board stops. Without setpoints the loops hold the wheels still; only the brake cuts
@@ -168,6 +177,7 @@ class BenchSession:
     def _halt(self):
         self._runs.stop_all()
         self._setpoints.clear_all()
+        self._releasing |= self._held
 
     def check(self, board, ask):
         """ask(frames, answer) asks the board; answer(check, problem) may come from any thread."""
@@ -215,17 +225,36 @@ class BenchSession:
                 self._close()
 
     def _send(self, now):
+        braked = bool(self._node.brake)
+        if braked and not self._braked:
+            self._halt()  # a brake press stops every run; the board nodes hand the boards back
+        self._braked = braked
         for board in self._runs.boards:
-            if self._node.brake or self._blocker(board, now):
+            if self._blocker(board, now):
                 self._runs.stop(board)
         values = self._runs.tick(now)  # in either mode: the zeros after a run go out
         if values:
+            self._held |= set(values)
             self._node.send(values)
+        self._release_quiet()
         names, position, velocity = self._setpoints.message()
         if names and (self._shared_blocker(now) or self._node.setpoint_blocker()):
             self._setpoints.clear_all()
-        elif names:
+            names = []
+        if names:
             self._node.send_setpoints(names, position, velocity)
+            self._setpoints_sent = True
+        elif self._setpoints_sent:
+            self._node.release_setpoints()
+            self._setpoints_sent = False
+
+    def _release_quiet(self):
+        """Release the stopped boards whose zeros have all gone out."""
+        for board in sorted(self._releasing):
+            if self._runs.quiet(board):
+                self._node.release(board)
+                self._releasing.discard(board)
+                self._held.discard(board)
 
     def _close(self):
         node, self._node = self._node, None
@@ -241,4 +270,11 @@ class BenchSession:
                 values = self._runs.tick(self._clock())
                 if values:
                     self._node.send(values)
+            for board in sorted(self._releasing):
+                self._node.release(board)
+            self._releasing.clear()
+            self._held.clear()
+            if self._setpoints_sent:
+                self._node.release_setpoints()
+                self._setpoints_sent = False
             self._close()

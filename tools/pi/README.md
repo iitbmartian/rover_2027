@@ -113,7 +113,7 @@ operator computer (the same domain on both, `export ROS_DOMAIN_ID=10`):
 
 ```bash
 rover stack start input=none     # on the Pi; input=joy when the gamepad is on the Pi (the default)
-rover stack start boards         # or loops: a part of the stack for the bench window (section 7)
+rover stack start health         # the readings alone; the Bench window runs on the full stack (section 7)
 rover stack start health         # battery, power box and computer readings alone; every start includes them
 rover stack joy                  # on the operator computer: the F310 with the settings of the real rover
 rover stack status               # also: watch, brake, log, record [name], unrecord, stop
@@ -164,15 +164,22 @@ the Bench screen of the dashboard, and this window, on your computer in the Pi's
 from this checkout with `install/setup.bash` sourced:
 
 ```bash
-python3 tools/pi/bench_gui.py --pi <user>@<pi-address>        # --boards br,wrist  --max-duty 0.4 (wheels, at most 0.9)
+python3 tools/pi/bench_gui.py --pi <user>@<pi-address>        # --boards br,wrist  --max-duty 0.5 (wheels, at most 1.0)
 ```
 
-| Boards | Start on the Pi | Boxes |
-|---|---|---|
-| wheels, duty | `~/rover_2027/tools/pi/rover.sh start boards`: CAN and the board nodes | drive, steer (duty) and seconds |
-| wheels, angle and speed | `~/rover_2027/tools/pi/rover.sh start loops`: boards, `wheel_boards`, `wheel_controller` | angle (deg, + left) and speed (wheel rad/s, + forward), no seconds |
-| wrist, base | `~/rover_2027/tools/pi/rover.sh start boards`, with `can1` up | motor1, motor2 (duty) and seconds |
-| shoulder, elbow | the same | speed (motor turn/s) and seconds |
+Every board runs on the full stack, `~/rover_2027/tools/pi/rover.sh start`. The Bench has priority: a board it
+commands takes `hw/<board>/bench_command` and drops mobility's `hw/<board>/command`, also with the brake engaged. A
+wheel it sets by angle and speed takes `mobility/bench_setpoints` in `wheel_controller` and drops the setpoints of
+`swerve_kinematics`; the brake still stops those loops. The board goes back to mobility on Stop or STOP ALL (after the
+zeros, through `hw/<board>/bench_release` or `mobility/bench_release`), when the Bench window closes, or on a brake
+press. After a brake press the Bench gets a board back once it sends zero.
+
+| Boards | Boxes |
+|---|---|
+| wheels, duty | drive, steer (duty, up to 1.0) and seconds |
+| wheels, angle and speed | angle (deg, + left) and speed (wheel rad/s, + forward), no seconds |
+| wrist, base | motor1, motor2 (duty) and seconds, with `can1` up |
+| shoulder, elbow | speed (motor turn/s) and seconds |
 
 - The boxes, limits, start values and readings to draw are in [configs/bench/boards.yaml](../../configs/bench/boards.yaml),
   per board class. A new board of a known class needs only its name there. The signs are not: they stay in

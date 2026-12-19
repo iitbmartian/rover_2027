@@ -23,6 +23,8 @@ topics:
   mobility/state: {type: rover_msgs/msg/DriveStatus, publishers: [wheel_controller], required: [wheel_controller]}
   safety/brake: {type: std_msgs/msg/Bool, publishers: [brake], required: [brake]}
   mobility/wheel_setpoints: {type: sensor_msgs/msg/JointState, publishers: [swerve_kinematics], required: [swerve_kinematics]}
+  mobility/bench_setpoints: {type: sensor_msgs/msg/JointState, publishers: [bench_gui]}  # the Bench, only while it sets a wheel
+  mobility/bench_release: {type: std_msgs/msg/Empty, publishers: [bench_gui]}
   mobility/controller_config: {type: std_msgs/msg/String, publishers: [wheel_controller]}
   mobility/controller_enable: {type: std_msgs/msg/Bool, publishers: [wheel_controller]}
   mobility/effort_cmd: {type: sensor_msgs/msg/JointState, publishers: [wheel_controller], required: [wheel_controller]}

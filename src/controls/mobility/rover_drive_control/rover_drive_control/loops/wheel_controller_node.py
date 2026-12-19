@@ -21,6 +21,11 @@ all the loops there, so it also goes false while any wheel has old feedback.
 
 With feedback fresh and the setpoints stale after having been fresh (a dead kinematics node), the
 wheels are held still like on a brake (stale_brake).
+
+The Bench can set single wheels on bench_targets while swerve_kinematics runs. Its setpoints win,
+wheel by wheel, until bench_release, until the Bench stops publishing, or until the brake is
+engaged (loops/setpoint_priority.py). The brake still stops the loops of every wheel: the Bench
+wheels too.
 """
 
 from rclpy.node import Node
@@ -34,6 +39,7 @@ from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.safety.brake_follower import BrakeFollower
 from rover_node_kit.values.wheels import WHEELS
 from sensor_msgs.msg import JointState
+from std_msgs.msg import Empty
 
 from rover_drive_control.loops.drive_state import (
     ACTIVE_STATES,
@@ -44,6 +50,7 @@ from rover_drive_control.loops.drive_state import (
 from rover_drive_control.loops.loop_inputs import InputLimits, LoopInputs
 from rover_drive_control.loops.loop_parameters import TIMERS, LoopParameterTable
 from rover_drive_control.loops.remote_reset import RemoteResetRule
+from rover_drive_control.loops.setpoint_priority import SetpointPriority
 from rover_drive_control.loops.stale_feedback import StaleFeedback
 from rover_drive_control.loops.stale_log import StaleLog
 from rover_drive_control.loops.wheel_controller import WheelController
@@ -76,6 +83,8 @@ POSITIVE = (
     "remote_config_period",
     "stale_log_period",
 )
+
+BENCH_CHECK_PERIOD = 1.0  # s between two looks for the Bench's publisher
 
 
 class WheelControllerNode(Node):
@@ -117,7 +126,12 @@ class WheelControllerNode(Node):
         self.steer_mode = ""  # not known until someone says
         self.last_u = dict.fromkeys(JOINTS, 0.0)
 
+        self.priority = SetpointPriority()
         self.create_subscription(JointState, "wheel_targets", self.on_setpoints, 10)
+        self.create_subscription(JointState, "bench_targets", self.on_bench_setpoints, 10)
+        self.create_subscription(Empty, "bench_release", self.on_bench_release, 10)
+        self._bench_topic = self.resolve_topic_name("bench_targets")
+        self.create_timer(BENCH_CHECK_PERIOD, self.check_bench)
         FeedbackSubscription.create(self, self.on_feedback)
         BrakeFollower(self, self.on_brake)
         StateSubscription.create(self, "steering_mode", self.on_mode)
@@ -174,8 +188,42 @@ class WheelControllerNode(Node):
 
     # -- inputs ------------------------------------------------------------
     def on_setpoints(self, msg):
-        """Take new wheel setpoints."""
+        """Take new wheel setpoints of swerve_kinematics."""
         position, velocity, _ = JointStateMsg.to_dicts(msg)
+        self.priority.from_mobility(position, velocity)
+        self._take_setpoints()
+
+    def on_bench_setpoints(self, msg):
+        """Take the Bench's setpoints: they win for the wheels they name."""
+        position, velocity, _ = JointStateMsg.to_dicts(msg)
+        before = set(self.priority.held)
+        self.priority.from_bench(position, velocity)
+        self._say_bench(before)
+        self._take_setpoints()
+
+    def on_bench_release(self, _msg):
+        """Stop or STOP ALL of the Bench: every wheel follows swerve_kinematics again."""
+        self._hand_back("released by the Bench")
+
+    def check_bench(self):
+        """A Bench that went away without a release hands its wheels back."""
+        if self.priority.active and self.count_publishers(self._bench_topic) == 0:
+            self._hand_back("the Bench is gone")
+
+    def _hand_back(self, why):
+        if not self.priority.active:
+            return
+        self.priority.release()
+        self.get_logger().info(f"bench: every wheel follows swerve_kinematics again ({why})")
+        self._take_setpoints()
+
+    def _say_bench(self, before):
+        if self.priority.held != before:
+            held = ", ".join(sorted(self.priority.held)) or "none"
+            self.get_logger().info(f"bench: holds {held}")
+
+    def _take_setpoints(self):
+        position, velocity = self.priority.merged()
         self.inputs.take_setpoints(position, velocity, self.get_clock().now())
 
     def on_feedback(self, pos, vel, present, stamp):
@@ -189,6 +237,10 @@ class WheelControllerNode(Node):
         if engaged != self.brake:
             self.brake = engaged
             self.get_logger().warn(f"brake {'ENGAGED' if engaged else 'released'}")
+            if engaged and self.priority.held:
+                self.priority.brake_engaged()
+                self.get_logger().warn("bench: the brake took every Bench wheel back")
+                self._take_setpoints()
 
     def on_mode(self, msg):
         """Remember the steering mode, for the drive state message."""

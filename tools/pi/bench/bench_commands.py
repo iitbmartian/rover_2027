@@ -69,6 +69,10 @@ class RunSchedule:
     def running(self, board):
         return board in self._runs
 
+    def quiet(self, board):
+        """True when a board neither runs nor has zeros left to send."""
+        return board not in self._runs and board not in self._zeros
+
     def run(self, board):
         """The Run of a board, or None."""
         return self._runs.get(board)

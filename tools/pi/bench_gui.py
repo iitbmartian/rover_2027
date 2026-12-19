@@ -4,10 +4,9 @@
 python3 tools/pi/bench_gui.py [--pi user@pi-address] [--max-duty 0.4] [--boards br,wrist]
 
 Runs on the operator computer, in the Pi's ROS domain (export ROS_DOMAIN_ID=10), or on the Pi.
-Running motors needs `~/rover_2027/tools/pi/rover.sh start boards` on the Pi, angle and speed of the
-wheels `~/rover_2027/tools/pi/rover.sh start loops` (README.md here, section 7). --pi lets the Check
-sensors button ask a wheel board for its AS5600, IMU and I2C state over SSH, which ROS does not
-carry.
+Running motors needs the stack on the Pi, `~/rover_2027/tools/pi/rover.sh start` (README.md here,
+section 7). What the Bench sends wins over mobility until it stops. --pi lets the Check sensors
+button ask a wheel board for its AS5600, IMU and I2C state over SSH, which ROS does not carry.
 
 The boxes, limits and rules are those of the dashboard's Bench and of F3 of the rover panel: it is
 the same BenchSession, with the forms of configs/bench/boards.yaml. A run lasts its time and ends; a
@@ -31,7 +30,7 @@ from up.bench_session import DUTY, LOOPS
 
 REPO = Path(__file__).resolve().parents[2]
 TEXT_PERIOD = 0.2  # s between refreshes of the readings
-MAX_DUTY_CAP = 0.9  # max_duty of configs/mobility/targets/real_drive.yaml
+MAX_DUTY_CAP = 1.0  # full duty: the Bench may run a motor at its whole range
 COLUMNS = 4
 RED = "#b3141f"
 
@@ -211,7 +210,7 @@ class BenchApp:
     def arguments(argv):
         parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
         parser.add_argument("--pi", default=os.environ.get("PI", ""), help="user@pi-address")
-        parser.add_argument("--max-duty", type=float, help="of a wheel, at most 0.9")
+        parser.add_argument("--max-duty", type=float, help="of a wheel, at most 1.0")
         parser.add_argument("--boards", "--wheels", default="", help="for example br,wrist")
         args = parser.parse_args(argv)
         boards = tuple(b.strip() for b in args.boards.split(",") if b.strip()) or None

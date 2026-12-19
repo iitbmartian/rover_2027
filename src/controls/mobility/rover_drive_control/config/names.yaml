@@ -14,6 +14,8 @@ swerve_kinematics:
 
 wheel_controller:
   wheel_targets: mobility/wheel_setpoints
+  bench_targets: mobility/bench_setpoints
+  bench_release: mobility/bench_release
   wheel_effort: mobility/effort_cmd
   steering_mode: mobility/steer_mode
   drive_state: mobility/state
