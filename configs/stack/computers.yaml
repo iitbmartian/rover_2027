@@ -1,12 +1,20 @@
 # The computers of the rover and the processes each runs. `rover up nav` on the laptop starts every
 # needed process on its computer over SSH, bottom first. --sim puts every process on the laptop and
-# ignores this file. Addresses and users are placeholders until the computers are set up.
+# ignores this file.
+#
+# The Pi runs everything but the joystick. To give the Jetson or the NUC a share, move the names of the
+# processes to its line. A process on no line (camera: the ZED 2i needs the Jetson) runs nowhere.
+#
+# Addresses stay out of git. Each person has them in ~/.config/rover/computers.yaml:
+#   this: laptop                        # which computer this one is
+#   computers:
+#     pi: {address: <pi-address>, user: <user>, checkout: <folder of the repository there>}
 computers:
-  pi:     {address: <pi-address>,     user: <user>, processes: [can, boards, health]}
-  jetson: {address: <jetson-address>, user: <user>, processes: [camera, health]}   # the ZED 2i only
-  nuc:    {address: <nuc-address>,    user: <user>, processes: [loops, drive, arm, localization, nav, health]}
-  laptop: {processes: [teleop]}   # this computer
+  pi:     {processes: [can, boards, loops, drive, arm, localization, nav, health]}
+  jetson: {processes: []}
+  nuc:    {processes: []}
+  laptop: {processes: [teleop]}
 domain: 10        # ROS domain of the rover
 sim_domain: 42    # ROS domain of a simulator, never the rover's
 sim_computer: pi  # on a simulator the laptop stands for this computer: the health monitor is named after it
-checkout: ~/rover_2027_main   # the checkout on every computer; `rover` is tools/rover in it
+checkout: ~/rover_2027_main   # the checkout on every computer without its own; `rover` is tools/rover in it

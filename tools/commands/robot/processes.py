@@ -38,7 +38,9 @@ class ProcessSession:
         settings = context.settings.processes
         try:
             processes = Processes.load(context.repo / settings.processes)
-            computers = Computers.load(context.repo / settings.computers)
+            computers = Computers.load(
+                context.repo / settings.computers, Path(settings.addresses).expanduser()
+            )
         except (ProcessesError, ComputersError) as error:
             self.error = str(error)
             return
@@ -244,7 +246,11 @@ class LogsCommand(Command):
         except ProcessesError as error:
             out.error(str(error))
             return 1
-        code = session.logs_elsewhere(args.process, args.follow, args.here)
+        try:
+            code = session.logs_elsewhere(args.process, args.follow, args.here)
+        except ComputersError as error:
+            out.error(str(error))
+            return 1
         if code is not None:
             return code
         log = session.log_file(args.process)

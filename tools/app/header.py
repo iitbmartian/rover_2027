@@ -38,7 +38,8 @@ class Header:
         if self._settings is None:
             return self._computer or self.UNNAMED, "?"
         try:
-            known = Computers.load(self._repo / self._settings.computers)
+            own = Path(self._settings.addresses).expanduser()
+            known = Computers.load(self._repo / self._settings.computers, own)
         except ComputersError:
             return self._computer or self.UNNAMED, "?"
         try:

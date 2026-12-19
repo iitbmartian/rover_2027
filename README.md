@@ -78,6 +78,17 @@ rover panel --sim gazebo               # the panel on the simulator
 rover panel --demo                     # the panel with sample data, without a rover
 ```
 
+To start parts of the rover from the laptop without a screen, put the address of the Pi in
+`~/.config/rover/computers.yaml` once ([how](tools/README.md#the-terminal-panel)). The Pi runs every process but the
+joystick:
+
+```bash
+rover up drive                         # CAN, every board (the arm's too), wheel loops and drive, on the Pi
+rover up teleop                        # the joystick, on this laptop
+rover status                           # what runs, and where
+rover down                             # stop everything that rover up started
+```
+
 To test one board, wheels lifted:
 
 ```bash
