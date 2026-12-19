@@ -1,4 +1,4 @@
-// StateBatch: frames of one period make one state; a repeat, a lone frame and a frame with no period.
+// StateBatch: frames of one period make one state; a repeat, a lone frame, a frame with no period.
 #include <gtest/gtest.h>
 
 #include <string>
@@ -23,8 +23,10 @@ FrameRule frame(const std::string & name, double period)
 // The wheel board: both sensor frames every 10 ms, a status frame every second, one on request.
 StateBatch wheel()
 {
-  return StateBatch({frame("motor1_sensors", 0.01), frame("motor2_sensors", 0.01),
-      frame("status", 1.0), frame("version", 0.0)});
+  const std::vector<FrameRule> frames = {
+    frame("motor1_sensors", 0.01), frame("motor2_sensors", 0.01),
+    frame("status", 1.0), frame("version", 0.0)};
+  return StateBatch(frames);
 }
 
 TEST(StateBatch, PublishesOnceWhenBothFramesOfAGroupArrived)

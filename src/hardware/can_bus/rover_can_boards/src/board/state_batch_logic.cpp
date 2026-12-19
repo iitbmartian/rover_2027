@@ -68,9 +68,10 @@ const std::vector<std::string> & StateBatch::group_of(const std::string & frame)
 bool StateBatch::complete() const
 {
   const std::vector<std::string> & group = group_of(held_.front());
-  return std::all_of(group.begin(), group.end(), [this](const std::string & name) {
-    return std::find(held_.begin(), held_.end(), name) != held_.end();
-  });
+  const auto is_held = [this](const std::string & name) {
+      return std::find(held_.begin(), held_.end(), name) != held_.end();
+    };
+  return std::all_of(group.begin(), group.end(), is_held);
 }
 
 }  // namespace rover_can_boards
