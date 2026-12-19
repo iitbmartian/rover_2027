@@ -18,6 +18,8 @@ TURN = 2 * math.pi
 MAG_COUNT = TURN / 4096.0  # rad per AS5600 count
 QUAD_PER_MAG = 16128.0 / 4096.0
 PERIOD = 0.010  # the sensor frames come every 10 ms
+# rad after 50, 150, 201 and 300 frames of the recording
+BEFORE = [0.40794282694588624, 0.9758039036361054, 1.4049088281490418, 0.7072131448008456]
 
 
 def wrap_diff(a, b):
@@ -184,3 +186,20 @@ def test_the_noise_is_per_second_so_a_longer_step_adds_more_variance():
     a = short.update(0.010)
     b = long.update(0.040)
     assert b.variance > a.variance
+
+
+def test_without_play_the_angles_are_those_of_before_the_play_band():
+    """The values are a recording of the filter as it was with BacklashWatch, at a play of 0."""
+    steer = new_filter()
+    found = {}
+    for i in range(301):
+        angle = math.radians(60.0) * math.sin(0.008 * i)
+        estimate = steer.update(
+            i * PERIOD,
+            magnet=round(angle / MAG_COUNT) % 4096,
+            encoder=float(round(angle / MAG_COUNT * QUAD_PER_MAG) + (1400 if i > 200 else 0)),
+            rate=math.radians(60.0) * 0.8 * math.cos(0.008 * i),
+        )
+        found[i] = estimate.angle
+    assert [found[i] for i in (50, 150, 201, 300)] == pytest.approx(BEFORE, abs=1e-12)
+    assert steer.slips == 1
