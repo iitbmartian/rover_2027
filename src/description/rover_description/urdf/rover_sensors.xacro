@@ -11,14 +11,35 @@
     lidar3d_link    3D gpu lidar, roof mount, /lidar/points at 5 Hz, 360 deg
     camera_link     RGBD camera, front mount, /camera at 15 Hz, plus the
                     REP-103 optical frame the image data is published in
+    gps_link        GPS antenna above the lidar, /gps/fix at 5 Hz. Not from the
+                    source model: where the real antenna sits is not known, it is
+                    placed over the centre of the rover so the heading does not
+                    move it
 
-  The gpu lidar and RGBD camera need the Sensors system (ogre2) and the IMU
-  needs the Imu system in the world; the shipped worlds load both. Topics are
-  bridged in config/bridge.yaml.
+  The gpu lidar and RGBD camera need the Sensors system (ogre2), the IMU the Imu
+  system and the GPS the NavSat system with spherical_coordinates in the world;
+  the shipped worlds have them. Topics are bridged in config/bridge.yaml.
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
   <xacro:property name="ros_frame" value="1.5708 0 3.14159"/>
+
+  <!-- GPS position noise, one standard deviation. Gazebo adds the horizontal noise to latitude and
+       longitude in degrees, so it is given in metres and converted (111320 m per degree). -->
+  <xacro:property name="gps_horizontal_stddev" value="$(arg gps_horizontal_stddev)"/>  <!-- m -->
+  <xacro:property name="gps_vertical_stddev" value="$(arg gps_vertical_stddev)"/>      <!-- m -->
+
+  <!-- the three axes of the gyro or of the accelerometer, all with the same noise -->
+  <xacro:macro name="imu_axes" params="stddev bias_mean bias_stddev">
+    <xacro:macro name="imu_axis" params="axis">
+      <xacro:element xacro:name="${axis}">
+        <noise type="gaussian"><mean>0.0</mean><stddev>${stddev}</stddev><bias_mean>${bias_mean}</bias_mean><bias_stddev>${bias_stddev}</bias_stddev></noise>
+      </xacro:element>
+    </xacro:macro>
+    <xacro:imu_axis axis="x"/>
+    <xacro:imu_axis axis="y"/>
+    <xacro:imu_axis axis="z"/>
+  </xacro:macro>
 
   <link name="imu_link">
     <inertial>
@@ -44,15 +65,18 @@
       <topic>/imu/data</topic>
       <gz_frame_id>imu_link</gz_frame_id>
       <imu>
+        <!-- the heading is measured from east, as a compass-referenced IMU gives it, not from
+             where the rover was switched on: the GPS conversion needs it so -->
+        <orientation_reference_frame>
+          <localization>ENU</localization>
+        </orientation_reference_frame>
         <angular_velocity>
-          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev><bias_mean>0.00005</bias_mean><bias_stddev>0.00001</bias_stddev></noise></x>
-          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev><bias_mean>0.00005</bias_mean><bias_stddev>0.00001</bias_stddev></noise></y>
-          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev><bias_mean>0.00005</bias_mean><bias_stddev>0.00001</bias_stddev></noise></z>
+          <xacro:imu_axes stddev="$(arg imu_gyro_noise_stddev)" bias_mean="$(arg imu_gyro_bias_mean)"
+                          bias_stddev="$(arg imu_gyro_bias_stddev)"/>
         </angular_velocity>
         <linear_acceleration>
-          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.017</stddev><bias_mean>0.005</bias_mean><bias_stddev>0.001</bias_stddev></noise></x>
-          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.017</stddev><bias_mean>0.005</bias_mean><bias_stddev>0.001</bias_stddev></noise></y>
-          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.017</stddev><bias_mean>0.005</bias_mean><bias_stddev>0.001</bias_stddev></noise></z>
+          <xacro:imu_axes stddev="$(arg imu_accel_noise_stddev)" bias_mean="$(arg imu_accel_bias_mean)"
+                          bias_stddev="$(arg imu_accel_bias_stddev)"/>
         </linear_acceleration>
       </imu>
     </sensor>
@@ -154,6 +178,43 @@
           <far>20.0</far>
         </clip>
       </camera>
+    </sensor>
+  </gazebo>
+
+  <!-- chassis_link is the raw export frame: its y axis points up -->
+  <link name="gps_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.01"/>
+      <inertia ixx="1e-06" ixy="0" ixz="0" iyy="1e-06" iyz="0" izz="1e-06"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.035" length="0.015"/></geometry>
+      <material name="gps_white"><color rgba="0.9 0.9 0.9 1"/></material>
+    </visual>
+  </link>
+  <joint name="gps_joint" type="fixed">
+    <origin xyz="0 0.12 0" rpy="${ros_frame}"/>
+    <parent link="chassis_link"/>
+    <child link="gps_link"/>
+  </joint>
+  <gazebo reference="gps_link">
+    <sensor name="gps_sensor" type="navsat">
+      <always_on>1</always_on>
+      <update_rate>5</update_rate>
+      <topic>/gps/fix</topic>
+      <gz_frame_id>gps_link</gz_frame_id>
+      <navsat>
+        <position_sensing>
+          <horizontal>
+            <noise type="gaussian"><mean>0.0</mean><stddev>${gps_horizontal_stddev / 111320.0}</stddev></noise>
+          </horizontal>
+          <vertical>
+            <noise type="gaussian"><mean>0.0</mean><stddev>${gps_vertical_stddev}</stddev></noise>
+          </vertical>
+        </position_sensing>
+      </navsat>
     </sensor>
   </gazebo>
 

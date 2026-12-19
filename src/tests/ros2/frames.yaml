@@ -36,6 +36,7 @@ frames:
   Rdiffcon: {parent: Rdiff, owner: robot_state_publisher, kind: static, max_age: null}
   imu_link: {parent: chassis_link, owner: robot_state_publisher, kind: static, max_age: null}
   lidar3d_link: {parent: chassis_link, owner: robot_state_publisher, kind: static, max_age: null}
+  gps_link: {parent: chassis_link, owner: robot_state_publisher, kind: static, max_age: null}
   camera_link: {parent: chassis_link, owner: robot_state_publisher, kind: static, max_age: null}
   camera_optical_frame: {parent: camera_link, owner: robot_state_publisher, kind: static, max_age: null}
 

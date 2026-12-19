@@ -108,7 +108,7 @@ Everything else: `rover help`.
 |---|---|
 | `src/controls/` | drive control and kinematics, the brake, teleop, arm control |
 | `src/hardware/` | `rover_can_bus`, `rover_can_boards` (the board nodes), `rover_health` (battery, power box and computer health), the joystick driver |
-| `src/autonomy/` | EKF, SLAM (RTAB-Map), Nav2 |
+| `src/autonomy/` | the localisation filters (`rover_localisation/`), SLAM (RTAB-Map), Nav2 |
 | `src/simulation/` | Gazebo, Unity, the motor models |
 | `src/bringup/` | launch files that start a whole target ([rover_bringup](src/bringup/rover_bringup/README.md)) |
 | `src/interfaces/`, `src/description/`, `src/common/`, `src/config/` | messages, URDF, shared node helpers, the YAML reader |

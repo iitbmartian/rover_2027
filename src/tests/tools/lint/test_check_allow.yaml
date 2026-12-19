@@ -4,10 +4,6 @@ packages:
   urdf_full_withdifferential: URDF package of the Unity project, imported by Unity and never built by colcon
 # files: launch and parameter files that no test names yet; remove the line with the test
 files:
-  - src/autonomy/rover_ekf/config/ekf_rover_gazebo.yaml
-  - src/autonomy/rover_ekf/config/ekf_rover_gazebo_gps.yaml
-  - src/autonomy/rover_ekf/config/ekf_rover_gazebo_imu.yaml
-  - src/autonomy/rover_ekf/config/navsat_transform.yaml
   - src/autonomy/rover_nav2/config/goal_cancel.yaml
   - src/simulation/rover_unity/config/links/rover.yaml
   - src/simulation/rover_unity/config/links/rover_fast.yaml

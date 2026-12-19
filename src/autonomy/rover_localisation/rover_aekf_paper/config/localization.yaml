@@ -1,0 +1,56 @@
+# How the adaptive filter of the paper works. Everything about the sensors, the switches, the frames and the GPS
+# conversion is in rover_localization_base/config/localization_base.yaml and may not be written here. The
+# launch file reads both, so a mistake in a name is reported at launch.
+#
+#   ros2 launch rover_aekf_paper aekf_paper.launch.py
+#   ros2 launch rover_aekf_paper aekf_paper.launch.py use_imu:=true use_gps:=true
+#   ros2 launch rover_aekf_paper aekf_paper.launch.py config_file:=/path/to/my_copy.yaml
+#
+# State order of every list of 12: x y z  roll pitch yaw  vx vy vz  vroll vpitch vyaw
+# Velocities and rates are in the body frame.
+
+# ---- The filter -----------------------------------------------------------------------------------
+filter:
+  rate: 50.0                  # Hz, of odometry/filtered, predicted to the time of publishing
+  report_period: 0.5          # s between /diagnostics messages
+
+  # Q0: the process noise per second, the start of what the adaptation changes. A step of dt seconds
+  # adds Q0 * dt to the covariance.
+  process_noise_diagonal: [
+    0.05, 0.05, 0.05,   # x y z
+    0.05, 0.05, 0.05,   # roll pitch yaw
+    0.1,  0.1,  0.05,   # vx vy vz
+    0.05, 0.05, 0.05,   # vroll vpitch vyaw
+  ]
+  # P0: how sure the filter is of the start state. Tiny means the start is known to be exactly zero.
+  initial_estimate_diagonal: [
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+  ]
+  # A measurement whose Mahalanobis distance is beyond this probability of the chi-square distribution
+  # is refused, and nothing adapts to it. 1.0 accepts everything.
+  gate_probability: 0.9999
+  # If the trace of P grows beyond this the covariance starts again from P0 and /diagnostics warns.
+  max_covariance_trace: 1000000.0
+
+# ---- Adaptation of R (per sensor) and Q, Eq. 11 and 15 of arXiv 1702.00884 -------------------------
+# R_k = alpha R + (1 - alpha) (e e' + H P- H')      Q_k = alpha Q + (1 - alpha) K d d' K'
+# e = z - h(x+) the residual, d = z - h(x-) the innovation. Applied after every accepted measurement.
+adaptation:
+  alpha: 0.3              # weight of the old value, 0 <= alpha < 1, the paper uses 0.3
+  adapt_r: true
+  adapt_q: true
+  diagonal_only: true     # keep only the diagonal, false keeps the covariances
+  r_min_ratio: 0.01       # each element of R stays above this fraction of its start. A state a sensor always
+                          # reads as 0 (wheel vz) has a residual of 0, so R falls and S turns singular.
+                          # 0.0 is the paper
+  q_min_ratio: 0.1        # each diagonal element of Q stays above this fraction of its start. K d d' K'
+                          # has low rank and is small when the filter is right, so without it Q falls
+                          # towards zero and the filter stops listening. 0.0 is the paper
+  max_dt: 1.0             # s, a longer gap in the data freezes the adaptation of that update
+
+# Applied over the settings above with high_rate: true
+high_rate:
+  rate: 100.0           # Hz, of odometry/filtered

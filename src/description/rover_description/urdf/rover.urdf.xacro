@@ -38,6 +38,16 @@
   <xacro:arg name="steer_back_emf" default="0.0"/>
   <!-- more damping on the suspension joints, for the node that holds them over a topic -->
   <xacro:arg name="rocker_damping" default="0.0"/>
+  <!-- noise of the simulated IMU and GPS, one standard deviation and bias, in SI units. The simulator
+       launch fills these in from the localisation settings, without them the sensors are exact. -->
+  <xacro:arg name="gps_horizontal_stddev" default="0.0"/>
+  <xacro:arg name="gps_vertical_stddev" default="0.0"/>
+  <xacro:arg name="imu_gyro_noise_stddev" default="0.0"/>
+  <xacro:arg name="imu_gyro_bias_mean" default="0.0"/>
+  <xacro:arg name="imu_gyro_bias_stddev" default="0.0"/>
+  <xacro:arg name="imu_accel_noise_stddev" default="0.0"/>
+  <xacro:arg name="imu_accel_bias_mean" default="0.0"/>
+  <xacro:arg name="imu_accel_bias_stddev" default="0.0"/>
 
   <xacro:property name="sim"            value="$(arg sim)"/>
   <xacro:property name="drive_back_emf" value="$(arg drive_back_emf)"/>

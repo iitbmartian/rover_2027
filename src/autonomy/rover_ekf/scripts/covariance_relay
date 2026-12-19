@@ -1,4 +1,0 @@
-#!/usr/bin/env python3
-from rover_ekf.covariance_relay_node import main
-
-main()

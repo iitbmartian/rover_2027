@@ -1,0 +1,47 @@
+# How the own unscented filter works. Everything about the sensors, the switches, the frames and the GPS
+# conversion is in rover_localization_base/config/localization_base.yaml and may not be written here. The
+# launch file reads both, so a mistake in a name is reported at launch.
+#
+#   ros2 launch rover_ukf_custom ukf_custom.launch.py
+#   ros2 launch rover_ukf_custom ukf_custom.launch.py use_imu:=true use_gps:=true
+#   ros2 launch rover_ukf_custom ukf_custom.launch.py config_file:=/path/to/my_copy.yaml
+#
+# State order of every list of 12: x y z  roll pitch yaw  vx vy vz  vroll vpitch vyaw
+# Velocities and rates are in the body frame.
+
+# ---- The filter -----------------------------------------------------------------------------------
+filter:
+  rate: 50.0                  # Hz, of odometry/filtered, predicted to the time of publishing
+  report_period: 0.5          # s between /diagnostics messages
+
+  # The sigma points (scaled unscented transform). With alpha 1 and kappa 0 no weight is negative, so
+  # a predicted covariance cannot lose its positive definiteness.
+  alpha: 1.0                  # spread of the points around the mean
+  beta: 2.0                   # prior of the distribution, 2 is exact for a Gaussian
+  kappa: 0.0                  # secondary spread
+
+  # Q: the process noise per second. A step of dt seconds adds Q * dt to the covariance. Keep that of
+  # yaw small: nothing measures the heading, and an uncertain heading shortens the mean motion of a UKF.
+  process_noise_diagonal: [
+    0.001, 0.001, 0.001,  # x y z
+    0.001, 0.001, 0.001,  # roll pitch yaw
+    0.1,  0.1,  0.05,   # vx vy vz
+    0.05, 0.05, 0.05,   # vroll vpitch vyaw
+  ]
+  # P0: how sure the filter is of the start state. Tiny means the start is known to be exactly zero.
+  # Roll and pitch are not known: a rover started on a slope takes them from the first IMU message.
+  initial_estimate_diagonal: [
+    1.0e-9, 1.0e-9, 1.0e-9,   # x y z
+    0.1,    0.1,    1.0e-9,   # roll pitch yaw
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+  ]
+  # A measurement whose Mahalanobis distance is beyond this probability of the chi-square distribution
+  # is refused, and nothing adapts to it. 1.0 accepts everything.
+  gate_probability: 0.9999
+  # If the trace of P grows beyond this the covariance starts again from P0 and /diagnostics warns.
+  max_covariance_trace: 1000000.0
+
+# Applied over the settings above with high_rate: true
+high_rate:
+  rate: 100.0           # Hz, of odometry/filtered

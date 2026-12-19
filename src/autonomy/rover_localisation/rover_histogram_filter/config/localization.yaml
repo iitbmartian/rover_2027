@@ -1,0 +1,51 @@
+# How the histogram filter works. Everything about the sensors, the switches, the frames and the GPS
+# conversion is in rover_localization_base/config/localization_base.yaml and may not be written here. The
+# launch file reads both, so a mistake in a name is reported at launch.
+#
+#   ros2 launch rover_histogram_filter histogram_filter.launch.py
+#   ros2 launch rover_histogram_filter histogram_filter.launch.py use_imu:=true use_gps:=true
+#   ros2 launch rover_histogram_filter histogram_filter.launch.py config_file:=/path/to/my_copy.yaml
+#
+# The belief is a grid over x, y and yaw. The velocity of the wheels moves it and spreads it, a position
+# fix (GPS) narrows it. Without GPS nothing narrows the position, the belief only spreads.
+
+# ---- The filter -----------------------------------------------------------------------------------
+filter:
+  rate: 20.0                  # Hz, of the prediction and of odometry/filtered
+  report_period: 0.5          # s between /diagnostics messages
+  publish_grid: false         # the belief summed over yaw as a nav_msgs/OccupancyGrid, for RViz
+  grid_period: 1.0            # s between those grids
+
+# ---- The grid ---------------------------------------------------------------------------------------
+# The window follows the rover. Cost grows with (2 half_size / resolution)^2 * yaw_bins per prediction:
+# the defaults are 80 x 80 x 36 cells, about 1.5 ms.
+grid:
+  resolution: 0.1             # m per cell. The position is only known to the cell, so keep it small
+  half_size: 4.0              # m, the window is 2 half_size wide, the mean is held within recenter_fraction of it
+  yaw_bins: 36                # the yaw resolution is 360 / yaw_bins degrees
+  position_noise: 0.05        # m per sqrt(s), what the model adds on top of the velocity noise
+  yaw_noise: 0.02             # rad per sqrt(s)
+  start_position_sigma: 0.05  # m, the rover starts at the origin of odom with this spread
+  start_yaw_sigma: 0.05       # rad
+  recenter_fraction: 0.5      # of half_size, how far the mean may go before the window moves
+  reset_sigma: 1.0            # m, the spread of the prior the belief restarts from if it is lost
+  likelihood_floor: 0.001     # share of a flat likelihood mixed in, so an outlier cannot remove the belief
+
+# ---- The velocity that moves the belief -----------------------------------------------------------
+# The wheels, the fitted body yaw rate and the IMU yaw rate, each weighted by its variance.
+velocity:
+  sensor_timeout: 0.5   # s without a message before a sensor is left out
+  variance_floor: 1.0e-4  # (m/s)^2, the least variance of the fused velocity: four wheels share their errors
+  smoothing_time: 0.5   # s, time constant of the smoothing of each reading. The EKF smooths its velocity by
+                        # itself, a grid has none: without it the noise of the yaw rate, integrated, is a random
+                        # walk of the heading. Larger lags more at a change of speed, 0 uses the raw reading
+  max_dt: 0.5           # s, a longer gap between predictions is skipped, not integrated
+
+# ---- What only this filter does with a source ------------------------------------------------------
+source_options:
+  imu:
+    yaw_absolute: false      # correct the yaw belief with the IMU orientation. Off: no magnetometer
+
+# Applied over the settings above with high_rate: true
+high_rate:
+  rate: 50.0            # Hz, of the prediction

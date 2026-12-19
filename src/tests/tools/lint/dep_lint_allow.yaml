@@ -2,6 +2,7 @@
 # layering: a dependency across groups, "package: [dependency]"
 layering:
   rover_teleop: [rover_joy] # teleop.launch.py input:=joy includes joy.launch.py of rover_joy, so one launch gives the whole joystick input
+  localisation_testing: [rover_bringup] # starts the simulator through sim.launch.py to compare the filters
   rover_slam: [rover_gazebo] # slam.launch.py starts gt_odom_tf.py for ground truth odometry
 # undeclared: uses that package.xml does not list yet; remove the line with the fix
 undeclared:

@@ -203,6 +203,19 @@ def world(texture_uri: str, rock_models: list[str]) -> str:
       <render_engine>ogre2</render_engine>
     </plugin>
     <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+    <plugin filename="gz-sim-navsat-system" name="gz::sim::systems::NavSat"/>
+
+    <!-- where the world's origin is on Earth, for the GPS. x is east, y north. Neutral, well
+         off the equator (there the noise flips the UTM hemisphere, 10 000 km). Change it
+         to the field when that matters -->
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <world_frame_orientation>ENU</world_frame_orientation>
+      <latitude_deg>10.0</latitude_deg>
+      <longitude_deg>3.0</longitude_deg>
+      <elevation>0.0</elevation>
+      <heading_deg>0.0</heading_deg>
+    </spherical_coordinates>
 
     <physics name="1ms" type="dart">
       <max_step_size>0.001</max_step_size>
