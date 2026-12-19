@@ -123,7 +123,7 @@ class Hub(ABC):
 
     @abstractmethod
     def bench_leave(self):
-        """The Bench screen closes: stop every board and drop the bench's node."""
+        """The Bench screen closes: stop the boards it runs."""
 
     # -- end of BENCH ---------------------------------------------------------------------------
     # -- PARAMS: the Params screen's calls, answered by ParamPage (the dashboard's page) ---------

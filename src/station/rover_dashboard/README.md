@@ -64,6 +64,8 @@ The page opens on the **Launch** screen.
   "No data" for its boards.
 - **Two bench windows:** the Bench screen can stay open beside `bench_gui.py`. It shows the readings and sends nothing
   while the other one is sending.
+- **With the panel:** `rover panel` on this laptop uses this same Bench while `rover up` runs, so both may be open and run
+  different boards.
 - **Page without data:** the page gets a new bridge by itself about 8 s after parts start on the Pi, whoever started
   them.
 - **Closing:** Ctrl+C ends the page and the joystick. The stack on the Pi keeps running and the brake stays as it

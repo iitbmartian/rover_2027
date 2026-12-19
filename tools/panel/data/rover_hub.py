@@ -14,6 +14,7 @@ from commands.robot.processes import ProcessSession
 from shell.ros import RosShell
 
 from .bench_data import BenchView
+from .bench_remote import PAGE, BenchChoice
 from .events import EventLog
 from .hardware_data import HardwareBook  # hardware screen
 from .hardware_tool import CanTool  # hardware screen
@@ -48,6 +49,8 @@ class RoverHub(Hub):
         hub = RoverHub(repo, simulator="gazebo")
         hub.request_brake(True)
     """
+
+    _choice = None  # BenchChoice, made at the first use
 
     def __init__(self, repo, simulator="", computer="", clock=time.monotonic):
         self._repo, self._simulator, self._clock = Path(repo), simulator, clock
@@ -289,7 +292,7 @@ class RoverHub(Hub):
         self._job("can doctor", work)
 
     def run_set(self, name):
-        self.bench_leave()  # a set takes the wheels over: the bench goes first, as in Controller
+        self._bench_shut()  # a set takes the wheels over: the bench goes first, as in Controller
         if name == "stop":
             self._processes_action("stop all", "down", [])
         else:
@@ -350,34 +353,56 @@ class RoverHub(Hub):
         except ValueError as error:
             self.events.add(str(error), WARN)
 
-    # -- BENCH: the bench of rover_up, BenchSession through RosSide.bench ----------------------
+    # -- BENCH: the bench of rover_up: the running dashboard's, else BenchSession in RosSide ----
     def _bench(self):
-        """The BenchSession, or ValueError with why there is none: real rover only, and ROS."""
+        """The bench to use now, or ValueError with why there is none: real rover only."""
         if self._simulator:
             from up.sim_side import REAL_ONLY
 
             raise ValueError(REAL_ONLY)
+        if self._choice is None:
+            from up.server_file import ServerFile
+
+            self._choice = BenchChoice(ServerFile().read, self._own_bench, self._domain)
+        return self._choice.now()
+
+    def _own_bench(self):
         if self._ros is None:
             raise ValueError(self._problem or "no ROS")
         return self._ros.bench
 
     def bench_poll(self, mode) -> BenchView:
         try:
-            return BenchView.from_poll(mode, self._bench().poll(mode))
+            return BenchView.from_poll(mode, self._bench().poll(mode, PAGE))
         except ValueError as error:
             return BenchView.closed(str(error), mode)
 
     def bench_run(self, board, values, seconds):
-        self._bench().run(board, values, seconds)
+        self._bench().run(board, values, seconds, PAGE)
 
     def bench_stop(self, board=None):
         bench = self._bench()
         bench.stop_all() if board is None else bench.stop(board)
 
     def bench_leave(self):
-        """Stop every board and drop the node. Nothing to do without a bench."""
-        if self._ros is not None and not self._simulator:
-            self._ros.bench.shut()
+        """Stop the boards the panel runs. Those of the dashboard run on."""
+        if self._simulator:
+            return
+        try:
+            self._bench().leave(PAGE)
+        except ValueError:  # no bench, or it ended: its boards stop a second after the last poll
+            pass
+
+    def _bench_shut(self):
+        """Stop every board, and drop the panel's own node: another program takes the boards."""
+        if self._simulator:
+            return
+        try:
+            bench = self._bench()
+            bench.stop_all() if self._choice.shared else bench.shut()
+        except ValueError as error:
+            if self._ros is not None:
+                self.events.add(f"bench: {error}", WARN)
 
     # -- end of BENCH ---------------------------------------------------------------------------
     # -- PARAMS: ParamPage of rover_up, with its own Restarter ----------------------------------

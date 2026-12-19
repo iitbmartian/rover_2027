@@ -27,6 +27,7 @@ from bench.bench_parts import BenchParts
 from bench.pi_sensor_check import PiSensorCheck
 from bench.wheel_frames import SENSOR_CHECK_TYPE
 from up.bench_session import DUTY, LOOPS
+from up.spinner import Spinner
 
 REPO = Path(__file__).resolve().parents[2]
 TEXT_PERIOD = 0.2  # s between refreshes of the readings
@@ -112,6 +113,8 @@ class BenchWindow:
         self.root, self.node, self.parts = root, node, parts
         self.sensor_check = sensor_check
         self.session = parts.session(lambda: node, lambda _: None)
+        self.spinner = Spinner()
+        self.spinner.add_node(node)
         self.mode = tk.StringVar(value=DUTY)
         self.next_text = 0.0
         root.title("Bench")
@@ -177,8 +180,7 @@ class BenchWindow:
     # -- loop ----------------------------------------------------------------------------------
     def tick(self):
         with self.session.lock:
-            for _ in range(25):  # the waiting messages: about 800 a second come from the wheels
-                rclpy.spin_once(self.node, timeout_sec=0.0)
+            self.spinner.round()
         now = time.monotonic()
         if now >= self.next_text:
             self.next_text = now + TEXT_PERIOD
@@ -233,6 +235,7 @@ class BenchApp:
             root.mainloop()
         finally:
             window.session.shut()  # also after Ctrl+C in the terminal
+            window.spinner.close()
             node.destroy_node()
             rclpy.try_shutdown()
 

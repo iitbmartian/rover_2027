@@ -38,6 +38,7 @@ from up.jobs import JobRunner
 from up.pi_link import LinkError, PiLink, PiState
 from up.programs import Program
 from up.restarter import Restarter
+from up.server_file import FOLDER, ServerAddress, ServerFile
 from up.sim_side import JOYSTICK, REAL_ONLY, SimController, SimRig
 
 from params.file_values import FileValues
@@ -47,7 +48,7 @@ from params.param_page import ParamPage
 
 REPO = Path(__file__).resolve().parents[2]
 MAX_DUTY_CAP = 0.9  # max_duty of configs/mobility/targets/real_drive.yaml
-MEMORY = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "rover" / "pi"
+MEMORY = FOLDER / "pi"
 BRAKE_WAIT = 15.0  # s for the brake node to be heard after a start
 NODES_UP = 8.0  # s from a launch on the Pi until its nodes are heard
 REAL_SETTINGS = "configs/mobility/targets/real_drive.yaml"
@@ -446,12 +447,15 @@ class UpApp:
             except RuntimeError as error:
                 sys.exit(f"the dashboard did not start: {error}")
             address = f"http://{page}/?screen=launch#launcher={server.server_address[1]}:{token}"
+            port = server.server_address[1]
+            ServerFile().write(ServerAddress(port, token, args.domain, args.sim or "", os.getpid()))
             after = "the simulator too" if args.sim else "the Pi keeps running"
             print(f"Open {address}\nCtrl+C ends it here; {after}.", flush=True)
             if not args.no_browser:
                 webbrowser.open(address)
             ended.wait()
         finally:
+            ServerFile().remove(os.getpid())
             services.end()
             server.shutdown()
             ros.close()

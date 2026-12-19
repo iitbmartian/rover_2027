@@ -10,6 +10,7 @@ class Run:
 
     values: dict  # {box name: value}
     ends_at: float  # s, on the clock given to start
+    seconds: float
 
 
 class RunSchedule:
@@ -37,7 +38,7 @@ class RunSchedule:
         self._check_time(form, values, seconds)
         self._zeros.pop(board, None)
         full = {box.name: float(values.get(box.name, 0.0)) for box in form.boxes}
-        self._runs[board] = Run(full, now + seconds)
+        self._runs[board] = Run(full, now + seconds, seconds)
 
     @staticmethod
     def _check_time(form, values, seconds):
@@ -51,6 +52,11 @@ class RunSchedule:
         shortest = min(moving, key=lambda box: box.max_seconds)
         if seconds > shortest.max_seconds:
             raise ValueError(f"a run of {shortest.name} lasts at most {shortest.max_seconds:g} s")
+
+    def hold(self, board, now):
+        """Count the seconds of a run from now: the board does not listen yet."""
+        run = self._runs[board]
+        self._runs[board] = Run(run.values, now + run.seconds, run.seconds)
 
     def stop(self, board):
         """End a board's run now; zeros follow."""
