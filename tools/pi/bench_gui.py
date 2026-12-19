@@ -23,6 +23,8 @@ import tkinter as tk
 from pathlib import Path
 
 import rclpy
+
+sys.path.insert(1, str(Path(__file__).resolve().parents[1]))  # tools/, for connect
 from bench.bench_parts import BenchParts
 from bench.pi_sensor_check import PiSensorCheck
 from bench.wheel_frames import SENSOR_CHECK_TYPE

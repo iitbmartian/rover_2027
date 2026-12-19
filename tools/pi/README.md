@@ -51,7 +51,8 @@ echo 'export ROS_DOMAIN_ID=10' >> ~/.bashrc
 Later, from your computer, copy only what changed and build only the packages that need it:
 
 ```bash
-PI=<user>@<pi-address> tools/pi/sync.py       # -n shows what it would do, --all builds everything
+rover connect --setup pi                      # once: the address and the folder on the Pi
+tools/pi/sync.py                              # -n shows what it would do, --all builds everything
 ```
 
 It always builds with `--symlink-install` and without the tests (`-DBUILD_TESTING=OFF`). An edit to an existing

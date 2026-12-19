@@ -38,17 +38,20 @@ from up.jobs import JobRunner
 from up.pi_link import LinkError, PiLink, PiState
 from up.programs import Program
 from up.restarter import Restarter
-from up.server_file import FOLDER, ServerAddress, ServerFile
+from up.server_file import ServerAddress, ServerFile
 from up.sim_side import JOYSTICK, REAL_ONLY, SimController, SimRig
 
+from connect.keys import Keys
+from connect.profiles import Profiles
+from connect.ssh_command import SshCommand
 from params.file_values import FileValues
 from params.file_watch import FileWatch
 from params.live_params import LiveParams
 from params.param_page import ParamPage
+from stack.network import ComputersError
 
 REPO = Path(__file__).resolve().parents[2]
 MAX_DUTY_CAP = 0.9  # max_duty of configs/mobility/targets/real_drive.yaml
-MEMORY = FOLDER / "pi"
 BRAKE_WAIT = 15.0  # s for the brake node to be heard after a start
 NODES_UP = 8.0  # s from a launch on the Pi until its nodes are heard
 REAL_SETTINGS = "configs/mobility/targets/real_drive.yaml"
@@ -240,7 +243,7 @@ class UpApp:
         parser.add_argument("--world", default="flat", help="gazebo: flat, bars, ledge, marsyard")
         parser.add_argument("--autonomy", action="store_true", help="gazebo: also SLAM and Nav2")
         parser.add_argument("--headless", action="store_true", help="gazebo: no window")
-        parser.add_argument("--pi-repo", default=self._values["pi_repo"], help="checkout on the Pi")
+        parser.add_argument("--pi-repo", help="checkout on the Pi, for this run")
         parser.add_argument("--domain", type=int, help="ROS domain")
         parser.add_argument("--max-duty", type=float, help="bench, of a wheel: at most 0.9")
         parser.add_argument("--page-port", type=int, default=self._values["page_port"])
@@ -259,15 +262,12 @@ class UpApp:
                     f"domain {args.domain} is the real rover's: the simulator stays out of it"
                 )
             return args
-        remembered = MEMORY.read_text(encoding="utf-8").strip() if MEMORY.is_file() else ""
-        args.host = args.host or os.environ.get("PI") or remembered
-        if not args.host:
-            parser.error("say which Pi, once: rover up <user>@<pi-address>")
+        args.host = args.host or os.environ.get("PI")
         return args
 
     def run(self, argv):
         args = self.arguments(argv)
-        values = {**self._values, "pi_repo": args.pi_repo, "domain": args.domain}
+        values = {**self._values, "domain": args.domain}
         values["page_port"], values["api_port"] = args.page_port, args.api_port
         if args.sim:
             # The domain alone keeps the simulator away from the rover. Discovery limited to this
@@ -277,28 +277,43 @@ class UpApp:
             os.environ["GZ_PARTITION"] = f"rover_up_{args.domain}"  # two simulators stay apart
             return self._serve(args, None, values)
         try:
+            profiles = Profiles.of(REPO)
+            profiles.take_over()
+            if args.host:
+                profiles.remember("pi", args.host)
+            computers = profiles.computers()
+            args.host = computers.reach("pi").target
+            values["pi_repo"] = args.pi_repo or computers.checkout_on("pi")
             link = PiLink(args.host, values)
-        except LinkError as error:
+        except (ComputersError, LinkError) as error:
             sys.exit(str(error))
-        MEMORY.parent.mkdir(parents=True, exist_ok=True)
-        MEMORY.write_text(args.host + "\n", encoding="utf-8")
-        return self._setup(args.host, values) if args.setup else self._serve(args, link, values)
+        if args.setup:
+            return self._setup(args.host, values, profiles)
+        return self._serve(args, link, values)
 
     @staticmethod
-    def _setup(host, values):
+    def _setup(host, values, profiles):
         """Asks for the Pi's password in this terminal; nothing is kept but the key."""
         script = REPO / "tools" / "pi" / "install_can_service.sh"
         there = ".rover_install_can_service.sh"
+        folder = SshCommand.folder(values["pi_repo"])
+
+        def run(step):
+            print("$", *step, flush=True)
+            return subprocess.run([str(s) for s in step]).returncode
+
+        keys = Keys(profiles.ssh.folder, run)
         steps = (
-            ["ssh-copy-id", host],
-            ["scp", script, f"{host}:{there}"],
-            ["ssh", "-t", host, f"sudo bash {there} {values['pi_repo']}; rm -f {there}"],
+            keys.make,
+            lambda: keys.install(host),
+            lambda: run(["scp", script, f"{host}:{there}"]),
+            lambda: run(SshCommand(host).terminal(f"sudo bash {there} {folder}; rm -f {there}")),
         )
         for step in steps:
-            print("$", *step, flush=True)
-            code = subprocess.run([str(s) for s in step]).returncode
+            code = step()
             if code:
                 return code
+        profiles.ssh.write(profiles.computers())
         return 0
 
     @staticmethod

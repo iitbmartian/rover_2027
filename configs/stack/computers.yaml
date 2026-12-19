@@ -5,16 +5,27 @@
 # The Pi runs everything but the joystick. To give the Jetson or the NUC a share, move the names of the
 # processes to its line. A process on no line (camera: the ZED 2i needs the Jetson) runs nowhere.
 #
-# Addresses stay out of git. Each person has them in ~/.config/rover/computers.yaml:
+# number is the last number of an address. The rest stays out of git: each person has the network, the
+# user names and the folders in ~/.config/rover/computers.yaml, written by `rover connect --setup`:
 #   this: laptop                        # which computer this one is
+#   network: <first three numbers>
 #   computers:
-#     pi: {address: <pi-address>, user: <user>, checkout: <folder of the repository there>}
+#     pi: {user: <user>, checkout: <folder of the repository there>}
+# An `address:` there is used instead of the number, for example on another network.
 computers:
-  pi:     {processes: [can, boards, loops, drive, arm, localization, nav, health]}
-  jetson: {processes: []}
-  nuc:    {processes: []}
+  pi:     {number: 102, processes: [can, boards, loops, drive, arm, localization, nav, health]}
+  jetson: {processes: []}   # no number yet
+  nuc:    {processes: []}   # no number yet
   laptop: {processes: [teleop]}
+network:
+  bands:  # first and last number. A computer has one of rover_computers or base_computers
+    rover_computers: [101, 110]
+    sensors: [111, 120]
+    esp32: [121, 140]   # and ESP32 cameras
+    base_computers: [151, 160]
+    luckfox: [201, 210]
+  gear: {rover_router: 1, base_router: 2, base_radio: 20, rover_radio: 21}   # `rover connect` says whether they answer
 domain: 10        # ROS domain of the rover
 sim_domain: 42    # ROS domain of a simulator, never the rover's
 sim_computer: pi  # on a simulator the laptop stands for this computer: the health monitor is named after it
-checkout: ~/rover_2027_main   # the checkout on every computer without its own; `rover` is tools/rover in it
+checkout: ~/rover_2027   # the checkout on every computer without its own; `rover` is tools/rover in it

@@ -9,6 +9,7 @@ import subprocess
 import threading
 
 from bench.wheel_frames import SensorCheck
+from connect.ssh_command import SSH_FAILED, SshCommand
 
 LISTEN_SECONDS = 1.5  # candump gives up after this
 FRAME = re.compile(r"\b([0-9A-Fa-f]{3})#([0-9A-Fa-f]*)\s*$")
@@ -18,7 +19,7 @@ class PiSensorCheck:
     """One sensor check at a time per board, run in a thread so the window keeps going.
 
     Example:
-        PiSensorCheck("freshie2@192.168.69.102").start(0x063, print)
+        PiSensorCheck("<user>@<pi-address>").start(0x063, print)
     """
 
     def __init__(self, host, bus="can0", run=subprocess.run):
@@ -33,7 +34,7 @@ class PiSensorCheck:
             f"(timeout {LISTEN_SECONDS} candump -L -n 2 {self.bus},{frame}:7FF & "
             f"sleep 0.2; cansend {self.bus} {frame}#00; wait)"
         )
-        return ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", self.host, script]
+        return SshCommand(self.host).run(script)
 
     @staticmethod
     def parse(output, can_id):
@@ -58,7 +59,7 @@ class PiSensorCheck:
         found = self.parse(done.stdout, can_id)
         if found is not None:
             return found, ""
-        if done.returncode == 255:
+        if done.returncode == SSH_FAILED:
             return None, f"ssh to {self.host} failed: {done.stderr.strip()[:80]}"
         return None, "no reply from the board"
 

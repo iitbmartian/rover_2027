@@ -2,6 +2,8 @@
 
 import shlex
 
+from connect.ssh_command import SshCommand
+
 
 class Remote:
     """Runs `tools/rover <action> --here <processes>` on a computer of computers.yaml.
@@ -25,11 +27,9 @@ class Remote:
         target = self._computers.reach(computer)
         # the processes first: `rover up` followed by an option is the dashboard
         words = [action, *processes, "--here", "--plain", "--computer", computer, *flags]
-        # the checkout stays unquoted so that ~ is the far home folder
-        far = f"cd {self._computers.checkout_on(computer)} && tools/rover " + " ".join(
-            shlex.quote(str(w)) for w in words
-        )
-        return ["ssh", "-o", "BatchMode=yes", target.target, far]
+        folder = SshCommand.folder(self._computers.checkout_on(computer))
+        far = f"cd {folder} && tools/rover " + " ".join(shlex.quote(str(w)) for w in words)
+        return SshCommand(target.target).run(far)
 
     def run(self, computer, action, processes, flags=()) -> int:
         """The exit code of the far command; its output comes through as it is printed."""

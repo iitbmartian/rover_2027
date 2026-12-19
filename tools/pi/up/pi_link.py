@@ -1,17 +1,16 @@
 """Talks to the rover computer over SSH: what runs there, and its rover.sh. No ROS."""
 
 import hashlib
-import os
 import re
 import shlex
 import subprocess
 import time
 from dataclasses import dataclass, field
 
-HOST = re.compile(r"[A-Za-z0-9_][\w.-]*(@[A-Za-z0-9][\w.:-]*)?")  # never an option of ssh
+from connect.ssh_command import SSH_FAILED, SshCommand
+
 DRIVING = ("hardware", "mobility")  # the parts that make the whole stack
 NODE = re.compile(r"[a-z][a-z0-9_]{0,60}")
-SSH_FAILED = 255  # exit code of ssh itself
 
 
 class LinkError(Exception):
@@ -51,7 +50,7 @@ class PiLink:
     """
 
     def __init__(self, host, values, run=subprocess.run, popen=subprocess.Popen):
-        if not HOST.fullmatch(host):
+        if not SshCommand.valid(host):
             raise LinkError(f"'{host}' is not user@address")
         self.host = host
         self._values = values
@@ -59,11 +58,7 @@ class PiLink:
 
     def ssh(self, script):
         """The command line that runs a shell script on the Pi."""
-        socket = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "rover-up-%C")
-        options = ["BatchMode=yes", "ConnectTimeout=4", "ServerAliveInterval=2"]
-        options += ["ServerAliveCountMax=3", "ControlMaster=auto", "ControlPersist=30"]
-        options.append(f"ControlPath={socket}")
-        return ["ssh", *(word for o in options for word in ("-o", o)), self.host, script]
+        return SshCommand(self.host).run(script)
 
     # -- what runs -----------------------------------------------------------------------------
     def _probe_script(self):
@@ -125,8 +120,9 @@ class PiLink:
         other values that this laptop has never seen. Returns a problem in words, "" when done."""
         old, new = (hashlib.sha256(text.encode()).hexdigest() for text in (before, after))
         name = shlex.quote(path)
+        folder = SshCommand.folder(self._values["pi_repo"])
         script = (
-            f"cd {shlex.quote(self._values['pi_repo'])} && has=$(sha256sum {name} | cut -d' ' -f1)"
+            f"cd {folder} && has=$(sha256sum {name} | cut -d' ' -f1)"
             f' && {{ [ "$has" = {new} ] && exit 0; [ "$has" = {old} ] || exit 3; }};'
             f" [ $? = 0 ] || exit 4; cat >{name}.new && chmod --reference={name} {name}.new"
             f" && mv {name}.new {name}"
@@ -162,8 +158,8 @@ class PiLink:
 
     def in_checkout(self, command, say):
         """Run a command in the Pi's checkout, in the rover's ROS domain."""
-        repo, domain = shlex.quote(self._values["pi_repo"]), int(self._values["domain"])
         # a relative folder is below the home folder, where ssh starts
+        repo, domain = SshCommand.folder(self._values["pi_repo"]), int(self._values["domain"])
         enter = (
             f"cd {repo} || {{ echo 'no checkout {self._values['pi_repo']} on the Pi'; exit 1; }}"
         )
