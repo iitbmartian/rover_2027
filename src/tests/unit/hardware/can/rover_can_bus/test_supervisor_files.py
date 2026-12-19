@@ -13,7 +13,7 @@ pytestmark = pytest.mark.unit
 
 CONFIG = REPO / "configs" / "can"
 TOPICS = CONFIG / "names.yaml"
-PACKAGE = REPO / "src" / "hardware" / "can_bus" / "rover_can_bus"
+PACKAGE = REPO / "src" / "hardware" / "can" / "rover_can_bus"
 READER = PACKAGE / "src" / "can_supervisor" / "supervisor_parameters.cpp"
 # read by the node, given by the launch from driver.yaml
 FROM_LAUNCH = {"irq_priority"}

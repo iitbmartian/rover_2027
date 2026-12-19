@@ -18,7 +18,7 @@ from rover_configs.write_parameters import ParameterWriter  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
-PACKAGE = REPO / "src" / "hardware" / "can_bus" / "rover_can_bus"
+PACKAGE = REPO / "src" / "hardware" / "can" / "rover_can_bus"
 LAUNCH = PACKAGE / "launch" / "can.launch.py"
 
 
