@@ -85,11 +85,6 @@ class BoardsRig:
             for m in self.probe.messages(COMMAND_TOPIC.format(wheel=wheel))
         ]
 
-    def end_stops(self, wheel):
-        """(end_zero, end_limit, steer duty) of each command sent to a wheel board."""
-        messages = self.probe.messages(COMMAND_TOPIC.format(wheel=wheel))
-        return [(m.end_zero, m.end_limit, m.motor1.duty) for m in messages]
-
     def last_duty(self, wheel):
         """(steer duty, drive duty) of the newest command, None before any."""
         found = self.commands(wheel)

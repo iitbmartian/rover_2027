@@ -12,9 +12,8 @@ install(PROGRAMS
   scripts/model_joints
   scripts/mobility_health
   scripts/wheel_boards
-  scripts/calibrate_wheel
   DESTINATION lib/${PROJECT_NAME})
-install(DIRECTORY config launch DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
 install(FILES contract.yaml DESTINATION share/${PROJECT_NAME})
 
 ament_package()

@@ -5,12 +5,10 @@ import math
 import pytest
 import yaml
 from rover_configs import ConfigFiles
-from rover_drive_control.boards.send_pacer import SendPacer
-from rover_drive_control.boards.wheel_parameters import (
-    WheelBoardSettings,
-    WheelEstimation,
-    WheelParameterTable,
-)
+from rover_drive_control.boards.board_settings import WheelBoardSettings
+from rover_drive_control.boards.wheel_parameters import WheelParameterTable
+from rover_drive_control.command.send_pacer import SendPacer
+from rover_drive_control.estimation.estimation_parameters import EstimationParameters
 from rover_node_kit.node.live_changes import LIVE, RESTART
 
 pytestmark = pytest.mark.unit
@@ -46,14 +44,13 @@ def test_the_duty_pacing_window_and_timeout_values_are_live(name):
 @pytest.mark.parametrize(
     "name",
     [
-        "feedback_source", "send_on_arrival", "brake_hold", "require_health",
-        "feedback_on_complete",
-        "publish_on_new_data", "state_depth", "command_depth", "topics.command", "topics.state",
-        "topics.health", "wheel.steer_motor", "wheel.drive_motor", "joints.fl_drive.cmd_sign",
+        "feedback_source", "require_health", "state_depth", "command_depth", "topics.command",
+        "topics.state", "topics.health", "wheel.steer_motor", "wheel.drive_motor",
+        "joints.fl_drive.cmd_sign",
         "joints.fl_steer.read_sign", "joints.fr_drive.read_scale",
     ],
 )  # fmt: skip
-def test_the_switches_depths_topics_wheel_map_and_signs_restart_the_node(name):
+def test_the_source_depths_topics_wheel_map_and_signs_restart_the_node(name):
     assert TABLE.rows[name][0] == RESTART
 
 
@@ -85,7 +82,7 @@ def test_a_time_or_rate_that_is_not_above_zero_is_refused(name, bad):
         {"joints.fl_steer.cmd_sign": 2.0},
         {"topics.command": "hw/command"},
         {"state_depth": 0},
-        {"brake_hold": 1},
+        {"require_health": 1},
         {"feedback_source": "other"},
         {"no_such_name": 1.0},
     ],
@@ -108,11 +105,7 @@ def test_a_joint_deadband_is_judged_against_max_duty():
 def read_values(**changes):
     return {
         "feedback_source": "real",
-        "publish_on_new_data": False,
-        "feedback_on_complete": True,
         "require_health": True,
-        "send_on_arrival": True,
-        "brake_hold": False,
         "state_depth": 5,
         "command_depth": 1,
         "topics.command": "hw/{w}/command",
@@ -138,7 +131,7 @@ def test_the_restart_settings_are_read_with_the_signs_of_every_joint():
     ("changes", "named"),
     [
         ({"feedback_source": "x"}, "feedback_source"),
-        ({"send_on_arrival": "yes"}, "send_on_arrival"),
+        ({"require_health": "yes"}, "require_health"),
         ({"topics.state": "hw/state"}, "topics.state"),
         ({"wheel.drive_motor": "motor1"}, "must differ"),
         ({"command_depth": 0}, "command_depth"),
@@ -221,7 +214,7 @@ def test_a_wheel_may_have_its_own_magnet_and_rate_noise_live(name):
 
 def estimation(has=(), **changes):
     values = {**FILTER, **changes}
-    return WheelEstimation.read(values.__getitem__, set(has).__contains__, ENCODERS)
+    return EstimationParameters.read(values.__getitem__, set(has).__contains__, ENCODERS)
 
 
 def test_the_estimation_settings_of_every_wheel_come_from_the_values_and_the_encoders():

@@ -53,3 +53,8 @@ class WheelCalibration:
 
     steer: MotorCalibration = field(default_factory=MotorCalibration)
     drive: MotorCalibration = field(default_factory=MotorCalibration)
+
+    @property
+    def verified(self):
+        """Whether a person checked both motors."""
+        return self.steer.verified and self.drive.verified

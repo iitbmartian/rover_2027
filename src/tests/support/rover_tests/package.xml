@@ -39,6 +39,7 @@
   <test_depend>rover_health</test_depend>
   <test_depend>rover_joy</test_depend>
   <test_depend>rover_drive_adapter_kit</test_depend>
+  <test_depend>rover_drive_calibration</test_depend>
   <test_depend>rover_drive_joints</test_depend>
   <test_depend>rover_drive_kinematics</test_depend>
   <test_depend>rover_drive_control</test_depend>

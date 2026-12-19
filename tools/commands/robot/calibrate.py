@@ -21,15 +21,13 @@ class CalibrateCommand(Command):
             choices=["zero", "current", "sign", "turns", "offset", "backlash", "harmonics"],
         )
         parser.add_argument("--turns", help="step turns: output turns made")
-        parser.add_argument("--duty", help="step harmonics: in place of the duty in harmonics.yaml")
+        parser.add_argument("--duty", help="step harmonics: in place of the duty in runs.yaml")
         parser.add_argument("--dry-run", action="store_true", help="show the value, write nothing")
 
     def run(self, args) -> int:
-        words = ["ros2", "run", "rover_drive_control", "calibrate_wheel"]
+        words = ["ros2", "run", "rover_drive_calibration", "calibrate_wheel"]
         words += [args.wheel, args.motor, args.step]
-        words += ["--file", str(self._context.repo / "configs/mobility/calibration.yaml")]
-        if args.step == "harmonics":
-            words += ["--settings", str(self._context.repo / "configs/mobility/harmonics.yaml")]
+        words += ["--configs", str(self._context.repo / "configs")]
         if args.turns:
             words += ["--turns", args.turns]
         if args.duty:

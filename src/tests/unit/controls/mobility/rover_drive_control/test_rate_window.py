@@ -1,7 +1,7 @@
 """The rate of a value over a window of samples."""
 
 import pytest
-from rover_drive_control.boards.rate_window import RateWindow
+from rover_drive_control.estimation.rate_window import RateWindow
 
 pytestmark = pytest.mark.unit
 

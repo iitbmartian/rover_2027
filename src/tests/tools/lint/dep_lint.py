@@ -36,6 +36,7 @@ TAGS = [
 # a name in the code -> the keys of package.xml that provide it
 KEYS = {
     "yaml": ["python3-yaml"],
+    "matplotlib": ["python3-matplotlib"],
     "numpy": ["python3-numpy"],
     "pytest": ["python3-pytest"],
     "scipy": ["python3-scipy"],

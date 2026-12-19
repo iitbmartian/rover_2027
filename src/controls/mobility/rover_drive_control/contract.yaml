@@ -38,6 +38,4 @@ publishes:
   - {topic: mobility/controller_enable, type: std_msgs/msg/Bool, only: "remote: true", note: "true while running or braking on a brake, false for remote_reset_time when a brake ends; replaces the effort"}
   - {topic: tf, type: tf2_msgs/msg/TFMessage, only: "publish_tf: true", note: "wheel_odometry, only with publish_tf"}
 services:
-  - {name: mobility/run_motor, type: rover_msgs/srv/RunMotor, only: "wheel_boards", note: "wheel_boards; one motor alone on the bench, refused when unconfirmed, braked, driven or not ready"}
-  - {name: mobility/calibrate, type: rover_msgs/srv/CalibrateWheel, only: "wheel_boards", note: "wheel_boards; fits a calibration value from the samples, writes nothing"}
   - {name: mobility/set_steer_mode, type: rover_msgs/srv/SetSteerMode, note: "swerve_kinematics; success false with the reason for a mode that is not on mobility/steer_modes"}

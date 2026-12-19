@@ -4,17 +4,12 @@ refused with the reason; bench/stop_all stops every run. Its parameters: a limit
 wrong value is refused, and a new name rebuilds the node once every run ended."""
 
 import math
-from pathlib import Path
 
 import pytest
-import yaml
 from action_msgs.msg import GoalStatus
-from ament_index_python.packages import get_package_prefix
-from configs_values import CONFIGS
+from bench_process import BenchProcess
 from rclpy.action import ActionClient
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
-from rover_configs.bench_parameters import BenchParameters
-from rover_configs.loader import ConfigLoader
 from rover_msgs.action import BenchRun
 from rover_msgs.msg import Stm32BoardCommand
 from rover_test_utils import NodeProcess, Probe, settle, wait_for
@@ -72,15 +67,6 @@ class BenchSide(Probe):
         return future.result()
 
 
-def bench_argv(folder):
-    """The command line of bench_node with its parameters from rover_configs."""
-    values = BenchParameters(ConfigLoader(CONFIGS).load(), CONFIGS).nodes()["bench"]
-    path = Path(folder) / "bench.yaml"
-    path.write_text(yaml.safe_dump({"bench": {"ros__parameters": values}}))
-    executable = Path(get_package_prefix("rover_bench")) / "lib" / "rover_bench" / "bench_node"
-    return [str(executable), "--ros-args", "-r", "__node:=bench", "--params-file", str(path)]
-
-
 def zeros_then_quiet(side, start):
     """After the run's own values, only zeros came, and then nothing more."""
     wait_for(lambda: side.duties()[-1:] == [0.0], 5.0, "the zeros")
@@ -97,7 +83,7 @@ def zeros_then_quiet(side, start):
 @pytest.mark.limit(60)
 def test_a_run_sends_its_duties_then_zeros_then_nothing(ros, tmp_path):
     side = BenchSide()
-    with ros.running(side), NodeProcess(bench_argv(tmp_path)) as node:
+    with ros.running(side), NodeProcess(BenchProcess.argv(tmp_path)) as node:
         side.wait_for_bench()
         handle = side.send(motor1=0.3, motor2=-0.2, seconds=0.5)
         assert handle.accepted
@@ -115,7 +101,7 @@ def test_a_run_sends_its_duties_then_zeros_then_nothing(ros, tmp_path):
 @pytest.mark.limit(60)
 def test_a_cancel_stops_the_run_with_zeros(ros, tmp_path):
     side = BenchSide()
-    with ros.running(side), NodeProcess(bench_argv(tmp_path)) as node:
+    with ros.running(side), NodeProcess(BenchProcess.argv(tmp_path)) as node:
         side.wait_for_bench()
         handle = side.send(motor1=0.2, seconds=5.0)
         wait_for(lambda: 0.2 in side.duties(), 5.0, "the run")
@@ -131,7 +117,7 @@ def test_a_cancel_stops_the_run_with_zeros(ros, tmp_path):
 @pytest.mark.limit(60)
 def test_a_run_over_the_limit_is_refused_and_sends_nothing(ros, tmp_path):
     side = BenchSide()
-    with ros.running(side), NodeProcess(bench_argv(tmp_path)) as node:
+    with ros.running(side), NodeProcess(BenchProcess.argv(tmp_path)) as node:
         side.wait_for_bench()
         answer = BenchSide.result(side.send(motor1=0.3, seconds=6.0))
         assert answer.status == GoalStatus.STATUS_ABORTED
@@ -145,7 +131,7 @@ def test_a_run_over_the_limit_is_refused_and_sends_nothing(ros, tmp_path):
 @pytest.mark.limit(60)
 def test_an_unknown_board_is_refused_with_the_known_ones(ros, tmp_path):
     side = BenchSide()
-    with ros.running(side), NodeProcess(bench_argv(tmp_path)) as node:
+    with ros.running(side), NodeProcess(BenchProcess.argv(tmp_path)) as node:
         side.wait_for_bench()
         answer = BenchSide.result(side.send(board="drill", motor1=0.1))
         assert answer.result.outcome == "refused"
@@ -157,7 +143,7 @@ def test_an_unknown_board_is_refused_with_the_known_ones(ros, tmp_path):
 @pytest.mark.limit(60)
 def test_a_board_without_a_command_mux_is_refused(ros, tmp_path):
     side = BenchSide()  # it stands in for the mux of fr alone
-    with ros.running(side), NodeProcess(bench_argv(tmp_path)) as node:
+    with ros.running(side), NodeProcess(BenchProcess.argv(tmp_path)) as node:
         side.wait_for_bench()
         answer = BenchSide.result(side.send(board="fl", motor1=0.1))
         assert answer.result.outcome == "refused"
@@ -169,7 +155,7 @@ def test_a_board_without_a_command_mux_is_refused(ros, tmp_path):
 def test_an_engaged_brake_refuses_a_run(ros, tmp_path):
     side = BenchSide()
     side.brake.publish(Bool(data=True))  # latched, before the bench runs
-    with ros.running(side), NodeProcess(bench_argv(tmp_path)) as node:
+    with ros.running(side), NodeProcess(BenchProcess.argv(tmp_path)) as node:
         side.wait_for_bench()
         answer = BenchSide.result(side.send(motor1=0.1))
         assert (answer.result.outcome, answer.result.reason) == ("refused", "the brake is engaged")
@@ -180,7 +166,7 @@ def test_an_engaged_brake_refuses_a_run(ros, tmp_path):
 @pytest.mark.limit(60)
 def test_the_brake_ends_a_run_and_its_release_does_not_start_it_again(ros, tmp_path):
     side = BenchSide()
-    with ros.running(side), NodeProcess(bench_argv(tmp_path)) as node:
+    with ros.running(side), NodeProcess(BenchProcess.argv(tmp_path)) as node:
         side.wait_for_bench()
         handle = side.send(motor1=0.2, seconds=5.0)
         wait_for(lambda: 0.2 in side.duties(), 5.0, "the run")
@@ -195,7 +181,7 @@ def test_the_brake_ends_a_run_and_its_release_does_not_start_it_again(ros, tmp_p
 @pytest.mark.limit(60)
 def test_stop_all_stops_a_run(ros, tmp_path):
     side = BenchSide()
-    with ros.running(side), NodeProcess(bench_argv(tmp_path)) as node:
+    with ros.running(side), NodeProcess(BenchProcess.argv(tmp_path)) as node:
         side.wait_for_bench()
         handle = side.send(motor1=0.2, seconds=5.0)
         wait_for(lambda: 0.2 in side.duties(), 5.0, "the run")
@@ -210,7 +196,7 @@ def test_stop_all_stops_a_run(ros, tmp_path):
 @pytest.mark.limit(60)
 def test_a_lowered_limit_ends_the_run_beyond_it_and_refuses_the_next(ros, tmp_path):
     side = BenchSide()
-    with ros.running(side), NodeProcess(bench_argv(tmp_path)) as node:
+    with ros.running(side), NodeProcess(BenchProcess.argv(tmp_path)) as node:
         side.wait_for_bench()
         handle = side.send(motor1=0.5, seconds=5.0)
         wait_for(lambda: 0.5 in side.duties(), 5.0, "the run")
@@ -227,7 +213,7 @@ def test_a_lowered_limit_ends_the_run_beyond_it_and_refuses_the_next(ros, tmp_pa
 @pytest.mark.limit(60)
 def test_a_limit_that_does_not_fit_is_refused_and_the_run_goes_on(ros, tmp_path):
     side = BenchSide()
-    with ros.running(side), NodeProcess(bench_argv(tmp_path)) as node:
+    with ros.running(side), NodeProcess(BenchProcess.argv(tmp_path)) as node:
         side.wait_for_bench()
         handle = side.send(motor1=0.3, seconds=1.5)
         wait_for(lambda: 0.3 in side.duties(), 5.0, "the run")
@@ -242,7 +228,7 @@ def test_a_limit_that_does_not_fit_is_refused_and_the_run_goes_on(ros, tmp_path)
 @pytest.mark.limit(60)
 def test_a_new_name_ends_the_runs_and_serves_the_new_action(ros, tmp_path):
     side = BenchSide()
-    with ros.running(side), NodeProcess(bench_argv(tmp_path)) as node:
+    with ros.running(side), NodeProcess(BenchProcess.argv(tmp_path)) as node:
         side.wait_for_bench()
         handle = side.send(motor1=0.2, seconds=5.0)
         wait_for(lambda: 0.2 in side.duties(), 5.0, "the run")
@@ -259,7 +245,7 @@ def test_a_new_name_ends_the_runs_and_serves_the_new_action(ros, tmp_path):
 @pytest.mark.limit(60)
 def test_a_rebuild_that_fails_keeps_the_old_boards(ros, tmp_path):
     side = BenchSide()
-    with ros.running(side), NodeProcess(bench_argv(tmp_path)) as node:
+    with ros.running(side), NodeProcess(BenchProcess.argv(tmp_path)) as node:
         side.wait_for_bench()
         assert side.set("boards", ["fr", "drill"]).successful  # drill has no form
         wait_for(lambda: "restart failed" in node.output(), 5.0, "the failed rebuild logged")

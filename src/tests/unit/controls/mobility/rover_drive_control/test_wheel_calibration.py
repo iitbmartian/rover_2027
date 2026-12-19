@@ -2,9 +2,9 @@
 angle sensors of the steering move together."""
 
 import pytest
-from rover_drive_control.calibration.agreement_check import AgreementCheck, AgreementSettings
 from rover_drive_control.calibration.harmonic_correction import HarmonicCorrection
 from rover_drive_control.calibration.wheel_calibration import MotorCalibration
+from rover_drive_control.estimation.agreement_check import AgreementCheck, AgreementSettings
 
 pytestmark = pytest.mark.unit
 

@@ -41,7 +41,7 @@ def config(package, name):
 STEERING = ConfigFiles().path("mobility/nodes/steering.yaml")
 LOOPS = ConfigFiles().path("mobility/nodes/loops.yaml")
 ODOMETRY = ConfigFiles().path("mobility/nodes/odometry.yaml")
-MODEL = config("rover_drive_control", "model.yaml")
+MODEL = ConfigFiles().path("mobility/nodes/model.yaml")
 MOCK = config("rover_fakes", "mock_drive.yaml")
 GAZEBO = config("rover_gazebo", "gazebo_drive.yaml")
 UNITY = config("rover_unity", "unity_drive.yaml")
