@@ -17,7 +17,9 @@ NODES = ["power_box_bridge", "computer_monitor_pi", "power_health", "computer_he
 
 
 def test_the_launch_starts_all_four_nodes_as_the_contract_says(ros):
-    launch = NodeProcess(["ros2", "launch", "rover_health", "health.launch.py"])
+    launch = NodeProcess(
+        ["ros2", "launch", "rover_health", "health.launch.py", f"params:={FAKE_FILE}"]
+    )  # the fake file points the bridge at the fake box
     fake = NodeProcess(
         [
             "ros2",
