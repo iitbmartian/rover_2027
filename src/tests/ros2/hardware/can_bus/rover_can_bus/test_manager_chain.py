@@ -99,7 +99,7 @@ class Watch:
             probe.listen(topic, Stm32BoardState, 2000)
         probe.listen("hw/fr/state", Stm32BoardState, 2000)
         drives = {
-            w: probe.create_publisher(Stm32BoardCommand, f"hw/{w}/command", 10)
+            w: probe.create_publisher(Stm32BoardCommand, f"hw/{w}/controls_command", 10)
             for w in (*WHEEL_BOARDS, "wrist", "base")
         }
 

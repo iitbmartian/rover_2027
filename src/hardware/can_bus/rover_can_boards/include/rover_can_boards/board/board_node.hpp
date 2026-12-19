@@ -12,8 +12,7 @@
 // period are one group, published together when all arrived (StateBatch).
 //
 // Command: with accept_commands, hw/<board>/command is encoded into the frames of tx_frames and
-// sent at once. While safety/brake is engaged the node sends the class's safe frames instead, once
-// when the brake engages and for each command.
+// sent at once. The node knows no brake: its command mux sends it the stop as a command.
 //
 // Live parameters: BoardParameterTable gives every parameter a kind. A live value acts at once
 // (diagnostics_rate, health_period, heartbeat.period, heartbeat.timeout, restart_delay, the trace
@@ -25,7 +24,7 @@
 // the rebuild cannot use is logged and the old parts keep running, also held back. Each restart is
 // logged on the node's logger and in the event ring.
 //
-// Debugging: each part logs under a child logger (`<node>.rx`, `.tx`, `.heartbeat`, `.brake`,
+// Debugging: each part logs under a child logger (`<node>.rx`, `.tx`, `.heartbeat`,
 // `.command`); the service dump_service answers with the node's state as text (BoardDump); the
 // parameters trace.direction and trace.throttle log the frames with their fields (BoardTrace) and
 // event_log_size sizes the ring of recent events (BoardEvents).
@@ -53,7 +52,6 @@
 #include "rover_can_bus/parameters/live_parameters.hpp"
 #include "rover_msgs/msg/board_heartbeat.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
-#include "std_msgs/msg/bool.hpp"
 #include "std_srvs/srv/trigger.hpp"
 
 namespace rover_can_boards
@@ -79,7 +77,6 @@ private:
   // Labels the state with `frames` and the stamp of its last frame, and publishes it.
   void publish_state(const std::string & frames);
   void on_command(const Command & command);
-  void on_brake(bool engaged);
   void on_heartbeat();
   void on_report();
   void on_diagnostics();
@@ -108,7 +105,6 @@ private:
   rclcpp::Logger rx_log_;
   rclcpp::Logger tx_log_;
   rclcpp::Logger heartbeat_log_;
-  rclcpp::Logger brake_log_;
   rclcpp::Logger command_log_;
   BoardTrace trace_;
   BoardEvents events_;
@@ -123,7 +119,6 @@ private:
   builtin_interfaces::msg::Time last_stamp_;  // of the last frame applied to state_
   std::vector<FieldUnit> units_;
   BoardCounts counts_;
-  bool brake_ = false;
   bool waiting_for_zero_ = false;
   bool published_ready_ = false;
   std::string published_reason_;
@@ -131,8 +126,6 @@ private:
 
   rclcpp::Subscription<rover_msgs::msg::CanFrame>::SharedPtr rx_;
   typename rclcpp::Subscription<Command>::SharedPtr command_;
-  rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr brake_live_;
-  rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr brake_latched_;
   rclcpp::Publisher<rover_msgs::msg::CanFrame>::SharedPtr tx_;
   typename rclcpp::Publisher<State>::SharedPtr state_pub_;
   rclcpp::Publisher<rover_msgs::msg::BoardHeartbeat>::SharedPtr health_;

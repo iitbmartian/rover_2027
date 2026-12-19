@@ -17,7 +17,7 @@ drives, and the sign of each wheel's duty (`cmd_sign`). `configs/can/boards.yaml
 
     ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy    # the controls of the real rover; hardware.launch.py starts its boards
     ros2 launch rover_fakes mock.launch.py input:=keyboard                           # the mock target, no hardware
-    ros2 topic echo hw/fr/command                                                     # the duties sent to a wheel board
+    ros2 topic echo hw/fr/controls_command                                            # the duties sent to a wheel board (real rover)
     ros2 topic echo hw/fr/health                                                      # whether a wheel board is ready
     ros2 topic echo mobility/state                                                    # the drive state and its reason
 
@@ -57,7 +57,7 @@ Below this package, the real rover runs the board nodes of `rover_can_boards`, a
 | `mobility/effort_cmd` | `sensor_msgs/JointState` | in | effort -1 to 1 of each of the eight joints, from `wheel_controller` |
 | `hw/<w>/state` | `rover_msgs/Stm32BoardState` | in | per wheel `fr`, `fl`, `br`, `bl`: `motor1.angle` (steering, rad), `motor2.velocity` (wheel, rad/s), the sample time |
 | `hw/<w>/health` | `rover_msgs/BoardHeartbeat` | in | a wheel counts and is commanded only while its newest report is ready |
-| `hw/<w>/command` | `rover_msgs/Stm32BoardCommand` | out | duty of `motor1` (steering) and `motor2` (drive), signed and scaled; the board node encodes it as it is |
+| `hw/<w>/command` | `rover_msgs/Stm32BoardCommand` | out | duty of `motor1` (steering) and `motor2` (drive), signed and scaled; the board node encodes it as it is. On the real rover `real_drive.yaml` names it `hw/<w>/controls_command`, an input of the board node's command mux |
 | `mobility/wheel_feedback`, `mobility/joint_states` | `WheelFeedback`, `JointState` | out | the board states of the four wheels |
 
 ## Steering modes

@@ -1,6 +1,7 @@
-"""hardware.launch.py: boards:=fr starts the bus of fr and its board node only, an unknown board
-stops the launch with the known ones, and the overrides reach the board nodes. The bus is vcan0,
-or an interface that does not exist where there is none (the driver then stays unconfigured)."""
+"""hardware.launch.py: boards:=fr starts the bus of fr, its board node and mux only,
+and the bench, an unknown board stops the launch with the known ones, and the overrides reach the
+board nodes. The bus is vcan0, or an interface that does not exist where there is none (the driver
+then stays unconfigured)."""
 
 import pytest
 import yaml
@@ -44,14 +45,15 @@ def test_one_board_starts_its_bus_and_no_other_and_the_overrides_reach_its_node(
     probe = Probe("hardware_launch_probe")
     try:
         with ros.running(probe):
-            wait_for(lambda: "fr_board" in running(probe), 40, "the board node")
+            started = {"fr_board", "fr_command_mux", "bench"}
+            wait_for(lambda: started <= running(probe), 40, "the board node, its mux and the bench")
             wait_for(
                 lambda: CONFIG.bus(bus).manager in running(probe), 40, "the manager of the bus"
             )
             nodes = running(probe)
             for other in others:
                 assert other.driver not in nodes and other.manager not in nodes, other.name
-            assert not nodes & {"fl_board", "wrist_board", "shoulder_board"}
+            assert not nodes & {"fl_board", "wrist_board", "shoulder_board", "fl_command_mux"}
             request = GetParameters.Request(names=["health_period"])
             answer = probe.call(GetParameters, "/fr_board/get_parameters", request, 10.0)
             assert answer.values[0].double_value == 0.25

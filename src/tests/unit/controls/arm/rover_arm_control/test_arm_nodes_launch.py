@@ -70,6 +70,12 @@ def test_arm_boards_loads_the_boards_file_and_names_every_board_topic(monkeypatc
     assert remaps["shoulder_state"] == "hw/shoulder/state"
 
 
+def test_on_the_rover_every_arm_board_command_goes_to_the_boards_command_mux(monkeypatch):
+    remaps = started(monkeypatch)["arm_boards"]["remappings"]
+    for board in ("wrist", "base", "shoulder", "elbow"):
+        assert (f"hw/{board}/command", f"hw/{board}/controls_command") in remaps
+
+
 def test_a_names_file_renames_an_exact_name_and_the_brake(monkeypatch, tmp_path):
     names = tmp_path / "names.yaml"
     names.write_text(yaml.safe_dump({"names": {"arm/jog": "left/jog", "safety/brake": "e"}}))

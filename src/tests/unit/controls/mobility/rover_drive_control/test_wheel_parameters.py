@@ -3,6 +3,8 @@
 import math
 
 import pytest
+import yaml
+from rover_configs import ConfigFiles
 from rover_drive_control.boards.send_pacer import SendPacer
 from rover_drive_control.boards.wheel_parameters import (
     WheelBoardSettings,
@@ -251,3 +253,10 @@ def test_a_wheel_with_its_own_noise_takes_it_and_the_others_keep_the_common_one(
 def test_a_bad_estimation_value_names_the_parameter(changes, named):
     with pytest.raises(ValueError, match=named):
         estimation(**changes)
+
+
+def test_the_real_rover_sends_its_duties_to_the_command_mux_of_each_board():
+    """The board node's mux owns hw/<w>/command on the rover; wheel_boards feeds its input."""
+    blocks = yaml.safe_load(ConfigFiles().path("mobility/targets/real_drive.yaml").read_text())
+    topics = blocks["wheel_boards"]["ros__parameters"]["topics"]
+    assert topics["command"] == "hw/{w}/controls_command"

@@ -63,7 +63,6 @@ BoardNode<Fields>::BoardNode(const rclcpp::NodeOptions & options)
   rx_log_(get_logger().get_child("rx")),
   tx_log_(get_logger().get_child("tx")),
   heartbeat_log_(get_logger().get_child("heartbeat")),
-  brake_log_(get_logger().get_child("brake")),
   command_log_(get_logger().get_child("command")),
   trace_(settings_.board),
   events_(static_cast<std::size_t>(settings_.event_log_size)),
@@ -96,8 +95,6 @@ void BoardNode<Fields>::create_parts()
 {
   rx_.reset();
   command_.reset();
-  brake_live_.reset();
-  brake_latched_.reset();
   tx_.reset();
   state_pub_.reset();
   health_.reset();
@@ -119,17 +116,6 @@ void BoardNode<Fields>::create_parts()
       settings_.command_topic, reliable(settings_.command_depth),
       [this](typename Command::ConstSharedPtr command) {on_command(*command);});
   }
-  // a live and a latched subscription: a latched one alone never hears a publisher that is not
-  // latched, and a live one alone misses what was sent before the start
-  const auto heard = [this](std_msgs::msg::Bool::ConstSharedPtr brake) {on_brake(brake->data);};
-  brake_live_ = create_subscription<std_msgs::msg::Bool>(
-    settings_.brake_topic, reliable(10), heard);
-  rclcpp::SubscriptionOptions quiet;
-  quiet.event_callbacks.incompatible_qos_callback =
-    [](rclcpp::QOSRequestedIncompatibleQoSInfo &) {};
-  brake_latched_ = create_subscription<std_msgs::msg::Bool>(
-    settings_.brake_topic, rclcpp::QoS(rclcpp::KeepLast(1)).reliable().transient_local(), heard,
-    quiet);
   health_ = create_publisher<BoardHeartbeat>(
     settings_.health_topic, rclcpp::QoS(rclcpp::KeepLast(1)).reliable().transient_local());
   diagnostics_ = create_publisher<diagnostic_msgs::msg::DiagnosticArray>(
@@ -261,11 +247,6 @@ void BoardNode<Fields>::publish_state(const std::string & frames)
 template<typename Fields>
 void BoardNode<Fields>::on_command(const Command & command)
 {
-  if (brake_) {
-    RCLCPP_DEBUG(command_log_, "command answered with the safe frames, the brake is engaged");
-    send_safe_frames(counts_.brake_frames_sent);
-    return;
-  }
   if (waiting_for_zero_) {
     if (!Fields::is_zero(command)) {
       const std::string why = "waiting for a zero command after a restart";
@@ -298,18 +279,6 @@ void BoardNode<Fields>::on_command(const Command & command)
   if (!found.frames.empty()) {
     ++counts_.commands_sent;
     RCLCPP_DEBUG(command_log_, "command sent as %zu frame(s)", found.frames.size());
-  }
-}
-
-template<typename Fields>
-void BoardNode<Fields>::on_brake(bool engaged)
-{
-  const bool engaging = engaged && !brake_;
-  brake_ = engaged;
-  events_.brake(engaged, steady_ns());
-  RCLCPP_DEBUG(brake_log_, "brake %s", engaged ? "engaged" : "released");
-  if (engaging) {
-    send_safe_frames(counts_.brake_frames_sent);
   }
 }
 
@@ -401,7 +370,7 @@ void BoardNode<Fields>::on_diagnostics()
   array.status.push_back(
     BoardDiagnostics::status(
       get_name(), settings_.board, Fields::kKind, counts_,
-      check_.report(rover_can_bus::steady_now()), brake_, waiting_for_zero_, units_));
+      check_.report(rover_can_bus::steady_now()), waiting_for_zero_, units_));
   diagnostics_->publish(array);
 }
 
@@ -620,7 +589,6 @@ std::string BoardNode<Fields>::dump_text() const
     {"state_topic", settings_.state_topic},
     {"command_topic", settings_.command_topic},
     {"health_topic", settings_.health_topic},
-    {"brake_topic", settings_.brake_topic},
     {"dump_service", settings_.dump_service},
     {"heartbeat.reply", reply},
     {"heartbeat.request", request},
@@ -634,7 +602,6 @@ std::string BoardNode<Fields>::dump_text() const
   };
   input.report = check_.report(rover_can_bus::steady_now());
   input.counts = counts_;
-  input.brake = brake_;
   input.waiting_for_zero = waiting_for_zero_;
   input.events = events_.recent();
   input.now_ns = steady_ns();

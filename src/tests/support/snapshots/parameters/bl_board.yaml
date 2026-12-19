@@ -14,7 +14,6 @@ bl_board:
     restart_delay: 0.5
     state_topic: hw/bl/state
     command_topic: hw/bl/command
-    brake_topic: safety/brake
     state_depth: 10
     command_depth: 1
     accept_commands: true

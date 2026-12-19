@@ -1,7 +1,5 @@
 #include "rover_can_boards/board/board_parameter_table.hpp"
 
-#include <algorithm>
-#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -38,27 +36,6 @@ Row live(ParameterCheck check)
 Row restart(ParameterCheck check)
 {
   return {ParameterKind::kRestart, std::move(check)};
-}
-
-// A relative or absolute topic or service name: letters, digits, _ and / and ~, no empty part.
-ParameterCheck topic_name(const std::string & name)
-{
-  return [name](const rclcpp::ParameterValue & value) -> std::string {
-           if (value.get_type() != rclcpp::ParameterType::PARAMETER_STRING) {
-             return name + ": is not text";
-           }
-           const std::string & text = value.get<std::string>();
-           const bool bad_char = std::any_of(
-             text.begin(), text.end(), [](unsigned char c) {
-               return !(std::isalnum(c) || c == '_' || c == '/' || c == '~');
-             });
-           if (text.empty() || bad_char || text.find("//") != std::string::npos ||
-             text.back() == '/' || std::isdigit(static_cast<unsigned char>(text.front())))
-           {
-             return name + ": '" + text + "' is not a topic or service name";
-           }
-           return "";
-         };
 }
 
 ParameterCheck number_type(const std::string & name)
@@ -136,9 +113,9 @@ std::map<std::string, Row> named_rows()
   rows["node_id"] = restart(Checks::whole_number("node_id", 0, 255));
   for (const char * name :
     {"rx_topic", "tx_topic", "health_topic", "diagnostics_topic", "state_topic", "command_topic",
-      "brake_topic", "dump_service"})
+      "dump_service"})
   {
-    rows[name] = restart(topic_name(name));
+    rows[name] = restart(Checks::topic_name(name));
   }
   rows["heartbeat.reply"] = restart(Checks::text("heartbeat.reply"));
   for (const char * name : {"rx_depth", "tx_depth", "state_depth", "command_depth"}) {

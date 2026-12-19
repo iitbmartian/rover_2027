@@ -1,4 +1,4 @@
-// BoardEvents: the heartbeat verdict, the brake and the refusals in a ring that keeps the newest.
+// BoardEvents: the heartbeat verdict, the restarts and the refusals in a ring that keeps the newest.
 #include <gtest/gtest.h>
 
 #include <cstdint>
@@ -33,19 +33,6 @@ TEST(BoardEvents, AChangeOfVerdictOrOfReasonIsAnEvent)
   EXPECT_EQ(recent[2].text, "heartbeat not ready: restarted");
 }
 
-TEST(BoardEvents, TheBrakeIsToldOnlyWhenItChanges)
-{
-  BoardEvents events(10);
-  events.brake(false, 1);
-  events.brake(true, 2);
-  events.brake(true, 3);
-  events.brake(false, 4);
-  const auto recent = events.recent();
-  ASSERT_EQ(recent.size(), 2u);
-  EXPECT_EQ(recent[0].text, "brake engaged");
-  EXPECT_EQ(recent[1].text, "brake released");
-}
-
 TEST(BoardEvents, ARefusalThatRepeatsCountsUp)
 {
   BoardEvents events(10);
@@ -62,16 +49,16 @@ TEST(BoardEvents, ARefusalThatRepeatsCountsUp)
 TEST(BoardEvents, TheRingKeepsTheNewestAndShrinksWithItsCapacity)
 {
   BoardEvents events(2);
-  events.brake(true, 1);
-  events.brake(false, 2);
-  events.brake(true, 3);
+  events.refusal("rx", "first", 1);
+  events.refusal("rx", "second", 2);
+  events.refusal("rx", "third", 3);
   auto recent = events.recent();
   ASSERT_EQ(recent.size(), 2u);
-  EXPECT_EQ(recent[0].text, "brake released");
+  EXPECT_EQ(recent[0].text, "rx refused: second");
   events.set_capacity(1);
   recent = events.recent();
   ASSERT_EQ(recent.size(), 1u);
-  EXPECT_EQ(recent[0].text, "brake engaged");
+  EXPECT_EQ(recent[0].text, "rx refused: third");
 }
 
 TEST(BoardEvents, ARestartAndTheEndOfTheZeroWaitAreEvents)

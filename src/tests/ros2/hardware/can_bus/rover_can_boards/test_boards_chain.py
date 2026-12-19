@@ -1,6 +1,6 @@
 """can.launch.py with the board nodes on vcan0 against
 fake boards that behave as the firmware does: the wrist and the link base are heard, answered and
-commanded through their board nodes."""
+commanded through their command muxes and board nodes."""
 
 import signal
 import time
@@ -57,8 +57,8 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
     probe = Probe("boards_chain")
     listen(probe)
     release_brake(probe)  # the released state, as the brake node publishes it
-    wrist = probe.create_publisher(Stm32BoardCommand, "hw/wrist/command", 10)
-    base = probe.create_publisher(Stm32BoardCommand, "hw/base/command", 10)
+    wrist = probe.create_publisher(Stm32BoardCommand, "hw/wrist/controls_command", 10)
+    base = probe.create_publisher(Stm32BoardCommand, "hw/base/controls_command", 10)
     with ros.running(probe), CanStack() as launch:
         # every board answers the heartbeat, with its own width of the sum
         def healthy():

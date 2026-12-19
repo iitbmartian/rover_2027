@@ -1,5 +1,6 @@
-"""The parameter files rover_configs writes for the drivers, managers, supervisor and board nodes,
-compared with the committed snapshot in support/snapshots/parameters (byte for byte)."""
+"""The parameter files rover_configs writes for the drivers, managers, supervisor, board nodes, the
+command muxes and the bench node, compared with the committed snapshot in
+support/snapshots/parameters (byte for byte)."""
 
 import sys
 from pathlib import Path
@@ -30,7 +31,7 @@ def snapshots():
 
 def test_the_same_nodes_get_a_file(written):
     assert sorted(written) == sorted(snapshots())
-    assert len(written) == 13
+    assert len(written) == 22
 
 
 @pytest.mark.parametrize("name", sorted(snapshots()))
@@ -38,9 +39,9 @@ def test_a_file_is_byte_identical_to_its_snapshot(written, name):
     assert written[name] == snapshots()[name]
 
 
-def test_the_snapshot_covers_each_bus_the_supervisor_and_every_board():
+def test_the_snapshot_covers_each_bus_the_supervisor_and_every_board_mux_and_the_bench():
     names = set(snapshots())
     assert {"can_bus_can0.yaml", "can_bus_can1.yaml", "can_manager_can0.yaml"} <= names
-    assert {"can_manager_can1.yaml", "can_supervisor.yaml"} <= names
+    assert {"can_manager_can1.yaml", "can_supervisor.yaml", "bench.yaml"} <= names
     for board in ("fr", "fl", "br", "bl", "wrist", "base", "shoulder", "elbow"):
-        assert f"{board}_board.yaml" in names
+        assert {f"{board}_board.yaml", f"{board}_command_mux.yaml"} <= names

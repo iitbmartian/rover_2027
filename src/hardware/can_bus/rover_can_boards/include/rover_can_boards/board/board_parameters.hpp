@@ -13,7 +13,7 @@
 //   status.field, status.names (the name of bit 0, 1, ...)
 //   ready.conditions and, for each, ready.<name>.field and .equals (unset: not checked), or
 //   .status and .clear, and .reason
-//   state_topic, command_topic, brake_topic, state_depth, command_depth, accept_commands
+//   state_topic, command_topic, state_depth, command_depth, accept_commands
 //   dump_service, trace.direction, trace.throttle, event_log_size
 //   rx_frames and tx_frames, the data frames; for each, <side>.<frame>.type, .length, .fields and
 //   .field.<name>.offset and .type, and where the frame or field has it: .field.<name>.scale,
@@ -62,7 +62,6 @@ struct BoardSettings
   std::string diagnostics_topic;
   std::string state_topic;
   std::string command_topic;
-  std::string brake_topic;
   int64_t rx_depth = 0;
   int64_t tx_depth = 0;
   double diagnostics_rate = 0.0;  // Hz

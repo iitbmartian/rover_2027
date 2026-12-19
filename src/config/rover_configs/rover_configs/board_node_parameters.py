@@ -78,7 +78,6 @@ class BoardNodeParameters:
             "restart_delay": float(node["restart_delay"]),
             "state_topic": topics["state"],
             "command_topic": topics["command"],
-            "brake_topic": topics["brake"],
             "state_depth": node["state_depth"],
             "command_depth": node["command_depth"],
             "accept_commands": bool(node["accept_commands"]),

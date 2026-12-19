@@ -65,9 +65,6 @@ void counters_text(std::string & out, const DumpInput & in)
   line(out, "commands_sent", count(c.commands_sent));
   line(out, "commands_refused", count(c.commands_refused));
   line(out, "frames_sent", count(c.frames_sent));
-  out += "brake:\n";
-  line(out, "engaged", in.brake ? "yes" : "no");
-  line(out, "frames_sent", count(c.brake_frames_sent));
   out += "restart:\n";
   line(out, "restarts", count(c.restarts));
   line(out, "frames_sent", count(c.stop_frames_sent));

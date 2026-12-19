@@ -25,6 +25,7 @@ these launch files and composes them per target. A planned package is a folder w
 | `rover_configs` | config | none, a library | [README](../../src/config/rover_configs/README.md) |
 | `rover_can_bus` | hardware/can_bus | `can.launch.py`: drivers, managers and `can_supervisor` of every bus | [README](../../src/hardware/can_bus/rover_can_bus/README.md) |
 | `rover_can_boards` | hardware/can_bus | `boards.launch.py`: one board node per board | [README](../../src/hardware/can_bus/rover_can_boards/README.md) |
+| `rover_bench` | hardware | `bench.launch.py`: the Bench, the action server `bench/run` that runs one board by hand, real rover only | [README](../../src/hardware/rover_bench/README.md) |
 | `rover_health` | hardware | `health.launch.py`: the readers, the managers and the summary | [README](../../src/hardware/rover_health/README.md) |
 | `rover_joy` | hardware/input | `joy.launch.py` | [README](../../src/hardware/input/rover_joy/README.md) |
 | `cameras`, `comms` | hardware | planned | [cameras](../../src/hardware/cameras/README.md), [comms](../../src/hardware/comms/README.md) |

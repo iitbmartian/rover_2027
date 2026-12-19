@@ -302,7 +302,7 @@ def test_without_arm_no_arm_controls_start(monkeypatch):
 
 
 def test_drive_nodes_starts_the_loops_without_swerve_kinematics(monkeypatch):
-    # tools/pi/bench_gui.py sends the wheel setpoints itself
+    # rover up loops starts them this way
     seen = started(monkeypatch, "real", drive_nodes="wheel_controller,mobility_health")
     assert seen.drive_nodes() == ["wheel_controller", "mobility_health"]
     assert "wheel_boards" in seen.nodes and SAFETY in seen.includes

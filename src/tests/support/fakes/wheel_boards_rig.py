@@ -31,6 +31,11 @@ def motor_stamp(nanoseconds):
     return {"sec": sec, "nanosec": nano}
 
 
+# where wheel_boards of the real rover sends its duties: the command mux of each board
+# (configs/mobility/targets/real_drive.yaml)
+COMMAND_TOPIC = "hw/{wheel}/controls_command"
+
+
 class BoardsRig:
     """One probe that plays the board nodes, the controller and the brake."""
 
@@ -46,7 +51,7 @@ class BoardsRig:
         }
         self.newest = {w: self._empty_state(w) for w in WHEELS}
         for wheel in WHEELS:
-            self.probe.listen(f"hw/{wheel}/command", Stm32BoardCommand, 5000)
+            self.probe.listen(COMMAND_TOPIC.format(wheel=wheel), Stm32BoardCommand, 5000)
         self.effort = self.probe.create_publisher(JointState, "mobility/effort_cmd", 10)
         self.brake = self.probe.create_publisher(Bool, "safety/brake", LATCHED)
         self.probe.listen("mobility/wheel_feedback", WheelFeedback, 1000)
@@ -77,12 +82,12 @@ class BoardsRig:
         """(stamp s, steer duty, drive duty) of each command sent to a wheel board."""
         return [
             (m.header.stamp.sec + m.header.stamp.nanosec * 1e-9, m.motor1.duty, m.motor2.duty)
-            for m in self.probe.messages(f"hw/{wheel}/command")
+            for m in self.probe.messages(COMMAND_TOPIC.format(wheel=wheel))
         ]
 
     def end_stops(self, wheel):
         """(end_zero, end_limit, steer duty) of each command sent to a wheel board."""
-        messages = self.probe.messages(f"hw/{wheel}/command")
+        messages = self.probe.messages(COMMAND_TOPIC.format(wheel=wheel))
         return [(m.end_zero, m.end_limit, m.motor1.duty) for m in messages]
 
     def last_duty(self, wheel):

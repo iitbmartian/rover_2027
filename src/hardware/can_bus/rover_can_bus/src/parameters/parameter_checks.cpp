@@ -1,7 +1,9 @@
 #include "rover_can_bus/parameters/parameter_checks.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -125,6 +127,26 @@ ParameterCheck ParameterChecks::cpu_list(const std::string & name)
          };
 }
 
+ParameterCheck ParameterChecks::topic_name(const std::string & name)
+{
+  return [name](const rclcpp::ParameterValue & value) -> std::string {
+           if (value.get_type() != rclcpp::ParameterType::PARAMETER_STRING) {
+             return name + ": is not text";
+           }
+           const std::string & text = value.get<std::string>();
+           const bool bad_char = std::any_of(
+             text.begin(), text.end(), [](unsigned char c) {
+               return !(std::isalnum(c) || c == '_' || c == '/' || c == '~');
+             });
+           if (text.empty() || bad_char || text.find("//") != std::string::npos ||
+             text.back() == '/' || std::isdigit(static_cast<unsigned char>(text.front())))
+           {
+             return name + ": '" + text + "' is not a topic or service name";
+           }
+           return "";
+         };
+}
+
 ParameterCheck ParameterChecks::one_of(const std::string & name, std::vector<std::string> words)
 {
   return [name, words](const rclcpp::ParameterValue & value) -> std::string {
@@ -161,6 +183,22 @@ ParameterCheck ParameterChecks::names_in(const std::string & name, std::vector<s
 ParameterCheck ParameterChecks::any()
 {
   return [](const rclcpp::ParameterValue &) -> std::string {return "";};
+}
+
+void ParameterChecks::check_set(
+  const rclcpp::node_interfaces::NodeParametersInterface & parameters,
+  const std::vector<ParameterEntry> & entries)
+{
+  for (const ParameterEntry & entry : entries) {
+    rclcpp::Parameter current;
+    if (!parameters.get_parameter(entry.name, current)) {
+      continue;  // declared without a value: the reader of the node names it
+    }
+    const std::string why = entry.check(current.get_parameter_value());
+    if (!why.empty()) {
+      throw std::invalid_argument(why);
+    }
+  }
 }
 
 }  // namespace rover_can_bus

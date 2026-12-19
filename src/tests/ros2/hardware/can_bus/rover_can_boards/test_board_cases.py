@@ -21,7 +21,6 @@ from rover_msgs.msg import (
     Stm32BoardState,
 )
 from rover_test_utils import NodeProcess, Probe, settle, wait_for
-from std_msgs.msg import Bool
 
 pytestmark = pytest.mark.ros
 
@@ -34,8 +33,8 @@ QUIET = 0.15  # s a node gets to answer a frame that should give nothing
 
 class BoardSide(Probe):
     """The CAN driver's side of one board node and the users of its topics: feeds
-    can/<board>/rx, records the state, the health and the frames the node sends, and sends commands
-    and the brake."""
+    can/<board>/rx, records the state, the health and the frames the node sends, and sends
+    commands."""
 
     def __init__(self, board):
         super().__init__(f"{board}_cases")
@@ -45,7 +44,6 @@ class BoardSide(Probe):
         self.command_type = OdriveAxisCommand if self.odrive else Stm32BoardCommand
         self.feed = self.create_publisher(CanFrame, f"can/{board}/rx", 100)
         self.command = self.create_publisher(self.command_type, f"hw/{board}/command", 10)
-        self.brake = self.create_publisher(Bool, "safety/brake", LATCHED)
         self.listen(f"hw/{board}/state", self.state_type, 100)
         self.listen(f"hw/{board}/health", BoardHeartbeat, LATCHED)
         self.listen(f"can/{board}/tx", CanFrame, 1000)
@@ -325,59 +323,6 @@ def test_commands_are_not_read_while_accept_commands_is_false(ros, tmp_path, boa
         assert node.alive(), node.output()
         assert side.sent({9, 18, 13}) == []
         assert side.command.get_subscription_count() == 0
-
-
-# the safe frame of a class: the type and the bytes
-SAFE = {"fr": (9, "0000000000"), "wrist": (18, "00000000"), "base": (18, "00000000")}
-
-
-@pytest.mark.parametrize("board", sorted(SAFE))
-@pytest.mark.limit(120)
-def test_the_brake_sends_the_safe_frame_once_and_for_each_command(ros, tmp_path, board):
-    kind, text = SAFE[board]
-    safe = [(kind, bytes.fromhex(text))]
-    side, node = started(board, tmp_path, accept_commands=True)
-    with ros.running(side), node:
-        wait_for(side.ready, 10.0, "the node")
-        side.brake.publish(Bool(data=True))
-        wait_for(lambda: side.sent({kind}) == safe, 5.0, "the safe frame at the brake")
-        settle(QUIET)
-        assert side.sent({kind}) == safe  # once, not repeated
-        message = duty_message({"motor1.duty": 0.5, "motor2.duty": 0.5})
-        side.command.publish(message)
-        wait_for(lambda: side.sent({kind}) == safe * 2, 5.0, "the safe frame for a command")
-        side.brake.publish(Bool(data=False))
-        settle(QUIET)
-        side.command.publish(message)
-        wait_for(lambda: len(side.sent({kind})) == 3, 5.0, "the command after the release")
-        assert side.sent({kind})[-1] != safe[0]
-        assert node.alive(), node.output()
-
-
-@pytest.mark.limit(120)
-def test_the_brake_is_heard_with_commands_off_too(ros, tmp_path):
-    side, node = started("fr", tmp_path)
-    with ros.running(side), node:
-        wait_for(lambda: bool(side.messages("hw/fr/health")), 10.0, "the node")
-        side.brake.publish(Bool(data=True))
-        wait_for(lambda: side.sent({9}) == [(9, bytes(5))], 5.0, "the safe frame")
-
-
-@pytest.mark.limit(120)
-def test_an_odrive_brake_sends_the_zero_velocity_only_after_a_velocity_was_sent(ros, tmp_path):
-    zero = [(13, bytes(8))]
-    side, node = started("shoulder", tmp_path, accept_commands=True)
-    with ros.running(side), node:
-        wait_for(side.ready, 10.0, "the node")
-        side.brake.publish(Bool(data=True))
-        settle(QUIET)
-        assert side.sent({13}) == []  # position control may be on: a velocity zero would move it
-        side.brake.publish(Bool(data=False))
-        settle(QUIET)
-        side.command.publish(odrive_message(input_velocity=3.0))
-        wait_for(lambda: len(side.sent({13})) == 1, 5.0, "the velocity")
-        side.brake.publish(Bool(data=True))
-        wait_for(lambda: side.sent({13})[1:] == zero, 5.0, "the zero velocity at the brake")
 
 
 @pytest.mark.limit(60)

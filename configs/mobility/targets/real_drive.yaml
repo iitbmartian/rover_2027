@@ -40,7 +40,8 @@ wheel_controller:
     fr_drive: {kp: 0.01, kv: 0.1, i_limit: 0.1}
 
 # The real rover's wheel boards (rover_drive_control wheel_boards): efforts to duties and back from board
-# states. Duties go to hw/<w>/command already signed; the board node only encodes them. Read at start.
+# states. Duties go to hw/<w>/controls_command already signed; the board node's command mux passes them
+# on as hw/<w>/command, which the board node only encodes. Read at start.
 wheel_boards:
   ros__parameters:
     feedback_source: real      # what mobility/wheel_feedback names as its source
@@ -99,7 +100,7 @@ wheel_boards:
     state_depth: 5
     command_depth: 1           # only the newest command
     topics:                    # {w} is the wheel name; the board nodes' topics of configs/can/boards.yaml
-      command: hw/{w}/command
+      command: hw/{w}/controls_command  # an input of the board node's command mux
       state: hw/{w}/state
       health: hw/{w}/health
     wheel:                     # the same for every wheel board

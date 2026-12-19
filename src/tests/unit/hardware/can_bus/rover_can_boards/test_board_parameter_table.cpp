@@ -25,7 +25,7 @@ using rclcpp::ParameterValue;
 const std::vector<std::string> kNames = {
   "board", "node_id", "rx_topic", "tx_topic", "health_topic", "diagnostics_topic", "rx_depth",
   "tx_depth", "diagnostics_rate", "health_period", "restart_delay", "state_topic",
-  "command_topic", "brake_topic", "state_depth", "command_depth", "accept_commands",
+  "command_topic", "state_depth", "command_depth", "accept_commands",
   "dump_service", "trace.direction", "trace.throttle", "event_log_size", "heartbeat.reply",
   "heartbeat.timeout", "heartbeat.request", "heartbeat.period", "heartbeat.value_max",
   "rx.heartbeat_reply.type", "rx.heartbeat_reply.length", "rx.heartbeat_reply.fields",
@@ -85,7 +85,7 @@ TEST(BoardParameterTable, IdsTopicsDepthsAndFrameRulesRestart)
 {
   const auto found = table();
   for (const char * name :
-    {"board", "node_id", "rx_topic", "brake_topic", "dump_service", "rx_depth", "command_depth",
+    {"board", "node_id", "rx_topic", "command_topic", "dump_service", "rx_depth", "command_depth",
       "accept_commands", "heartbeat.reply", "heartbeat.request", "heartbeat.value_max",
       "status.names", "ready.conditions", "ready.protocol.equals", "rx_frames", "tx_frames",
       "rx.heartbeat_reply.type", "rx.sensors.field.motor1.angle.scale", "tx.motors.safe"})
@@ -96,7 +96,7 @@ TEST(BoardParameterTable, IdsTopicsDepthsAndFrameRulesRestart)
 
 TEST(BoardParameterTable, ANameWithoutARowIsRefused)
 {
-  EXPECT_THROW(BoardParameterTable::build({"brake_depth"}), std::invalid_argument);
+  EXPECT_THROW(BoardParameterTable::build({"brake_topic"}), std::invalid_argument);
   EXPECT_THROW(BoardParameterTable::build({"rx.sensors.field.motor1.angle.shade"}),
     std::invalid_argument);
   EXPECT_THROW(BoardParameterTable::build({"ready.protocol.colour"}), std::invalid_argument);
@@ -148,7 +148,7 @@ TEST(BoardParameterTable, TheRestartValuesOfTheNodeAreChecked)
   EXPECT_EQ(refusal("rx_topic", ParameterValue(std::string("can/fr/rx"))), "");
   EXPECT_NE(refusal("rx_topic", ParameterValue(std::string("can fr"))), "");
   EXPECT_NE(refusal("rx_topic", ParameterValue(std::string(""))), "");
-  EXPECT_NE(refusal("brake_topic", ParameterValue(std::string("safety//brake"))), "");
+  EXPECT_NE(refusal("command_topic", ParameterValue(std::string("hw//command"))), "");
   EXPECT_NE(refusal("dump_service", ParameterValue(std::string("9dump"))), "");
   EXPECT_NE(refusal("board", ParameterValue(std::string(""))), "");
   EXPECT_NE(refusal("accept_commands", ParameterValue(int64_t{1})), "");

@@ -26,15 +26,14 @@ DumpInput example()
   input.report.flags = {"restarted", "limit"};
   input.counts.requests_sent = 40;
   input.counts.frames_decoded = 12;
+  input.counts.states_published = 9;
   input.counts.frames_refused = 1;
   input.counts.commands_sent = 7;
   input.counts.commands_refused = 2;
-  input.counts.brake_frames_sent = 3;
   input.counts.last_rx_refusal = "motor_state: 3 bytes, needs 8";
   input.counts.last_tx_refusal = "motor1.duty does not fit";
-  input.brake = true;
   input.now_ns = 10'000'000'000;
-  input.events = {{4'000'000'000, "brake engaged", 1}, {9'000'000'000, "tx refused: x", 3}};
+  input.events = {{4'000'000'000, "heartbeat ready", 1}, {9'000'000'000, "tx refused: x", 3}};
   return input;
 }
 
@@ -71,12 +70,11 @@ TEST(BoardDump, GivesTheReasonOfAVerdictThatIsNotReady)
   EXPECT_NE(text.find("  delay s none\n"), std::string::npos);
 }
 
-TEST(BoardDump, GivesTheCountersTheBrakeAndTheLastRefusals)
+TEST(BoardDump, GivesTheCountersAndTheLastRefusals)
 {
   const std::string text = BoardDump::render(example());
-  EXPECT_NE(text.find("  decoded 12\n  refused 1\n  commands_sent 7\n  commands_refused 2\n"),
-    std::string::npos);
-  EXPECT_NE(text.find("brake:\n  engaged yes\n  frames_sent 3\n"), std::string::npos);
+  EXPECT_NE(text.find("  decoded 12\n  states published 9\n  refused 1\n"), std::string::npos);
+  EXPECT_NE(text.find("  commands_sent 7\n  commands_refused 2\n"), std::string::npos);
   EXPECT_NE(text.find("  rx motor_state: 3 bytes, needs 8\n"), std::string::npos);
   EXPECT_NE(text.find("  tx motor1.duty does not fit\n"), std::string::npos);
 }
@@ -103,7 +101,7 @@ TEST(BoardDump, SaysNoneForARefusalThatNeverHappened)
 TEST(BoardDump, ShowsTheEventsWithTheirAgeAndRepeats)
 {
   const std::string text = BoardDump::render(example());
-  EXPECT_NE(text.find("recent events, newest last:\n  6.0 s ago: brake engaged\n"
+  EXPECT_NE(text.find("recent events, newest last:\n  6.0 s ago: heartbeat ready\n"
       "  1.0 s ago: tx refused: x (x3)\n"), std::string::npos);
 }
 

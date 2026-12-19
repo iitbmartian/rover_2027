@@ -42,7 +42,7 @@ defaults:
     command: hw/{board}/command
     health: hw/{board}/health
     diagnostics: diagnostics
-    brake: safety/brake           # std_msgs/Bool; engaged: the node sends the class's safe frame
+    brake: safety/brake           # std_msgs/Bool; engaged: the command mux sends the stop of the board
     dump: "{board}_board/dump"    # std_srvs/Trigger: the node's state as text
   node:
     rx_depth: 1000                # nothing is thinned

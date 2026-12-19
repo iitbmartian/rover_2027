@@ -75,7 +75,6 @@ void BoardParameters::read_node()
   above_zero("restart_delay", s.restart_delay);
   s.state_topic = required<std::string>("state_topic", "topic of the board's state");
   s.command_topic = required<std::string>("command_topic", "topic of the board's commands");
-  s.brake_topic = required<std::string>("brake_topic", "topic of the brake");
   s.state_depth = required<int64_t>("state_depth", "history of the state topic");
   in_range("state_depth", s.state_depth, 1, kMaxValue);
   s.command_depth = required<int64_t>("command_depth", "history of the command topic");

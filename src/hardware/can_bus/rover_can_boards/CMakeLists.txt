@@ -19,7 +19,8 @@ find_package(std_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 
 # The logic without ROS nodes: every *_logic.cpp under src/ (heartbeat, frame codec, field tables,
-# trace, dump text, event ring and the table of live and restart parameters).
+# trace, dump text, event ring, command mux, stop command and the tables of live and restart
+# parameters).
 file(GLOB_RECURSE LOGIC CONFIGURE_DEPENDS src/*_logic.cpp)
 add_library(rover_can_boards_core STATIC ${LOGIC})
 target_include_directories(rover_can_boards_core PUBLIC
@@ -44,7 +45,6 @@ target_link_libraries(board_component PRIVATE
   rover_can_boards_core
   rover_can_bus::rover_can_bus_parameters
   ${diagnostic_msgs_TARGETS}
-  ${std_msgs_TARGETS}
   ${std_srvs_TARGETS}
   ${rover_msgs_TARGETS}
   rclcpp::rclcpp
@@ -55,7 +55,26 @@ rclcpp_components_register_node(board_component
 rclcpp_components_register_node(board_component
   PLUGIN "rover_can_boards::OdriveAxisNode"
   EXECUTABLE odrive_axis_node)
-install(TARGETS board_component
+
+# The command mux in front of each board, one template on the command message: plugins
+# rover_can_boards::Stm32CommandMux and rover_can_boards::OdriveCommandMux, executables stm32_command_mux
+# and odrive_command_mux. boards.launch.py starts one beside every board node.
+add_library(mux_component SHARED src/mux/command_mux_node.cpp src/mux/mux_parameters.cpp)
+target_link_libraries(mux_component PRIVATE
+  rover_can_boards_core
+  rover_can_bus::rover_can_bus_parameters
+  ${std_msgs_TARGETS}
+  ${rover_msgs_TARGETS}
+  rclcpp::rclcpp
+  rclcpp_components::component)
+rclcpp_components_register_node(mux_component
+  PLUGIN "rover_can_boards::Stm32CommandMux"
+  EXECUTABLE stm32_command_mux)
+rclcpp_components_register_node(mux_component
+  PLUGIN "rover_can_boards::OdriveCommandMux"
+  EXECUTABLE odrive_command_mux)
+
+install(TARGETS board_component mux_component
   ARCHIVE DESTINATION lib LIBRARY DESTINATION lib RUNTIME DESTINATION bin)
 
 # The core and its headers are exported for the tests, which are in src/tests.

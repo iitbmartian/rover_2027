@@ -13,13 +13,15 @@
 namespace rover_can_bus
 {
 
-/// A parameter that has no value: its message names it and the file of configs/can that holds it.
+/// A parameter that has no value: its message names it and the file of configs/ that holds it, in
+/// configs/can unless `file` has a folder, such as bench/boards.yaml.
 class ParameterNotSet : public std::invalid_argument
 {
 public:
   ParameterNotSet(const std::string & parameter, const std::string & file)
   : std::invalid_argument(
-      "parameter " + parameter + " is not set; it belongs in configs/can/" + file) {}
+      "parameter " + parameter + " is not set; it belongs in configs/" +
+      (file.find('/') == std::string::npos ? "can/" : "") + file) {}
 };
 
 /// Declares and reads the parameters of one node, and keeps the names it declared for the table

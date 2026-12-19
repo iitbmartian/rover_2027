@@ -21,7 +21,7 @@ and supervisor and the data flow between them.
 Board node architecture: [rover_can_boards_architecture.pdf](rover_can_boards_architecture.pdf) (10 pages), its
 overview figure as [rover_can_boards_architecture.png](rover_can_boards_architecture.png), and the sources in
 [boards](boards/README.md) (build steps there). It explains one node per board: the frame rules, decoding and
-encoding, the heartbeat and readiness, the brake and safe frames, live and restart parameters, and failures.
+encoding, the heartbeat and readiness, the safe frames, live and restart parameters, and failures.
 
 ## The system in one picture
 

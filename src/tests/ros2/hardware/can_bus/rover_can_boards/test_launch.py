@@ -1,5 +1,6 @@
-"""boards.launch.py starts the nodes of the boards named and no other, refuses an unknown board
-with the known ones, gives every node the overrides last, and its nodes match contract.yaml."""
+"""boards.launch.py starts the node and the command mux of the boards named and no other,
+refuses an unknown board with the known ones, gives every node the overrides last, and its nodes
+match contract.yaml."""
 
 from pathlib import Path
 
@@ -27,12 +28,14 @@ def test_boards_starts_only_the_nodes_of_the_boards_named_and_they_match_the_con
     files = ",".join(parameter_file(board, tmp_path) for board in ("fr", "wrist"))
     launch = NodeProcess([*LAUNCH, "boards:=fr,wrist", f"params:={files}", "respawn:=false"])
     probe = Probe("boards_launch_probe")
+    nodes = {"fr_board", "fr_command_mux", "wrist_board", "wrist_command_mux"}
     try:
         with ros.running(probe):
-            wait_for(lambda: {"fr_board", "wrist_board"} <= running(probe), 30, "the nodes")
-            assert not running(probe) & {"fl_board", "shoulder_board"}
+            wait_for(lambda: nodes <= running(probe), 30, "the nodes")
+            others = ("fl_board", "shoulder_board", "fl_command_mux", "shoulder_command_mux")
+            assert not running(probe) & set(others)
             contract = load_contract(SHARE / "contract.yaml", on=("fr", "wrist"))
-            assert contract_problems(probe, contract, ["fr_board", "wrist_board"]) == []
+            assert contract_problems(probe, contract, sorted(nodes)) == []
     finally:
         launch.stop()
 

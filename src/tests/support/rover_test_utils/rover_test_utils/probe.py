@@ -3,7 +3,9 @@
 import time
 from collections import defaultdict
 
+from rcl_interfaces.srv import SetParameters
 from rclpy.node import Node
+from rclpy.parameter import Parameter
 
 from rover_test_utils.waiting import wait_for
 
@@ -43,6 +45,12 @@ class Probe(Node):
         future = client.call_async(request)
         wait_for(future.done, timeout, f"the answer of {service}")
         return future.result()
+
+    def set_parameter_of(self, node, name, value):
+        """Set a parameter of another node, as `ros2 param set`; returns its SetParametersResult."""
+        item = Parameter(name, value=value).to_parameter_msg()
+        request = SetParameters.Request(parameters=[item])
+        return self.call(SetParameters, f"{node}/set_parameters", request).results[0]
 
     def count(self, topic):
         return len(self.rx[topic])
