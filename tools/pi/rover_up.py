@@ -46,7 +46,7 @@ from params.live_params import LiveParams
 from params.param_page import ParamPage
 
 REPO = Path(__file__).resolve().parents[2]
-MAX_DUTY_CAP = 0.9  # max_duty of configs/mobility/targets/real_drive.yaml
+MAX_DUTY_CAP = 1.0  # full duty: the Bench may run a motor at its whole range
 MEMORY = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "rover" / "pi"
 BRAKE_WAIT = 15.0  # s for the brake node to be heard after a start
 NODES_UP = 8.0  # s from a launch on the Pi until its nodes are heard
@@ -214,12 +214,7 @@ class Services:
         return {"saved": [asdict(change) for change in self.live().save_running()]}
 
     def check_sensors(self, board):
-        from bench.wheel_frames import SENSOR_CHECK_TYPE
-
-        def ask(frames, answer):
-            self._sensor_check.start(frames.can_id(SENSOR_CHECK_TYPE), answer)
-
-        self.bench().check(board, ask)
+        self.bench().check(board, self._sensor_check.start)
 
 
 class UpApp:
@@ -241,7 +236,7 @@ class UpApp:
         parser.add_argument("--headless", action="store_true", help="gazebo: no window")
         parser.add_argument("--pi-repo", default=self._values["pi_repo"], help="checkout on the Pi")
         parser.add_argument("--domain", type=int, help="ROS domain")
-        parser.add_argument("--max-duty", type=float, help="bench, of a wheel: at most 0.9")
+        parser.add_argument("--max-duty", type=float, help="bench: top duty, at most 1.0")
         parser.add_argument("--page-port", type=int, default=self._values["page_port"])
         parser.add_argument("--api-port", type=int, default=self._values["api_port"])
         parser.add_argument("--no-browser", action="store_true")

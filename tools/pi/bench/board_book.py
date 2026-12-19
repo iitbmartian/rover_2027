@@ -1,29 +1,31 @@
-"""The newest reading of each board, and its text, for boards of any class. No ROS."""
+"""The newest raw reading of each board, and its text, for boards of any class. No ROS."""
 
 import math
 from collections import deque
 
-from .wheel_book import RATE_WINDOW
-
+RATE_WINDOW = 1.0  # s of states counted for the rate
+PROBLEM_WIDTH = 48  # characters of a sensor check problem, so the panel keeps its width
 HEARTBEAT_LOST = "not heard"
 WORDS = {"axis_state": {1: "idle", 8: "closed loop"}}  # ODrive CANSimple axis states
 NONE = -1  # an integer of a message that was not heard
 
 
 class BoardBook:
-    """Keeps the newest hw/<board>/state and hw/<board>/health of each board, as the messages are.
+    """Keeps the newest hw/<board>/state and hw/<board>/health of each board, as the messages are,
+    and the newest sensor check of the boards that answer one.
 
     forms: {board: BoardForm}; only the fields of a board's class are shown, with their units.
 
     Example:
         book = BoardBook(forms)
         book.take_state("wrist", msg, time.monotonic())
-        book.lines("wrist", time.monotonic())[0]  # "motor1.angle    1200 count"
+        book.lines("wrist", time.monotonic())[0]  # "motor1.angle      1200 count"
     """
 
     def __init__(self, forms, stale_after=0.5):
         self._forms, self._stale_after = forms, stale_after
         self._state, self._health = {}, {}  # board: (message, time)
+        self._checks = {}  # board: (SensorCheck or None, problem, time)
         self._arrivals = {board: deque() for board in forms}
 
     def take_state(self, board, msg, now):
@@ -35,6 +37,10 @@ class BoardBook:
 
     def take_health(self, board, msg, now):
         self._health[board] = (msg, now)
+
+    def take_check(self, board, check, now, problem=""):
+        """check: a SensorCheck, or None with the problem in words."""
+        self._checks[board] = (check, problem, now)
 
     def value(self, board, field, now=None):
         """A field such as motor1.angle, None when unknown (or older than stale_after at `now`)."""
@@ -74,7 +80,20 @@ class BoardBook:
             old = "  OLD" if now - at > self._stale_after else ""
             lines = [f"{field:<17} {self._words(board, field, unit)}" for field, unit in known]
             lines.append(f"{'data':<17} {rate:.0f} Hz, {now - at:.2f} s old{old}")
-        return [*lines, self._board_line(board)]
+        lines.append(self._board_line(board))
+        if self._forms[board].check_id is not None:
+            lines.append(self._check_line(board, now))
+        return lines
+
+    def _check_line(self, board, now):
+        if board not in self._checks:
+            return "sensors   not checked"
+        check, problem, at = self._checks[board]
+        if check is None:
+            cut = problem[:PROBLEM_WIDTH] + "..." if len(problem) > PROBLEM_WIDTH else problem
+            return f"sensors   {cut}"
+        words = ", ".join(check.problems()) or "magnet ok, IMU ok, no I2C errors"
+        return f"sensors   {words} ({now - at:.0f} s ago)"
 
     @staticmethod
     def _has(msg, field):

@@ -163,6 +163,6 @@ panel:  # rover panel, and rover alone on a terminal
   theme: flexoki  # black and high contrast; t cycles the others
   dashboard: src/station/rover_dashboard/config/dashboard.yaml  # topic names, modes and speed scale
   sets:  # the processes that Full set and Bench start, each with the processes it needs
-    full: [drive, arm, teleop]
-    bench: [boards]
+    full: [drive, arm, teleop, bench]
+    bench: [bench]
   joystick: teleop  # the process whose nodes are the joystick

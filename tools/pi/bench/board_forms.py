@@ -1,4 +1,6 @@
-"""What the Bench offers for each board: its boxes, limits and readings, from configs. No ROS."""
+"""What the Bench shows for each board: its boxes, limits and readings, from configs. No ROS.
+
+The bench node (rover_bench) reads the same file and checks the limits; the clients draw them."""
 
 import math
 from dataclasses import dataclass, replace
@@ -6,24 +8,26 @@ from pathlib import Path
 
 import yaml
 
-FORMS_FILE, CAN_FILE, ARM_FILE = "bench/boards.yaml", "can/boards.yaml", "arm/boards.yaml"
-STM32, ODRIVE = "stm32", "odrive"
+FORMS_FILE, CAN_FILE, BUSES_FILE = "bench/boards.yaml", "can/boards.yaml", "can/buses.yaml"
+ODRIVE = "odrive"  # the message of an ODrive axis
+BOX_KEYS = ("unit", "max", "default")  # what a client shows of a box
 
 
 @dataclass(frozen=True)
 class Box:
     """One number a person types.
 
+    The name is the field of the command message it fills: motor1 or motor2 (their duty) of an
+    STM32 board, input_velocity of an ODrive axis.
+
     Example:
-        Box("drive", "duty", 0.4, 0.2, 600.0, "motor2")
+        Box("motor2", "duty", 0.4, 0.2)
     """
 
     name: str
     unit: str
     max: float  # either way
     default: float = 0.0
-    max_seconds: float = math.inf  # the longest run in which it is not zero
-    motor: str = ""  # the board motor it runs, "" when the board has one
 
     def check(self, value):
         """ValueError when the value is no number or beyond the limit."""
@@ -35,16 +39,16 @@ class Box:
 
 @dataclass(frozen=True)
 class BoardForm:
-    """The form of one board. `loops`: the boxes of its loops, () when it has none.
-    `fields`: {rx field of the class: unit}, what the board reports."""
+    """The form of one board. `plot`: raw state fields to draw. `fields`: (rx field of the class,
+    unit), what the board reports. `check_id`: the bus id of its sensor check, None without one."""
 
     board: str
     message: str
     boxes: tuple
     seconds: float
-    loops: tuple = ()
     plot: tuple = ()
     fields: tuple = ()
+    check_id: int | None = None
 
     def box(self, name) -> Box:
         for box in self.boxes:
@@ -59,38 +63,42 @@ class BoardForms:
     """Reads the forms.
 
     Example:
-        forms = BoardForms.load(repo / "configs", max_wheel_duty=None, loops=(angle_box, speed_box))
+        forms = BoardForms.load(repo / "configs", max_duty=None)
         forms["wrist"].boxes[0].max  # 0.2
     """
 
     @classmethod
-    def load(cls, configs, max_wheel_duty=None, loops=()) -> dict:
-        """{board: BoardForm} in the order of the file. max_wheel_duty replaces the limit of the
-        boards that have loops; loops: the boxes of those loops."""
+    def load(cls, configs, max_duty=None) -> dict:
+        """{board: BoardForm} in the order of the file. max_duty lowers the limit of every duty box
+        above it."""
         bench = cls._read(configs, FORMS_FILE)
         can = cls._read(configs, CAN_FILE)
+        shift = int(cls._read(configs, BUSES_FILE)["id_shift"])
         forms = {}
         for board in bench["boards"]:
             name = can["boards"][board]["class"]
             body = bench["classes"][name]
-            boxes = tuple(Box(name=n, **values) for n, values in body["boxes"].items())
-            wheel = bool(body.get("loops"))
-            if wheel and max_wheel_duty is not None:
-                boxes = tuple(replace(b, max=max_wheel_duty) for b in boxes)
+            boxes = tuple(
+                cls._capped(Box(n, **{k: v[k] for k in BOX_KEYS if k in v}), max_duty)
+                for n, v in body["boxes"].items()
+            )
+            check = body.get("sensor_check")
             forms[board] = BoardForm(
                 board,
                 body["message"],
                 boxes,
                 body["seconds"],
-                tuple(loops) if wheel else (),
                 tuple(body.get("plot", ())),
                 cls._fields(can["classes"][name]),
+                None if check is None else int(can["boards"][board]["node_id"]) << shift | check,
             )
         return forms
 
     @staticmethod
-    def zero_frames(configs) -> int:
-        return int(BoardForms._read(configs, FORMS_FILE)["zero_frames"])
+    def _capped(box, max_duty):
+        if max_duty is None or box.unit != "duty" or box.max <= max_duty:
+            return box
+        return replace(box, max=max_duty, default=min(box.default, max_duty))
 
     @staticmethod
     def _read(configs, name):
@@ -105,25 +113,3 @@ class BoardForms:
             if frame["direction"] == "rx"
             for field, values in frame["fields"].items()
         )
-
-
-class ArmSigns:
-    """The sign of each arm motor and ODrive axis, and the CANSimple numbers, as the arm controls
-    have them (configs/arm/boards.yaml).
-
-    Example:
-        ArmSigns.load(repo / "configs").of("wrist", "motor1")  # 1.0
-    """
-
-    def __init__(self, values):
-        self.odrive = {**values["odrive"], **values["timing"]}
-        self._motors = {(m["board"], m["motor"]): m["sign"] for m in values["motors"].values()}
-        self._axes = {a["board"]: -1.0 if a["invert"] else 1.0 for a in values["axes"].values()}
-
-    @classmethod
-    def load(cls, configs):
-        return cls(BoardForms._read(configs, ARM_FILE)["arm_boards"]["ros__parameters"])
-
-    def of(self, board, motor=""):
-        """1.0 or -1.0 of a board's motor, or of its axis."""
-        return float(self._axes.get(board, self._motors.get((board, motor), 1.0)))

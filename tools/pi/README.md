@@ -113,7 +113,7 @@ operator computer (the same domain on both, `export ROS_DOMAIN_ID=10`):
 
 ```bash
 rover stack start input=none     # on the Pi; input=joy when the gamepad is on the Pi (the default)
-rover stack start boards         # or loops: a part of the stack for the bench window (section 7)
+rover stack start health         # the readings alone; the Bench runs on the full stack (section 7)
 rover stack start health         # battery, power box and computer readings alone; every start includes them
 rover stack joy                  # on the operator computer: the F310 with the settings of the real rover
 rover stack status               # also: watch, brake, log, record [name], unrecord, stop
@@ -159,41 +159,48 @@ ros2 launch rover_teleop teleop.launch.py input:=keyboard      # X brake, W S dr
 
 Lift the wheel and unplug the other motors; for the arm, keep clear of it.
 
-**The Bench runs any board by hand with one form**: `fl fr bl br wrist base shoulder elbow`. It is F3 of `rover panel`,
-the Bench screen of the dashboard, and this window, on your computer in the Pi's domain (`export ROS_DOMAIN_ID=10`),
-from this checkout with `install/setup.bash` sourced:
+**The Bench runs any board by hand with one form**: `fl fr bl br wrist base shoulder elbow`. The bench node
+(`rover_bench`, started by `hardware.launch.py`, real rover only) does the work. It serves the action
+`bench/run` (rover_msgs/BenchRun: board, motor1_duty, motor2_duty, input_velocity, seconds) and the service
+`bench/stop_all`, and checks the limits of [configs/bench/boards.yaml](../../configs/bench/boards.yaml). Three clients
+ask it: F3 of `rover panel`, the Bench screen of the dashboard (`rover up`), and on the Pi:
 
 ```bash
-python3 tools/pi/bench_gui.py --pi <user>@<pi-address>        # --boards br,wrist  --max-duty 0.4 (wheels, at most 0.9)
+rover bench br 0.2 0 2                # motor1 duty 0.2, motor2 0, for 2 s; Ctrl+C stops it
+rover bench elbow --velocity 0.3 1    # an ODrive axis, 0.3 turn/s for 1 s
+rover bench stop                      # every board
 ```
 
-| Boards | Start on the Pi | Boxes |
-|---|---|---|
-| wheels, duty | `~/rover_2027/tools/pi/rover.sh start boards`: CAN and the board nodes | drive, steer (duty) and seconds |
-| wheels, angle and speed | `~/rover_2027/tools/pi/rover.sh start loops`: boards, `wheel_boards`, `wheel_controller` | angle (deg, + left) and speed (wheel rad/s, + forward), no seconds |
-| wrist, base | `~/rover_2027/tools/pi/rover.sh start boards`, with `can1` up | motor1, motor2 (duty) and seconds |
-| shoulder, elbow | the same | speed (motor turn/s) and seconds |
+**The Bench is raw.** The duties go out as typed: -1..1, the sign is the direction and the size the PWM. An ODrive
+axis takes `input_velocity`. The clients show the raw fields of `hw/<board>/state`: encoder and magnet counts,
+currents, limit switches, rate. Signs, zeros, angles and speeds belong to mobility, which has `mobility/run_motor` and
+`mobility/calibrate` for them.
 
-- The boxes, limits, start values and readings to draw are in [configs/bench/boards.yaml](../../configs/bench/boards.yaml),
-  per board class. A new board of a known class needs only its name there. The signs are not: they stay in
-  `real_drive.yaml` (wheels) and `configs/arm/boards.yaml` (arm).
-- Every board shows its readings and whether it is ready. A wheel also shows its heartbeat reply (config hash, state
-  bits, last sequence, overflows), limit switches and motors frame. The ODrive boards report state and errors but no
-  position, because the CAN configuration has no encoder frame for them.
-- **Check sensors** (wheels) asks the board for its AS5600 magnet, IMU and I2C state. It runs `cansend` and `candump`
-  on the Pi over SSH, because rover_can_bus carries only the frames of the wheel class. It needs `--pi` and an SSH key.
-- A run stops after its seconds. A setpoint holds until **Stop**: a stopped wheel gets zero effort while another wheel
-  still has a setpoint. Once the last one stops, the loops hold the wheels still (`stale_brake`). **STOP ALL**, Space or
-  Escape stops every board. Only the brake cuts the effort with which the loops hold the wheels, and only a person
-  engages it.
+In front of each board node a command mux (`rover_can_boards`) picks the Bench or the controls: the Bench wins while it
+sends. The brake is above both: while it is engaged the board stays stopped, a run is refused, and engaging it ends
+every run. A stop or a cancelled goal sends zeros, then the node goes quiet and the mux hands the board back to the
+controls. The run's feedback gives the seconds left and the mux's
+`hw/<board>/command_source`; the result says finished, stopped, or refused with the reason. The dashboard and the
+panel cancel their goals a second after their screen stops polling.
+
+| Boards | Boxes |
+|---|---|
+| fl, fr, bl, br | motor1, motor2 (duty, up to 1.0) and seconds |
+| wrist, base | motor1, motor2 (duty) and seconds, with `can1` up |
+| shoulder, elbow | input_velocity (motor turn/s) and seconds |
+
+- The boxes, limits, start values and raw fields to draw are in [configs/bench/boards.yaml](../../configs/bench/boards.yaml),
+  per board class. A new board of a known class needs only its name there.
+- Every board shows the raw fields of its class and whether it is ready. The ODrive boards report state and errors but
+  no position, because the CAN configuration has no encoder frame for them.
+- **Check sensors** (wheel boards, dashboard) asks the board for its AS5600 magnet, IMU and I2C state. It runs
+  `cansend` and `candump` on the Pi over SSH, because rover_can_bus carries only the frames of the class.
+- A run stops after its seconds. A wheel board's motor1 runs for at most 5 s, because only its limit switches stop it.
+  **STOP ALL**, Space or Escape stops every board. Only a person engages the brake.
 - Shoulder and elbow start in closed loop at zero speed, then turn. After the run they **hold** (zero speed, still in
   closed loop). The arm's signs, zeros and limits are not verified yet: start low, one motor at a time.
-- In angle and speed the loops of `wheel_controller` drive the wheel, so release the brake first. Speed alone holds the
-  angle measured when it is sent. The loops give a wheel with an unknown steering angle zero effort on both motors, so
-  the Bench refuses it. The real-rover steering gains are still to be checked (Safety first): start with one wheel, lifted.
-- The Bench refuses a board that another node commands (`wheel_boards`, `arm_boards`), and setpoints while
-  `swerve_kinematics` runs. On a lost link a wheel board stops its motors 200 ms after the last motors frame, and the
-  loops hold the wheels still 0.3 s after the last setpoint.
+- The bench node refuses what is beyond the limits, with the reason. On a lost link the mux hands the board back
+  0.5 s after the last Bench command, and a board stops its motors 200 ms after the last command frame.
 
 **Window with sensors** (CAN and the board nodes running, mobility stopped, because both publish
 `/hw/<wheel>/command`):

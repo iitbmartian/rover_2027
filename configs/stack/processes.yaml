@@ -26,7 +26,7 @@
 start_wait: 40   # s a process has to show all its nodes on the graph after its launch starts
 stop_wait: 10    # s between SIGINT and SIGTERM when a process stops
 poll: 1.5        # s between two looks at the graph while waiting
-default: [drive, arm, teleop]   # what a plain `rover up` will start (used from phase C)
+default: [drive, arm, teleop, bench]   # what a plain `rover up` will start (used from phase C)
 
 processes:
   can:  # CAN driver, manager and supervisor of each bus
@@ -41,19 +41,31 @@ processes:
         nodes: [can_supervisor, can_manager_can0, can_manager_can1, can_bus_can0, can_bus_can1]
         argument: ""   # buses:= would start a second supervisor, so no partial start
 
-  boards:  # one node per board of configs/can/boards.yaml
+  boards:  # one node per board of configs/can/boards.yaml, with its command mux
     description: board nodes
     needs: [can]
     launch:
       - package: rover_can_boards
         file: boards.launch.py
         args: []
+        # the launch also starts <board>_command_mux beside each board node. The muxes are left out here, as
+        # boards:= cannot start a mux alone; the launch starts a mux again when it dies.
         # all eight boards; tools/pi/rover.sh starts the four wheel boards alone when can1 is down
         nodes: [fr_board, fl_board, br_board, bl_board, wrist_board, shoulder_board, elbow_board, base_board]
         argument: boards
         suffix: _board   # boards:=fr,fl names the boards without this ending
 
-  loops:  # angle and speed of each wheel: what rover.sh start loops runs
+  bench:  # a person runs one board by hand: rover bench, rover panel F3, the dashboard
+    description: bench
+    needs: [boards]
+    launch:
+      - package: rover_bench
+        file: bench.launch.py
+        args: []
+        nodes: [bench]
+        argument: ""
+
+  loops:  # angle and speed of each wheel: mobility.launch.py without swerve_kinematics
     description: wheel loops
     needs: [boards]
     launch:
@@ -176,10 +188,10 @@ processes:
         argument: nodes
         once_on: pi
 
-  sim:  # the simulator: stands in for can and boards (the adapter of loops emulates the boards)
+  sim:  # the simulator: stands in for can and boards (the adapter of loops emulates the boards); no bench
     description: simulator
     needs: []
-    stands_in_for: [can, boards]
+    stands_in_for: [can, boards, bench]
     launch:
       - package: rover_bringup
         file: sim.launch.py

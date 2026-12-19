@@ -22,16 +22,16 @@ export interface BenchBox { name: string; unit: string; max: number; default: nu
 export interface BenchBoard {
   lines: string[];
   active: boolean;
-  blocker: string; // why this board takes no command now
-  loops: boolean; // it can also run by angle and speed
-  timed: boolean; // a run takes seconds, a setpoint of the loops holds until a stop
+  remaining: number; // s left of the run, as the bench node said last
+  source: string; // who commands the board now: brake, bench, controls or none
+  outcome: string; // how the last run ended: finished, stopped or "refused: why"
+  checks: boolean; // it answers a sensor check
   seconds: number;
-  boxes: BenchBox[];
+  boxes: BenchBox[]; // motor1 and motor2 duty, or input_velocity of an ODrive axis, sent as typed
 }
 export interface BenchState {
-  blocker: string;
+  blocker: string; // why no board takes a command: the bench node is not running
   brake: boolean | null;
-  brake_answer: string;
   boards: Record<string, BenchBoard>;
 }
 

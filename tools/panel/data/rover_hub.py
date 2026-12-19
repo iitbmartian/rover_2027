@@ -361,11 +361,11 @@ class RoverHub(Hub):
             raise ValueError(self._problem or "no ROS")
         return self._ros.bench
 
-    def bench_poll(self, mode) -> BenchView:
+    def bench_poll(self) -> BenchView:
         try:
-            return BenchView.from_poll(mode, self._bench().poll(mode))
+            return BenchView.from_poll(self._bench().poll())
         except ValueError as error:
-            return BenchView.closed(str(error), mode)
+            return BenchView.closed(str(error))
 
     def bench_run(self, board, values, seconds):
         self._bench().run(board, values, seconds)

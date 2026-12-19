@@ -36,7 +36,7 @@ class Field(Horizontal):
 
     DEFAULT_CSS = """
     Field { height: 1; }
-    Field Label { width: 14; }
+    Field Label { width: 22; }
     Field NumberInput { width: 12; }
     """
 

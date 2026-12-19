@@ -1,4 +1,5 @@
-"""The Bench screen on Textual's test pilot, with a FakeHub whose bench is BenchSession."""
+"""The Bench screen on Textual's test pilot, with a FakeHub whose bench is BenchSession on a fake
+bench node."""
 
 import asyncio
 import time
@@ -8,9 +9,10 @@ import pytest
 from textual.widgets import Button, Input, Label, Static
 
 from panel.app import PanelApp
-from panel.data.bench_data import BenchControl, BenchFiles, BenchForm, BenchView
+from panel.data.bench_data import BenchBoard, BenchControl, BenchFiles, BenchForm, BenchView
 from panel.data.hub import FakeHub
 from panel.screens.bench import BenchScreen
+from panel.widgets.bench_words import BenchWords
 
 pytestmark = pytest.mark.unit
 
@@ -41,7 +43,22 @@ def run(check, size=(100, 30)):
 
 
 def running(hub, wheel="fl"):
-    return hub.bench_poll("duty").board(wheel).active
+    return hub.bench_poll().board(wheel).active
+
+
+async def press(app, pilot, button):
+    """Click a button once it shows its last press no more: Textual drops a click before that."""
+    while app.screen_now.query_one(button).has_class("-active"):
+        await pilot.pause(0.02)
+    await pilot.click(button)
+
+
+async def until(pilot, check, what):
+    """Wait for what the next refreshes of the screen bring, at most 5 s."""
+    end = time.monotonic() + 5.0
+    while not check():
+        assert time.monotonic() < end, f"no {what}"
+        await pilot.pause(0.05)
 
 
 async def type_into(app, pilot, field, text):
@@ -59,46 +76,28 @@ def test_the_inputs_reach_the_hub_with_their_numbers():
         await type_into(app, pilot, "f-first", "0.1")
         await type_into(app, pilot, "f-second", "0.3")
         await type_into(app, pilot, "f-secs", "1.5")
-        await pilot.click("#b-all")
-        await pilot.click("#bench-board-br")  # its own boxes, with their start values
-        await pilot.click("#b-first")
+        await press(app, pilot, "#b-all")
+        await press(app, pilot, "#bench-board-br")  # its own boxes, with their start values
+        await press(app, pilot, "#b-first")
         calls = [c for c in hub.calls if c[0] == "bench_run"]
-        assert calls[0] == ("bench_run", "fl", {"drive": 0.1, "steer": 0.3}, 1.5)
+        assert calls[0] == ("bench_run", "fl", {"motor1": 0.1, "motor2": 0.3}, 1.5)
         assert running(hub, "fl") and running(hub, "br")
-        await pilot.click("#b-second")
-        assert calls[1] == ("bench_run", "br", {"drive": 0.2}, 2.0)
-        assert hub.calls[-1] == ("bench_run", "br", {"steer": 0.2}, 2.0)
+        await press(app, pilot, "#b-second")
+        assert calls[1] == ("bench_run", "br", {"motor1": 0.2}, 2.0)
+        assert hub.calls[-1] == ("bench_run", "br", {"motor2": 0.2}, 2.0)
 
     run(check)
 
 
-def test_the_angle_and_speed_mode_sends_both_numbers():
+def test_the_typed_duties_reach_the_node_as_they_are():
     async def check(app, pilot, hub, clock):
-        hub.process_up("loops")
-        await pilot.press("m")
-        await pilot.pause(0.2)
-        await type_into(app, pilot, "f-first", "-20")
-        await type_into(app, pilot, "f-second", "1.5")
-        await pilot.click("#b-all")
-        assert ("bench_run", "fl", {"angle": -20.0, "speed": 1.5}, None) in hub.calls
-        clock.now += 0.05  # the next send is due
-        await pilot.pause(0.3)
-        assert hub.bench.setpoints  # the node got it
-        await pilot.click("#b-stop")
+        await type_into(app, pilot, "f-first", "-0.1")
+        await type_into(app, pilot, "f-second", "0.3")
+        await press(app, pilot, "#b-all")
+        goal = hub.bench.goals[-1]
+        assert (goal.board, goal.motor1_duty, goal.motor2_duty) == ("fl", -0.1, 0.3)
+        await press(app, pilot, "#b-stop")
         assert hub.calls[-1] == ("bench_stop", "fl")
-
-    run(check)
-
-
-def test_loops_need_the_process_and_u_starts_it():
-    async def check(app, pilot, hub, clock):
-        await pilot.click("#bench-mode-loops")
-        await pilot.pause(0.2)
-        assert "press U" in reason(app)
-        await pilot.press("U")
-        assert ("up", "loops") in hub.calls
-        await pilot.pause(0.3)
-        assert "press U" not in reason(app)
 
     run(check)
 
@@ -106,19 +105,22 @@ def test_loops_need_the_process_and_u_starts_it():
 def test_a_refused_value_shows_the_reason():
     async def check(app, pilot, hub, clock):
         hub.request_brake(False)
-        await type_into(app, pilot, "f-first", "0.9")
-        await pilot.click("#b-first")
-        assert "at most 0.4" in reason(app)
+        await type_into(app, pilot, "f-first", "1.5")
+        await press(app, pilot, "#b-first")
+        assert "at most 1 duty" in reason(app)
         await type_into(app, pilot, "f-first", "abc")
-        await pilot.click("#b-first")
+        await press(app, pilot, "#b-first")
         assert "'abc' is not a number" in reason(app)
         await type_into(app, pilot, "f-first", "0.2")
-        await pilot.click("#b-first")
-        await pilot.pause(0.2)
-        assert "at most" not in reason(app) and running(hub)
-        hub.request_brake(True)
-        await pilot.click("#b-first")
-        assert reason(app) == "the brake is engaged"
+        await press(app, pilot, "#b-first")
+        await until(pilot, lambda: running(hub), "run")
+        assert "at most" not in reason(app) and "not a number" not in reason(app)
+        hub.request_brake(True)  # above the Bench: it ends the run and refuses the next
+        await until(pilot, lambda: "the brake was engaged" in reason(app), "end at the brake")
+        assert not running(hub)
+        await press(app, pilot, "#b-first")
+        await until(pilot, lambda: "the brake is engaged" in reason(app), "refusal")
+        assert not running(hub)
 
     run(check)
 
@@ -127,9 +129,9 @@ def test_a_refused_value_shows_the_reason():
 def test_space_and_escape_stop_every_wheel_also_inside_an_input(key):
     async def check(app, pilot, hub, clock):
         hub.request_brake(False)
-        await pilot.click("#b-first")
-        await pilot.click("#bench-board-fr")
-        await pilot.click("#b-first")
+        await press(app, pilot, "#b-first")
+        await press(app, pilot, "#bench-board-fr")
+        await press(app, pilot, "#b-first")
         assert running(hub, "fl") and running(hub, "fr")
         app.screen_now.query_one("#f-first", Input).focus()
         await pilot.pause(0.05)
@@ -144,11 +146,11 @@ def test_space_and_escape_stop_every_wheel_also_inside_an_input(key):
 def test_stop_all_button_and_stop_wheel():
     async def check(app, pilot, hub, clock):
         hub.request_brake(False)
-        await pilot.click("#b-first")
+        await press(app, pilot, "#b-first")
         await pilot.press("p")
         assert hub.calls[-1] == ("bench_stop", "fl") and not running(hub)
-        await pilot.click("#b-first")
-        await pilot.click("#bench-stop-all")
+        await press(app, pilot, "#b-first")
+        await press(app, pilot, "#bench-stop-all")
         assert hub.calls[-1] == ("bench_stop", None) and not running(hub)
 
     run(check)
@@ -157,7 +159,7 @@ def test_stop_all_button_and_stop_wheel():
 def test_leaving_the_screen_stops_the_wheels():
     async def check(app, pilot, hub, clock):
         hub.request_brake(False)
-        await pilot.click("#b-first")
+        await press(app, pilot, "#b-first")
         assert running(hub)
         await pilot.press("f1")
         await pilot.pause(0.1)
@@ -170,12 +172,11 @@ def test_leaving_the_screen_stops_the_wheels():
 def test_the_deadman_stops_the_wheels_when_the_polls_stop():
     async def check(app, pilot, hub, clock):
         hub.request_brake(False)
-        await pilot.click("#b-first")
-        sent = len(hub.bench.sent)
+        await press(app, pilot, "#b-first")
         clock.now += 1.5  # nobody polls
         hub.bench.tick()
-        assert not hub.bench.session._runs.running("fl")
-        assert len(hub.bench.sent) > sent  # the zeros went out
+        board = hub.bench_poll().board("fl")
+        assert not board.active and board.outcome == "stopped"  # the goal was cancelled
 
     run(check)
 
@@ -184,10 +185,10 @@ def test_the_deadman_stops_the_wheels_when_the_polls_stop():
 def test_a_set_stops_the_bench_first(name):
     async def check(app, pilot, hub, clock):
         hub.request_brake(False)
-        await pilot.click("#b-first")
+        await press(app, pilot, "#b-first")
         assert running(hub)
         hub.run_set(name)
-        assert not hub.bench.session._runs.running("fl")
+        assert not running(hub)
 
     run(check)
 
@@ -217,12 +218,12 @@ def test_the_rover_hub_refuses_without_a_bench():
         pytest.skip(str(error))
     hub = object.__new__(RoverHub)
     hub._simulator, hub._ros, hub._problem = "", None, "no ROS readings: run `rover build`"
-    assert "no ROS" in hub.bench_poll("duty").problem
+    assert "no ROS" in hub.bench_poll().problem
     with pytest.raises(ValueError, match="no ROS"):
-        hub.bench_run("fl", {"drive": 0.1}, 1.0)
+        hub.bench_run("fl", {"motor2": 0.1}, 1.0)
     hub.bench_leave()  # nothing to stop, nothing raised
     hub._simulator = "gazebo"
-    assert "real rover" in hub.bench_poll("duty").problem
+    assert "real rover" in hub.bench_poll().problem
 
 
 def test_capital_and_small_letters_do_the_same():
@@ -230,8 +231,6 @@ def test_capital_and_small_letters_do_the_same():
         hub.request_brake(False)
         await pilot.press("W")
         assert app.screen_now.control.chosen == "fr"
-        await pilot.press("M")
-        assert app.screen_now.control.mode == "loops"
         await pilot.press("P")
         assert hub.calls[-1] == ("bench_stop", "fr")
         await pilot.pause(0.2)
@@ -278,21 +277,19 @@ def test_the_readings_show_the_chosen_wheel():
     async def check(app, pilot, hub, clock):
         await pilot.pause(0.3)
         text = app.screen_now.query_one("#bench-readings", Static).render().plain
-        for word in ("steer", "current", "heartbeat hash 0x1a2b", "state", "limits"):
+        for word in ("motor1.magnet", "motor2.encoder", "motor1.current", "6699 count"):
             assert word in text
+        assert "steer" not in text and "deg" not in text
         await pilot.press("w")
         await pilot.pause(0.3)
-        assert "0x1a2c" in app.screen_now.query_one("#bench-readings", Static).render().plain
+        assert "6700" in app.screen_now.query_one("#bench-readings", Static).render().plain
 
     run(check)
 
 
 @pytest.mark.parametrize("size", [(100, 30), (140, 40)])
-@pytest.mark.parametrize("mode", ["duty", "loops"])
-def test_the_bench_fits_without_scrolling(size, mode):
+def test_the_bench_fits_without_scrolling(size):
     async def check(app, pilot, hub, clock):
-        if mode == "loops":
-            await pilot.press("m")
         await pilot.pause(0.3)
         shown = [w for w in app.screen.query("*") if w.display and w.size.height]
         assert [w for w in shown if w.show_vertical_scrollbar or w.show_horizontal_scrollbar] == []
@@ -304,12 +301,41 @@ def test_the_bench_fits_without_scrolling(size, mode):
     run(check, size)
 
 
+def test_the_readings_show_the_time_left_and_who_commands_the_board():
+    async def check(app, pilot, hub, clock):
+        hub.request_brake(False)
+        await press(app, pilot, "#b-first")
+        clock.now += 0.5
+        await pilot.pause(0.3)
+        text = app.screen_now.query_one("#bench-readings", Static).render().plain
+        assert text.startswith("running, 1.5 s left, source bench")
+        clock.now += 2.0
+        await pilot.pause(0.3)
+        text = app.screen_now.query_one("#bench-readings", Static).render().plain
+        assert text.startswith("last run finished")
+
+    run(check)
+
+
+def test_a_run_the_bench_node_refused_shows_its_reason():
+    board = BenchBoard("br", outcome="refused: motor1 runs at most 5 s")
+    assert BenchWords.reason("", BenchView(), board).plain == "refused: motor1 runs at most 5 s"
+    assert BenchWords.reason("", BenchView(blocker="no bench node"), board).plain == "no bench node"
+
+
+def test_a_run_that_something_else_ended_shows_why_and_a_finished_one_does_not():
+    ended = BenchBoard("br", outcome="stopped: its limit was lowered")
+    assert BenchWords.reason("", BenchView(), ended).plain == "stopped: its limit was lowered"
+    finished = BenchBoard("br", outcome="finished")
+    assert BenchWords.reason("", BenchView(), finished).plain.startswith("ready.")
+
+
 def test_the_form_reads_numbers_as_the_dashboard_does():
-    assert BenchForm.values({"steer": " 0.2 "}) == {"steer": 0.2}
-    with pytest.raises(ValueError, match="drive: '' is not a number"):
-        BenchForm.values({"drive": ""})
+    assert BenchForm.values({"motor1": " 0.2 "}) == {"motor1": 0.2}
+    with pytest.raises(ValueError, match="motor2: '' is not a number"):
+        BenchForm.values({"motor2": ""})
     with pytest.raises(ValueError, match="'nan'"):
-        BenchForm.number("drive", "nan")
+        BenchForm.number("motor2", "nan")
 
 
 def test_the_control_gives_back_the_reason_and_the_view_is_frozen():
@@ -317,7 +343,8 @@ def test_the_control_gives_back_the_reason_and_the_view_is_frozen():
     control = BenchControl(hub, BenchFiles.boards())
     assert control.stop_all() == ""
     control.poll()
-    assert "brake" in control.run({"drive": "0.1"}, "1")
+    assert "has no drive" in control.run({"drive": "0.1"}, "1")
+    assert control.run({"motor2": "0.1"}, "1") == ""  # sent: the bench node answers, not the panel
     view = BenchView.closed("no ROS")
     with pytest.raises(AttributeError):
         view.problem = "x"
@@ -337,13 +364,13 @@ def test_every_board_is_a_name_in_the_row_and_has_the_same_form():
         for name in ("fl", "fr", "bl", "br", "wrist", "base", "shoulder", "elbow"):
             assert app.screen_now.query_one(f"#bench-board-{name}").region.width
         assert shown_boxes(app) == (
-            ["drive duty", "steer duty", "seconds"],
-            ["Drive", "Steer", "Both"],
+            ["motor1 duty", "motor2 duty", "seconds"],
+            ["Motor1", "Motor2", "Both"],
         )
-        await pilot.click("#bench-board-wrist")
+        await press(app, pilot, "#bench-board-wrist")
         assert shown_boxes(app)[0] == ["motor1 duty", "motor2 duty", "seconds"]
-        await pilot.click("#bench-board-shoulder")
-        assert shown_boxes(app) == (["speed turn/s", "seconds"], ["Run"])
+        await press(app, pilot, "#bench-board-shoulder")
+        assert shown_boxes(app) == (["input_velocity turn/s", "seconds"], ["Run"])
 
     run(check)
 
@@ -351,7 +378,7 @@ def test_every_board_is_a_name_in_the_row_and_has_the_same_form():
 def test_the_names_of_the_motors_are_never_cut():
     async def check(app, pilot, hub, clock):
         for board in ("wrist", "fl", "elbow"):
-            await pilot.click(f"#bench-board-{board}")
+            await press(app, pilot, f"#bench-board-{board}")
             await pilot.pause()
             screen = app.screen_now
             for name in ("#b-first", "#b-second", "#b-all"):
@@ -368,13 +395,13 @@ def test_the_names_of_the_motors_are_never_cut():
 def test_the_arm_boards_run_within_their_own_limits():
     async def check(app, pilot, hub, clock):
         hub.request_brake(False)
-        await pilot.click("#bench-board-elbow")
+        await press(app, pilot, "#bench-board-elbow")
         await type_into(app, pilot, "f-first", "0.6")
-        await pilot.click("#b-all")
-        assert "speed is at most 0.5 turn/s" in reason(app)
+        await press(app, pilot, "#b-all")
+        assert "input_velocity is at most 0.5 turn/s" in reason(app)
         await type_into(app, pilot, "f-first", "-0.3")
-        await pilot.click("#b-all")
-        assert hub.calls[-1] == ("bench_run", "elbow", {"speed": -0.3}, 1.0)
+        await press(app, pilot, "#b-all")
+        assert hub.calls[-1] == ("bench_run", "elbow", {"input_velocity": -0.3}, 1.0)
         assert running(hub, "elbow")
         await pilot.press("space")
         assert not running(hub, "elbow")
@@ -385,9 +412,9 @@ def test_the_arm_boards_run_within_their_own_limits():
 def test_a_board_keeps_what_was_typed_for_it_and_never_gets_anothers():
     async def check(app, pilot, hub, clock):
         await type_into(app, pilot, "f-first", "0.35")
-        await pilot.click("#bench-board-base")
+        await press(app, pilot, "#bench-board-base")
         assert app.screen_now.query_one("#f-first", Input).value == "0.1"
-        await pilot.click("#bench-board-fl")
+        await press(app, pilot, "#bench-board-fl")
         assert app.screen_now.query_one("#f-first", Input).value == "0.35"
 
     run(check)
@@ -395,7 +422,7 @@ def test_a_board_keeps_what_was_typed_for_it_and_never_gets_anothers():
 
 def test_the_graph_draws_what_the_board_reports():
     async def check(app, pilot, hub, clock):
-        await pilot.click("#bench-board-wrist")
+        await press(app, pilot, "#bench-board-wrist")
         await pilot.pause(0.5)
         screen = app.screen_now
         traces = screen.history.traces(screen.control.board, time.monotonic())
