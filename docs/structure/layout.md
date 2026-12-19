@@ -30,7 +30,7 @@ src/
                 arm/ (rover_arm_control  rover_arm_kinematics)
   hardware/     can_bus/ (rover_can_bus  rover_can_boards)
                 input/ (rover_joy)  cameras/  comms/
-  autonomy/  simulation/  station/  bringup/  tests/
+  autonomy/  simulation/  bringup/  tests/
 configs/        CAN classes, node ids and board calibration (YAML), read by rover_configs and the firmware build
 ```
 

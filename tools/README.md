@@ -169,6 +169,8 @@ shortcuts and bag options. A missing key stops the command with its name.
 | running programs, sourcing ROS, the container | `shell/` |
 | a command | `commands/<workspace\|create\|quality\|robot\|ros2>/` |
 | the files of a new package | `commands/create/templates/` |
+| the web page of `rover up` | [`rover_dashboard/`](rover_dashboard/README.md) |
+| the terminal panel | `panel/` |
 
 A new command is a subclass of `Command` ([base.py](commands/base.py)) with its group and description, one entry
 in `COMMANDS` of `command_index.py`, and its row in the table above. A new shortcut or launch name is one line of

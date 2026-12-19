@@ -2,7 +2,7 @@
 
 How to set up the Pi, check the four wheel boards, drive, test one wheel and record.
 
-**From the laptop, in one command:** [`rover up`](../../src/station/rover_dashboard/README.md#the-whole-rover-from-the-laptop)
+**From the laptop, in one command:** [`rover up`](../rover_dashboard/README.md#the-whole-rover-from-the-laptop)
 does sections 2, 5 and 7 from the dashboard. The rest of this page is the same work by hand.
 
 ## Safety first
