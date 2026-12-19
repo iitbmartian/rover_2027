@@ -97,7 +97,7 @@ def test_a_bad_checksum_publishes_nothing_and_is_counted(ros):
     line[5] ^= 0x01  # one character of the data changes, the checksum stays
     try:
         with ros.running(probe, node):
-            wait_for(lambda: node.box_link.connected, 5, "the connection")
+            wait_for(lambda: server.clients, 5, "the connection")  # else the line goes to nobody
             server.send(bytes(line))
             wait_for(lambda: node.refused == 1, 5, "the refusal")
             settle(0.3)
@@ -111,7 +111,7 @@ def test_a_mosfet_state_out_of_range_is_refused_and_the_bridge_keeps_running(ros
     probe, node = listener(), bridge(server)
     try:
         with ros.running(probe, node):
-            wait_for(lambda: node.box_link.connected, 5, "the connection")
+            wait_for(lambda: server.clients, 5, "the connection")  # else the line goes to nobody
             server.send(encoder().line({**VALUES, "charge_mos": 300}))
             wait_for(lambda: node.refused == 1, 5, "the refusal")
             send_until(
