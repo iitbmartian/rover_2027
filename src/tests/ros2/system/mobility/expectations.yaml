@@ -83,6 +83,7 @@ topics:
     publishers:
       swerve_kinematics: ["reliable, volatile"]
       wheel_controller: ["reliable, volatile"]
+      wheel_boards: ["reliable, volatile"]
     subscribers: {}
   - name: /mobility/effort_cmd
     type: sensor_msgs/msg/JointState
@@ -223,6 +224,8 @@ topics:
       robot_state_publisher: ["reliable, volatile"]
     subscribers: {}
 services:
+  - {name: /mobility/run_motor, type: rover_msgs/srv/RunMotor, server: wheel_boards, clients: []}
+  - {name: /mobility/calibrate, type: rover_msgs/srv/CalibrateWheel, server: wheel_boards, clients: []}
   - {name: /mobility/set_steer_mode, type: rover_msgs/srv/SetSteerMode, server: swerve_kinematics, clients: []}
   - {name: /safety/brake_request, type: std_srvs/srv/SetBool, server: brake, clients: []}
 actions: []
