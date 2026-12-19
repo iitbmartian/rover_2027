@@ -142,7 +142,7 @@ up:
     api_port: 8766  # on 127.0.0.1 only: the buttons of the Launch and Bench screens
     domain: 10  # ROS domain of the rover
     sim_domain: 42  # of `rover up --sim`, never the rover's
-    pi_repo: rover_2027_main  # checkout on the Pi, from its home folder
+    pi_repo: rover_2027  # checkout on the Pi, from its home folder
     can_service: rover-can.service  # installed by tools/pi/install_can_service.sh
     poll: 2.0  # s between looks at what runs on the Pi
     files: 0.3  # s between looks at the YAML files, for live parameters

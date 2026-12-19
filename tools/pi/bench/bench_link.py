@@ -201,11 +201,15 @@ class BenchNode(Node):
         """Why setpoints may not be sent now, or ""."""
         if self.others_publishing(SETPOINTS):
             return (
-                "swerve_kinematics sends the setpoints: on the Pi run ~/rover.sh stop, "
-                "then ~/rover.sh start loops"
+                "swerve_kinematics sends the setpoints: on the Pi run "
+                "~/rover_2027/tools/pi/rover.sh stop, then "
+                "~/rover_2027/tools/pi/rover.sh start loops"
             )
         if self.count_subscribers(SETPOINTS) == 0:
-            return "no wheel_controller hears the setpoints: on the Pi run ~/rover.sh start loops"
+            return (
+                "no wheel_controller hears the setpoints: on the Pi run "
+                "~/rover_2027/tools/pi/rover.sh start loops"
+            )
         return ""
 
     def send(self, values):
