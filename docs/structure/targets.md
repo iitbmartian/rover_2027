@@ -41,8 +41,8 @@ simulator's own joints are `gz/joint_states`. `odom` to `base_footprint` belongs
 | `configs/mobility/limits.yaml` | speeds, turn radius, steering range. A target may only lower them. Full stick or key means the target's own top speed |
 | `rover_description/config/rover_motors.yaml` | gearbox, motor and encoder numbers for every adapter and the fake wheels |
 | `rover_motor_model/config/joint_plants.yaml` | inertia and friction of the simulated joints (mock, Gazebo, Unity, fake wheels) |
-| `configs/mobility/nodes/` `steering.yaml`, `loops.yaml`, `odometry.yaml`, `health.yaml` | one drive node each (`swerve_kinematics`, `wheel_controller`, `wheel_odometry`, `mobility_health`), shared by every target, read through `rover_configs` |
-| `rover_drive_control/config/` `model.yaml`, `names.yaml` | the wiring of `model_joints`, and the exact name behind each placeholder of a drive node |
+| `configs/mobility/nodes/` `steering.yaml`, `loops.yaml`, `odometry.yaml`, `health.yaml`, `model.yaml` | one drive node each (`swerve_kinematics`, `wheel_controller`, `wheel_odometry`, `mobility_health`, `model_joints`), shared by every target, read through `rover_configs` |
+| `configs/mobility/nodes/names.yaml` | the exact name behind each placeholder of a drive node |
 | `rover_teleop/config/`, `rover_safety/config/brake.yaml` | operator input and the brake, shared by every target |
 | the target's file (`rover_fakes/config/mock_drive.yaml`, `rover_gazebo/config/gazebo_drive.yaml`, `rover_unity/config/unity_drive.yaml`, `configs/mobility/targets/real_drive.yaml`) | its `wheel_boards` block (deadband, `max_duty`, signs, pacing, timeouts), the parameters of the simulator's emulator (not the real rover's, its boards are in `configs/can/boards.yaml`), and only what differs from the shared files for any other node |
 | `configs/mobility/names.yaml`, `configs/mobility/mux.yaml` | topic and service names applied as remaps, and the `twist_mux` sources and priorities |

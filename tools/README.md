@@ -14,6 +14,11 @@ Setup links the command into `~/.local/bin`. From then on `rover <command>` work
 checkout you stand in. ROS is sourced for you. A link made before the launcher moved into `tools/` is renewed by
 running `tools/rover setup` again.
 
+Setup and build each add one line to your shell's startup file: `~/.zshrc` for zsh, `~/.bashrc` for any other
+shell. Setup puts `~/.local/bin` on the `PATH`, and a build sources this checkout's `install/setup.bash` (or `.zsh`).
+Each line goes in once, and new terminals then start ready. The first time, run the line the command prints in the
+terminal you are in. CI runs (`CI` set) and `--dry-run` leave the file as it is.
+
 For tab completion of commands, stages, options, launch names and packages, add this line to `~/.bashrc`:
 
 ```bash
@@ -31,7 +36,7 @@ with Ctrl+C, and start the simulator with `--headless`.
 
 | Command | Does |
 |---|---|
-| `rover build [package]` | build everything, or one package and what it needs |
+| `rover build [package]` | build everything, or one package and what it needs; new shells then source the checkout |
 | `rover test [package]` | all tests, or one package's |
 | `rover test lint`, `unit`, `ros2` | one CI stage |
 | `rover test sim --report` | simulator tests, with a report for your pull request |
@@ -85,8 +90,11 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 | `sim [world] [--headless] [--autonomy]` | start the simulator |
 | `can start\|stop\|restart\|status [board ...] [--bus <bus>]` | every CAN bus, one bus or single boards |
 | `can doctor` | checklist of the CAN system: PASS, WARN or FAIL, each with a fix |
-| `calibrate wheel <wheel> steer\|drive zero\|current\|sign\|turns\|offset\|backlash [--turns N] [--dry-run]` | measure a wheel's sensor calibration, written only after a yes |
+| `calibrate wheel <wheel> steer\|drive zero\|current\|sign\|turns\|offset\|backlash\|harmonics [--turns N] [--duty D] [--dry-run]` | measure a wheel's sensor calibration, written only after a yes |
 | `stack start\|stop\|status\|watch\|record\|unrecord\|log\|joy [name]` | the whole rover stack, its recording, or the joystick of another computer |
+| `bench <board> <motor1> <motor2> <seconds>` | run one board by hand for a time, through the bench node |
+| `bench <board> --velocity <v> <seconds>` | run an ODrive axis, in turn/s |
+| `bench stop` | stop every board the bench runs |
 | `panel [--sim gazebo\|unity] [--computer <name>] [--demo]` | the rover in one terminal screen: processes, wheels, battery, brake, driving |
 | `up [user@pi] [--setup] [--sim [gazebo\|unity]]` | the whole rover from the laptop: dashboard, the Pi's stack, joystick and bench |
 | `up <process ...> [name=value] [--sim gazebo\|unity] [--here]` | start processes, only where nodes are missing, on their computers |

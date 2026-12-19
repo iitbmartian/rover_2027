@@ -18,7 +18,7 @@ wheel_controller:
     # mode limits the current. The steering gains below are stable on the MODEL up to 150 ms of delay.
     # They are calculated from the datasheets and an assumed delay, NOT yet checked on the rover:
     # recalculate and check them as the README says before relying on them.
-    # four periods of 20 Hz wheel data, the slowest expected [OPEN Q16]
+    # the wheel data comes at 100 Hz; four periods of the 20 Hz it had before [OPEN Q16]
     feedback_timeout: 0.2
     # Lower drive gains than in the simulators: 20 Hz data and a 0.1 s speed window make about
     # 0.1 s of delay, and the simulator gains oscillate with it. Retune on the rover.
@@ -40,35 +40,25 @@ wheel_controller:
     fr_drive: {kp: 0.01, kv: 0.1, i_limit: 0.1}
 
 # The real rover's wheel boards (rover_drive_control wheel_boards): efforts to duties and back from board
-# states. Duties go to hw/<w>/command already signed; the board node only encodes them. Read at start.
+# states. Duties go to hw/<w>/controls_command already signed; the board node's command mux passes them
+# on as hw/<w>/command, which the board node only encodes. Read at start.
 wheel_boards:
   ros__parameters:
     feedback_source: real      # what mobility/wheel_feedback names as its source
     update_rate: 100.0         # [ELEC] commands at 100 Hz; Hz of the feedback while no set completes
-    # true: a new mobility/effort_cmd (and a brake that engages) is sent at once, the timer only
-    # repeats. false: only the timer sends, at update_rate, and the two settings below are unused
-    send_on_arrival: true
+    # a new mobility/effort_cmd (and a brake that engages) is sent at once, the timer only repeats
     # The next two go with update_rate: min_send_interval at most 1/update_rate, repeat_after from
     # 1/update_rate to effort_timeout.
     min_send_interval: 0.008   # s, smallest spacing of two sends (not for an engaging brake)
     repeat_after: 0.02         # s without a new effort before the last one is repeated at update_rate
     effort_timeout: 0.25       # s without an effort, then zeros; also how long the sent effort counts as fresh
-    brake_hold: false          # a brake sends zero duty; true passes the controller's braking effort
     max_duty: 0.9              # [OPEN Q3]
     deadband: 0.05             # [OPEN Q3, Q22] duty needed to overcome static friction
     start_effort: 0.15         # an effort from this size turns the duty on
     stop_effort: 0.12         # and one below this turns it off, in between it holds (no chatter)
-    publish_on_new_data: false
-    feedback_on_complete: true # publish as soon as every wheel has new data
     feedback_max_wait: 0.06    # s without a complete set, then the timer publishes what is fresh
     max_stamp_offset: 0.5      # s, a sample stamped further from the node clock is dropped
     source_timeout: 0.15       # s without data of a wheel: dropped, and its wheel angle holds
-    run:                        # one motor alone on the bench (mobility/run_motor)
-      default_duty: 0.1
-      max_duty: 0.2
-      default_duration: 2.0     # s
-      max_duration: 10.0        # s
-      record_folder: "~/.ros/wheel_runs"
     drive_rate_window: 0.04    # s over which the drive speed is taken from the counts
     drive_speed_new_weight: 0.05  # 19/20 of the last drive speed and 1/20 of the new one; 1.0: no averaging
     drive_speed_weight_period: 0.01  # s between two speeds that the share holds for
@@ -94,14 +84,13 @@ wheel_boards:
       bl: {r_magnet: 2.955e-05, r_rate: 2.259e-06}
     require_health: true       # a wheel counts and is commanded only while hw/<w>/health is ready
     health_timeout: 2.0        # s, an older hw/<w>/health counts as none
-    steer_end_stop: true       # each board stops its steering 130 degrees from the calibrated front
     restart_delay: 0.5         # s from the first change of a restart parameter to the restart (switches, depths, topics, wheel map, signs); changes inside it share it
     # history of each hw/<w>/state subscription: kept short, so a busy computer skips old samples and
     # reads the newest instead of working through a backlog that is all too late
     state_depth: 5
     command_depth: 1           # only the newest command
     topics:                    # {w} is the wheel name; the board nodes' topics of configs/can/boards.yaml
-      command: hw/{w}/command
+      command: hw/{w}/controls_command  # an input of the board node's command mux
       state: hw/{w}/state
       health: hw/{w}/health
     wheel:                     # the same for every wheel board

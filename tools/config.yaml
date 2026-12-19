@@ -41,7 +41,7 @@ setup:
 create:  # rover create <group> <name>
   # folders under src a new package can go into
   groups:
-    [interfaces, description, common, config, controls, controls/mobility, hardware, hardware/can_bus,
+    [interfaces, description, common, config, controls, controls/mobility, hardware, hardware/can,
      hardware/input, autonomy, simulation, station, bringup]
   # a new package gets these. Set license once the project has chosen one.
   license: TODO
@@ -142,7 +142,7 @@ up:
     api_port: 8766  # on 127.0.0.1 only: the buttons of the Launch and Bench screens
     domain: 10  # ROS domain of the rover
     sim_domain: 42  # of `rover up --sim`, never the rover's
-    pi_repo: rover_2027_main  # checkout on the Pi, from its home folder
+    pi_repo: rover_2027  # checkout on the Pi, from its home folder
     can_service: rover-can.service  # installed by tools/pi/install_can_service.sh
     poll: 2.0  # s between looks at what runs on the Pi
     files: 0.3  # s between looks at the YAML files, for live parameters
@@ -163,6 +163,6 @@ panel:  # rover panel, and rover alone on a terminal
   theme: flexoki  # black and high contrast; t cycles the others
   dashboard: src/station/rover_dashboard/config/dashboard.yaml  # topic names, modes and speed scale
   sets:  # the processes that Full set and Bench start, each with the processes it needs
-    full: [drive, arm, teleop]
-    bench: [boards]
+    full: [drive, arm, teleop, bench]
+    bench: [bench]
   joystick: teleop  # the process whose nodes are the joystick

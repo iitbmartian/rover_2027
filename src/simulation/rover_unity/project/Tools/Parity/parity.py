@@ -9,7 +9,7 @@ Drives both with the same input sequences and fails if any output differs by mor
   signs   negative zero setpoints with zero_setpoint_eps 0
   huge    finite but absurd inputs (1e308 setpoints, measurements and rates, a huge and an infinite
           dt) that overflow inside a loop; both must reset and carry on with finite outputs
-  shape   rover_drive_adapter_kit DutyShaper.shape (deadband, max_duty) and the effort timeout
+  shape   rover_drive_control DutyShaper.shape (deadband, max_duty) and the effort timeout
           rule, which MobilityBridge applies in setpoint mode
 
   hold    the effort hysteresis (start_effort, stop_effort) over sequences of noisy efforts
@@ -39,13 +39,13 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[5]
 for pkg in (
     "controls/mobility/rover_drive_control",
-    "controls/mobility/rover_drive_adapter_kit",
+    "controls/mobility/rover_drive_joints",
     "controls/mobility/rover_drive_kinematics",
     "common/rover_node_kit",
 ):
     sys.path.insert(0, str(REPO / "src" / pkg))
 
-from rover_drive_adapter_kit.command.duty_shaper import DutyShaper  # noqa: E402
+from rover_drive_control.command.duty_shaper import DutyShaper  # noqa: E402
 from rover_drive_control.loops.wheel_controller import WheelController  # noqa: E402
 from rover_drive_control.pid.pid_gains import PidGains as PIDGains  # noqa: E402
 

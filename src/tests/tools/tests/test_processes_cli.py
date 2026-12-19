@@ -63,7 +63,7 @@ def test_up_from_the_laptop_goes_to_each_computer_over_ssh(dry):
     code, lines = dry("up", "nav", "--computer", "laptop")
     ssh = commands(lines)
     assert code == 0 and len(ssh) == 2
-    assert ssh[0].endswith("cd ~/rover_2027_main && tools/rover up --here --plain can boards")
+    assert ssh[0].endswith("cd ~/rover_2027 && tools/rover up --here --plain can boards")
     assert "<pi-address>" in ssh[0] and "<nuc-address>" in ssh[1]
     assert ssh[1].endswith("tools/rover up --here --plain loops drive localization nav")
 

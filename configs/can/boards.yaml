@@ -42,7 +42,7 @@ defaults:
     command: hw/{board}/command
     health: hw/{board}/health
     diagnostics: diagnostics
-    brake: safety/brake           # std_msgs/Bool; engaged: the node sends the class's safe frame
+    brake: safety/brake           # std_msgs/Bool; engaged: the command mux sends the stop of the board
     dump: "{board}_board/dump"    # std_srvs/Trigger: the node's state as text
   node:
     rx_depth: 1000                # nothing is thinned
@@ -166,7 +166,7 @@ classes:
           input_velocity: {offset: 0, type: float32, unit: turn/s}
 
   wheel:                          # Blackpill_Wheel_Node_*_F401: the final wheel frames of docs/plans/2026-12-08-wheel-ros.md
-    messages: stm32               # motor1 TIM5 CH3 (steering), motor2 TIM5 CH4 (drive)
+    messages: stm32               # motor1 the steering, motor2 the drive; the firmware picks the PWM channels by node
     node: {accept_commands: true} # wheel_boards of rover_drive_control sends the wheel commands
     heartbeat:
       request: heartbeat
@@ -183,7 +183,7 @@ classes:
       bits: {restarted: 0, limit_left: 1, limit_right: 2, steer_cut: 3, magnet_lost: 4, motors_timed_out: 5}
     frames:
       # The generic motor sensor frame (issue 164): counts as the board reads them, one frame per motor,
-      # both sent together every board_period. The board applies the zero and the inverts, in counts.
+      # both sent together every board_period. ROS applies the zero and the signs.
       motor1_sensors:                 # the steering
         direction: rx
         type: 12
@@ -194,7 +194,7 @@ classes:
           motor1.limit1: {offset: 0, type: uint8, mask: 0x40, unit: pressed}   # PB2, stops the steering in direction 0; 1: pressed
           motor1.limit2: {offset: 0, type: uint8, mask: 0x80, unit: pressed}   # PB10, direction 1
           motor1.current: {offset: 1, type: int8, scale: 0.1, invalid: -128, unit: A}
-          motor1.encoder: {offset: 2, type: uint16, unit: count}                # TIM3 quadrature, inverted by the board when set
+          motor1.encoder: {offset: 2, type: uint16, unit: count}                # TIM2 quadrature, as the board counts it
           motor1.magnet: {offset: 4, type: uint16, invalid: 65535, unit: count, range: 4096}   # AS5600 from the front, 0xFFFF unknown
           motor1.rate: {offset: 6, type: int16, scale: 0.00109083, invalid: -32768, unit: rad/s}   # BNO055 gyro X, 1/16 deg/s per count
       motor2_sensors:                 # the drive
@@ -207,7 +207,7 @@ classes:
           motor2.limit1: {offset: 0, type: uint8, mask: 0x40, unit: pressed}   # the drive has no switches: always 0
           motor2.limit2: {offset: 0, type: uint8, mask: 0x80, unit: pressed}
           motor2.current: {offset: 1, type: int8, scale: 0.25, invalid: -128, unit: A}
-          motor2.encoder: {offset: 2, type: uint16, unit: count}                # TIM2 quadrature at the motor
+          motor2.encoder: {offset: 2, type: uint16, unit: count}                # TIM3 quadrature at the motor
           # the drive has no magnet and no rate sensor: the board sends the unknown markers, as the layout is the same
           motor2.magnet: {offset: 4, type: uint16, invalid: 65535, unit: count, range: 4096}
           motor2.rate: {offset: 6, type: int16, scale: 0.00109083, invalid: -32768, unit: rad/s}

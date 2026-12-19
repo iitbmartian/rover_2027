@@ -1,0 +1,26 @@
+title: How a command reaches the wheels and the feedback comes back
+description: >-
+  twist_mux picks the teleop or Nav2 and sends cmd_vel. swerve_kinematics turns it into an angle and a speed for each
+  wheel, wheel_controller into an effort for each motor, and wheel_boards into duties for the wheel boards. The boards
+  send raw sensor counts back, which wheel_boards turns into the wheel feedback that closes the loops.
+width: 860
+columns: [260, 660]
+nodes:
+  who:     {kind: input, col: 0, row: 0, width: 250, text: "teleop, Nav2", note: "cmd_vel_teleop, cmd_vel_nav"}
+  mux:     {kind: step, col: 0, row: 1, width: 250, text: twist_mux, note: "the teleop wins"}
+  swerve:  {kind: step, col: 0, row: 2, width: 250, text: swerve_kinematics, note: "body motion to wheel setpoints"}
+  loops:   {kind: step, col: 0, row: 3, width: 250, text: wheel_controller, note: "eight PID loops"}
+  boards:  {kind: step, col: 0, row: 4, width: 250, text: wheel_boards, note: "effort to duty, counts to angle"}
+  wheels:  {kind: end, col: 0, row: 5, width: 250, text: "wheel boards", note: "send raw sensor counts back"}
+  odom:    {kind: step, col: 1, row: 5, width: 250, text: wheel_odometry, note: "mobility/wheel_odom"}
+  back:    {kind: input, col: 1, row: 4, width: 270, text: "mobility/wheel_feedback", note: "angle and speed of each wheel"}
+edges:
+  - {from: who, to: mux}
+  - {from: mux, to: swerve, label: cmd_vel}
+  - {from: swerve, to: loops, label: wheel_setpoints}
+  - {from: loops, to: boards, label: effort_cmd}
+  - {from: boards, to: wheels, label: duties}
+  - {from: wheels, to: boards, route: lane-left}
+  - {from: boards, to: back}
+  - {from: back, to: loops, route: up-side}
+  - {from: back, to: odom}

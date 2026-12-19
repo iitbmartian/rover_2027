@@ -61,7 +61,7 @@ def test_each_command_lists_its_fixed_words_options_and_packages(script):
 @pytest.mark.parametrize(
     ("line", "expected"),
     [
-        ("b", {"build", "bag"}),
+        ("b", {"build", "bag", "bench"}),
         ("--dry-run c", {"calibrate", "check", "create", "can", "completion"}),
         ("can st", {"start", "stop", "status"}),
         ("test li", {"lint"}),

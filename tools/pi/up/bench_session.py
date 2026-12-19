@@ -1,13 +1,20 @@
-"""The bench behind the dashboard's Bench and the panel's F3: any board by hand. No ROS.
+"""The bench behind the dashboard's Bench and the panel's F3: a client of the bench node. No ROS.
 
-The page polls; when the polls stop, every motor stops (page closed, browser hung, laptop asleep).
+The bench node (rover_bench) runs a board for a time through its action bench/run, checks the
+limits of configs/bench/boards.yaml, and stops every board on bench/stop_all. This session sends
+those goals for the page, and shows the raw readings, the time left and who commands each board.
+
+The page polls; when the polls stop, every goal is cancelled (page closed, browser hung, laptop
+asleep). A cancelled goal is a stop: the node sends zeros, then goes quiet, and the board's mux
+hands the board back to the controls.
 """
 
 import math
 import threading
 from dataclasses import dataclass
 
-DUTY, LOOPS = "duty", "loops"
+NOT_SENT = math.nan  # a goal field of another class of board
+GOAL_FIELDS = {"motor1": "motor1_duty", "motor2": "motor2_duty", "input_velocity": "input_velocity"}
 
 
 @dataclass(frozen=True)
@@ -18,227 +25,198 @@ class BenchTimes:
         BenchTimes(deadman=1.0)
     """
 
-    deadman: float = 1.0  # without a poll before every motor stops
-    settle: float = 2.0  # after the node starts, until it knows who else sends commands
-    forget: float = (
-        10.0  # without a poll before the node goes: it hears about 800 messages a second
-    )
-    send_period: float = 0.02  # duties and setpoints at 50 Hz
+    deadman: float = 1.0  # without a poll before every goal is cancelled
+    forget: float = 10.0  # without a poll before the link goes: it hears every board's state
+
+
+@dataclass(frozen=True)
+class BenchGoal:
+    """The goal of rover_msgs/action/BenchRun, field for field.
+
+    Example:
+        BenchGoal.of(forms["br"], {"motor2": 0.2}, 2.0)  # motor1_duty 0.0, input_velocity NaN
+    """
+
+    board: str
+    motor1_duty: float = NOT_SENT  # -1..1, sign: direction
+    motor2_duty: float = NOT_SENT
+    input_velocity: float = NOT_SENT  # ODrive turn/s
+    seconds: float = 0.0
+
+    @classmethod
+    def of(cls, form, values, seconds):
+        """A box of the form left out is 0; a field of no box is not sent. ValueError when a value
+        is no box of the form, no number, or above a box's limit (the node checks it again)."""
+        for name, value in values.items():
+            form.box(name).check(value)
+        fields = {GOAL_FIELDS[box.name]: float(values.get(box.name, 0.0)) for box in form.boxes}
+        return cls(form.board, **fields, seconds=float(seconds))
+
+
+@dataclass
+class BoardRun:
+    """What the node said last of one board's goal."""
+
+    handle: object = None  # the link's run, while it goes
+    remaining: float = 0.0
+    source: str = ""
+    outcome: str = ""
 
 
 class BenchSession:
-    """Timed runs of the boards, and setpoints of those with loops, for one page at a time.
+    """Goals of bench/run for one page at a time.
 
-    forms: {board: BoardForm}. make_node(): a BenchNode; drop_node(node) ends it. tick(now) runs
-    often from the ROS thread, everything else from the server's threads.
+    forms: {board: BoardForm}. make_link(): a link to the bench node; drop_link(link) ends it.
+    brake(): what the brake node says, None when unheard. tick(now) runs often from the ROS
+    thread, everything else from the server's threads.
 
-    The mode says what the boards with loops get: DUTY runs their motors, LOOPS gives their loops
-    an angle and a speed. A board without loops has only its own boxes, in either mode.
+    Example:
+        session = BenchSession(forms, make, drop, lambda: ros.brake, BenchTimes(), time.monotonic)
+        session.poll(); session.run("br", {"motor2": 0.2}, 2.0)
     """
 
-    def __init__(self, forms, schedule, setpoints, make_node, drop_node, times, clock):
+    def __init__(self, forms, make_link, drop_link, brake, times, clock):
         self.forms = forms
-        self._runs, self._setpoints = schedule, setpoints
-        self._make_node, self._drop_node = make_node, drop_node
-        self._times, self._clock = times, clock
+        self._make_link, self._drop_link = make_link, drop_link
+        self._brake, self._times, self._clock = brake, times, clock
         self._lock = threading.RLock()
-        self._node = None
-        self._mode = DUTY
-        self._made = self._polled = self._next_send = 0.0
+        self._link = None
+        self._polled = 0.0
+        self._runs = {board: BoardRun() for board in forms}
 
     # -- the page ------------------------------------------------------------------------------
-    def poll(self, mode):
+    def poll(self):
         """Everything the page shows, and the sign that it is still there."""
-        if mode not in (DUTY, LOOPS):
-            raise ValueError(f"mode is {DUTY} or {LOOPS}")
         with self._lock:
             now = self._clock()
-            if mode != self._mode:
-                self._halt()
-                self._mode = mode
-            if self._node is None:
-                self._node, self._made = self._make_node(), now
+            if self._link is None:
+                self._link = self._make_link()
             self._polled = now
             return {
-                "blocker": self._shared_blocker(now),
-                "brake": self._node.brake,
-                "brake_answer": self._node.brake_answer,
+                "blocker": self._link.problem(),
+                "brake": self._brake(),
                 "boards": {b: self._board(b, now) for b in self.forms},
             }
 
-    def _looped(self, board):
-        """True when the loops run the board now, not its boxes."""
-        return self._mode == LOOPS and bool(self.forms[board].loops)
-
     def _board(self, board, now):
-        form, looped = self.forms[board], self._looped(board)
-        boxes = form.loops if looped else form.boxes
-        words = self._setpoint_words(board) if looped else self._runs.words(board, now)
-        targets = self._targets(board) if looped else {}
+        form, run = self.forms[board], self._runs[board]
         return {
-            "lines": [*self._node.lines(board, now), words],
-            "active": self._active(board),
-            "blocker": self._blocker(board, now),
-            "loops": bool(form.loops),
-            "timed": not looped,
+            "lines": list(self._link.lines(board, now)),
+            "active": run.handle is not None,
+            "remaining": run.remaining,
+            "source": run.source,
+            "outcome": run.outcome,
+            "checks": form.check_id is not None,
             "seconds": form.seconds,
             "boxes": [
-                {"name": b.name, "unit": b.unit, "max": b.max, "default": b.default} for b in boxes
+                {"name": b.name, "unit": b.unit, "max": b.max, "default": b.default}
+                for b in form.boxes
             ],
             "plots": [
-                {"name": n, "unit": u, "value": v, "target": targets.get(n)}
-                for n, u, v in self._node.plots(board, now)
+                {"name": n, "unit": u, "value": v} for n, u, v in self._link.plots(board, now)
             ],
         }
 
-    def _active(self, board):
-        if self._looped(board):
-            return self._setpoints.get(board) is not None
-        return self._runs.running(board)
-
-    def _targets(self, board):
-        point = self._setpoints.get(board)
-        return {} if point is None else {"angle": math.degrees(point.angle), "speed": point.speed}
-
-    def _setpoint_words(self, board):
-        point = self._setpoints.get(board)
-        if point is None:
-            return "setpoint  none (no effort)"
-        return (
-            f"setpoint  angle {math.degrees(point.angle):+.1f} deg  speed {point.speed:+.2f} rad/s"
-        )
-
-    def _shared_blocker(self, now):
-        """Why nothing may be commanded now, or ""."""
-        if now - self._made < self._times.settle:
-            return "looking for the rover's nodes..."
-        return ""
-
-    def _blocker(self, board, now):
-        shared = self._shared_blocker(now)
-        if shared:
-            return shared
-        return self._node.setpoint_blocker() if self._looped(board) else self._node.blocker(board)
-
     # -- commands: ValueError with the reason when refused ---------------------------------------
-    def run(self, board, values, seconds=None):
-        """Run a board. values: {box name: number}; a box left out is 0, and for the loops not
-        asked for. seconds: how long, not used by the loops, which hold until a stop."""
+    def run(self, board, values, seconds):
+        """Run a board. values: {box name: number}, sent as typed; a box left out is 0."""
         with self._lock:
-            now = self._ready(board)
-            if self._looped(board):
-                self._set_point(board, values, now)
-                return
-            if self._node.brake:
-                raise ValueError("the brake is engaged")
+            self._ready(board)
             if seconds is None:
                 raise ValueError("seconds is not a number")
-            self._runs.start(board, values, seconds, now)
+            goal = BenchGoal.of(self.forms[board], values, seconds)
+            self.stop(board)
+            run = BoardRun(remaining=goal.seconds)
+            self._runs[board] = run
+            run.handle = self._link.send(
+                goal,
+                lambda remaining, source: self._on_feedback(run, remaining, source),
+                lambda outcome, reason: self._on_result(run, outcome, reason),
+            )
 
     def _ready(self, board):
-        now = self._clock()
         if board not in self.forms:
             raise ValueError(f"no board {board}")
-        if self._node is None or now - self._polled > self._times.deadman:
+        if self._link is None or self._clock() - self._polled > self._times.deadman:
             raise ValueError("the Bench screen is not open")
-        blocker = self._blocker(board, now)
-        if blocker:
-            raise ValueError(blocker)
-        return now
+        problem = self._link.problem()
+        if problem:
+            raise ValueError(problem)
 
-    def _set_point(self, board, values, now):
-        unknown = set(values) - {"angle", "speed"}
-        if unknown:
-            raise ValueError(f"the loops of {board} take an angle and a speed")
-        angle = values.get("angle")
-        angle = None if angle is None else math.radians(angle)
-        self._setpoints.set(board, angle, values.get("speed"), self._node.angle(board, now))
+    def _on_feedback(self, run, remaining, source):
+        with self._lock:
+            run.remaining, run.source = remaining, source
+
+    def _on_result(self, run, outcome, reason):
+        with self._lock:
+            run.handle, run.remaining = None, 0.0
+            run.outcome = f"{outcome}: {reason}" if reason else outcome
 
     def stop(self, board):
+        """Cancel the board's goal: the node sends zeros, then the mux hands the board back."""
         with self._lock:
-            self._runs.stop(board)
-            self._setpoints.clear(board)
+            run = self._runs.get(board)
+            if run is None or run.handle is None:
+                return
+            handle, run.handle = run.handle, None
+            handle.cancel()
 
     def stop_all(self):
-        """Every board stops. Without setpoints the loops hold the wheels still; only the brake cuts
-        their effort, and only a person engages it."""
+        """Every board stops. Only a person engages the brake."""
         with self._lock:
-            self._halt()
+            self._cancel_all()
+            if self._link is not None:
+                self._link.stop_all()
 
-    def _halt(self):
-        self._runs.stop_all()
-        self._setpoints.clear_all()
+    def _cancel_all(self):
+        for board in self._runs:
+            self.stop(board)
 
     def check(self, board, ask):
-        """ask(frames, answer) asks the board; answer(check, problem) may come from any thread."""
+        """ask(can_id, answer) asks the board; answer(check, problem) may come from any thread."""
         with self._lock:
-            if self._node is None:
+            if self._link is None:
                 raise ValueError("the Bench screen is not open")
-            node = self._node
-            if board not in node.frames:
-                raise ValueError("only a wheel board answers a sensor check")
+            link = self._link
+            check_id = self.forms[board].check_id if board in self.forms else None
+            if check_id is None:
+                raise ValueError(f"{board} has no sensor check")
 
         def answer(found, problem):
             with self._lock:
-                node.book.take_check(board, found, self._clock(), problem)
+                link.take_check(board, found, self._clock(), problem)
 
-        ask(node.frames[board], answer)
+        ask(check_id, answer)
 
     # -- the ROS thread --------------------------------------------------------------------------
     @property
     def lock(self):
-        """Held while the node's callbacks run."""
+        """Held while the link's callbacks run."""
         return self._lock
 
     @property
     def open(self):
-        return self._node is not None
-
-    def forget_brake(self):
-        """The brake node is gone, so what it said last no longer holds."""
-        with self._lock:
-            if self._node is not None:
-                self._node.brake = None
+        return self._link is not None
 
     def tick(self, now):
-        """Send what is due, and stop everything when the page has gone."""
+        """Cancel every goal when the page has gone, and drop the link later."""
         with self._lock:
-            if self._node is None:
+            if self._link is None:
                 return
             silent = now - self._polled
             if silent > self._times.deadman:
-                self._halt()
-            if now >= self._next_send:
-                self._next_send = now + self._times.send_period
-                self._send(now)
+                self._cancel_all()
             if silent > self._times.forget:
                 self._close()
 
-    def _send(self, now):
-        for board in self._runs.boards:
-            if self._node.brake or self._blocker(board, now):
-                self._runs.stop(board)
-        values = self._runs.tick(now)  # in either mode: the zeros after a run go out
-        if values:
-            self._node.send(values)
-        names, position, velocity = self._setpoints.message()
-        if names and (self._shared_blocker(now) or self._node.setpoint_blocker()):
-            self._setpoints.clear_all()
-        elif names:
-            self._node.send_setpoints(names, position, velocity)
-
     def _close(self):
-        node, self._node = self._node, None
-        self._drop_node(node)
+        link, self._link = self._link, None
+        self._drop_link(link)
 
     def shut(self):
-        """Stop every board, send the zeros of the runs that were going, and drop the node."""
+        """Stop every board and drop the link."""
         with self._lock:
-            if self._node is None:
+            if self._link is None:
                 return
-            self._halt()
-            for _ in range(self._runs.zero_frames):
-                values = self._runs.tick(self._clock())
-                if values:
-                    self._node.send(values)
+            self.stop_all()
             self._close()

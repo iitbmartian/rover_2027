@@ -6,9 +6,9 @@ from dataclasses import replace
 
 import pytest
 from builtin_interfaces.msg import Time
-from rover_drive_control.boards.wheel_track import WheelTrack, WheelTrackSettings
 from rover_drive_control.calibration.wheel_calibration import MotorCalibration, WheelCalibration
 from rover_drive_control.estimation.drive_counter import DriveCounterSettings
+from rover_drive_control.estimation.wheel_track import WheelTrack, WheelTrackSettings
 from rover_msgs.msg import Stm32MotorState
 
 pytestmark = pytest.mark.unit

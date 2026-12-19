@@ -28,14 +28,13 @@ The page opens on the **Launch** screen.
 | Button | On the Pi | On the laptop |
 |---|---|---|
 | Full stack | CAN, boards and mobility. The brake starts released | starts the joystick |
-| Bench | stops mobility, starts the boards alone | stops the joystick |
 | Stop all | stops the stack and closes a recording | stops the joystick |
 
-- **Bench screen:** what [bench_gui.py](../../../tools/pi/README.md#7-test-one-board) does, with the same limits.
-  Switching to Angle and speed starts the wheel loops on the Pi. Every motor stops when the screen is left or the
-  window loses focus, and one second after the page stops answering.
+- **Bench screen:** runs one board raw through the action `bench/run`, as
+  [Test one board](../../../tools/pi/README.md#7-test-one-board) says, on the running stack. Every motor stops when
+  the screen is left or the window loses focus, and one second after the page stops answering.
 - **Health screen:** battery, cells, power box and computers, with the verdicts of
-  [rover_health](../../hardware/rover_health/README.md), which Full stack and Bench start on the Pi. The battery is in
+  [rover_health](../../hardware/rover_health/README.md), which Full stack starts on the Pi. The battery is in
   the top bar too. The limits are placeholders until the bench test of the power box.
 - **Parameters screen (F9):** every value of the YAML files in one tree, with its meaning, the value on the rover and the
   value in the file. One value that several nodes use is one row.
@@ -62,8 +61,7 @@ The page opens on the **Launch** screen.
 - **Arm in Full stack:** on by default; the box under the buttons leaves the arm boards and controls out.
 - **Systems screen:** start, stop and restart of a board run `rover can` on the Pi. A bus that stops reporting shows
   "No data" for its boards.
-- **Two bench windows:** the Bench screen can stay open beside `bench_gui.py`. It shows the readings and sends nothing
-  while the other one is sending.
+- **Two Bench clients:** a newer run of a board, from the panel or `rover bench`, ends the older one.
 - **Page without data:** the page gets a new bridge by itself about 8 s after parts start on the Pi, whoever started
   them.
 - **Closing:** Ctrl+C ends the page and the joystick. The stack on the Pi keeps running and the brake stays as it
@@ -110,7 +108,8 @@ What to expect:
   state. Stop the script and start it again, then reload the page.
 - **Link lost:** no ROS data arrives at all, so the stack on the Pi is stopped or the laptop is on another network.
 - **Brake (X):** shows the brake from `safety/brake`. Without `rover up`, pressing it only logs an error, since the
-  bridge allows no service call. Brake with the joystick (Start toggles it) or `~/rover.sh brake` on the Pi.
+  bridge allows no service call. Brake with the joystick (Start toggles it) or
+  `~/rover_2027/tools/pi/rover.sh brake` on the Pi.
 - **Drive keys, steering modes, CAN buttons, goals and routes** send nothing, for the same reason.
 - **+ Topic** in the top bar adds a panel that shows any topic as text; add as many as needed. Each has Pause,
   Close and Pop out, and keeps its topic after a reload. Odometry shows the pose and twist only.

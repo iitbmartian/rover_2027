@@ -83,6 +83,7 @@ topics:
     publishers:
       swerve_kinematics: ["reliable, volatile"]
       wheel_controller: ["reliable, volatile"]
+      wheel_boards: ["reliable, volatile"]
     subscribers: {}
   - name: /mobility/effort_cmd
     type: sensor_msgs/msg/JointState

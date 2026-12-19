@@ -3,8 +3,8 @@
 import math
 from dataclasses import dataclass, field
 
-from rover_drive_control.boards.rate_window import RateWindow
 from rover_drive_control.estimation.count_unwrap import CountUnwrap, CountUnwrapSettings
+from rover_drive_control.estimation.rate_window import RateWindow
 from rover_drive_control.estimation.speed_average import SpeedAverage, SpeedAverageSettings
 
 

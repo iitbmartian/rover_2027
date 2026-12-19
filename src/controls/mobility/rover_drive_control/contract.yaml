@@ -23,10 +23,10 @@ publishes:
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState, note: "steering angle rad and rate, wheel speed rad/s"}
   - {topic: mobility/steer_aim, type: std_msgs/msg/Float64, note: "shared angle in explicit mode, rad"}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState}
-  - {topic: hw/fr/command, type: rover_msgs/msg/Stm32BoardCommand, only: "wheel_boards", qos: "reliable, depth command_depth", note: "of fr: the duty of motor1 (steering) and motor2 (drive), signed and scaled; nothing for a board that is not ready; a restart parameter sends zero duty here first and holds zeros until a zero effort"}
-  - {topic: hw/fl/command, type: rover_msgs/msg/Stm32BoardCommand, only: "wheel_boards", qos: "reliable, depth command_depth", note: "of fl: the duty of motor1 (steering) and motor2 (drive), signed and scaled; nothing for a board that is not ready"}
-  - {topic: hw/br/command, type: rover_msgs/msg/Stm32BoardCommand, only: "wheel_boards", qos: "reliable, depth command_depth", note: "of br: the duty of motor1 (steering) and motor2 (drive), signed and scaled; nothing for a board that is not ready"}
-  - {topic: hw/bl/command, type: rover_msgs/msg/Stm32BoardCommand, only: "wheel_boards", qos: "reliable, depth command_depth", note: "of bl: the duty of motor1 (steering) and motor2 (drive), signed and scaled; nothing for a board that is not ready"}
+  - {topic: hw/fr/command, type: rover_msgs/msg/Stm32BoardCommand, only: "wheel_boards", qos: "reliable, depth command_depth", note: "of fr, renamed hw/fr/controls_command on the real rover (the board node's command mux): the duty of motor1 (steering) and motor2 (drive), signed and scaled; nothing for a board that is not ready; a restart parameter sends zero duty here first and holds zeros until a zero effort"}
+  - {topic: hw/fl/command, type: rover_msgs/msg/Stm32BoardCommand, only: "wheel_boards", qos: "reliable, depth command_depth", note: "of fl, renamed hw/fl/controls_command on the real rover (the board node's command mux): the duty of motor1 (steering) and motor2 (drive), signed and scaled; nothing for a board that is not ready"}
+  - {topic: hw/br/command, type: rover_msgs/msg/Stm32BoardCommand, only: "wheel_boards", qos: "reliable, depth command_depth", note: "of br, renamed hw/br/controls_command on the real rover (the board node's command mux): the duty of motor1 (steering) and motor2 (drive), signed and scaled; nothing for a board that is not ready"}
+  - {topic: hw/bl/command, type: rover_msgs/msg/Stm32BoardCommand, only: "wheel_boards", qos: "reliable, depth command_depth", note: "of bl, renamed hw/bl/controls_command on the real rover (the board node's command mux): the duty of motor1 (steering) and motor2 (drive), signed and scaled; nothing for a board that is not ready"}
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, only: "wheel_boards", note: "from the board states of the four wheels"}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, only: "wheel_boards"}
   - {topic: mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "wheel_boards: the calibration row (unverified wheels, sensors that disagree); controller state (WARN, naming the wheels with old feedback) and per joint error; mobility/cmd_vel warns when cmd_vel goes silent while asking for motion"}
@@ -38,6 +38,4 @@ publishes:
   - {topic: mobility/controller_enable, type: std_msgs/msg/Bool, only: "remote: true", note: "true while running or braking on a brake, false for remote_reset_time when a brake ends; replaces the effort"}
   - {topic: tf, type: tf2_msgs/msg/TFMessage, only: "publish_tf: true", note: "wheel_odometry, only with publish_tf"}
 services:
-  - {name: mobility/run_motor, type: rover_msgs/srv/RunMotor, only: "wheel_boards", note: "wheel_boards; one motor alone on the bench, refused when unconfirmed, braked, driven or not ready"}
-  - {name: mobility/calibrate, type: rover_msgs/srv/CalibrateWheel, only: "wheel_boards", note: "wheel_boards; fits a calibration value from the samples, writes nothing"}
   - {name: mobility/set_steer_mode, type: rover_msgs/srv/SetSteerMode, note: "swerve_kinematics; success false with the reason for a mode that is not on mobility/steer_modes"}

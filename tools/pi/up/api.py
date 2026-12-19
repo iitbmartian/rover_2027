@@ -54,7 +54,7 @@ class Routes:
             ("POST", "/api/params/apply"): lambda q, b: self._results(self._s.page().apply, b),
             ("POST", "/api/params/save"): lambda q, b: self._results(self._s.page().save, b),
             ("POST", "/api/params/restart"): lambda q, b: self._results(self._s.page().restart, b),
-            ("GET", "/api/bench"): lambda q, b: self._s.bench().poll(q.get("mode", "")),
+            ("GET", "/api/bench"): lambda q, b: self._s.bench().poll(),
             ("POST", "/api/bench/run"): self._run,
             ("POST", "/api/bench/stop"): self._stop,
             ("POST", "/api/bench/check"): lambda q, b: self._s.check_sensors(b.get("board")),

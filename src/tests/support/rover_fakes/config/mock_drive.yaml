@@ -9,32 +9,28 @@ wheel_odometry:
   ros__parameters:
     publish_tf: true
 
+# The mock wheel follows its duty within about 12 ms. The speed comes from counts over drive_rate_window, and a busy
+# computer delivers it later still: with the kp 0.3 of loops.yaml the wheels swing by themselves from 15 ms of delay on.
+wheel_controller:
+  ros__parameters:
+    drive: {kp: 0.1}
+
 # The wheel boards: the efforts of wheel_controller become duties for the adapter below, and the
 # states and health it publishes become the wheel feedback.
 wheel_boards:
   ros__parameters:
     feedback_source: mock
     update_rate: 200.0
-    send_on_arrival: true
     min_send_interval: 0.004
     repeat_after: 0.005
     effort_timeout: 0.25
-    brake_hold: false
     max_duty: 1.0               # largest duty
     deadband: 0.0               # effort needed to overcome static friction
     start_effort: 0.001         # an effort from this size turns the duty on
     stop_effort: 0.001          # and one below this turns it off, in between it holds (no chatter)
-    publish_on_new_data: false
-    feedback_on_complete: true
     feedback_max_wait: 0.03
     max_stamp_offset: 0.5
     source_timeout: 0.15        # s, a wheel with no state this long is dropped
-    run:                        # one motor alone on the bench (mobility/run_motor)
-      default_duty: 0.1
-      max_duty: 0.2
-      default_duration: 2.0     # s
-      max_duration: 10.0        # s
-      record_folder: "~/.ros/wheel_runs"
     drive_rate_window: 0.02    # s over which the drive speed is taken from the counts
     drive_speed_new_weight: 1.0  # the share of a new drive speed, 1.0: no averaging
     drive_speed_weight_period: 0.01  # s between two speeds that the share holds for
@@ -56,7 +52,6 @@ wheel_boards:
       max_step: 0.05           # s, the longest predict step over a gap between two frames
     require_health: true
     health_timeout: 2.0
-    steer_end_stop: true
     restart_delay: 0.5          # s from the first change of a restart parameter to the restart
     state_depth: 5
     command_depth: 1

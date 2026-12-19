@@ -1,71 +1,52 @@
 """The wheel boards of the drive on every target: efforts to board commands, states to feedback.
 
-Per wheel the node publishes an Stm32BoardCommand on hw/<w>/command (motor duties, already scaled
-and signed, stamped like the effort they come from) and reads the Stm32BoardState on hw/<w>/state
-and the BoardHeartbeat on hw/<w>/health. The board is the real board node or, on a simulated target,
-the simulator's WheelBoardEmulator. mobility/effort_cmd becomes the duties: EffortIntake of the kit
-clamps it, applies the deadband, max_duty and hysteresis, and cmd_sign of each joint flips it
-(read_sign flips what is read, and read_scale corrects a joint that turns faster or slower than its
-board reports). All eight duties are checked before any is sent (DutyCheck). With
-send_on_arrival a new effort is sent at once, two sends at least min_send_interval apart, and the
-last effort is repeated at update_rate once none arrived for repeat_after; zeros go out from the
-start and after effort_timeout of silence. A brake that engages is sent at once, as zero duty or,
-with brake_hold, as the controller's braking effort. A wheel whose board is not ready in a fresh
-health report gets no command and gives no feedback.
+Per wheel the node publishes an Stm32BoardCommand (motor duties, already scaled and signed, stamped
+like the effort they come from) and reads the Stm32BoardState and the BoardHeartbeat of hw/<w>. The
+board is the real board node behind its command mux or, on a simulated target, the simulator's
+WheelBoardEmulator.
 
-Every value changes while the node runs. A live one (the duty values, pacing, timeouts, windows,
-restart_delay) applies at once and keeps the brake, the hysteresis and the pacing state. A restart
-one (switches, depths, topics, wheel map, signs) rebuilds the node's parts once, restart_delay after
-the first change: every board gets its zero duty first, on the topics in use, then the parts are
-made from the new values, and no motion goes out until an effort of zero arrives. A rebuild
-that fails keeps the old parts, the zero duties and the wait. A brake stays engaged through it.
+Command: EffortIntake clamps mobility/effort_cmd and applies the deadband, max_duty and hysteresis,
+and cmd_sign of each joint flips it. All eight duties are checked before any is sent (DutyCheck). A
+new effort is sent at once, two sends at least min_send_interval apart, and the last effort is
+repeated at update_rate once none arrived for repeat_after. Zeros go out from the start, after
+effort_timeout of silence and while the brake is engaged. A wheel whose board is not ready in a
+fresh health report gets no command and gives no feedback.
 
-The boards send raw sensor frames: the drive's quadrature count becomes the wheel position and
-speed over drive_rate_window, averaged with drive_speed_new_weight. The steering's magnet angle,
-quadrature count and rate sensor go through the steering filter, whose noise values are the live
-steer_filter parameters (WheelTrack).
-mobility/run_motor runs one motor alone and mobility/calibrate fits calibration values from the
-samples (WheelBench); the calibration.<wheel> parameters are applied to the raw values.
-A set is complete when every wheel sent a new sample, and is then
-published at once; the timer publishes when no set completes.
+Feedback: WheelTrack applies the calibration to the raw sensor values and turns them into the wheel
+angle, the wheel speed and the steering angle; read_sign and read_scale make them the joint's own. A
+set goes out as soon as every wheel sent a new sample; the timer publishes when no set completes.
+
+Every value changes while the node runs (WheelParameterTable). A live one applies at once and keeps
+the brake, the hysteresis and the pacing state. A restart one rebuilds the node's parts once,
+restart_delay after the first change: every board gets its zero duty first, on the topics in use,
+then the parts are made from the new values, and no motion goes out until an effort of zero
+arrives. A rebuild that fails keeps the old parts, the zero duties and the wait. A brake stays
+engaged through it.
 """
 
-from functools import partial
-
 from rclpy.clock import ClockType
-from rclpy.qos import QoSProfile
 from rclpy.time import Time
-from rover_drive_adapter_kit.adapter_node import AdapterNode
 from rover_drive_joints.joint_names import JOINTS
-from rover_msgs.msg import (
-    BoardHeartbeat,
-    Stm32BoardCommand,
-    Stm32BoardState,
-    WheelFeedback,
-    WheelModuleState,
-)
+from rover_msgs.msg import WheelFeedback, WheelModuleState
 from rover_node_kit.node.live_changes import RestartRun, ZeroWait
 from rover_node_kit.node.live_parameters import LiveParameters
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
-from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.safety.brake_follower import BrakeFollower
 from rover_node_kit.safety.freshness import Freshness
 from rover_node_kit.values.rover_values import RoverValues
 from rover_node_kit.values.wheels import WHEELS
 
-from rover_drive_control.bench.independent_run import RunLimits
+from rover_drive_control.boards.adapter_node import AdapterNode
 from rover_drive_control.boards.board_gate import BoardGate
-from rover_drive_control.boards.send_pacer import SendPacer
-from rover_drive_control.boards.wheel_bench import WheelBench
+from rover_drive_control.boards.board_links import BoardLinks
+from rover_drive_control.boards.board_settings import WheelBoardSettings
 from rover_drive_control.boards.wheel_map import DutyCheck, WheelMap
-from rover_drive_control.boards.wheel_parameters import (
-    WheelBoardSettings,
-    WheelEstimation,
-    WheelParameterTable,
-)
-from rover_drive_control.boards.wheel_track import WheelTrack
-from rover_drive_control.calibration.board_end_stop import BoardEndStop
+from rover_drive_control.boards.wheel_parameters import WheelParameterTable
+from rover_drive_control.calibration.calibration_report import CalibrationReport
+from rover_drive_control.command.send_pacer import SendPacer
+from rover_drive_control.estimation.estimation_parameters import EstimationParameters
+from rover_drive_control.estimation.wheel_track import WheelTrack
 
 SOURCES = {
     "mock": WheelFeedback.SOURCE_MOCK,
@@ -73,9 +54,7 @@ SOURCES = {
     "unity": WheelFeedback.SOURCE_UNITY,
     "real": WheelFeedback.SOURCE_REAL,
 }
-NUMBERS = ("feedback_max_wait", "max_stamp_offset", "drive_rate_window", "health_timeout")
-END_STOP_PERIOD = 1.0  # s, how often a board is told where its steering end stop is
-RUN_NUMBERS = ("default_duty", "max_duty", "default_duration", "max_duration")
+NUMBERS = ("feedback_max_wait", "max_stamp_offset", "health_timeout", "restart_delay")
 
 
 class WheelBoardsNode(AdapterNode):
@@ -93,20 +72,17 @@ class WheelBoardsNode(AdapterNode):
     def __init__(self, **node_kwargs):
         super().__init__("wheel_boards", **node_kwargs)
         p = RequiredSettings(self, self.SETTINGS_FILE).read
-        numbers = (*NUMBERS, "restart_delay")
-        values = {name: p(name) for name in numbers}
-        NodeParameters.guard(self, list(numbers), positive=numbers)
+        values = {name: p(name) for name in NUMBERS}
+        NodeParameters.guard(self, list(NUMBERS), positive=NUMBERS)
         self._check_joints()
         settings = WheelBoardSettings.read(p, self._joint_values())
         self._take_settings(settings)
         self.max_wait = float(values["feedback_max_wait"])
         self.max_stamp_offset = float(values["max_stamp_offset"])
         self.encoders = RoverValues.motors()["encoders"]
-        estimation = WheelEstimation.read(p, self.has_parameter, self.encoders)
+        estimation = EstimationParameters.read(p, self.has_parameter, self.encoders)
         self.tracks = {w: WheelTrack(estimation[w]) for w in WHEELS}
         self.gate = BoardGate(settings.require_health, float(values["health_timeout"]))
-        self.end_stop = bool(p("steer_end_stop"))  # the boards' 130 degree steering stop
-        self.end_told = {}  # wheel -> when its board was last told where the stop is
         self.brake = False
         self.effort_stamp = None  # of the newest effort message, which the commands carry
         self.stopped = False  # exiting: nothing but zeros from now on
@@ -117,8 +93,8 @@ class WheelBoardsNode(AdapterNode):
         self.last_set = None  # when it was published
         self.late = 0  # samples dropped for their time stamp
         self._init_pacing(p)
-        self.bench = WheelBench(self, self._run_limits(p), p("run.record_folder"))
-        self.command_pubs, self._board_subs = self._connect(settings)
+        self.links = BoardLinks(self, settings, self.on_state, self.on_health)
+        CalibrationReport(self, self.tracks)
         BrakeFollower(self, self.on_brake)
         self._make_timers()
         self._restart = RestartRun(self._stop_boards, self._rebuild, self.zero_wait)
@@ -130,10 +106,6 @@ class WheelBoardsNode(AdapterNode):
             float(values["restart_delay"]),
         )
 
-    @staticmethod
-    def _run_limits(get):
-        return RunLimits(**{name: float(get(f"run.{name}")) for name in RUN_NUMBERS})
-
     def _joint_values(self):
         """{<joint>.<key>: value} of the parameters under joints."""
         return NodeParameters.group(self, "joints")
@@ -141,10 +113,6 @@ class WheelBoardsNode(AdapterNode):
     def _take_settings(self, settings):
         """The restart values, into the places the node reads them from."""
         self.SOURCE = SOURCES[settings.source]
-        self.on_complete = settings.on_complete
-        self.on_arrival = settings.on_arrival
-        self.brake_hold = settings.brake_hold
-        self.publish_on_new_data = settings.publish_on_new_data
         self.cmd_sign = settings.cmd_sign
         self.read_sign = settings.read_sign
         self.read_scale = settings.read_scale
@@ -180,53 +148,9 @@ class WheelBoardsNode(AdapterNode):
             )
         return SendPacer(min_interval, period, repeat_after)
 
-    def _connect(self, settings):
-        """(command publishers by wheel, every subscription), made from the settings. A failure
-        destroys what was made and raises."""
-        made = []
-        try:
-            pubs = {}
-            for wheel in WHEELS:
-                topic = settings.topics["command"].replace("{w}", wheel)
-                pub = self.create_publisher(Stm32BoardCommand, topic, settings.command_depth)
-                made.append(pub)
-                pubs[wheel] = pub
-            for wheel in WHEELS:
-                # reliable and shallow: a busy computer reads the newest state, not a backlog
-                made.append(
-                    self.create_subscription(
-                        Stm32BoardState,
-                        settings.topics["state"].replace("{w}", wheel),
-                        partial(self.on_state, wheel=wheel),
-                        QoSProfile(depth=settings.state_depth),
-                    )
-                )
-                made.append(
-                    self.create_subscription(
-                        BoardHeartbeat,
-                        settings.topics["health"].replace("{w}", wheel),
-                        partial(self.on_health, wheel=wheel),
-                        LATCHED,
-                    )
-                )
-        except Exception:
-            self._destroy(made)
-            raise
-        return pubs, [m for m in made if m not in pubs.values()]
-
-    def _destroy(self, parts):
-        for part in parts:
-            if hasattr(part, "publish"):
-                self.destroy_publisher(part)
-            else:
-                self.destroy_subscription(part)
-
     # -- command -----------------------------------------------------------------
     def send_step(self):
-        """The timer: the repeat, or with send_on_arrival an effort that waited for the spacing."""
-        if not self.on_arrival:
-            self.send(self.current_effort())
-            return
+        """The timer: the repeat, or an effort that waited for the spacing."""
         now = self._seconds()
         if self.pacer.expired(now):
             self._send_paced(repeat=not self.pacer.pending)
@@ -235,11 +159,9 @@ class WheelBoardsNode(AdapterNode):
 
     def on_effort(self, msg):
         super().on_effort(msg)
-        self.bench.effort_seen(any(abs(self.u[j]) > self.stop_effort for j in JOINTS))
         self.effort_stamp = msg.header.stamp
         self.zero_wait.passes(all(abs(self.u[j]) <= self.stop_effort for j in JOINTS))
-        if self.on_arrival:
-            self._request()
+        self._request()
 
     def _request(self):
         now = self._seconds()
@@ -261,10 +183,7 @@ class WheelBoardsNode(AdapterNode):
 
     def send(self, u):
         """Publish the duty of every wheel whose board is ready."""
-        if self.bench.active and not self.stopped:
-            self._send_bench(u)
-            return
-        if self.stopped or self._cut() or self.zero_wait.waiting:
+        if self.stopped or self.brake or self.zero_wait.waiting:
             u = dict.fromkeys(JOINTS, 0.0)
         duty = {j: self.cmd_sign[j] * self.duty(j, u[j]) for j in JOINTS}
         problem = DutyCheck.problem(duty)
@@ -277,28 +196,7 @@ class WheelBoardsNode(AdapterNode):
         for wheel in WHEELS:
             if self.gate.open(wheel, now):
                 command = self.wheels.command(stamp, duty[f"{wheel}_steer"], duty[f"{wheel}_drive"])
-                self.command_pubs[wheel].publish(self._with_end_stop(command, wheel, now))
-
-    def _send_bench(self, u):
-        """The duties of a bench run in place of the efforts."""
-        self.sent, self.sent_time = dict.fromkeys(JOINTS, 0.0), self.get_clock().now()
-        now = self._seconds()
-        for wheel, (steer, drive) in self.bench.duties().items():
-            if self.gate.open(wheel, now):
-                stamp = self.sent_time.to_msg()
-                command = self.wheels.command(stamp, steer, drive)
-                self.command_pubs[wheel].publish(self._with_end_stop(command, wheel, now))
-
-    def _with_end_stop(self, command, wheel, now):
-        """Once every END_STOP_PERIOD a command also says where the board's end stop is, so a
-        board that restarted or missed it gets it again."""
-        if now - self.end_told.get(wheel, -END_STOP_PERIOD) < END_STOP_PERIOD:
-            return command
-        self.end_told[wheel] = now
-        steer = f"{wheel}_steer"
-        signs = self.cmd_sign[steer], self.read_sign[steer]
-        calibration = self.tracks[wheel].calibration.steer
-        return BoardEndStop.of(calibration, *signs, self.end_stop).put(command)
+                self.links.commands[wheel].publish(command)
 
     def _command_stamp(self):
         """The stamp of the effort the duties come from; the time of the send for an unstamped one.
@@ -308,18 +206,12 @@ class WheelBoardsNode(AdapterNode):
             return self.sent_time.to_msg()
         return stamp
 
-    def _cut(self):
-        """With brake_hold the controller's braking effort passes, else a brake gives zero."""
-        return self.brake and not self.brake_hold
-
     def on_brake(self, engaged):
         changed, self.brake = engaged != self.brake, engaged
-        self.bench.step()  # a brake ends a bench run at once
-        if changed and self.on_arrival:
-            if engaged:
-                self._send_paced()  # at once, whatever the spacing
-            else:
-                self._request()
+        if changed and engaged:
+            self._send_paced()  # at once, whatever the spacing
+        elif changed:
+            self._request()
 
     def stop_motors(self):
         """Zeros, and only zeros afterwards: the node may be spun once more before it ends."""
@@ -347,13 +239,10 @@ class WheelBoardsNode(AdapterNode):
         self.max_wait = float(value("feedback_max_wait"))
         self.max_stamp_offset = float(value("max_stamp_offset"))
         self.source_timeout = float(value("source_timeout"))
-        self.end_stop = bool(value("steer_end_stop"))
-        self.end_told.clear()  # a new calibration or switch goes out with the next command
-        estimation = WheelEstimation.read(value, self.has_parameter, self.encoders)
+        estimation = EstimationParameters.read(value, self.has_parameter, self.encoders)
         for wheel, track in self.tracks.items():
             track.configure(estimation[wheel])
         self.gate.timeout = float(value("health_timeout"))
-        self.bench.configure(self._run_limits(value), value("run.record_folder"))
         self.live.set_delay(float(value("restart_delay")))
         period = 1.0 / float(value("update_rate"))
         self.pacer.configure(
@@ -363,9 +252,6 @@ class WheelBoardsNode(AdapterNode):
             self.rate = float(value("update_rate"))
             self._feedback_timer.timer_period_ns = int(period * 1e9)
             self._feedback_timer.reset()
-            if not self.on_arrival:
-                self.timer.timer_period_ns = int(period * 1e9)
-                self.timer.reset()
         for name in sorted(changed):
             self.get_logger().info(f"parameter {name} is now {changed[name]}")
 
@@ -384,14 +270,14 @@ class WheelBoardsNode(AdapterNode):
         """A zero duty to every wheel board, on the topics in use, whatever the health says."""
         stamp = self.get_clock().now().to_msg()
         for wheel in WHEELS:
-            self.command_pubs[wheel].publish(self.wheels.command(stamp, 0.0, 0.0))
+            self.links.commands[wheel].publish(self.wheels.command(stamp, 0.0, 0.0))
 
     def _rebuild(self):
         """Make the parts from the parameters now and swap them in when all are made."""
         settings = WheelBoardSettings.read(self._value, self._joint_values())
-        pubs, subs = self._connect(settings)
-        self._destroy([*self.command_pubs.values(), *self._board_subs])
-        self.command_pubs, self._board_subs = pubs, subs
+        links = BoardLinks(self, settings, self.on_state, self.on_health)
+        self.links.close()
+        self.links = links
         self._take_settings(settings)
         self.gate = BoardGate(settings.require_health, float(self._value("health_timeout")))
         self.duty_on = dict.fromkeys(JOINTS, False)
@@ -417,7 +303,6 @@ class WheelBoardsNode(AdapterNode):
                 throttle_duration_sec=5.0,
             )
             return
-        self.bench.take(wheel, msg)
         steer, drive = self.wheels.steer(msg), self.wheels.drive(msg)
         track = self.tracks[wheel]
         now = self.get_clock().now().nanoseconds
@@ -430,10 +315,9 @@ class WheelBoardsNode(AdapterNode):
         joints = (f"{wheel}_steer", f"{wheel}_drive")
         for joint in joints:
             self.src_time[joint] = Time(nanoseconds=stamp, clock_type=ClockType.ROS_TIME)
-        self.new_data = True
         self.mark_new(joints)
         self.new_wheels.add(wheel)
-        if self.on_complete and len(self.new_wheels) == len(WHEELS):
+        if len(self.new_wheels) == len(WHEELS):
             self.new_wheels.clear()
             self.last_set = self.get_clock().now()
             self.publish_feedback()
@@ -503,7 +387,7 @@ class WheelBoardsNode(AdapterNode):
     def feedback_step(self):
         """The timer: publish unless complete sets are arriving."""
         now = self.get_clock().now()
-        if not (self.on_complete and Freshness.fresh(now, self.last_set, self.max_wait)):
+        if not Freshness.fresh(now, self.last_set, self.max_wait):
             self.publish_feedback()
 
     def _seconds(self):

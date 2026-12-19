@@ -1,15 +1,15 @@
 # The boards: what each does and how it is driven
 
 The CAN boards of the rover, their peripherals and motors, the protocol every board speaks and the rules for adding one.
-The package that serves them is [rover_can_boards](../../src/hardware/can_bus/rover_can_boards/README.md); the bus is
-[rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md) and [docs/can](../can/README.md). What the
+The package that serves them is [rover_can_boards](../../src/hardware/can/rover_can_boards/README.md); the bus is
+[rover_can_bus](../../src/hardware/can/rover_can_bus/README.md) and [docs/can](../can/README.md). What the
 firmware must do, and the checks on a real board: [board-firmware](board-firmware.md).
 
 ## Who owns what
 
 | Part | Owns |
 |---|---|
-| board node `<board>_board` (`rover_can_boards`) | decoding and encoding the frames of its board with the protocol's own scaling, the heartbeat and its verdict, the safe frame while the brake is engaged. No signs, limits, pacing or joint names |
+| board node `<board>_board` (`rover_can_boards`) | decoding and encoding the frames of its board with the protocol's own scaling, the heartbeat and its verdict, the safe frame at a restart. No signs, limits, pacing or joint names |
 | `wheel_boards` (`rover_drive_control`) | the mobility physics and safety of the wheels: deadband, maximum duty, start and stop effort, send pacing, the effort timeout, the health gate, which motor steers and which drives, the sign of each duty |
 | `arm_boards` (`rover_arm_control`) | the arm's: which board motor each arm motor drives and its sign, the zero lock, the command age, the ODrive start sequence, turns from gear ratio and offset, limits |
 | `configs/can/boards.yaml` | board facts only: bus, node id, class, frame layouts with their decode and encode rules, the firmware's own calibration. It is the only place for each board's topic names (`defaults.topics`) |
@@ -72,13 +72,14 @@ the wheel class the verdict also needs the protocol version, the `config_hash` o
 ### Where the steering sensors sit
 
 The AS5600 reads the output of the gear train, on the wheel side, and the quadrature encoder the motor (told by the
-team on 2026-12-19, not measured). `calibration.yaml`'s `backlash` rests on it.
+team on 2026-12-19, not measured). `backlash` in
+`configs/mobility/calibration/wheels.yaml` rests on it.
 
 ### The motor sensor frame
 
 The wheel boards speak protocol 3: they send what their sensors read, as counts, and ROS does the estimation
 (`estimation/` of `rover_drive_control`). The counts are as read:
-ROS applies the zero and the sensor inverts (`configs/mobility/calibration.yaml`).
+ROS applies the zero and the sensor inverts (`configs/mobility/calibration/wheels.yaml`).
 
 | Byte | Holds | Unknown |
 |---|---|---|
@@ -90,15 +91,17 @@ ROS applies the zero and the sensor inverts (`configs/mobility/calibration.yaml`
 
 ## The chain of a wheel
 
-1. `wheel_boards` reads `mobility/effort_cmd` and publishes `hw/<w>/command`.
-2. `<w>_board` encodes it and publishes `can/<w>/tx`; `rover_can_bus` writes it to the wheel board.
-3. The wheel board answers on the bus; `rover_can_bus` publishes `can/<w>/rx`.
-4. `<w>_board` decodes it and publishes `hw/<w>/state` and `hw/<w>/health`, which `wheel_boards` reads.
+1. `wheel_boards` reads `mobility/effort_cmd` and publishes `hw/<w>/controls_command` (`hw/<w>/command` on a simulator,
+   which has no mux).
+2. `<w>_command_mux` passes it on as `hw/<w>/command`, or the Bench's `hw/<w>/bench_command` while that one is fresh.
+3. `<w>_board` encodes it and publishes `can/<w>/tx`; `rover_can_bus` writes it to the wheel board.
+4. The wheel board answers on the bus; `rover_can_bus` publishes `can/<w>/rx`.
+5. `<w>_board` decodes it and publishes `hw/<w>/state` and `hw/<w>/health`, which `wheel_boards` reads.
 
-`hardware.launch.py` starts the drivers, managers and board nodes, and `mobility.launch.py domain:=real` starts `wheel_boards`
+`hardware.launch.py` starts the drivers, managers, board nodes, muxes and the Bench, and `mobility.launch.py domain:=real` starts `wheel_boards`
 and the other controls (two launches, run both). `wheel_boards` sends nothing to a wheel whose `hw/<w>/health` is not ready. While `safety/brake` is engaged
-the board node sends zero duty. Without the rover, `ros2 launch rover_fakes bench.launch.py` runs the same nodes on fake
-wheel boards. The arm's chain is `arm_joint_control` on `arm/motor_command`, `arm_boards`, the board nodes.
+each mux sends zero duty to its board, above the Bench and the controls; the board node knows no brake. Without the
+rover, `ros2 launch rover_fakes bench.launch.py` runs the same nodes on fake wheel boards. The arm's chain is `arm_joint_control` on `arm/motor_command`, `arm_boards`, the board nodes.
 
 ## Add a board or a class
 

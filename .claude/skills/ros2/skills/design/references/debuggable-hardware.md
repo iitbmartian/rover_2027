@@ -2,8 +2,8 @@
 
 A node that talks to a bus or a device is designed so that a person finds a fault from the outside, while it runs.
 Put these in the skeleton as lines of their own. `can_bus` of `rover_can_bus` is the worked example for a bus, and the board nodes of `rover_can_boards` for a
-board ([bus README](../../../../../../src/hardware/can_bus/rover_can_bus/README.md),
-[board README](../../../../../../src/hardware/can_bus/rover_can_boards/README.md#debugging)): each has a dump
+board ([bus README](../../../../../../src/hardware/can/rover_can_bus/README.md),
+[board README](../../../../../../src/hardware/can/rover_can_boards/README.md#debugging)): each has a dump
 service, child loggers and a live per-board frame trace.
 
 | Need | Design | In `can_bus` |

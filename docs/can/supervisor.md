@@ -1,6 +1,6 @@
 # The CAN supervisor
 
-`can_supervisor` of [rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md): one node per system that brings the
+`can_supervisor` of [rover_can_bus](../../src/hardware/can/rover_can_bus/README.md): one node per system that brings the
 drivers up, keeps them up and shows in one place which bus and which board is healthy. Back to the
 [CAN overview](README.md).
 

@@ -11,7 +11,7 @@ class Remote:
 
     Example:
         >>> Remote(shell, computers).run("pi", "up", ["can", "boards"])
-        $ ssh <user>@<pi-address> 'cd ~/rover_2027_main && tools/rover up --here --plain can boards'
+        $ ssh <user>@<pi-address> 'cd ~/rover_2027 && tools/rover up --here --plain can boards'
         0
     """
 

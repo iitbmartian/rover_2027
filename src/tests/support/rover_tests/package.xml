@@ -27,6 +27,7 @@
   <exec_depend>rover_test_utils</exec_depend>
   <exec_depend>rover_msgs</exec_depend>
   <!-- One line per package that has a suite in src/tests, kept sorted. `rover create` adds them. -->
+  <test_depend>rover_bench</test_depend>
   <test_depend>rover_bringup</test_depend>
   <test_depend>rover_can_boards</test_depend>
   <test_depend>rover_can_bus</test_depend>
@@ -38,6 +39,7 @@
   <test_depend>rover_health</test_depend>
   <test_depend>rover_joy</test_depend>
   <test_depend>rover_drive_adapter_kit</test_depend>
+  <test_depend>rover_drive_calibration</test_depend>
   <test_depend>rover_drive_joints</test_depend>
   <test_depend>rover_drive_kinematics</test_depend>
   <test_depend>rover_drive_control</test_depend>
@@ -64,6 +66,7 @@
   <test_depend>tf2_msgs</test_depend>
   <test_depend>python3-pytest</test_depend>
   <test_depend>python3-yaml</test_depend>
+  <test_depend>python3-websockets</test_depend>
   <test_depend>rover_test_utils</test_depend>
   <export>
     <build_type>ament_cmake</build_type>

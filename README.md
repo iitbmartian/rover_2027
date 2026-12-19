@@ -13,11 +13,12 @@ Raspberry Pi 5.
 ```bash
 git clone git@github.com:iitbmartian/rover_2027.git && cd rover_2027
 tools/rover setup      # installs ROS dependencies (asks for sudo), puts `rover` on your PATH
-rover build
+source ~/.bashrc       # the line setup prints: ~/.zshrc in zsh; new terminals skip it
+rover build            # new terminals then source this checkout's install/setup.bash
 ```
 
-Open a new terminal if `rover` is not found. Add `eval "$(rover completion)"` to `~/.bashrc` for tab completion.
-On Windows the command runs in Docker: see [tools](tools/README.md#first-time).
+Setup and build each add their line to `~/.bashrc`, or `~/.zshrc` for zsh, once. Add `eval "$(rover completion)"`
+to `~/.bashrc` for tab completion. On Windows the command runs in Docker: see [tools](tools/README.md#first-time).
 
 ## Simulation
 
@@ -44,7 +45,7 @@ PI=<user>@<pi-address> tools/pi/sync.py   # laptop: copy your changes to the Pi 
 On the Pi, after every boot:
 
 ```bash
-cd ~/rover_2027_main && source install/setup.bash
+cd ~/rover_2027                # rover build put install/setup.bash in ~/.bashrc
 sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh   # brings up can0, 500 kbit/s
 rover stack start input=none   # CAN, boards and drive stack; the brake starts released
 rover can doctor               # PASS, WARN or FAIL for every bus and board, with the fix
@@ -64,7 +65,7 @@ rover stack joy                # the Logitech F310: Start releases and engages t
 | Right stick, LT and RT, D-pad, X B Y A | arm joints |
 
 Stop with `rover stack stop`. Record with `rover stack record <name>`; the bags stay on the Pi.
-One board on the bench, without the drive stack: `rover stack start boards` and `tools/pi/bench_gui.py`
+One board by hand, on the running stack: `rover stack start`, then `rover bench br 0.2 0 2`
 ([section 7](tools/pi/README.md#7-test-one-board)).
 
 ## Development
@@ -93,7 +94,7 @@ Everything else: `rover help`.
 
 | Symptom | Fix |
 |---|---|
-| `rover: command not found` | open a new terminal, or run `tools/rover setup` again |
+| `rover: command not found` | `source ~/.bashrc` (`~/.zshrc` in zsh), or run `tools/rover setup` again |
 | `package 'twist_mux' not found`, or another package | `tools/rover setup` installs the missing ROS packages |
 | the rover does not move | the brake is on: `Start` on the gamepad, or `X` in the keyboard window |
 | laptop and Pi do not see each other's topics | the same `ROS_DOMAIN_ID` on both, and the same network |

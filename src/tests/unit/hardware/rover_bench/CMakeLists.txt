@@ -1,0 +1,7 @@
+find_package(rover_bench REQUIRED)
+foreach(name test_bench_parameter_table test_board_form test_command_maker test_run_schedule)
+  ament_add_ros_isolated_gtest(rover_bench_${name} ${name}.cpp)
+  if(TARGET rover_bench_${name})
+    target_link_libraries(rover_bench_${name} rover_bench::rover_bench_core)
+  endif()
+endforeach()

@@ -130,7 +130,7 @@ def test_a_brake_stays_engaged_through_a_restart(running):
     moving(rig)
     rig.brake.publish(Bool(data=True))
     wait_for(lambda: drive(rig) == 0.0, 5.0, "the brake")
-    assert not change(node, brake_hold=True)
+    assert not change(node, state_depth=6)
     wait_for(lambda: node._restart.count == 1, 10.0, "the restart")
     settle(1.0)
     assert node.brake and drive(rig) == 0.0

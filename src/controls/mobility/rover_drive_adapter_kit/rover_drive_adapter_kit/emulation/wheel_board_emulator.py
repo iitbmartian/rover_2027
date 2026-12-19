@@ -47,7 +47,6 @@ MOVED = (
     "start_effort",
     "stop_effort",
     "source_timeout",
-    "publish_on_new_data",
 )
 
 
@@ -99,7 +98,6 @@ class WheelBoardEmulator(Node):
         self._read_joint_maps(default_topic, joint_defaults or {})
         self.pos, self.vel, self.drive_pos, self.src_time = {}, {}, {}, {}
         self.new_joints = set()
-        self.new_data = False
         self._duty = dict.fromkeys(JOINTS, 0.0)
         self._duty_time = {}  # wheel -> when its command arrived
         self._stamp = {}  # wheel -> stamp of its command

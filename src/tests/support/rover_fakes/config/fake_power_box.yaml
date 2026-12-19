@@ -2,8 +2,9 @@
 # The values are physical (soc 0 to 1, as the message holds it); the encoder writes the wire units.
 fake_power_box:
   ros__parameters:
-    host: 127.0.0.1             # where the packets go; the Pi when the box is faked on another machine
-    port: 4210                  # UDP port of the bridge (udp_port of configs/health/power_box.yaml)
+    host: 127.0.0.1             # address the server listens on; 0.0.0.0 to be reached from another machine
+    port: 8081                  # port of the server; the real box uses 80, which needs root here
+    path: /power_box            # the one path served, as in LINK_PATH of the sketch
     rate: 1.0                   # Hz, the real box sends one packet a second
     first_sequence: 0           # the packet count starts here and grows by one per packet
     value.sequence: 0               # count
@@ -30,3 +31,6 @@ fake_power_box:
     value.cell_voltage_4: 4.11      # V
     value.cell_voltage_5: 4.12      # V
     value.cell_voltage_6: 4.11      # V
+power_box_bridge:               # for the bridge: pass this file as params:= so it connects to the fake
+  ros__parameters:
+    url: "ws://127.0.0.1:8081/power_box"   # host, port and path above

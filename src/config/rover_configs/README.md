@@ -20,6 +20,8 @@ per node into `share/rover_configs/ros/`.
 | `rover_configs/board_messages.py`, `board_rule_check.py` | the fields of the board messages, and the rules `ConsistencyCheck` applies to each class: fields name real message fields, no two share a byte, offsets lie inside the length, every state field has a unit |
 | `rover_configs/model.py` | frozen data: `RoverConfig`, `Bus`, `Node`, `Board`, `BoardSpec`, `CanClass`, `FrameLayout` |
 | `rover_configs/can_parameters.py`, `node_parameters.py` | parameters of `can_bus`, `can_manager`, the supervisor and the board nodes; every board has its board node (`fr_board`, `shoulder_board`) |
+| `rover_configs/bench_parameters.py` | `BenchParameters`: parameters of the `bench` node of rover_bench, the forms of `bench/boards.yaml`, flat |
+| `rover_configs/command_mux_parameters.py` | `CommandMuxParameters`: parameters of the command mux `<board>_command_mux` in front of every board node |
 | `rover_configs/consistency.py` | `ConsistencyCheck` |
 | `rover_configs/launch_files.py` | `LaunchFiles`: the parameter files a launch file gives each node; the temporary ones it writes are removed when the launching process ends |
 | `rover_configs/write_parameters.py` | writes the parameter file of every node, run by the build; a configuration that `ConsistencyCheck` finds a problem in (an id twice, a safe frame of the wrong length) stops the build and writes nothing |

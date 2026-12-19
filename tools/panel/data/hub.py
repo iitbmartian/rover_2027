@@ -108,14 +108,14 @@ class Hub(ABC):
 
     # -- BENCH: the Bench screen's calls, all answered by BenchSession (the dashboard's bench) ---
     @abstractmethod
-    def bench_poll(self, mode) -> BenchView:
+    def bench_poll(self) -> BenchView:
         """The bench now, and the sign that its screen is still open: BenchSession stops every
-        board one second after the polls stop. mode is "duty" or "loops"."""
+        board one second after the polls stop."""
 
     @abstractmethod
     def bench_run(self, board, values, seconds):
-        """Run one board. values: {box: number}; seconds None for the loops, which hold until a
-        stop. ValueError with the reason when refused."""
+        """Run one board. values: {box: number}, sent as typed, for `seconds`. ValueError with
+        the reason when refused."""
 
     @abstractmethod
     def bench_stop(self, board=None):
@@ -197,9 +197,7 @@ class FakeHub(Hub):
         self.recording_since = None
         self.closed = False
         self.scale, self.mode, self.joystick = 0.5, 0, False
-        self.bench = FakeBench(
-            clock, lambda: self.brake, lambda: self._process_state("loops") == UP
-        )
+        self.bench = FakeBench(clock, lambda: self.brake)
         self.held = ()
         self.hardware = FakeHardware()  # hardware screen
         self.page = FakeParamPage()  # PARAMS
@@ -352,9 +350,6 @@ class FakeHub(Hub):
             )
         return path
 
-    def _process_state(self, name):
-        return next((s for n, _, s, _, _ in self.processes if n == name), DOWN)
-
     def run_set(self, name):
         self.calls.append(("set", name))
         self.bench.session.shut()  # a set takes the wheels over: the bench goes first
@@ -390,8 +385,8 @@ class FakeHub(Hub):
         self.joystick = not self.joystick
 
     # -- BENCH ---------------------------------------------------------------------------------
-    def bench_poll(self, mode) -> BenchView:
-        return self.bench.poll(mode)
+    def bench_poll(self) -> BenchView:
+        return self.bench.poll()
 
     def bench_run(self, board, values, seconds):
         self.calls.append(("bench_run", board, values, seconds))

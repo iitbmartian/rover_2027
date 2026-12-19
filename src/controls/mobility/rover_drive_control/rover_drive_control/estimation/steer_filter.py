@@ -90,7 +90,6 @@ class SteerFilter:
     def __init__(self, settings):
         self._s = settings
         self.slips = 0  # times the encoder was anchored again because it disagreed with the magnet
-        self.resets = 0  # times a value that was no number restarted the filter
         self._started = False
         self._theta = self._omega = 0.0  # rad, rad/s
         self._p11 = self._p12 = self._p22 = 0.0
@@ -259,4 +258,3 @@ class SteerFilter:
         values = (self._theta, self._omega, self._p11, self._p12, self._p22)
         if not all(math.isfinite(v) for v in values):
             self._restart()  # the next magnet reading seeds the filter again
-            self.resets += 1

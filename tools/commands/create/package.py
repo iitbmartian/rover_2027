@@ -13,7 +13,7 @@ NAME = r"[a-z][a-z0-9_]*"
 
 class CreateCommand(Command):
     """Writes the package into src/<group> and its tests into src/tests/<layer>/<group>.
-    A group is a folder of config.yaml, such as hardware/can_bus.
+    A group is a folder of config.yaml, such as hardware/can.
 
     Example: rover create controls rover_arm --type library
     """

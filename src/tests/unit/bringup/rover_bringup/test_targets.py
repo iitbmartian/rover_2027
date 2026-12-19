@@ -113,7 +113,7 @@ def test_each_target_has_its_own_adapter(monkeypatch, domain):
     node = seen.nodes["wheel_boards"]
     assert node["package"] == "rover_drive_control" and node["executable"] == "wheel_boards"
     names = [Path(p).name for p in node["parameters"] if isinstance(p, str)]
-    calibration = ["calibration.yaml"] if domain == "real" else []
+    calibration = ["wheels.yaml"] if domain == "real" else []
     assert names == ["limits.yaml", *calibration, Path(TARGETS[domain].settings).name]
     assert node["parameters"][-1] == {"use_sim_time": domain == "gazebo"}
     if domain == "real":  # the board nodes of rover_can_boards are its boards
@@ -274,7 +274,7 @@ def test_the_real_wheels_are_wheel_boards_with_the_one_target_file(monkeypatch, 
     extra.write_text("wheel_boards:\n  ros__parameters:\n    source_timeout: 0.2\n")
     node = started(monkeypatch, "real", extra_params=str(extra)).nodes["wheel_boards"]
     names = [Path(p).name for p in node["parameters"] if isinstance(p, str)]
-    assert names == ["limits.yaml", "calibration.yaml", "real_drive.yaml", "extra.yaml"]
+    assert names == ["limits.yaml", "wheels.yaml", "real_drive.yaml", "extra.yaml"]
     assert node["parameters"][-1] == {"use_sim_time": False}
     real = Path(next(p for p in node["parameters"] if "real_drive" in str(p)))
     assert real.parent.name == "targets"
@@ -302,7 +302,7 @@ def test_without_arm_no_arm_controls_start(monkeypatch):
 
 
 def test_drive_nodes_starts_the_loops_without_swerve_kinematics(monkeypatch):
-    # tools/pi/bench_gui.py sends the wheel setpoints itself
+    # rover up loops starts them this way
     seen = started(monkeypatch, "real", drive_nodes="wheel_controller,mobility_health")
     assert seen.drive_nodes() == ["wheel_controller", "mobility_health"]
     assert "wheel_boards" in seen.nodes and SAFETY in seen.includes

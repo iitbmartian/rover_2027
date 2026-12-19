@@ -1,12 +1,10 @@
-"""Gear backlash: PlayBand, the steering filter on a simulated gear train with play, and the
-fit of the play from a run forward, back and forward."""
+"""Gear backlash: PlayBand, and the steering filter on a simulated gear train with play."""
 
 import math
 import random
 
 import pytest
-from rover_drive_control.bench.sample_recorder import Sample
-from rover_drive_control.calibration.calibration_fit import CalibrationFit, FitError
+from gear_train import GearTrain
 from rover_drive_control.estimation.play_band import PlayBand
 from rover_drive_control.estimation.steer_filter import SteerFilter, SteerFilterSettings
 
@@ -79,27 +77,12 @@ def test_a_cleared_band_lines_up_again():
     assert band.update(90) == 100.0
 
 
-def gear_train(path, play=PLAY):
-    """(motor angle, output angle) along a motor path, the output dragged through the play."""
-    out = path[0]
-    for motor in path:
-        out = min(max(out, motor - play / 2), motor + play / 2)
-        yield motor, out
-
-
-def sweep():
-    """Forward 40 degrees, back 20, forward 20, at 20 degrees per second and 100 Hz."""
-    path = [math.radians(0.2 * i) for i in range(200)]
-    path += [path[-1] - math.radians(0.2 * i) for i in range(1, 100)]
-    return path + [path[-1] + math.radians(0.2 * i) for i in range(1, 100)]
-
-
 def worst_error(backlash, path=None, jump_at=None, settle=50):
     """Largest error in degrees after `settle` frames. jump_at: the frame at which the encoder
     loses 2000 counts."""
     steer = SteerFilter(SteerFilterSettings(backlash=backlash))
     worst = 0.0
-    for i, (motor, out) in enumerate(gear_train(path or sweep())):
+    for i, (motor, out) in enumerate(GearTrain.positions(path or GearTrain.sweep(), PLAY)):
         magnet = round(out * MAGNET / TURN) % MAGNET
         lost = 2000 if jump_at is not None and i >= jump_at else 0
         estimate = steer.update(i * 0.01, magnet=magnet, encoder=round(motor * QUAD / TURN) - lost)
@@ -118,7 +101,7 @@ def test_the_play_is_no_slip():
 
 
 def test_a_first_move_backward_is_followed_as_well():
-    assert worst_error(PLAY, [-angle for angle in sweep()])[0] < 0.6
+    assert worst_error(PLAY, [-angle for angle in GearTrain.sweep()])[0] < 0.6
 
 
 def test_many_turn_arounds_do_not_add_up():
@@ -131,7 +114,7 @@ def test_a_bad_magnet_reading_at_the_line_up_fades():
     steer = SteerFilter(SteerFilterSettings(backlash=PLAY))
     path = [math.radians(20.0 * math.sin(0.009 * i)) for i in range(3000)]
     worst = 0.0
-    for i, (motor, out) in enumerate(gear_train(path)):
+    for i, (motor, out) in enumerate(GearTrain.positions(path, PLAY)):
         high = 12 if i < 30 else 0  # counts, about 1 degree, while the gears get pressed
         magnet = (round(out * MAGNET / TURN) + high) % MAGNET
         estimate = steer.update(i * 0.01, magnet=magnet, encoder=round(motor * QUAD / TURN))
@@ -166,7 +149,7 @@ def test_an_encoder_that_lost_counts_is_a_slip_and_is_lined_up_again():
 def test_a_new_play_lines_the_encoder_up_again_while_the_filter_runs():
     steer = SteerFilter(SteerFilterSettings())
     worst = 0.0
-    for i, (motor, out) in enumerate(gear_train(sweep())):
+    for i, (motor, out) in enumerate(GearTrain.positions(GearTrain.sweep(), PLAY)):
         if i == 60:
             steer.configure(SteerFilterSettings(backlash=PLAY))
         magnet = round(out * MAGNET / TURN) % MAGNET
@@ -174,25 +157,3 @@ def test_a_new_play_lines_the_encoder_up_again_while_the_filter_runs():
         if i > 60:
             worst = max(worst, abs(estimate.angle - out))
     assert math.degrees(worst) < 0.6
-
-
-def recorded(path, play=PLAY):
-    return [
-        Sample(
-            t=i * 0.01,
-            encoder=round(motor * QUAD / TURN) % 65536,
-            magnet=round(out * MAGNET / TURN) % 4096,
-        )
-        for i, (motor, out) in enumerate(gear_train(path, play))
-    ]
-
-
-@pytest.mark.parametrize("play", [0.0, math.radians(2.0), PLAY])
-def test_the_fit_finds_the_play_the_gear_train_was_built_with(play):
-    found = CalibrationFit(recorded(sweep(), play)).backlash(1, 1, QUAD)
-    assert found == pytest.approx(math.degrees(play), abs=0.4)
-
-
-def test_a_run_that_never_turns_around_gives_no_play():
-    with pytest.raises(FitError, match="turn"):
-        CalibrationFit(recorded(sweep()[:200])).backlash(1, 1, QUAD)

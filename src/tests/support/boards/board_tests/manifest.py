@@ -3,8 +3,6 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-import yaml
-
 MANIFEST = "board.yaml"
 LINKS = ("can", "udp", "tcp")
 SHARED = "common"  # firmware/<chip>/common: code that boards share, no board of its own
@@ -87,6 +85,11 @@ class Catalogue:
         lines = (line.strip() for line in listed.read_text().splitlines())
         return {line for line in lines if line and not line.startswith("#")}
 
+    def projects(self):
+        """(chip, name) of each folder that a <chip>/imported.txt lists and that is there."""
+        chips = sorted(p for p in self.firmware.glob("*") if p.is_dir())
+        return [(c.name, n) for c in chips for n in sorted(self.imported(c)) if (c / n).is_dir()]
+
     def names(self):
         return sorted({p.name for p in self.folders()})
 
@@ -94,6 +97,8 @@ class Catalogue:
         return sorted({p.parent.name for p in self.folders() if p.name in names})
 
     def load(self, folder):
+        import yaml  # here: gate.py lists boards on a Python without PyYAML
+
         path = folder / MANIFEST
         data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else {}
         return Board(folder.name, folder.parent.name, folder, self.suites / folder.name, data or {})

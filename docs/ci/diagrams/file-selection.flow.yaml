@@ -1,8 +1,8 @@
 # Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
 title: What one changed file selects
 description: >-
-  Ask in order: text file (nothing), under firmware (that board or every board), system or board suite, suite of
-  one package, inside a ROS package. A path that matches none selects everything.
+  Ask in order: text file (nothing), under firmware (that imported project, that board or every board), system or
+  board suite, suite of one package, inside a ROS package. A path that matches none selects everything.
 width: 860
 columns: [165, 425, 715]
 gap: 30
@@ -10,22 +10,26 @@ nodes:
   md:    {kind: decision, col: 0, row: 0, text: "Markdown, docs/,\nskills, issue template?"}
   none:  {kind: skipped, col: 2, row: 0, width: 260, text: Nothing}
   fw:    {kind: decision, col: 0, row: 1, text: "Under firmware/?"}
-  inb:   {kind: decision, col: 1, row: 1, text: "Inside a\nboard folder?"}
-  board: {kind: test, col: 2, row: 1, width: 260, text: That board}
-  every: {kind: test, col: 2, row: 2, width: 260, text: Every board}
-  suite: {kind: decision, col: 0, row: 3, text: "A system suite\nor board suite?"}
-  which: {kind: decision, col: 1, row: 3, text: "Which one?"}
-  sys:   {kind: test, col: 2, row: 3, width: 260, text: The rover_bringup suite}
-  bsu:   {kind: test, col: 2, row: 4, width: 260, text: That board}
-  one:   {kind: decision, col: 0, row: 5, text: "A test suite of\none package?"}
-  reads: {kind: test, col: 2, row: 5, width: 260, text: That suite, note: "and the suites that read the package"}
-  pkg:   {kind: decision, col: 0, row: 6, text: "Inside a ROS\npackage?"}
-  deps:  {kind: test, col: 2, row: 6, width: 260, text: The package, note: "its dependents and the suites\nthat read them"}
-  all:   {kind: test, col: 0, row: 7, width: 220, text: Everything}
+  imp:   {kind: decision, col: 1, row: 1, text: "In a folder\nimported.txt lists?"}
+  proj:  {kind: test, col: 2, row: 1, width: 260, text: That imported project, note: "imported.txt itself: every\nproject of its chip"}
+  inb:   {kind: decision, col: 1, row: 2, text: "Inside a\nboard folder?"}
+  board: {kind: test, col: 2, row: 2, width: 260, text: That board}
+  every: {kind: test, col: 2, row: 3, width: 260, text: Every board}
+  suite: {kind: decision, col: 0, row: 4, text: "A system suite\nor board suite?"}
+  which: {kind: decision, col: 1, row: 4, text: "Which one?"}
+  sys:   {kind: test, col: 2, row: 4, width: 260, text: The rover_bringup suite}
+  bsu:   {kind: test, col: 2, row: 5, width: 260, text: That board}
+  one:   {kind: decision, col: 0, row: 6, text: "A test suite of\none package?"}
+  reads: {kind: test, col: 2, row: 6, width: 260, text: That suite, note: "and the suites that read the package"}
+  pkg:   {kind: decision, col: 0, row: 7, text: "Inside a ROS\npackage?"}
+  deps:  {kind: test, col: 2, row: 7, width: 260, text: The package, note: "its dependents and the suites\nthat read them"}
+  all:   {kind: test, col: 0, row: 8, width: 220, text: Everything}
 edges:
   - {from: md, to: none, label: "yes"}
   - {from: md, to: fw, label: "no"}
-  - {from: fw, to: inb, label: "yes"}
+  - {from: fw, to: imp, label: "yes"}
+  - {from: imp, to: proj, label: "yes"}
+  - {from: imp, to: inb, label: "no"}
   - {from: inb, to: board, label: "yes"}
   - {from: inb, to: every, route: down-side, label: "no"}
   - {from: fw, to: suite, label: "no"}
