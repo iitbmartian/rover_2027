@@ -9,6 +9,12 @@ wheel_odometry:
   ros__parameters:
     publish_tf: true
 
+# The mock wheel follows its duty within about 12 ms. The speed comes from counts over drive_rate_window, and a busy
+# computer delivers it later still: with the kp 0.3 of loops.yaml the wheels swing by themselves from 15 ms of delay on.
+wheel_controller:
+  ros__parameters:
+    drive: {kp: 0.1}
+
 # The wheel boards: the efforts of wheel_controller become duties for the adapter below, and the
 # states and health it publishes become the wheel feedback.
 wheel_boards:
