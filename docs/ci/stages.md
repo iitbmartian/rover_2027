@@ -72,7 +72,12 @@ skip check and the upload of results run always.
 
 <p align="center"><img src="diagrams/ros2-steps.svg" alt="Steps of 3 ros2: set up, check the dependency graph, test nodes, launch files and launched systems, test the sample board when everything or rover_can_bus is selected, then report and keep results."></p>
 
-Steps: set up, check the dependency graph, test nodes, launch files and launched systems. The sample board runs
+The job runs on two machines at the same time: `3 ros2 nodes` checks the dependency graph and tests the nodes,
+`3 ros2 launch` tests the launch files, the launched systems and the sample board. Node suites run up to three at
+once, each in its own ROS domain; those on the virtual CAN bus take turns. Launch tests judge timing, so they run
+alone. Coverage uses the `sysmon` tracer: the default one takes so much CPU that the drive loops run late.
+
+The sample board runs
 when everything or `rover_can_bus` is selected. The node graph report, CAN skip check and upload run always.
 
 | Checks | Command | Fails when |
@@ -124,7 +129,7 @@ board.
   without the bus fails. `3 firmware` also sets `BOARD_BUILD_REQUIRED=1`.
 - A failed Python or board test runs once more, and a failed C++ target runs once more. A pass on the retry passes
   the job and is listed in the summary. Treat it as a flaky test to fix. Tool tests and rules run once.
-- `test-results/` and `log/` are kept for 14 days as `results-unit`, `results-ros2` and `firmware-results`.
+- `test-results/` and `log/` are kept for 14 days as `results-unit`, `results-ros2-nodes`, `results-ros2-launch` and `firmware-results`.
 
 ## gate
 
