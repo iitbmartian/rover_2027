@@ -61,6 +61,10 @@ class OneBox:
             self.port = server.sockets[0].getsockname()[1]
             self._ready.set()
             await self.done.wait()
+            # websockets 10 on Python 3.12 waits for the clients before it disconnects them
+            server.close()
+            await asyncio.sleep(0)
+            await asyncio.gather(*(c.close(code=1001) for c in list(self.clients)))
 
 
 def until(condition, what, seconds=5.0):
