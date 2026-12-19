@@ -3,10 +3,7 @@
 The drive stack of the four wheel steer rover. The same nodes run on every target; only the
 boards behind `wheel_boards` and the settings file differ.
 
-```
-cmd_vel, steer_rate_cmd -> swerve_kinematics -> wheel_controller (8 PIDs) -> effort_cmd -> wheel_boards -> boards
-                                                      ^------------- wheel_feedback ----------'
-```
+<p align="center"><img src="diagrams/mobility.svg" alt="teleop or Nav2 through twist_mux, swerve_kinematics, wheel_controller and wheel_boards to the wheel boards, and the wheel feedback back to the loops"></p>
 
 Ownership: the board nodes of [rover_can_boards](../../../hardware/can/rover_can_boards/README.md) only decode and
 encode with the protocol's own scaling. `wheel_boards` owns the mobility physics and safety of the wheel boards: deadband,
