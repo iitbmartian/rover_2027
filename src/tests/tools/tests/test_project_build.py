@@ -108,12 +108,11 @@ def file_name(text):
     return text.replace("\\", "/").rsplit("/", 1)[-1]
 
 
-def test_esp32_build_uses_the_devkit_and_the_huge_app_partition(tmp_path):
-    # power_box.ino: Wi-Fi and BLE do not fit the default 1.2 MB partition
+def test_esp32_build_uses_the_devkit_and_its_default_partition(tmp_path):
+    # the power box has to fit the default partition (its README): a size flag would hide growth
     (command,) = Esp32Build(tmp_path / "power_box").commands(tmp_path / "out")
     assert command[:4] == ["arduino-cli", "compile", "--fqbn", "esp32:esp32:esp32doit-devkit-v1"]
-    assert "build.partitions=huge_app" in command
-    assert "upload.maximum_size=3145728" in command
+    assert "--build-property" not in command
     assert command[-1] == str(tmp_path / "power_box")
 
 

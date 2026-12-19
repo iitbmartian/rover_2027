@@ -50,16 +50,12 @@ INCLUDES = (
     "Drivers/CMSIS/Device/ST/STM32F4xx/Include",
     "Drivers/CMSIS/Include",
 )
-# the board of the power box, with the Huge APP partition: Wi-Fi and BLE overflow the default 1.2 MB
+# the board of the power box, with its default partition: a sketch that outgrows it fails
 ARDUINO = [
     "arduino-cli",
     "compile",
     "--fqbn",
     "esp32:esp32:esp32doit-devkit-v1",
-    "--build-property",
-    "build.partitions=huge_app",
-    "--build-property",
-    "upload.maximum_size=3145728",
     "--warnings",
     "default",
 ]
