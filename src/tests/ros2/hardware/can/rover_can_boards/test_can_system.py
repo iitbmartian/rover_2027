@@ -1,6 +1,6 @@
 """can.launch.py with boards.launch.py: every node starts, the supervisor activates the drivers,
-the board nodes match contract.yaml and the parameter files, and everything stops cleanly. It runs
-on vcan0, or without a bus where there is none."""
+the board nodes and their muxes match contract.yaml and the parameter files, and everything stops
+cleanly. It runs on vcan0, or without a bus where there is none."""
 
 import time
 import unittest
@@ -100,7 +100,8 @@ class TestCanBoards(unittest.TestCase):
         contract = load_contract(
             Path(get_package_share_directory("rover_can_boards")) / "contract.yaml", on=BOARDS
         )
-        nodes = [f"{board}_board" for board in BOARDS]
+        # the mux in front of each board node publishes and takes the commands of the contract
+        nodes = [f"{board}_{part}" for board in BOARDS for part in ("board", "command_mux")]
         self.assertEqual(contract_problems(self.node, contract, nodes, 20.0), [])
         for node in nodes:
             names = self.call(
