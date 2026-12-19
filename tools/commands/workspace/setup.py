@@ -4,6 +4,8 @@ import os
 import sys
 from pathlib import Path
 
+from shell.startup_file import StartupFile
+
 from ..base import Command
 from ..quality.check import Hooks
 
@@ -95,4 +97,12 @@ class SetupCommand(Command):
         self._context.shell.run(["mkdir", "-p", folder])
         self._context.shell.run(["ln", "-sfn", self._context.path("launcher"), link])
         if str(folder) not in os.environ.get("PATH", "").split(os.pathsep):
-            print(f"{folder} joins the PATH at your next login")
+            self._add_to_path(folder)
+
+    def _add_to_path(self, folder):
+        """Put the link folder on the PATH of new shells, in ~/.bashrc or ~/.zshrc. A program
+        cannot change the PATH of the shell that started it, so the command to type is printed."""
+        startup = StartupFile.of_user()
+        if not startup.mentions(folder) and not self._context.shell.dry_run:
+            startup.add(f'export PATH="{folder}:$PATH"  # added by rover setup')
+        print(f"\nrover is linked in {folder}. In this terminal run: source {startup.path}")

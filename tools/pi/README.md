@@ -42,7 +42,8 @@ On the Pi:
 ```bash
 cd ~/rover_2027_main
 tools/rover setup                       # once, needs internet and sudo
-tools/rover build
+source ~/.bashrc                        # puts rover on the PATH in this terminal
+rover build                             # new terminals then source install/setup.bash
 cp tools/pi/{rover.sh,spin.py,wheel_gui.py,record_bag.py} ~/
 echo 'export ROS_DOMAIN_ID=10' >> ~/.bashrc
 ```
@@ -68,7 +69,7 @@ build:
 ## 2. After every reboot
 
 ```bash
-cd ~/rover_2027_main && source install/setup.bash
+cd ~/rover_2027_main                    # rover build put install/setup.bash in ~/.bashrc
 sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh
 ip -details link show can0 | grep -E "state|bitrate"      # UP, ERROR-ACTIVE, 500000
 ```
@@ -151,7 +152,7 @@ Keyboard window, with `input:=none` for mobility so only one input drives:
 
 ```bash
 ssh -Y <user>@<pi-address>
-cd ~/rover_2027_main && source install/setup.bash
+cd ~/rover_2027_main
 ros2 launch rover_teleop teleop.launch.py input:=keyboard      # X brake, W S drive, A D steer, 1-4 mode
 ```
 
