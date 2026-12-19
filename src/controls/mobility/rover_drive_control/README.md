@@ -171,6 +171,10 @@ behind it. At the two ends the gears touch and the filter uses both sensors, in 
 sensor. A magnet further outside than `slip_limit` is a slip, and the filter lines up again. The drive has no magnet,
 and motor control does not compensate the play.
 
+The boards' own 130 degree steering stop takes the zero of a `verified` calibration from `wheel_boards`, and
+`ros2 param set /wheel_boards steer_end_stop false` switches it off
+([the frame](../../../../docs/hardware/board-firmware.md)).
+
 ## The drive speed
 
 The 16 bit counts are first made continuous, so their wrap is no jump. The speed over `drive_rate_window` is then
@@ -178,10 +182,6 @@ averaged: `drive_speed_new_weight` is the share of a new speed per `drive_speed_
 1/20 per 10 ms, which shows 95% of a change after 0.6 s. With a larger share the speed follows faster and is less
 smooth. The simulators use 1.0, no averaging. Their drive gains are higher, and the lag makes their speed overshoot.
 The wheel's position is never averaged.
-
-The boards' own 130 degree steering stop takes the zero of a `verified` calibration from `wheel_boards`, and
-`ros2 param set /wheel_boards steer_end_stop false` switches it off
-([the frame](../../../../docs/hardware/board-firmware.md)).
 
 ## Settings
 
