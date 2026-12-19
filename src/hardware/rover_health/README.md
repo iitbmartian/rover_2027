@@ -1,20 +1,18 @@
 # rover_health
 
-Reports the health of the battery, the power box and the computers: readers publish readings, managers judge them
-against limits and publish a verdict for each domain, power and computers. The verdicts are only reported, nothing acts
-on them. The states and their rules are in [HEALTH.md](docs/HEALTH.md). The ESP32 sketch of the power box is in
+Reports the power box and the health of the computers: readers publish readings, and a manager judges the computers
+against limits and publishes a verdict. The verdict is only reported, nothing acts on it. The states and their rules are in [HEALTH.md](docs/HEALTH.md). The ESP32 sketch of the power box is in
 [firmware/esp32/power_box](../../../firmware/esp32/power_box/power_box.ino).
 
 ## Nodes
 
 | Node | Runs on | Reads | Publishes |
 |---|---|---|---|
-| `power_box_bridge` | the Pi | the lines of the power box ESP32, which it reads as a WebSocket client, [described here](../../../docs/hardware/power_box_packet.md) | `health/battery` ([BatteryReadings](../../interfaces/rover_msgs/msg/BatteryReadings.msg)), `health/power_box` ([PowerBoxReadings](../../interfaces/rover_msgs/msg/PowerBoxReadings.msg)) |
+| `power_box_bridge` | the Pi | the lines of the power box ESP32, which it reads as a WebSocket client, [described here](../../../docs/hardware/power_box_packet.md) | `health/power_box` ([PowerBoxStatus](../../interfaces/rover_msgs/msg/PowerBoxStatus.msg)): the current, the battery voltage, the temperature and the humidity |
 | `computer_monitor` | every computer, the Pi and each other computer to watch | `/sys`, `/proc`, `vcgencmd` where there is one | `health/computers/<computer>` ([ComputerReadings](../../interfaces/rover_msgs/msg/ComputerReadings.msg)), and a log line every `log_period` |
-| `power_health` | the Pi | `health/battery`, `health/power_box` | `health/power` (DiagnosticArray) |
 | `computer_health` | the Pi | `health/computers/<name>` of each watched computer | `health/computers` (DiagnosticArray) |
 
-The Pi runs all four nodes. Every other computer (the Jetson, the NUC) runs only its `computer_monitor`, and the
+The Pi runs all three nodes. Every other computer (the Jetson, the NUC) runs only its `computer_monitor`, and the
 verdicts on the Pi read its readings from `health/computers/<name>` over the shared ROS domain. The launch file
 enforces this: on another computer it starts the monitor alone, and refuses any other node. The monitor is named after
 its computer (`computer_monitor_pi`, `computer_monitor_jetson`, `computer_monitor_nuc`), as three nodes of one name on
@@ -26,7 +24,7 @@ the exact name behind each placeholder.
 ## Run
 
 ```
-ros2 launch rover_health health.launch.py                              # on the Pi: all four nodes
+ros2 launch rover_health health.launch.py                              # on the Pi: all three nodes
 ros2 launch rover_health health.launch.py nodes:=power_box_bridge      # on the Pi: some of them
 ros2 launch rover_health health.launch.py computer:=jetson             # on the Jetson: its monitor only
 ros2 launch rover_health health.launch.py computer:=nuc                # on the NUC: its monitor only
@@ -62,14 +60,14 @@ started without its files stops and names the missing parameter.
 | `power_box/packet.py` | `PacketDecoder`: checks and decodes one line of text |
 | `power_box/link_stats.py` | `LinkStats`: packet rate, loss from sequence gaps, restarts, age |
 | `power_box/current_sensor.py` | `CurrentSensor`: sensor volts to amps |
-| `power_box/mapping.py` | `PacketMapper`: a packet to the values of the two readings |
-| `power_box/power_box_bridge_node.py` | the node: the link, the decoder and two publishers |
+| `power_box/mapping.py` | `PacketMapper`: a packet to the values of the reading |
+| `power_box/power_box_bridge_node.py` | the node: the link, the decoder and one publisher |
 | `power_box/box_link.py` | `BoxLink`: the WebSocket client in its own thread, reconnecting with a back-off (`Backoff`) |
 | `computer/probes.py` | `ComputerProbes`: temperatures, throttle flags, load, memory, disk and supply voltages |
 | `computer/log_line.py` | `LogLine`: the text of the log line |
 | `computer/computer_monitor_node.py` | the node: a timer, the probes and one publisher |
-| `rules/` | `LimitBand` and `BandJudge`, `PowerRules`, `ComputerRules`: the verdicts, plain Python |
-| `managers/` | the two manager nodes, `HealthDiagnostics` (rows to a DiagnosticArray) and `MessageFacts` |
+| `rules/` | `LimitBand` and `BandJudge`, `ComputerRules`: the verdicts, plain Python |
+| `managers/` | the manager node, `HealthDiagnostics` (rows to a DiagnosticArray) and `MessageFacts` |
 | `settings.py` | `PackageFiles` and `SensorQos` |
 
 The logic is plain Python and is tested without ROS in `src/tests/unit/hardware/rover_health`. The nodes are tested

@@ -1,18 +1,16 @@
 """The subscriptions of the Hardware screen. With ros_link.py the only file here with rclpy.
 
 The topics are the dashboard's (config/dashboard.yaml): CAN health of each bus, the heartbeat of
-each board, the readings of the battery, the power box and each computer, and the verdicts of
-rover_health.
+each board, the readings of the power box and each computer, and the verdicts of rover_health.
 """
 
 from diagnostic_msgs.msg import DiagnosticArray
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy
 from rover_msgs.msg import (
-    BatteryReadings,
     BoardHeartbeat,
     CanHealth,
     ComputerReadings,
-    PowerBoxReadings,
+    PowerBoxStatus,
     Stm32BoardState,
 )
 from rover_node_kit.node.qos import LATCHED
@@ -43,9 +41,8 @@ class HardwareLink:
             node.create_subscription(BoardHeartbeat, topic, self._on_beat, LATCHED)
         for key in ("wrist", "base"):  # the STM32 boards with sensors
             node.create_subscription(Stm32BoardState, topics[key], self._on_state, LIVE)
-        node.create_subscription(BatteryReadings, topics["battery"], self._on_battery, LIVE)
-        node.create_subscription(PowerBoxReadings, topics["power_box"], self._on_power, LIVE)
-        for domain in ("power", "computers", "mobility"):
+        node.create_subscription(PowerBoxStatus, topics["power_box"], self._on_power, LIVE)
+        for domain in ("computers", "mobility"):
             topic = topics[f"health_{domain}"]
             node.create_subscription(DiagnosticArray, topic, self._on_verdict(domain), LIVE)
         for name, topic in computers.items():
@@ -85,14 +82,8 @@ class HardwareLink:
         text = BoardFlags.sensors(s.magnetic_encoder_status, s.imu_ok, s.i2c_errors)
         self._book.sensors(msg.board, text)
 
-    def _on_battery(self, msg):
-        self._book.cells(msg.cell_voltages)
-
     def _on_power(self, msg):
-        rails = zip(msg.rail_names, msg.rail_voltages, msg.rail_currents, strict=False)
-        self._book.power_box(
-            msg.temperature, msg.humidity, msg.buzzer_alarm, msg.wifi_rssi, list(rails)
-        )
+        self._book.power_box(msg.temperature, msg.humidity)
 
     def _on_verdict(self, domain):
         def heard(msg):

@@ -3,16 +3,10 @@
 # at launch moves them all.
 
 power_box_bridge:
-  battery_readings: health/battery
   power_box_readings: health/power_box
 
 computer_monitor:
   computer_readings: health/computers/pi
-
-power_health:
-  battery_readings: health/battery
-  power_box_readings: health/power_box
-  health_report: health/power
 
 computer_health:
   computer_readings/pi: health/computers/pi

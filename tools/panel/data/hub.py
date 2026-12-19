@@ -269,7 +269,6 @@ class FakeHub(Hub):
             True,
             volts,
             amps,
-            max(0.0, min(100.0, (volts - 21.0) / 4.2 * 100.0)),
             Trace(volts_series.ages(t), volts_series.values()),
             Trace(amps_series.ages(t), amps_series.values()),
         )

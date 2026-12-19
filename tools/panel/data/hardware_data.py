@@ -1,4 +1,4 @@
-"""The Hardware screen's readings: CAN buses, boards, cells, power box and computers.
+"""The Hardware screen's readings: CAN buses, boards, power box and computers.
 
 Plain classes and frozen dataclasses, no ROS: HardwareLink (ROS) writes into a HardwareBook, the
 hub reads a HardwareView from it. A value that is older than its stale time is kept but marked
@@ -10,10 +10,9 @@ import threading
 from dataclasses import dataclass, field
 
 BOARD_STATES = ("unknown", "healthy", "unhealthy", "lost", "stopped")  # BoardHealth.state
-ALARMS = ("off", "under-voltage", "BMS silent")  # PowerBoxReadings.buzzer_alarm
 DOCTOR_LEVELS = ("PASS", "WARN", "FAIL")
 VERDICTS = ("ok", "warn", "error", "stale")  # DiagnosticStatus.level
-REQUIRED = ("power", "computers")  # the verdicts that must be heard; mobility only while it drives
+REQUIRED = ("computers",)  # the verdicts that must be heard; mobility only while it drives
 WORST = ("error", "warn", "stale", "ok")  # a required verdict that is silent is not an ok
 
 
@@ -59,26 +58,10 @@ class BoardRow:
 
 
 @dataclass(frozen=True)
-class CellsView:
-    volts: tuple = ()
-    stale: bool = False
-
-
-@dataclass(frozen=True)
-class RailRow:
-    name: str
-    volts: float
-    amps: float | None = None
-
-
-@dataclass(frozen=True)
 class PowerBoxView:
     known: bool = False
     temperature: float = 0.0
     humidity: float = 0.0
-    buzzer: str = ""
-    wifi: int = 0  # dBm
-    rails: tuple = ()
     stale: bool = False
 
 
@@ -102,7 +85,7 @@ class DoctorView:
 
 @dataclass(frozen=True)
 class VerdictRow:
-    """What was judged of one domain: power, computers or mobility."""
+    """What was judged of one domain: computers or mobility."""
 
     name: str
     level: str  # one of VERDICTS
@@ -125,7 +108,6 @@ class HardwareView:
 
     buses: tuple = ()
     boards: tuple = ()
-    cells: CellsView = field(default_factory=CellsView)
     power_box: PowerBoxView = field(default_factory=PowerBoxView)
     computers: tuple = ()
     doctor: DoctorView = field(default_factory=DoctorView)
@@ -188,7 +170,7 @@ class HardwareBook:
         self._health = {}  # domain: (when, VerdictRow)
         self._lock = threading.Lock()
         self._buses, self._beats, self._sensors = {}, {}, {}
-        self._cells = self._power = None
+        self._power = None
         self._computers = {}
         self._doctor = DoctorView()
 
@@ -222,15 +204,9 @@ class HardwareBook:
         with self._lock:
             self._sensors[board] = text
 
-    def cells(self, volts):
+    def power_box(self, temperature, humidity):
         with self._lock:
-            self._cells = (self._clock(), tuple(float(v) for v in volts))
-
-    def power_box(self, temperature, humidity, alarm, wifi, rails):
-        """rails: (name, volts, amps or NaN) triples."""
-        with self._lock:
-            buzzer = ALARMS[alarm] if alarm < len(ALARMS) else str(alarm)
-            self._power = (self._clock(), temperature, humidity, buzzer, wifi, tuple(rails))
+            self._power = (self._clock(), temperature, humidity)
 
     def computer(self, name, temperature, load, throttled, under_voltage, was_under_voltage):
         with self._lock:
@@ -244,7 +220,7 @@ class HardwareBook:
             )
 
     def verdict(self, domain, level, reason):
-        """The verdict of one domain: the first status of health/power and its like."""
+        """The verdict of one domain: the first status of health/computers and its like."""
         with self._lock:
             self._health[domain] = (self._clock(), VerdictRow(domain, level, reason))
 
@@ -262,7 +238,6 @@ class HardwareBook:
             return HardwareView(
                 buses,
                 tuple(row for bus in buses for row in self._board_rows(bus)),
-                self._cells_view(now),
                 self._power_view(now),
                 tuple(self._computer_row(n, now) for n in computers),
                 self._doctor,
@@ -342,18 +317,11 @@ class HardwareBook:
             return None
         return reported == self._hashes[board]
 
-    def _cells_view(self, now) -> CellsView:
-        if self._cells is None:
-            return CellsView()
-        return CellsView(self._cells[1], now - self._cells[0] > self._times.health)
-
     def _power_view(self, now) -> PowerBoxView:
         if self._power is None:
             return PowerBoxView()
-        at, temperature, humidity, buzzer, wifi, rails = self._power
-        rows = tuple(RailRow(n, v, number(a)) for n, v, a in rails)
-        stale = now - at > self._times.health
-        return PowerBoxView(True, temperature, humidity, buzzer, wifi, rows, stale)
+        at, temperature, humidity = self._power
+        return PowerBoxView(True, temperature, humidity, now - at > self._times.health)
 
     def _computer_row(self, name, now) -> ComputerRow:
         heard = self._computers.get(name)

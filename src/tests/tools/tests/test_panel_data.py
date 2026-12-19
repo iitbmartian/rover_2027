@@ -39,9 +39,9 @@ def test_the_battery_keeps_five_minutes_and_the_view_says_when_it_is_old():
     readings = Readings(clock)
     for _ in range(400):
         clock.now += 1.0
-        readings.battery(24.0, 5.0, 0.8)
+        readings.battery(24.0, 5.0)
     view = readings.battery_view()
-    assert view.known and view.percent == pytest.approx(80.0)
+    assert view.known and view.volts == pytest.approx(24.0)
     assert len(view.volts_trace.values) == 301  # 5 minutes at one a second
     clock.now += 10.0
     assert not readings.battery_view().known  # an old voltage must not look new
@@ -170,7 +170,7 @@ def test_the_fake_hub_gives_a_full_snapshot_and_keeps_the_calls():
 def test_the_top_bar_says_brake_battery_buses_processes_recording_and_clock():
     hub = FakeHub(FakeClock())
     text = TopBarText.line(hub.snapshot()).plain
-    assert "BRAKE ON" in text and " V " in text and "%" in text and "rec" in text
+    assert "BRAKE ON" in text and " V " in text and "rec" in text
     assert "CAN" in text and "●" in text
     hub.request_brake(False)
     hub.set_recording(True)

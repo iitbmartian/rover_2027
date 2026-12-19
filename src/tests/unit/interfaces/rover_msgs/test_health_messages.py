@@ -4,7 +4,7 @@ import math
 
 import pytest
 from rclpy.serialization import deserialize_message, serialize_message
-from rover_msgs.msg import BatteryReadings, ComputerReadings, PowerBoxReadings
+from rover_msgs.msg import BatteryReadings, ComputerReadings, PowerBoxReadings, PowerBoxStatus
 
 pytestmark = pytest.mark.unit
 
@@ -41,6 +41,23 @@ def test_the_power_box_fields_are_stable():
         "wifi_rssi": "int16",
         "link_loss": "double",
     }
+
+
+def test_the_power_box_status_fields_are_stable():
+    assert PowerBoxStatus.get_fields_and_field_types() == {
+        "header": HEADER,
+        "current": "double",
+        "battery_voltage": "double",
+        "temperature": "double",
+        "humidity": "double",
+    }
+
+
+def test_a_power_box_status_round_trips_with_a_value_that_is_not_known():
+    reading = PowerBoxStatus(current=math.nan, battery_voltage=24.6, temperature=27.0)
+    back = deserialize_message(serialize_message(reading), PowerBoxStatus)
+    assert math.isnan(back.current)
+    assert (back.battery_voltage, back.temperature) == (24.6, 27.0)
 
 
 def test_the_computer_fields_are_stable():

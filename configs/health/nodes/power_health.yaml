@@ -1,6 +1,0 @@
-# Rate and QoS of power_health.
-power_health:
-  ros__parameters:
-    rate: 1.0                   # Hz, how often the verdict is published
-    qos_depth: 5                # depth of the subscriptions to the readings
-    qos_reliability: best_effort   # as the publisher of the readings
