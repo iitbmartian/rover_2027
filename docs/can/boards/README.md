@@ -1,7 +1,7 @@
 # CAN board node architecture report
 
 Sources of `../rover_can_boards_architecture.pdf`: how the board nodes of
-[rover_can_boards](../../../src/hardware/can_bus/rover_can_boards/README.md) decode and encode the frames of their
+[rover_can_boards](../../../src/hardware/can/rover_can_boards/README.md) decode and encode the frames of their
 boards, judge the heartbeat, handle restarts, and report what they do. The page layout, fonts, colours
 and diagram style are those of the CAN bus report in [architecture](../architecture/README.md).
 

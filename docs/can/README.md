@@ -1,6 +1,6 @@
 # CAN overview
 
-Theory and design of [rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md). The package README says how to run,
+Theory and design of [rover_can_bus](../../src/hardware/can/rover_can_bus/README.md). The package README says how to run,
 call and debug it; these pages say how each part works and why it is built that way.
 
 | Page | Answers |
@@ -27,8 +27,8 @@ encoding, the heartbeat and readiness, the safe frames, live and restart paramet
 
 <p align="center"><img src="diagrams/supervisor.svg" alt="can.launch.py starts a driver and a manager per bus and one supervisor; the supervisor activates the drivers bus after bus, polls their state, brings back a driver that fell, forwards commands to the managers and publishes can/status."></p>
 
-The library lives in `src/hardware/can_bus/rover_can_bus` (drivers, managers, supervisor). One board node per board, from
-[rover_can_boards](../../src/hardware/can_bus/rover_can_boards/README.md), writes to `can/<board>/tx` and reads
+The library lives in `src/hardware/can/rover_can_bus` (drivers, managers, supervisor). One board node per board, from
+[rover_can_boards](../../src/hardware/can/rover_can_boards/README.md), writes to `can/<board>/tx` and reads
 `can/<board>/rx`: it sends the heartbeat requests, judges the replies and decodes and encodes the data frames with
 the protocol's own scaling. The driver only passes frames.
 
@@ -68,4 +68,4 @@ Each board of `configs/can/boards.yaml` has one board node, `<board>_board`, tha
 per class: the launch gives each node the block of its class under its own name, and a block under the node's own name
 in a file of yours wins. Every parameter of a board node changes while it runs: timings and the trace at once, ids,
 topics and frame rules by a restart that sends the board's stop and waits for a zero command
-([board node live parameters](../../src/hardware/can_bus/rover_can_boards/README.md#live-parameters)).
+([board node live parameters](../../src/hardware/can/rover_can_boards/README.md#live-parameters)).

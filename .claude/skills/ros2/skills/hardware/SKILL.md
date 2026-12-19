@@ -41,7 +41,7 @@ scaling, plus the board's heartbeat and the safe frame while the brake is engage
    same on every target.
 5. Heartbeat and health belong to the board node. The bus library keeps the health of the bus only.
 
-The worked example is [rover_can_boards](../../../../../src/hardware/can_bus/rover_can_boards/README.md) with
+The worked example is [rover_can_boards](../../../../../src/hardware/can/rover_can_boards/README.md) with
 [boards](../../../../../docs/hardware/boards.md).
 
 ## Fake first

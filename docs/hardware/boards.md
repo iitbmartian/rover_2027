@@ -1,8 +1,8 @@
 # The boards: what each does and how it is driven
 
 The CAN boards of the rover, their peripherals and motors, the protocol every board speaks and the rules for adding one.
-The package that serves them is [rover_can_boards](../../src/hardware/can_bus/rover_can_boards/README.md); the bus is
-[rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md) and [docs/can](../can/README.md). What the
+The package that serves them is [rover_can_boards](../../src/hardware/can/rover_can_boards/README.md); the bus is
+[rover_can_bus](../../src/hardware/can/rover_can_bus/README.md) and [docs/can](../can/README.md). What the
 firmware must do, and the checks on a real board: [board-firmware](board-firmware.md).
 
 ## Who owns what

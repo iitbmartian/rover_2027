@@ -1,7 +1,7 @@
 # rover_bench
 
 The Bench of the real rover: the action server with which a person runs any board by hand, raw, for a time. It sends each
-run to the command mux of the board in [rover_can_boards](../can_bus/rover_can_boards/README.md), which lets it win over
+run to the command mux of the board in [rover_can_boards](../can/rover_can_boards/README.md), which lets it win over
 the controls. Simulators start no Bench: they take `hw/<board>/command` directly.
 
 ```bash
