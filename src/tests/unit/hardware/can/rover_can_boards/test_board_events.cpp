@@ -1,4 +1,4 @@
-// BoardEvents: the heartbeat verdict, the restarts and the refusals in a ring that keeps the newest.
+// BoardEvents: the heartbeat verdict, the restarts and the refusals, in a ring of the newest.
 #include <gtest/gtest.h>
 
 #include <cstdint>

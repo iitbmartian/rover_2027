@@ -2,9 +2,9 @@
 // (rover_msgs/BenchRun) and the service stop_all_service (std_srvs/Trigger), and every tick_period
 // sends what RunSchedule gives on <board>.command_topic, the board's hw/<board>/bench_command.
 //
-// Every value is a ROS parameter from rover_configs (configs/bench/boards.yaml) and can change while
-// the node runs; BenchParameterTable says which act at once. A change of any other one ends every
-// run with its zeros, then rebuilds the action, the service and the topics.
+// Every value is a ROS parameter from rover_configs (configs/bench/boards.yaml) and can change
+// while the node runs; BenchParameterTable says which act at once. A change of any other one ends
+// every run with its zeros, then rebuilds the action, the service and the topics.
 #include <cmath>
 #include <cstddef>
 #include <exception>

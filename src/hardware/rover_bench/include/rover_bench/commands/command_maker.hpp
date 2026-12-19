@@ -49,7 +49,7 @@ private:
 // The CANSimple numbers and periods of configs/arm/boards.yaml that bring an axis into closed loop.
 struct AxisNumbers
 {
-  int32_t closed_loop_state = -1;   // Set_Axis_State value of closed loop, and the axis_state reporting it
+  int32_t closed_loop_state = -1;   // closed loop, in Set_Axis_State and in axis_state
   int32_t velocity_mode = -1;       // control mode
   int32_t passthrough_input = -1;   // input mode
   double mode_resend_period = 0.0;   // s between sending the modes again while the axis runs

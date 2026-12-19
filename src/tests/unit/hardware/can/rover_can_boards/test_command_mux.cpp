@@ -70,7 +70,7 @@ TEST(CommandMux, ZerosThenQuietHandBack)
   CommandMux mux(kHold);
   mux.on_controls(0.0, kMoves);
   for (double t = 1.0; t < 2.0; t += 0.1) {
-    EXPECT_EQ(mux.on_bench(t, kMoves), MuxAnswer::kForward);  // the last of them are the zeros of the stop
+    EXPECT_EQ(mux.on_bench(t, kMoves), MuxAnswer::kForward);  // the last ones are the stop's zeros
   }
   EXPECT_EQ(mux.source(2.0), CommandSource::kBench);
   EXPECT_EQ(mux.on_controls(2.0, kMoves), MuxAnswer::kDrop);
