@@ -52,7 +52,7 @@ such as a start effort below a stop effort is judged with the values the change 
 
 | Node | Live, applied at once | Restart, rebuilt `restart_delay` after the first change |
 |---|---|---|
-| `wheel_boards` (`WheelParameterTable`) | `max_duty`, `deadband`, `joints.<joint>.deadband`, `start_effort`, `stop_effort`, `update_rate`, `min_send_interval`, `repeat_after`, `effort_timeout`, `feedback_max_wait`, `max_stamp_offset`, `drive_rate_window`, `steer_filter.*`, `steer_filter.<wheel>.r_magnet`, `steer_filter.<wheel>.r_rate`, `source_timeout`, `health_timeout`, `restart_delay`, `calibration.*` | `feedback_source`, `require_health`, the depths, `topics.*`, `wheel.*`, `joints.<joint>.cmd_sign`, `read_sign` and `read_scale` |
+| `wheel_boards` (`WheelParameterTable`) | `max_duty`, `deadband`, `joints.<joint>.deadband`, `start_effort`, `stop_effort`, `update_rate`, `min_send_interval`, `repeat_after`, `effort_timeout`, `feedback_max_wait`, `max_stamp_offset`, `drive_rate_window`, `drive_speed_new_weight`, `drive_speed_weight_period`, `steer_filter.*`, `steer_filter.<wheel>.r_magnet`, `steer_filter.<wheel>.r_rate`, `source_timeout`, `health_timeout`, `restart_delay`, `calibration.*` | `feedback_source`, `require_health`, the depths, `topics.*`, `wheel.*`, `joints.<joint>.cmd_sign`, `read_sign` and `read_scale` |
 | `arm_boards` (`ArmParameterTable`) | `lock.*`, the axis limits, `timing.*`, `restart_delay` | `motors.*`, `axes.<axis>.board`, `gear_ratio`, `zero_offset_turns`, `invert`, `odrive.*` |
 
 Both stop their boards before a restart rebuilds anything: every commanded board gets its zero duty or zero axis

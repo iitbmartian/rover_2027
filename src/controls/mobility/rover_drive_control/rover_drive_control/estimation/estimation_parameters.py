@@ -7,10 +7,13 @@ from rover_node_kit.values.wheels import WHEELS
 
 from rover_drive_control.calibration.calibration_parameters import CalibrationParameters
 from rover_drive_control.estimation.drive_counter import DriveCounterSettings
+from rover_drive_control.estimation.speed_average import SpeedAverageSettings
 from rover_drive_control.estimation.steer_filter import SteerFilterNoise, SteerFilterSettings
 from rover_drive_control.estimation.wheel_track import WheelTrackSettings
 
 RATE_WINDOW = "drive_rate_window"
+NEW_WEIGHT = "drive_speed_new_weight"  # the share of a new drive speed, at most 1
+WEIGHT_PERIOD = "drive_speed_weight_period"
 NOISE = ("q_angle", "q_rate", "r_encoder", "r_magnet", "r_rate")  # rad units
 TIMES_AND_LIMITS = (
     "motor_time_constant",
@@ -26,7 +29,7 @@ PER_WHEEL = ("r_magnet", "r_rate")
 
 
 class EstimationParameters:
-    """Every value is live and above zero. Holds no state.
+    """Every value is live and above zero, and the drive_speed_new_weight at most 1. Holds no state.
 
     Example:
         settings = EstimationParameters.read(get, node.has_parameter, encoders)
@@ -36,9 +39,10 @@ class EstimationParameters:
     @staticmethod
     def rows():
         """{parameter name: (LIVE, its check)}."""
-        names = [RATE_WINDOW, *(f"steer_filter.{key}" for key in STEER_FILTER)]
+        names = [RATE_WINDOW, NEW_WEIGHT, WEIGHT_PERIOD]
+        names += [f"steer_filter.{key}" for key in STEER_FILTER]
         names += [f"steer_filter.{wheel}.{key}" for wheel in WHEELS for key in PER_WHEEL]
-        return {name: (LIVE, Checks.number(name, above=0.0)) for name in names}
+        return {name: (LIVE, EstimationParameters._check(name)) for name in names}
 
     @staticmethod
     def read(get, has, encoders):
@@ -48,9 +52,15 @@ class EstimationParameters:
         return {wheel: EstimationParameters._wheel(wheel, get, has, encoders) for wheel in WHEELS}
 
     @staticmethod
+    def _check(name):
+        if name == NEW_WEIGHT:
+            return Checks.number(name, above=0.0, at_most=1.0)
+        return Checks.number(name, above=0.0)
+
+    @staticmethod
     def _number(name, get):
         value = float(get(name))
-        why = Checks.number(name, above=0.0)(value)
+        why = EstimationParameters._check(name)(value)
         if why:
             raise ValueError(f"parameter {why}")
         return value
@@ -79,5 +89,9 @@ class EstimationParameters:
             steer = replace(steer, encoder_counts_per_rev=counts)
         ticks = calibration.drive.quad_counts_per_turn or float(encoders["drive_ticks_per_rev"])
         window = EstimationParameters._number(RATE_WINDOW, get)
-        drive = DriveCounterSettings(ticks_per_rev=ticks, rate_window=window)
+        average = SpeedAverageSettings(
+            new_weight=EstimationParameters._number(NEW_WEIGHT, get),
+            weight_period=EstimationParameters._number(WEIGHT_PERIOD, get),
+        )
+        drive = DriveCounterSettings(ticks_per_rev=ticks, rate_window=window, average=average)
         return WheelTrackSettings(drive=drive, steer=steer, calibration=calibration)

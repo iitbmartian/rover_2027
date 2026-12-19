@@ -33,7 +33,8 @@ TABLE = WheelParameterTable.build()
     [
         "max_duty", "deadband", "start_effort", "stop_effort", "update_rate", "min_send_interval",
         "repeat_after", "effort_timeout", "feedback_max_wait", "max_stamp_offset",
-        "drive_rate_window", "source_timeout", "health_timeout", "restart_delay",
+        "drive_rate_window", "drive_speed_new_weight", "drive_speed_weight_period",
+        "source_timeout", "health_timeout", "restart_delay",
         "joints.fr_steer.deadband",
     ],
 )  # fmt: skip
@@ -195,6 +196,8 @@ FILTER = {
     "steer_filter.encoder_stall": 3.0,
     "steer_filter.max_step": 0.05,
     "drive_rate_window": 0.04,
+    "drive_speed_new_weight": 0.05,
+    "drive_speed_weight_period": 0.01,
 }
 
 
@@ -204,6 +207,12 @@ def test_every_steering_filter_value_is_live_and_above_zero(name):
     assert TABLE.refusal({name: 0.0}, CURRENT)
     assert TABLE.refusal({name: math.nan}, CURRENT)
     assert TABLE.refusal({name: FILTER[name] * 2.0}, CURRENT) == ""
+
+
+@pytest.mark.parametrize("bad", [0.0, -0.05, 1.01, math.nan])
+def test_the_weight_of_a_new_speed_is_above_0_and_at_most_1(bad):
+    assert TABLE.refusal({"drive_speed_new_weight": bad}, CURRENT)
+    assert TABLE.refusal({"drive_speed_new_weight": 1.0}, CURRENT) == ""
 
 
 @pytest.mark.parametrize("name", ["steer_filter.fr.r_magnet", "steer_filter.bl.r_rate"])
@@ -222,6 +231,8 @@ def test_the_estimation_settings_of_every_wheel_come_from_the_values_and_the_enc
     assert set(settings) == {"fr", "fl", "br", "bl"}
     track = settings["fr"]
     assert track.drive.ticks_per_rev == 10562.0 and track.drive.rate_window == 0.04
+    assert track.drive.average.new_weight == 0.05
+    assert track.drive.average.weight_period == 0.01
     assert track.steer.magnet_counts_per_rev == 4096.0
     assert track.steer.encoder_counts_per_rev == 16128.0
     assert track.steer.noise.r_magnet == 4.5e-6 and track.steer.slip_limit == 0.1745
@@ -241,6 +252,8 @@ def test_a_wheel_with_its_own_noise_takes_it_and_the_others_keep_the_common_one(
         ({"steer_filter.q_angle": 0.0}, "steer_filter.q_angle"),
         ({"steer_filter.slip_hold": math.nan}, "steer_filter.slip_hold"),
         ({"drive_rate_window": -0.04}, "drive_rate_window"),
+        ({"drive_speed_new_weight": 1.5}, "drive_speed_new_weight"),
+        ({"drive_speed_weight_period": 0.0}, "drive_speed_weight_period"),
     ],
 )
 def test_a_bad_estimation_value_names_the_parameter(changes, named):
