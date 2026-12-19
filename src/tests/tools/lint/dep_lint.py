@@ -41,6 +41,7 @@ KEYS = {
     "scipy": ["python3-scipy"],
     "sklearn": ["python3-sklearn"],
     "serial": ["python3-serial"],
+    "websockets": ["python3-websockets"],
     "cv2": ["python3-opencv", "cv_bridge"],
     "PyQt5": ["python_qt_binding", "python3-pyqt5"],
     "tf2_ros": ["tf2_ros", "tf2_ros_py"],
