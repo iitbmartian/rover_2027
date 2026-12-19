@@ -1,7 +1,7 @@
 # Power box packet
 
-What the ESP32 of the power box sends to the Raspberry Pi over Wi-Fi, field by field. The sender is the sketch in
-`firmware/esp32/power_box/` (written, not yet flashed). The receiver is `power_box_bridge` of
+What the ESP32 of the power box serves over Wi-Fi, field by field. The sender is the sketch in
+`firmware/esp32/power_box/` (written, not yet flashed). The reader is `power_box_bridge` of
 [rover_health](../../src/hardware/rover_health/README.md). The layout lives in
 [power_box.yaml](../../configs/health/power_box.yaml); this page explains it. Change one, change both.
 
@@ -9,14 +9,20 @@ What the ESP32 of the power box sends to the Raspberry Pi over Wi-Fi, field by f
 
 | Item | Value | Source |
 |---|---|---|
-| Protocol | UDP, one datagram per packet | decision of the issue, confirmed by the owner |
+| Protocol | WebSocket, one text message per packet. The ESP32 is the server, the Pi connects | issue on the WebSocket link |
+| Address | `ws://192.168.69.121/power_box`, port 80. The address is fixed in the sketch (`BOX_ADDRESS`) and reserved in the router | `url` in `power_box.yaml` |
 | Rate | one packet a second | owner's choice |
-| Direction | ESP32 to the Pi, nothing comes back | |
-| Port | 4210, a placeholder: confirm it when the sketch is written | `udp_port` in `power_box.yaml` |
-| Size | about 160 bytes; a datagram holds about 1,470 before it splits | `maximum_length` is 300 |
+| Direction | ESP32 to the clients. The box takes no commands: what a client sends is dropped | |
+| Clients | up to 3 at once (the Pi and two more). A client that stops answering pings is dropped | `LINK_CLIENTS_MAX` in the sketch |
+| Size | about 160 bytes | `maximum_length` is 300 |
 
-A lost datagram is not repeated: the next one comes a second later, and the bridge counts the gap in the
-sequence as loss (`link_loss`). UDP has no connection, so a rover that moves out of range simply stops being heard.
+Read it without ROS: `websocat ws://192.168.69.121/power_box` prints the lines, and a browser at
+`http://192.168.69.121/` shows the latest one.
+
+A line sent while no client is connected is not kept: the next one comes a second later, and the bridge counts the
+gap in the sequence as loss (`link_loss`) once it is connected again. The bridge connects again by itself after a
+drop, waiting 1 s, then 2 s, up to 15 s (`reconnect_*` in `power_box.yaml`). A box that stays silent is judged by
+the timeouts of the verdict, as before.
 
 ## The line
 
@@ -89,13 +95,13 @@ against the sensor's datasheet.
 | `nan` in a whole-number field | refused, the log names the field |
 | `buzzer_alarm` outside 0, 1, 2 | refused |
 | `charge_mos` or `discharge_mos` outside -1 to 1, `cycles` outside -1 to 2^31-1, `sequence` or `uptime` outside 0 to 2^32-1 | refused, the log names the field |
-| from another address than `sender_address`, when that is set | refused, the log names the address |
 
 Nothing is published for a refused line. The earlier readings stay the latest ones, and `link_loss` shows the gap.
 
 ## Not yet known
 
-- The final UDP port and the Pi address: placeholders until the sketch has its Wi-Fi settings.
+- The gateway of the box (`BOX_GATEWAY`, assumed 192.168.69.1) and the /24 netmask: to confirm with the network plan.
+- The sketch's address bands and `rover connect --list`: not done, they belong to the device profiles (#177).
 - Whether the current sensor really outputs 2.5 V at zero current and 0.033 V/A: the owner's numbers, to confirm
   on the bench.
 - How the DHT11 and the Wi-Fi radio behave together on the real board: untested.
