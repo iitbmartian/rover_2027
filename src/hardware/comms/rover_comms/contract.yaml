@@ -1,0 +1,14 @@
+# by: names the node. heartbeat runs on the operator PC, echo on the base gateway, the rest on the rover.
+# Each live test checks its own entries.
+package: rover_comms
+status: active
+subscribes:
+  - {topic: comms/heartbeat, type: std_msgs/msg/Empty, qos: "best effort, depth 1", by: supervisor}
+  - {topic: comms/probe_echo, type: rover_msgs/msg/LinkProbe, qos: "best effort, depth 5", by: supervisor, note: "shows that the bridge forwards"}
+  - {topic: comms/probe_echo, type: rover_msgs/msg/LinkProbe, qos: "best effort, depth 5", by: probe, note: "the probes, returned by the base"}
+  - {topic: comms/probe, type: rover_msgs/msg/LinkProbe, qos: "best effort, depth 5", by: echo, note: "from the rover"}
+publishes:
+  - {topic: comms/heartbeat, type: std_msgs/msg/Empty, qos: "best effort, depth 1", by: heartbeat, note: "20 Hz, crosses the link to the rover"}
+  - {topic: comms/probe, type: rover_msgs/msg/LinkProbe, qos: "best effort, depth 5", by: probe, note: "5 Hz, crosses the link to the base"}
+  - {topic: comms/link_stats, type: rover_msgs/msg/LinkStats, by: probe, note: "round trip, loss and level"}
+  - {topic: comms/probe_echo, type: rover_msgs/msg/LinkProbe, qos: "best effort, depth 5", by: echo, note: "each probe unchanged"}

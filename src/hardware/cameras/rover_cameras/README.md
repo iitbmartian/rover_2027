@@ -14,8 +14,8 @@ operator's clicks and keys is the job of the base station dashboard, which is no
                               camera_servo --cameras/joint_states-->
 ```
 
-Only the composited picture is meant to cross the radio to the base station, so the bandwidth does not grow with
-the number of cameras.
+Only the composited picture crosses the radio (`rover_comms`, `configs/comms/link.yaml`), so the bandwidth does not
+grow with the number of cameras.
 
 ## Run
 
@@ -42,8 +42,8 @@ start, so changing it while a driver runs is refused.
 
 ## For the dashboard
 
-The dashboard runs at the base station. It uses these, which the radio link carries under the same names and types
-as on the rover.
+The dashboard runs at the base station (domain 43). The bridges bring it these, under the same names and types as on
+the rover; `test_bridge_pair.py` checks each one.
 
 | Name | Kind and type | What to know |
 |---|---|---|

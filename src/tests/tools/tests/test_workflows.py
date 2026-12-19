@@ -112,3 +112,12 @@ def test_the_rosdep_check_reads_the_source_folder_only():
     text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
     line = re.search(r"rosdep check --from-paths (.*?) --", text)
     assert line[1].split() == ["src"]
+
+
+def test_a_runner_that_skips_the_radio_bridge_tests_fails():
+    jobs = yaml.safe_load((WORKFLOWS / "ci.yml").read_text(encoding="utf-8"))["jobs"]
+    checks = [s for s in jobs["ros2"]["steps"] if "no zenoh-bridge-ros2dds" in s.get("run", "")]
+    assert len(checks) == 1 and checks[0]["if"] == "always()" and "exit 1" in checks[0]["run"]
+    # the step looks for the reason the test gives when it skips itself
+    test = WORKFLOWS.parents[1] / "src/tests/ros2/hardware/comms/rover_comms/test_bridge_pair.py"
+    assert 'reason="no zenoh-bridge-ros2dds"' in test.read_text(encoding="utf-8")

@@ -81,7 +81,7 @@ it is set. The rule, the `LiveParameters` example and the generic package rule a
 ## Files
 
 - Configuration is YAML in the package's `config/` folder (or, for a setting a person tunes for the whole
-  drive stack, in `configs/mobility/`, and for the cameras in `configs/cameras/`, both read through `rover_configs`),
+  drive stack, in `configs/mobility/`, and for the cameras and the radio link in `configs/cameras/` and `configs/comms/`, all read through `rover_configs`),
   [named](../../.claude/skills/write/skills/content/references/naming.md) for its subject: `config/<subject>.yaml`,
   or `config/<feature>/<subject>.yaml` ([folders.md](folders.md#config-and-launch)). A package with a single file may
   call it `config.yaml`.

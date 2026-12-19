@@ -5,8 +5,8 @@ usage: ci_image.py hash
        ci_image.py context DIR
        ci_image.py choose REPOSITORY_IMAGE      prints image=... and kind=image|base
 
-The inputs are docker/, deps/, every package.xml and tools/config.yaml (the setup list). The
-context holds them alone, so a source change never rebuilds the image.
+The inputs are docker/, deps/, every package.xml, tools/config.yaml (the setup lists) and
+tools/debs.py. The context holds them alone, so a source change never rebuilds the image.
 """
 
 import hashlib
@@ -19,26 +19,35 @@ import yaml
 
 BASE = "ros:jazzy-ros-base@sha256:c7f97b40c5f31c00622bad14535a1fda6cc4d650f3c4c1b21e898cb68e68f75c"
 CONFIG = "tools/config.yaml"
+DEBS = "tools/debs.py"
 
 
 def is_input(path):
-    return path.startswith(("docker/", "deps/")) or path == CONFIG or path.endswith("package.xml")
+    named = path in (CONFIG, DEBS) or path.endswith("package.xml")
+    return path.startswith(("docker/", "deps/")) or named
 
 
 def inputs(files):
     return sorted(p for p in files if is_input(p))
 
 
+def setup_lists(repo):
+    return yaml.safe_load((Path(repo) / CONFIG).read_text(encoding="utf-8"))["setup"]
+
+
 def apt_list(repo):
-    config = yaml.safe_load((Path(repo) / CONFIG).read_text(encoding="utf-8"))
-    return "".join(f"{name}\n" for name in config["setup"]["apt"]).encode()
+    return "".join(f"{name}\n" for name in setup_lists(repo)["apt"]).encode()
+
+
+def debs_list(repo):
+    return yaml.safe_dump({"setup": {"debs": setup_lists(repo)["debs"]}}).encode()
 
 
 def content(repo, path):
-    """What counts of an input, line endings made LF: of tools/config.yaml the apt list alone, as
-    the image holds nothing else of it."""
+    """What counts of an input, line endings made LF: of tools/config.yaml the apt and debs lists
+    alone, as the image holds nothing else of it."""
     if path == CONFIG:
-        return apt_list(repo)
+        return apt_list(repo) + debs_list(repo)
     return (Path(repo) / path).read_bytes().replace(b"\r\n", b"\n")
 
 
@@ -52,15 +61,17 @@ def input_hash(repo, files):
 
 
 def write_context(repo, files, out):
-    """Build context: apt.txt, deps/ and manifests/<path>/package.xml."""
+    """Build context: apt.txt, debs.py, debs.yaml, deps/ and manifests/<path>/package.xml."""
     out = Path(out)
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
     (out / "apt.txt").write_bytes(apt_list(repo))  # LF on Windows too: apt reads a CR as a name
+    (out / "debs.yaml").write_bytes(debs_list(repo))
+    (out / "debs.py").write_bytes(content(repo, DEBS))
     (out / "deps").mkdir()
     for path in inputs(files):
-        if path.startswith("docker/") or path == CONFIG:
+        if path.startswith("docker/") or path in (CONFIG, DEBS):
             continue
         target = out / ("manifests/" + path if path.endswith("package.xml") else path)
         target.parent.mkdir(parents=True, exist_ok=True)

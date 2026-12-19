@@ -9,7 +9,7 @@ item the reviewer rejects is changed on the branch.
 
 The multi camera package comes into the repository: RTSP cameras on LuckFox boards with pan and tilt servos. Main
 problems of the old code: one dead camera froze the whole picture, and servo moves could brown out a board. The radio
-link that carries the picture to the base station is a [separate change](../../src/hardware/comms/README.md).
+link that carries the picture to the base station is a [separate change](comms.md).
 
 ## Before and after
 
