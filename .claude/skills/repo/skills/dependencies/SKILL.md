@@ -69,7 +69,8 @@ it, as [gz_ros2_control](../../../../../src/simulation/gz_ros2_control/README.md
 [docker/Dockerfile.ci](../../../../../docker/Dockerfile.ci) is the dependency image of CI and local checks, built for
 `linux/amd64` and `linux/arm64`. [docker/ci_image.py](../../../../../docker/ci_image.py) names its inputs
 (`docker/`, `deps/`, every `package.xml`, the `setup.apt` list of `tools/config.yaml`) and their hash. A change to any of them is a new image:
-[docker.yml](../../../../../.github/workflows/docker.yml) builds it on the pull request and publishes
+[docker.yml](../../../../../.github/workflows/docker.yml) builds it on the pull request, amd64 and arm64 on a machine of
+their own, and publishes
 `ci:jazzy` and `ci:<hash>` on `main`, while [ci.yml](../../../../../.github/workflows/ci.yml) tests that pull request
 on `ros:jazzy-ros-base` plus `tools/rover setup --ci`. A dependency the tests need therefore goes in `package.xml` or
 `tools/config.yaml`, never in the Dockerfile alone.

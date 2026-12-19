@@ -22,10 +22,7 @@ pytestmark = pytest.mark.ros
 SHARE = Path(get_package_share_directory("rover_health"))
 FILES = PackageFiles()
 NODES = {
-    "power_box_bridge": (
-        PowerBoxBridgeNode,
-        ["-p", "udp_port:=0", "-p", "bind_address:=127.0.0.1"],
-    ),
+    "power_box_bridge": (PowerBoxBridgeNode, ["-p", "url:=ws://127.0.0.1:9/power_box"]),
     "computer_monitor": (ComputerMonitorNode, []),
     "power_health": (PowerHealthNode, []),
     "computer_health": (ComputerHealthNode, []),
