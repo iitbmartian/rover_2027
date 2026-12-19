@@ -98,10 +98,11 @@ def test_four_states_come_from_one_joint_message_in_the_boards_units(ros):
 def test_torques_follow_the_duties_of_the_boards_and_the_joint_signs(ros):
     with rig(ros) as (_node, side, joints):
         keep_sending(side, joints, 0.5, angle=0.5)
+        # the duties of the four boards arrive one after the other
         wait_for(
-            lambda: any(side.probe.data(STEER) and any(r) for r in side.probe.data(STEER)),
+            lambda: all(side.probe.data(t) and all(side.probe.data(t)[-1]) for t in (STEER, DRIVE)),
             10,
-            "torque",
+            "torque on every joint",
         )
         steer, drive = side.probe.data(STEER)[-1], side.probe.data(DRIVE)[-1]
     # half duty at standstill is half the stall torque, 44.53 N m steering and 123.89 N m drive
