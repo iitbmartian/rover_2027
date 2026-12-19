@@ -1,11 +1,10 @@
-"""Stands in for the power box ESP32: sends one UDP packet a second to the bridge.
+"""Stands in for the power box ESP32: serves one packet a second on a WebSocket, as the box does.
 
 Every value comes from config/fake_power_box.yaml and the packet layout from
 configs/health/power_box.yaml. The sequence counts up from the start, so the bridge sees a
-steady link. For bench checks and tests of rover_health; it never touches hardware.
+steady link. The bridge connects to it as it does to the box. For bench checks and tests of
+rover_health; it never touches hardware.
 """
-
-import socket
 
 import yaml
 from rclpy.node import Node
@@ -13,13 +12,14 @@ from rover_configs import ConfigFiles
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
 
+from rover_fakes.power_box.box_server import BoxServer
 from rover_fakes.power_box.packet_encoder import PacketEncoder
 
 LAYOUT_FILE = "health/power_box.yaml"
 
 
 class FakePowerBoxNode(Node):
-    """Timer in, one datagram out. The line is written by PacketEncoder.
+    """Timer in, one line out to every client. The line is written by PacketEncoder.
 
     Example:
         ros2 run rover_fakes fake_power_box --ros-args \
@@ -40,11 +40,11 @@ class FakePowerBoxNode(Node):
             layout["marker"],
         )
         self.values = {name: float(read(f"value.{name}")) for name in layout["field_names"]}
-        self.target = (str(read("host")), int(read("port")))
+        self.server = BoxServer(str(read("host")), int(read("port")), str(read("path")))
         rate = float(read("rate"))  # Hz
         NodeParameters.guard(self, ["rate"], positive=("rate",))
         self.sequence = int(read("first_sequence"))
-        self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.server.start()
         self.create_timer(1.0 / rate, self.send)
 
     @staticmethod
@@ -54,14 +54,14 @@ class FakePowerBoxNode(Node):
             return yaml.safe_load(file)["power_box_bridge"]["ros__parameters"]
 
     def send(self):
-        """Send the next packet."""
+        """Send the next packet to the clients."""
         self.values["sequence"] = self.sequence
         self.sequence += 1
-        self.socket.sendto(self.encoder.line(self.values), self.target)
+        self.server.send(self.encoder.line(self.values))
 
     def destroy_node(self):
-        """Close the socket, then the node."""
-        self.socket.close()
+        """Close the server, then the node."""
+        self.server.stop()
         return super().destroy_node()
 
 

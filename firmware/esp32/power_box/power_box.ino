@@ -6,10 +6,11 @@
     2. reads the DHT11 temperature and humidity (GPIO4)
     3. listens to the Daly BMS over Bluetooth Low Energy (BLE)
     4. beeps two buzzers (GPIO25, GPIO26) at 1 Hz when the battery is low
-    5. sends one text line a second over Wi-Fi (UDP) to the Raspberry Pi 5
+    5. serves one text line a second over Wi-Fi (WebSocket) to whoever connects: the Raspberry Pi 5,
+       a laptop, a browser
 
   Libraries to install first (Library Manager): "DHT sensor library" and "Adafruit Unified Sensor"
-  by Adafruit, and "NimBLE-Arduino" by h2zero (version 2.x). NimBLE replaces the BLE library that
+  by Adafruit, "WebSockets" by Markus Sattler (links2004), and "NimBLE-Arduino" by h2zero (2.x). NimBLE replaces the BLE library that
   ships with the core, which is too big to fit next to Wi-Fi in the default partition.
 
   The loop never calls delay(): everything runs on millis(), so the buzzers keep their beat
@@ -20,18 +21,27 @@
 #include <DHT.h>
 #include <NimBLEDevice.h>
 #include <WiFi.h>
-#include <WiFiUdp.h>
+
+// Do not define WEBSOCKETS_SERVER_CLIENT_MAX here: the library is built without it, and a different
+// value in this file makes the two disagree on the size of the server and overwrite other memory.
+#include <WebSocketsServer.h>
 
 // ===== EDIT THESE ON YOUR OWN COMPUTER AND NEVER COMMIT THEM =====
-// The rover's network, and the address of the Raspberry Pi on it.
+// The rover's network.
 static const char * WIFI_SSID = "CHANGE_ME";
 static const char * WIFI_PASSWORD = "CHANGE_ME";
-static const char * PI_ADDRESS = "192.168.0.50";
 // ==================================================================
 
 // ---------------------------------------------------------------- settings
-// The packet: the Pi reads the same port, version and cell count from configs/health/power_box.yaml.
-static const uint16_t UDP_PORT = 4210;       // PLACEHOLDER: confirm with the Pi's setup
+// The box has a fixed address: reserve the same one in the router. The Pi reads it as `url` in
+// configs/health/power_box.yaml, with the same version and cell count as below.
+static const IPAddress BOX_ADDRESS(192, 168, 69, 121);
+static const IPAddress BOX_GATEWAY(192, 168, 69, 1);   // TO CONFIRM: the router's address
+static const IPAddress BOX_NETMASK(255, 255, 255, 0);  // /24 until the network plan is agreed
+static const uint16_t LINK_PORT = 80;
+static const char * LINK_PATH = "/power_box";
+static const uint8_t LINK_CLIENTS_MAX = 3;   // the Pi and two more (a laptop, a phone)
+static const uint32_t LINK_PING_MS = 5000;   // a silent client is dropped after 3 missed pings
 static const uint8_t PACKET_VERSION = 1;     // the number after "PB" in every line
 static const uint8_t CELL_COUNT = 6;         // cells of the 6S Daly BMS
 static const uint32_t SEND_PERIOD_MS = 1000; // one packet a second
@@ -66,16 +76,14 @@ static const uint8_t BMS_COMMANDS[] = {0x90, 0x92, 0x93, 0x94, 0x95};
 static const float ALARM_VOLTS = 21.0f;          // beep when both voltages are under this
 static const float ALARM_HYSTERESIS_V = 0.5f;    // PLACEHOLDER: above ALARM_VOLTS that ends it
 static const uint32_t ALARM_DEBOUNCE_MS = 3000;  // PLACEHOLDER: under the limit before it starts
-static const uint32_t BEEP_ON_MS = 500;          // 1 Hz: 0.5 s HIGH, 0.5 s LOW
-static const uint32_t BEEP_OFF_MS = 500;
+static const uint32_t BEEP_ON_MS = 100;          // 5 Hz: 0.1 s HIGH, 0.1 s LOW
+static const uint32_t BEEP_OFF_MS = 100;
 static const uint32_t SILENT_BEEP_ON_MS = 200;   // PLACEHOLDER: slower, when only GPIO35 can warn
 static const uint32_t SILENT_BEEP_OFF_MS = 1800;
 enum Alarm : uint8_t { ALARM_OFF = 0, ALARM_LOW_VOLTAGE = 1, ALARM_BMS_SILENT = 2 };
 
 // ---------------------------------------------------------------- state
 DHT dht(PIN_DHT, DHT11);
-WiFiUDP udp;
-IPAddress piAddress;
 
 // What the ADC and the DHT11 gave last.
 static float sensorVolts = NAN;   // current sensor output, V, after SENSOR_FACTOR
@@ -219,9 +227,21 @@ static void onNotify(NimBLERemoteCharacteristic *, uint8_t * data, size_t length
   }
 }
 
+// Drop the client of an earlier try. A fresh one is made for every try, so the scan callback of
+// NimBLE, which looks through its client list, never meets one left over from a failed connect.
+static void dropClient(NimBLEClient *& client, NimBLERemoteCharacteristic *& writer)
+{
+  if (client != nullptr) {
+    NimBLEDevice::deleteClient(client);
+    client = nullptr;
+  }
+  writer = nullptr;
+}
+
 // Find the module by its name, connect, and subscribe. False means try again later.
 static bool connectToBms(NimBLEClient *& client, NimBLERemoteCharacteristic *& writer)
 {
+  dropClient(client, writer);
   NimBLEScan * scan = NimBLEDevice::getScan();
   scan->setActiveScan(true);
   NimBLEScanResults found = scan->getResults(BMS_SCAN_MS, false);
@@ -235,17 +255,16 @@ static bool connectToBms(NimBLEClient *& client, NimBLERemoteCharacteristic *& w
   if (bms == nullptr) {
     return false;
   }
-  if (client == nullptr) {
-    client = NimBLEDevice::createClient();
-  }
-  if (!client->connect(bms)) {
+  client = NimBLEDevice::createClient();
+  if (client == nullptr || !client->connect(bms)) {
+    dropClient(client, writer);
     return false;
   }
   NimBLERemoteService * service = client->getService(NimBLEUUID(BMS_SERVICE));
   NimBLERemoteCharacteristic * notify = service ? service->getCharacteristic(NimBLEUUID(BMS_NOTIFY)) : nullptr;
   writer = service ? service->getCharacteristic(NimBLEUUID(BMS_WRITE)) : nullptr;
   if (notify == nullptr || writer == nullptr || !notify->canNotify() || !notify->subscribe(true, onNotify)) {
-    client->disconnect();  // the UUIDs are not those of this module: check them with a BLE scanner app
+    dropClient(client, writer);  // the UUIDs are not those of this module: check them with a BLE scanner app
     return false;
   }
   return true;
@@ -348,6 +367,51 @@ static float known(float value)
   return isnan(value) ? NAN : value;  // one spelling of not-a-number: "nan"
 }
 
+// The transport: a WebSocket server on LINK_PATH, read only. send() puts one line on every client
+// and never waits for one; with none connected it does nothing. A plain browser request for "/"
+// gets a small page that opens the same link and prints the lines.
+class BoxLink : public WebSocketsServer {
+ public:
+  BoxLink() : WebSocketsServer(LINK_PORT) {}
+
+  void start()
+  {
+    begin();
+    onEvent([this](uint8_t num, WStype_t type, uint8_t * payload, size_t) {
+      if (type == WStype_CONNECTED &&
+          (strcmp((const char *)payload, LINK_PATH) != 0 || connectedClients() > LINK_CLIENTS_MAX)) {
+        disconnect(num);  // only LINK_PATH is served, and to LINK_CLIENTS_MAX clients
+      }                   // text a client sends is ignored: the box takes no commands
+    });
+    enableHeartbeat(LINK_PING_MS, LINK_PING_MS, 3);
+  }
+
+  void send(const char * line, size_t length)
+  {
+    if (connectedClients() > 0) {
+      broadcastTXT(line, length);
+    }
+  }
+
+ protected:
+  void handleNonWebsocketConnection(WSclient_t * client) override
+  {
+    static const char PAGE[] =
+        "<!doctype html><title>power box</title><pre id=o>waiting</pre><script>"
+        "new WebSocket('ws://'+location.host+'/power_box').onmessage=e=>o.textContent=e.data"
+        "</script>";
+    char head[96];
+    snprintf(head, sizeof(head),
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: %u\r\nConnection: close\r\n\r\n",
+        (unsigned)(sizeof(PAGE) - 1));
+    client->tcp->write(head);
+    client->tcp->write(PAGE);
+    clientDisconnect(client);
+  }
+};
+
+BoxLink boxLink;
+
 static void sendPacket(uint32_t now)
 {
   static uint32_t lastMs = 0, sequence = 0;
@@ -374,10 +438,8 @@ static void sendPacket(uint32_t now)
   }
   length += snprintf(line + length, sizeof(line) - length, "*%02X", xorSum);
 
-  if (connected) {  // not joined: the packet is dropped, and its sequence number shows the gap
-    udp.beginPacket(piAddress, UDP_PORT);
-    udp.write((const uint8_t *)line, length);
-    udp.endPacket();
+  if (connected) {  // not joined: the line is dropped, and its sequence number shows the gap
+    boxLink.send(line, length);
   }
 }
 
@@ -410,11 +472,12 @@ void setup()
   for (int i = 0; i < CELL_COUNT; i++) {
     cellVolts[i] = NAN;
   }
-  piAddress.fromString(PI_ADDRESS);
   WiFi.mode(WIFI_STA);
+  WiFi.config(BOX_ADDRESS, BOX_GATEWAY, BOX_NETMASK);  // fixed address, no DHCP
   WiFi.setAutoReconnect(true);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   notifications = xQueueCreate(16, sizeof(Chunk));
+  boxLink.start();
   xTaskCreatePinnedToCore(bleTask, "ble", 6144, nullptr, 1, nullptr, 0);
 }
 
@@ -427,6 +490,7 @@ void loop()
     takeBytes(chunk.bytes, chunk.length, now);
   }
   updateBuzzers(now);
+  boxLink.loop();
   sendPacket(now);
   keepWifi(now);
 }

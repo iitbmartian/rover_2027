@@ -3,14 +3,17 @@
 # firmware/esp32/power_box/ writes it. Changing the order or a scale here means changing both.
 power_box_bridge:
   ros__parameters:
-    udp_port: 4210              # UDP port the bridge listens on. PLACEHOLDER: confirm the port with the sketch (config.h)
-    bind_address: "0.0.0.0"     # all network interfaces of the Pi
-    sender_address: ""          # IPv4 address of the ESP32; a datagram from another is refused. Empty accepts any: set it once the ESP32 has a fixed address on the rover network
+    url: "ws://192.168.69.121/power_box"   # the box is the server, at the fixed address of its sketch (BOX_ADDRESS); keep both and the router reservation equal
+    reconnect_first: 1.0        # s, wait before the first retry after a drop
+    reconnect_max: 15.0         # s, the wait never grows past this
+    reconnect_factor: 2.0       # the wait is multiplied by this after each failed try
+    ping_interval: 5.0          # s, between pings; a box that does not answer is dropped and retried
+    ping_timeout: 10.0          # s, how long a ping may stay unanswered
     packet_prefix: "PB"         # text a line starts with
     packet_version: 1           # a line of another version is refused
     separator: ","              # between fields
     marker: "*"                 # before the two hex digits of the XOR checksum
-    maximum_length: 300         # bytes, a longer datagram is refused (a line is about 160)
+    maximum_length: 300         # bytes, a longer line is refused (a line is about 160)
     cell_count: 6               # cells of the 6S Daly BMS (README of the BMS brief)
     alarm_codes: [0, 1, 2]      # buzzer_alarm values: off, under voltage, BMS silent (PowerBoxReadings.msg)
     # one entry per field after the version, in the order on the wire; the three lists are as long as each other
