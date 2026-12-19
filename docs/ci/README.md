@@ -66,7 +66,7 @@ A new push to a pull request cancels its older run. A run on `main` that has sta
 `ros:jazzy-ros-base` pinned by digest, plus everything `tools/rover setup --ci` installs (the `setup.apt` list, rosdep
 keys of every package and of `deps/`, git-lfs, ccache, pre-commit). It holds no source code.
 [docker/ci_image.py](../../docker/ci_image.py) lists its inputs (`docker/`, `deps/`, every `package.xml` and
-`tools/config.yaml`), hashes them and writes the build context from them alone.
+the `setup.apt` list of `tools/config.yaml`), hashes them and writes the build context from them alone.
 
 | Where | What happens |
 |---|---|
