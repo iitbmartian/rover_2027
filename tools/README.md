@@ -1,68 +1,65 @@
-# rover command
+# The rover tools
 
-`tools/` is the command line of this repository: setup, build, test, run and look at the rover.
+One command, `rover`, sets up, builds, tests and runs the rover. This folder holds it, the two screens that show the
+rover, and the scripts that run on the Pi.
 
-Running the real rover from the Raspberry Pi: [pi/README.md](pi/README.md).
+| I want to | Go to |
+|---|---|
+| install, build and test | [First time](#first-time), [Everyday commands](#everyday-commands) |
+| reach the Pi, copy code or bags | [connect](connect/README.md) |
+| start and stop parts of the rover | [stack](stack/README.md) |
+| watch and drive from a terminal | [panel](panel/README.md) |
+| watch and drive from the browser | [rover_dashboard](rover_dashboard/README.md) |
+| change values while it runs | [params](params/README.md) |
+| run the rover by hand on the Pi, flash, test one board | [pi](pi/README.md) |
+| add a `rover` command | [commands](commands/README.md) |
+
+<p align="center"><img src="diagrams/overview.svg" alt="On the laptop you use the rover command, the panel or the dashboard. They start and stop programs on the Pi over SSH, and read and command the nodes over ROS domain 10. The processes on the Pi talk to the boards over CAN."></p>
+
+The three front ends run on your laptop. They start and stop programs on the Pi over SSH, and read and command the running
+nodes over ROS.
 
 ## First time
 
 ```bash
-tools/rover setup
+tools/rover setup            # installs what the repository needs; asks for sudo
+source ~/.bashrc             # ~/.zshrc in zsh: puts rover on the PATH of this terminal
+rover build
 ```
 
-Setup links the command into `~/.local/bin`. From then on `rover <command>` works from any folder and acts on the
-checkout you stand in. ROS is sourced for you. A link made before the launcher moved into `tools/` is renewed by
-running `tools/rover setup` again.
+From then on `rover <command>` works from any folder and acts on the checkout you stand in. ROS is sourced for you, and new
+terminals start ready.
 
-Setup and build each add one line to your shell's startup file: `~/.zshrc` for zsh, `~/.bashrc` for any other
-shell. Setup puts `~/.local/bin` on the `PATH`, and a build sources this checkout's `install/setup.bash` (or `.zsh`).
-Each line goes in once, and new terminals then start ready. The first time, run the line the command prints in the
-terminal you are in. CI runs (`CI` set) and `--dry-run` leave the file as it is.
+For tab completion add `eval "$(rover completion)"` to `~/.bashrc`.
 
-For tab completion of commands, stages, options, launch names and packages, add this line to `~/.bashrc`:
+**On Windows** use `tools\rover.cmd` in place of `rover`. It needs Docker and `py -3 -m pip install pyyaml`. Run
+`tools\rover.cmd setup` once to build its container. The container works on a copy of the checkout: the simulator report
+and `bags/` come back, other files stay inside. It has no window, so start the simulator with `--headless`, and stop long
+commands with Ctrl+C. `create` and `help` run on Windows itself.
+
+## Everyday commands
 
 ```bash
-eval "$(rover completion)"
+# write code
+rover build rover_can_bus              # one package and what it needs
+rover test rover_can_bus               # its tests
+rover check                            # style and repository rules, as CI runs them
+rover create hardware rover_lights     # a new package with its tests
+
+# simulate
+rover sim marsyard.sdf --autonomy      # Gazebo with EKF, SLAM and Nav2
+
+# the real rover, from the laptop
+rover connect --setup pi               # once per laptop
+rover sync pi                          # your code to the Pi
+rover up <user>@<pi-address>           # the dashboard
+rover panel                            # or the terminal panel
+rover can doctor                       # on the Pi: PASS, WARN or FAIL for every bus and board, with the fix
 ```
 
-On Windows, `tools\rover.cmd` runs the command in the ROS 2 container
-([in_jazzy.py](../src/tests/tools/local/in_jazzy.py)). It needs Docker and `py -3 -m pip install pyyaml`.
-Run `tools\rover.cmd setup` once to build the image. The container works on a copy of the checkout. The simulator
-report and the recordings in `bags/` that a command writes come back to the checkout, other files stay in the
-container. `create` and `help` run on Windows itself. The container has no terminal or window: stop long commands
-with Ctrl+C, and start the simulator with `--headless`.
+`rover --dry-run <command>` prints what would run and runs nothing. `rover help <command>` explains one command.
 
-## Everyday use
-
-| Command | Does |
-|---|---|
-| `rover build [package]` | build everything, or one package and what it needs; new shells then source the checkout |
-| `rover test [package]` | all tests, or one package's |
-| `rover test lint`, `unit`, `ros2` | one CI stage |
-| `rover test sim --report` | simulator tests, with a report for your pull request |
-| `rover check` | style and repository rules |
-| `rover create <group> <name>` | new package with its tests |
-| `rover sim [world]` | start the Gazebo simulator; `--headless` for no window, `--autonomy` adds the autonomy stack |
-| `rover can start`, `stop`, `restart`, `status [board ...]` | every CAN bus or single boards |
-| `rover can doctor` | checklist of the CAN system, a fix for every WARN and FAIL |
-| `rover up <user>@<pi>` | the dashboard in the browser, with the Pi's stack, the joystick and the Bench |
-| `rover panel` | the rover in one terminal screen |
-| `rover topics`, `nodes`, `graph` | look at the running system |
-| `rover launch <name>` | start a launch file by its short name |
-| `rover bag record`, `play` | record or replay |
-| `rover ros2 <anything>` | any ros2 command, with ROS already set up |
-| `rover help [command]` | the full list |
-
-```bash
-rover build rover_can_bus                  # one package
-rover test rover_can_bus                   # its tests
-rover create hardware rover_lights     # a new package
-rover can stop                         # every bus
-rover can status --bus can1            # one bus
-rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_control stop fr fl --service can/can0/control
-```
-
-## All commands and options
+## All commands
 
 <!-- commands -->
 
@@ -125,137 +122,52 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 | `completion` | bash tab completion; add `eval "$(rover completion)"` to ~/.bashrc |
 <!-- /commands -->
 
-`--dry-run` before the command prints what would run. Words after `--` go to colcon, or for `sim` to the launch
-file. `test lint <package>` runs the hooks on that package, and the repository rules on everything.
+Words after `--` go to colcon, or for `sim` to the launch file. `test lint <package>` runs the hooks on that package and the
+repository rules on everything.
 
-## The dashboard
+## CAN commands
 
-```bash
-rover up <user>@<pi> --setup             # once per Pi: an SSH key, and CAN at every boot
-rover up <user>@<pi>                     # every time; later `rover up` alone remembers the Pi
-rover up --pi-repo <folder>              # another checkout on the Pi
-rover up --no-browser                    # print the address, open no browser
-rover up --sim gazebo --world marsyard   # a simulator instead of the Pi; --autonomy, --headless
-rover up --sim unity
-tools/rover_dashboard/start.sh           # the page alone, to look: it commands nothing
-```
-
-`rover up <user>@<pi>` serves the web page of [rover_dashboard](rover_dashboard/README.md) on this laptop and starts and
-stops the stack on the Pi over SSH. Ctrl+C ends the page and the joystick; the stack on the Pi keeps running.
-
-While it runs, its port and token are in `~/.config/rover/server.json`, readable by you alone. `rover panel` on the same
-laptop and ROS domain finds it there and uses the same Bench, so both may be open and run different boards.
-
-## Reach the computers
+`rover can` acts on every bus of [buses.yaml](../configs/can/buses.yaml), one after the other. With a board name it asks
+only the bus of that board. When a bus fails, it is named, the others are still reached, and the exit code is not zero.
 
 ```bash
-rover connect --setup pi                 # once per laptop; again when the address changes
-rover connect pi                         # waits while the Pi boots, then opens its shell
-rover connect                            # who answers, with its folder, branch and clock
-ssh rover-pi                             # the same entry for ssh, scp, rsync and editors
-rover run pi -- git status               # one command there, in the folder of the repository
-rover copy pi:bags/today ./bags/         # fetch a recording; a path there starts at the home folder
-rover sync -n                            # what copying your checkout to the Pi would change
-rover sync pi                            # the same list, then it asks, copies and builds what changed
-                                         # refused while the rover runs from that folder; --force copies anyway
+rover can status                       # every bus and board
+rover can stop fr fl                   # two boards
+rover can restart --bus can1           # one bus
+rover can doctor                       # the checklist; more in docs/can/debugging.md
 ```
 
-The setup asks for the first three numbers of the rover network, the user and the folder of the repository on the Pi,
-and for the Pi's password once. It writes three things on your laptop, none of them in git:
+How to read the answers: [CAN debugging](../docs/can/debugging.md).
 
-| File | Holds |
+## Debugging
+
+| You see | Do |
 |---|---|
-| `~/.config/rover/computers.yaml` | the network, the users, the folders and which computer this one is |
-| `~/.ssh/config.d/rover` | the entry `rover-pi`, read through one `Include` line in `~/.ssh/config` |
-| `~/.ssh/rover_ed25519` | the key of this laptop for the rover |
-
-The last number of each address is in [computers.yaml](../configs/stack/computers.yaml). To add a computer, give it a
-free number of its band there, then run the setup on each laptop. `rover up`, the panel's parameters and
-`rover sync` use the same address and folder.
-
-## The terminal panel
-
-```bash
-rover panel                              # the real rover; `rover` alone does the same
-rover panel --sim gazebo                 # or unity
-rover panel --computer laptop            # say which computer of configs/stack this is
-rover panel --demo                       # sample data, without a rover
-```
-
-The processes can be run without a screen too. [computers.yaml](../configs/stack/computers.yaml) says which computer
-runs each one: the Pi runs all of them but the joystick. Set up the laptop once, as [below](#reach-the-computers).
-
-Then, on the laptop:
-
-```bash
-rover status --watch                     # what runs, and where
-rover up boards                          # one process and what it needs, on the Pi over SSH
-rover up drive                           # CAN, boards, wheel loops and drive
-rover logs boards -f
-rover down                               # every process
-```
-
-On the Pi itself use the same commands with `this: pi` in its own file. `rover down` stops what `rover up` started, not a stack from `rover stack`.
-
-On a terminal `rover` alone opens the panel (`rover panel`): one full-screen view of the rover with the brake, battery,
-CAN buses and processes always at the top, tabs F1 to F6, and the keys of each screen in the footer. F1 Overview shows the
-processes (Enter starts or stops one), the four wheels with their graphs, the command and the battery; F full set,
-B bench set and Ctrl+X stop all (on every screen) ask first, W A S D drive while a key repeats and the rover stops 0.3 s after the last
-repeat, 1-4 choose the steering mode, + and - the speed scale, J keys or joystick. X is the brake and R the recording on every screen,
-T the next colours, ? the help and Q leaves the panel; capital and small letters do the same: quitting stops nothing on the rover. The panel needs Textual:
-`rover setup` makes `~/.rover/venv` (with the system packages, for ROS) and installs the versions pinned under
-`panel` in [config.yaml](config.yaml). Without it `rover panel` says so and names the fix. `rover panel --demo` shows
-moving sample data without a rover. The output and `rover help` use `rich` (`python3-rich`, installed by
-`rover setup`) for panels and colour; in a pipe, in CI or without `rich` they print plain text.
-
-| Screen | Shows | Keys |
-|---|---|---|
-| F1 Overview | processes, wheels, command, battery, events | W A S D drive, 1-4 mode, + - scale, J joystick |
-| F2 Run | each process with its nodes, and its live log | U up, D down, E restart, L follow, / filter |
-| F3 Bench | any board by hand with one form (wheels, wrist, base, shoulder, elbow), shared with an open dashboard | Space stops every board; only the buttons run a motor |
-| F4 Hardware | CAN buses, boards, the verdicts of `rover_health`, battery, power box, computers | G start, K stop, E restart a board, D `rover can doctor`, H health |
-| F5 Params | every value: edited, on the rover, in the file | Enter edit, Ctrl+A apply, Ctrl+S save, Ctrl+E apply and restart, Ctrl+Z revert |
-| F6 Topics | every topic with its true rate; images are only read while selected | / filter, Enter shows the messages |
-
-The heart in the top bar is the verdict of the health nodes: green, yellow, red, or grey when none is heard. It is only
-shown: nothing in the panel acts on it, and only X engages the brake.
-
-## CAN buses
-
-`rover can` acts on every bus of [buses.yaml](../configs/can/buses.yaml), one after the other. A bus that fails or
-has no manager running is named, the others are still reached, and the exit code is not zero. A board name goes to
-the manager of its bus, from [boards.yaml](../configs/can/boards.yaml). `rover can status` with no board and no bus asks
-`can_supervisor` first, which answers for every bus at once, and falls back to the managers when it is not running.
-`rover can doctor` reads `can/status` once, runs the machine checks itself when no supervisor answers, and prints one
-PASS, WARN or FAIL line with a fix each; the exit code is not zero on a FAIL ([debugging](../docs/can/debugging.md)).
-
-## Settings
-
-[config.yaml](config.yaml) holds the ROS distribution, apt packages, paths, rules, package defaults, launch names,
-shortcuts and bag options. A missing key stops the command with its name.
+| `rover: command not found` | `source ~/.bashrc` (`~/.zshrc` in zsh), or `tools/rover setup` again |
+| a command uses the wrong checkout | it uses the one you stand in: `cd` there |
+| plain text without colour | `rover setup` installs `python3-rich`; a pipe and CI are always plain |
+| a missing key of `config.yaml` | the message names it; [config.yaml](config.yaml) explains each one |
+| a topic of the Pi is missing | `echo $ROS_DOMAIN_ID` must be 10 on both computers |
 
 ## Where things are
 
-| For | Open |
-|---|---|
-| reading the command line | `app/main.py` |
-| the list of commands and the help | `app/command_index.py` |
-| how config.yaml is read | `app/settings.py` |
-| running programs, sourcing ROS, the container | `shell/` |
-| a command | `commands/<workspace\|create\|quality\|robot\|ros2>/` |
-| the files of a new package | `commands/create/templates/` |
-| the web page of `rover up` | [`rover_dashboard/`](rover_dashboard/README.md) |
-| the server of `rover up`, the Bench and the Pi scripts | [`pi/`](pi/README.md) |
-| the terminal panel | `panel/` |
-| live parameters | `params/` |
-| the processes of `rover up <process>` and the computers they run on | `stack/` |
+| Folder or file | Holds | Runs on |
+|---|---|---|
+| `rover`, `rover.cmd` | the launcher for Linux and for Windows | any |
+| [`config.yaml`](config.yaml) | packages, paths, launch names, shortcuts and ports of the tools | any |
+| [`commands/`](commands/README.md), `app/`, `shell/` | the command line, its help and output, running programs | any |
+| [`connect/`](connect/README.md) | addresses, SSH entries, keys | laptop |
+| [`stack/`](stack/README.md) | the processes and the computers they run on | laptop and Pi |
+| [`panel/`](panel/README.md) | the terminal panel | laptop |
+| [`rover_dashboard/`](rover_dashboard/README.md) | the web page | laptop |
+| [`params/`](params/README.md) | live parameters | laptop |
+| [`pi/`](pi/README.md) | scripts of the Pi, and the server of the dashboard (`rover_up.py`, `up/`) | Pi and laptop |
 
-A new command is a subclass of `Command` ([base.py](commands/base.py)) with its group and description, one entry
-in `COMMANDS` of `command_index.py`, and its row in the table above. A new shortcut or launch name is one line of
-`config.yaml` and its row.
-
-## Test
+## Tests
 
 ```bash
-python3 -m pytest src/tests/tools/tests/test_cli_*.py
+source install/setup.bash
+python3 -m pytest src/tests/tools/tests
 ```
+
+Each page above names the tests of its folder.

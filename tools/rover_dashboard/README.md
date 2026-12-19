@@ -1,175 +1,201 @@
 # rover_dashboard
 
-Operator dashboard for the base station. It shows live ROS data from the rover through `foxglove_bridge`, in a
-browser. Started with `rover up`, it also starts and stops the rover, works the brake and tests the wheels.
+The rover in a browser: drive it, start and stop it, test a board, change parameters and see its health.
+
+| I want to | Go to |
+|---|---|
+| run the real rover from the page | [The whole rover from the laptop](#the-whole-rover-from-the-laptop) |
+| try it on a simulator | [On a simulator](#on-a-simulator) |
+| only look, without any button | [View only](#view-only) |
+| work on the page without ROS | [Develop the page](#develop-the-page) |
 
 ## The whole rover from the laptop
 
-```bash
-rover up <user>@<pi-address> --setup   # once per Pi: asks for its password
-rover up                               # every time after that, the address is remembered
-```
-
-Without the rover, the same dashboard on a simulator:
-
-```bash
-rover up --sim                                        # Gazebo, flat world
-rover up --sim gazebo --world marsyard --autonomy     # with SLAM and Nav2
-rover up --sim unity                                  # then press Play in the Unity editor
-```
-
-Press **Full stack** there too. Drive with W A S D on the Drive screen, or with a gamepad when one is plugged in. The battery
-is made up, and "Pi" on the Health screen is this laptop. The simulator has a ROS domain of its own (42) and refuses the
-rover's, so it cannot move the real rover. Bench and the CAN boards are for the real rover only. Unity needs the
-ROS-TCP-Endpoint that `rover setup` fetches.
-
-The page opens on the **Launch** screen.
-
-| Button | On the Pi | On the laptop |
-|---|---|---|
-| Full stack | CAN, boards and mobility. The brake starts released | starts the joystick |
-| Bench | stops mobility, starts the boards alone | stops the joystick |
-| Stop all | stops the stack and closes a recording | stops the joystick |
-
-- **Bench screen:** what [bench_gui.py](../pi/README.md#7-test-one-board) does, with the same limits.
-  Switching to Angle and speed starts the wheel loops on the Pi. Every motor stops when the screen is left or the
-  window loses focus, and one second after the page stops answering.
-- **Health screen:** battery, cells, power box and computers, with the verdicts of
-  [rover_health](../../src/hardware/rover_health/README.md), which Full stack and Bench start on the Pi. The battery is in
-  the top bar too. The limits are placeholders until the bench test of the power box.
-- **Parameters screen (F9):** every value of the YAML files in one tree, with its meaning, the value on the rover and the
-  value in the file. One value that several nodes use is one row.
-
-  | Changed | Apply | Save | Apply and restart |
-  |---|---|---|---|
-  | live values only | on | on | off |
-  | one or more marked restart | off | off | on |
-
-  **Apply** changes the running rover and leaves the files. **Save** also writes the files and copies them to the Pi.
-  **Apply and restart** writes the files and restarts only the programs that read the values when they start; a question
-  before it names them. Nothing engages the brake, so stop the rover first. A change under CAN restarts the whole CAN
-  system, and a wheel board is refused after a change of its values until it is flashed.
-  Editing the files in an editor works as before: the page follows, and says so when a value you are editing changed.
-- **Live parameters**, beside Launch: save a YAML file in `configs/` on this laptop and the running nodes take the new
-  values within about a second. A refused value is shown with its reason and the old one stays. An accepted file is
-  copied to the Pi, unless the Pi's copy differs from what you started with. **Undo** puts the file and the values back.
-  The same in a terminal: `rover params watch`, `diff` and `apply`.
-- **Driving from the page:** W A S D on the Drive screen, the same rules as the keyboard window. Only one thing drives:
-  **J** stops the joystick and gives the keys the wheel, or starts it again. The rover stops when the window loses focus
-  and 0.3 s after the page stops answering.
-- **Goals:** switch to Autonomous on the Autonomy screen, then **Go to a point** and a click on the map, or a route of
-  waypoints. Manual cancels.
-- **Arm in Full stack:** on by default; the box under the buttons leaves the arm boards and controls out.
-- **Systems screen:** start, stop and restart of a board run `rover can` on the Pi. A bus that stops reporting shows
-  "No data" for its boards.
-- **Two bench windows:** the Bench screen can stay open beside `bench_gui.py`. It shows the readings and sends nothing
-  while the other one is sending.
-- **With the panel:** `rover panel` on this laptop uses this same Bench while `rover up` runs, so both may be open and run
-  different boards.
-- **Page without data:** the page gets a new bridge by itself about 8 s after parts start on the Pi, whoever started
-  them.
-- **Closing:** Ctrl+C ends the page and the joystick. The stack on the Pi keeps running and the brake stays as it
-  was. The next `rover up` finds it, and Full stack then only adds the joystick.
-- **Who can press the buttons:** only the browser that `rover up` opened on this laptop. The page on another device
-  shows data alone.
-- `--setup` copies your SSH key, and installs `rover-can.service`, which brings up CAN at every boot
-  ([install_can_service.sh](../pi/install_can_service.sh)). It lets the Pi's user restart that one service
-  without a password. Run it again after a change of `configs/can/buses.yaml` or `driver.yaml`.
-
-Without `rover up` the page is **view only**, as below.
-
-## On the laptop, with the rover
-
-The Pi runs the rover stack (CAN, actuators, sensors, mobility; [tools/pi](../pi/README.md)), the laptop the
-joystick and the dashboard, both with `ROS_DOMAIN_ID=10` on the same network.
-
-Once on the laptop:
+Once per laptop:
 
 ```bash
 sudo apt install ros-jazzy-foxglove-bridge   # the bridge between ROS and the browser
 node --version                               # Node.js 20 or newer, with npm
-rover build                                  # the rover's message types, which the bridge needs
+rover build                                  # the rover's message types
+rover up <user>@<pi-address> --setup         # an SSH key, and CAN at every boot of the Pi; asks for its password
 ```
 
-Every time, after the stack on the Pi is up:
+Every time:
 
 ```bash
-tools/rover_dashboard/start.sh
+rover up                                     # the address is remembered; Ctrl+C closes the page
 ```
 
-It starts the view-only bridge (port 8765) and the web page (port 5173), installing the page's packages the first time.
-Open **http://localhost:5173**. Ctrl+C stops both.
+The page opens on the Launch screen. **Lift the wheels for a first test. The brake starts released.**
+
+| Button | On the Pi | On the laptop |
+|---|---|---|
+| Full stack | starts CAN, boards, mobility and the arm | starts the joystick |
+| Bench | stops mobility, starts the boards alone | stops the joystick |
+| Stop all | stops the stack and closes a recording | stops the joystick |
+
+The box under the buttons leaves the arm boards and controls out of Full stack.
+
+**Closing the page leaves the stack on the Pi running** and the brake as it was. The next `rover up` finds it. Only the
+browser that `rover up` opened on this laptop has working buttons; another device on the network sees data alone.
+
+## The screens
+
+| Key | Screen | Use it to |
+|---|---|---|
+| F1 | Drive | drive with the camera, wheels and map in view |
+| F2 | Autonomy | send a goal or a route of waypoints; switch to Autonomous first, Manual cancels |
+| F3 | Arm | see the arm and its cameras |
+| F4 | Science | see the science data |
+| F5 | Systems | start, stop or restart a board, see the buses and the radio |
+| F6 | Launch | start and stop the rover, follow live parameters |
+| F7 | Bench | run one board by hand |
+| F8 | Health | see battery, cells, power box and computers |
+| F9 | Parameters | change any value of the YAML files |
+
+| Key | Does |
+|---|---|
+| **X** | **brake** |
+| **Space** | **stop** |
+| W A S D, Shift | drive, boost |
+| 1 to 4 | steering mode |
+| + and - | speed |
+| J | keyboard or joystick |
+| Tab | next camera |
+| L | lock or unlock the layout |
+| H | list of controls, where the keys can be changed |
+
+A change of the keys is kept in that browser. The defaults are `bindings` in
+[dashboard.yaml](config/dashboard.yaml).
+
+### Drive
+
+Only one thing drives at a time: J stops the joystick and gives the keys the wheel, or starts it again. The rover stops when
+the window loses focus, and 0.3 s after the page stops answering.
+
+### Bench
+
+Lift the wheel. The limits and boards are those of [Test one board](../pi/README.md#7-test-one-board). Angle and speed starts
+the wheel loops on the Pi. Every motor stops when you leave the screen, when the window loses focus, and 1 s after the page
+stops answering. `rover panel` on this laptop uses the same Bench, so both may be open and run different boards.
+
+### Parameters
+
+Every value of the YAML files in one tree: its meaning, the value on the rover and the value in the file.
+
+| You changed | Apply | Save | Apply and restart |
+|---|---|---|---|
+| live values only | on | on | off |
+| one or more marked restart | off | off | on |
+
+- **Apply** changes the running rover and leaves the files.
+- **Save** also writes the files and copies them to the Pi.
+- **Apply and restart** writes the files and restarts the programs that read the values at their start, after a question
+  that names them. Stop the rover first: nothing engages the brake. A change under CAN restarts the whole CAN system, and
+  a wheel board is refused after a change of its values until it is flashed.
+
+Saving a file of `configs/` in an editor works too: the running nodes take it within about a second, and **Undo** on the
+Launch screen puts it back. A file is copied to the Pi unless the Pi's copy differs from what you started with. The same in
+a terminal: [params](../params/README.md).
+
+### Health
+
+Battery, cells, power box and computers, with the verdicts of [rover_health](../../src/hardware/rover_health/README.md). The
+limits are placeholders until the bench test of the power box.
+
+## Arrange the page
+
+- **Panels:** unlock the layout (L), drag a panel by its tab, drag its edges, close it or add one. Lock it before driving.
+  **Reset layout** brings back the default. Each browser keeps its own layout.
+- **More monitors:** **New window** opens the screen in its own window, **Pop out** opens one panel. Every window has the
+  brake, and takes the keys while it is the one clicked on. **Full** enlarges a panel until Restore.
+- **Any topic:** **+ Topic** adds a panel that shows a topic as text, with Pause, Close and Pop out.
+
+## On a simulator
+
+```bash
+rover up --sim                                        # Gazebo, flat world
+rover up --sim gazebo --world marsyard --autonomy     # with SLAM and Nav2; --headless for no window
+rover up --sim unity                                  # then press Play in the Unity editor
+```
+
+Press Full stack there too. The simulator has ROS domain 42 and refuses the rover's, so it cannot move the real rover. The
+battery is made up, and "Pi" on the Health screen is this laptop. Bench, CAN, arm, link and camera panels stay empty. Unity
+needs the ROS-TCP-Endpoint that `rover setup` fetches.
+
+## View only
+
+```bash
+tools/rover_dashboard/start.sh       # http://localhost:5173, with the stack already running on the Pi
+```
+
+It shows data and sends nothing: the brake, drive keys, CAN buttons and goals do nothing here. Brake with the joystick (Start)
+or from a terminal.
 
 | To | Do |
 |---|---|
-| open it on another device on the rover network | go to `http://<laptop address>:5173` (the script prints the address). If it does not load, `sudo ufw allow 5173/tcp && sudo ufw allow 8765/tcp` on the laptop |
+| open it on another device | go to `http://<laptop address>:5173`, which the script prints. If it does not load: `sudo ufw allow 5173/tcp && sudo ufw allow 8765/tcp` |
 | keep it to this laptop | `ADDRESS=127.0.0.1 tools/rover_dashboard/start.sh` |
-| use the build of another checkout | `WORKSPACE=~/monorepo/rover_2027_gains tools/rover_dashboard/start.sh` |
-| use another ROS domain | `DOMAIN=<n> tools/rover_dashboard/start.sh` (it uses 10 whatever the shell exports) |
+| use the build of another checkout | `WORKSPACE=<folder> tools/rover_dashboard/start.sh` |
+| use another ROS domain | `DOMAIN=<n> tools/rover_dashboard/start.sh`; it is 10 whatever the shell exports |
+| show a simulator started with `rover sim` | start it with `-- publish_odom:=true`, then `DOMAIN=0 tools/rover_dashboard/start.sh` |
 
-What to expect:
-- **Panels empty after the Pi restarts:** a bridge started before the Pi's stack passes on only the latched brake
-  state. Stop the script and start it again, then reload the page.
-- **Link lost:** no ROS data arrives at all, so the stack on the Pi is stopped or the laptop is on another network.
-- **Brake (X):** shows the brake from `safety/brake`. Without `rover up`, pressing it only logs an error, since the
-  bridge allows no service call. Brake with the joystick (Start toggles it) or `~/rover.sh brake` on the Pi.
-- **Drive keys, steering modes, CAN buttons, goals and routes** send nothing, for the same reason.
-- **+ Topic** in the top bar adds a panel that shows any topic as text; add as many as needed. Each has Pause,
-  Close and Pop out, and keeps its topic after a reload. Odometry shows the pose and twist only.
-- No camera, map, navigation, link statistics or arm data on the rover yet, so those panels stay empty.
+**Global costmap** and **Local costmap** on the map take a few Mbit/s each, so they are sent only while shown.
 
-The bridge started by hand, with the same settings as the script:
+## Debugging
 
-```bash
-source /opt/ros/jazzy/setup.bash && source install/setup.bash && export ROS_DOMAIN_ID=10
-ros2 run foxglove_bridge foxglove_bridge --ros-args -p address:=0.0.0.0 -p port:=8765 \
-  -p "client_topic_whitelist:=['^$']" -p "service_whitelist:=['^$']" -p "capabilities:=['connectionGraph']"
-cd tools/rover_dashboard/web && npm install && npm run dev -- --host 0.0.0.0
-```
+| You see | Do |
+|---|---|
+| Link lost | no ROS data at all: is the stack running, and is the laptop on the rover network? |
+| panels empty after the Pi restarts, in view only | stop `start.sh`, start it again, reload the page. With `rover up` it heals by itself in about 8 s |
+| "No data" for the boards of a bus | that bus stopped reporting: `rover can doctor` |
+| a button does nothing | is this the browser that `rover up` opened? |
+| the Pi asks for a password | `rover up <user>@<pi-address> --setup` |
+| CAN is down after a reboot | run `--setup` again, also after a change of `configs/can/buses.yaml` or `driver.yaml` |
+| camera, link or arm panels empty | the rover does not publish them yet |
 
-## With the simulator
+`--setup` installs `rover-can.service` with [install_can_service.sh](../pi/install_can_service.sh). It lets the Pi's user
+restart that one service without a password.
 
-Start the simulator (`rover sim flat -- publish_odom:=true`, or `rover sim marsyard --autonomy --headless --
-publish_odom:=true` for the map and planned path), then `DOMAIN=0 tools/rover_dashboard/start.sh`
-(0, or the `ROS_DOMAIN_ID` the simulator was started with). Drive with the simulator's teleop window. The mouse wheel zooms the map;
-**Global costmap** and **Local costmap** are a few Mbit/s each, so they are sent only while shown.
+While `rover up` runs, its port and token are in `~/.config/rover/server.json`, readable by you alone.
 
-## Without ROS
-
-Add `?source=mock` to the address for a made up rover.
+## Develop the page
 
 ```bash
 cd tools/rover_dashboard/web
 npm install
+npm run dev          # then open the printed address with ?source=mock for a made up rover
 npm test
-npm run build    # static files in web/dist
+npm run build        # static files in web/dist
 ```
 
-`?scenario=link_lost` or `?scenario=board_lost` shows a failure on the made up rover, `?screen=systems` opens on a
-screen, `?bridge=ws://host:8765` reads from a bridge on another machine.
-
-| Path | Holds |
+| Add to the address | Shows |
 |---|---|
-| `config/dashboard.yaml` | topic names, cameras, timeouts, speed steps |
-| `web/src/data/` | message types, the `DataSource` interface, the bridge client, the mock rover, the latest values |
-| `web/src/panels/` | every panel, and the starting layout of each screen (`index.ts`) |
-| `web/src/main.ts` | top bar, keys, render loop |
+| `?source=mock` | a made up rover |
+| `?scenario=link_lost`, `?scenario=board_lost` | a failure on it |
+| `?screen=systems` | that screen first |
+| `?bridge=ws://<host>:8765` | a bridge on another machine |
 
-Keys: F1 to F9 screens, W A S D drive, Shift boost, Space stop, 1 to 4 steering mode, + and - speed, X brake,
-L lock or unlock the layout, Tab next camera, J keyboard or joystick, H the list of controls. The Controls button at
-the bottom right (or H) shows them and changes them; the defaults are `bindings` in `config/dashboard.yaml`, and a
-change is kept in that browser.
+Not built yet: H.264 video, camera aiming, link statistics, joystick display, decoding in a Web Worker.
 
-**More monitors:** **New window** in the top bar opens the current screen in its own window, with its own layout.
-**Pop out** on a panel's tab opens just that panel. Drag the window to the other monitor and press F11 for full screen.
-Every window has the brake and takes the keys while it is the one clicked on. The timer, waypoints and keys are the
-same in all of them. **Full** on a tab enlarges that panel until Restore.
+## Where things are
 
-**Layout:** press Unlock layout (or L), then drag panels by their tab, drag the edges to resize, close them or add more.
-Lock it again before driving. Each screen's layout is kept in that browser; Reset layout brings back the default.
+| For | Open |
+|---|---|
+| topic names, cameras, timeouts, keys, speed steps | [`config/dashboard.yaml`](config/dashboard.yaml) |
+| message types, the bridge client, the mock rover, the latest values | `web/src/data/` |
+| the panels, and the starting layout of each screen | `web/src/panels/`, `index.ts` |
+| windows, layout, map and key settings | `web/src/ui/` |
+| the top bar, the keys and the render loop | `web/src/main.ts` |
+| the bridge and page without `rover up` | `start.sh` |
+| the server behind the buttons | [`tools/pi`](../pi/README.md): `rover_up.py` and `up/` |
 
-In the simulator the CAN, arm, link and camera panels stay empty: the simulator has none of them as the browser reads them.
+colcon skips this folder (`COLCON_IGNORE`).
 
-Not built yet: H.264 video, camera aiming, link statistics, joystick display, decoding in a Web Worker. Sending from the
-browser waits for `teleop_keys`, which turns the drive keys into `cmd_vel`, to be ported to `rover_teleop`. colcon
-skips the package (`COLCON_IGNORE`).
+## Tests
+
+`npm test` in `web/` tests the page. The server behind it:
+
+```bash
+python3 -m pytest src/tests/tools/tests/test_up_*.py
+```

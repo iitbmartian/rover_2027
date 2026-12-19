@@ -1,0 +1,28 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: What each process needs
+description: >-
+  can starts first, then boards. arm and loops need boards. drive needs loops. teleop and localization need drive, and
+  nav needs localization. health and camera need nothing. teleop runs on the laptop, camera runs nowhere until the
+  Jetson is set up, and every other process runs on the Pi.
+width: 860
+columns: [120, 330, 540, 750]
+gap: 40
+nodes:
+  can:    {kind: start, col: 1, row: 0, width: 160, text: can, note: "CAN buses"}
+  health: {kind: step, col: 3, row: 0, width: 160, text: health, note: "needs nothing"}
+  boards: {kind: step, col: 1, row: 1, width: 160, text: boards, note: "one node per board"}
+  camera: {kind: skipped, col: 3, row: 1, width: 160, text: camera, note: "needs the Jetson"}
+  arm:    {kind: step, col: 0, row: 2, width: 160, text: arm, note: "joint control"}
+  loops:  {kind: step, col: 1, row: 2, width: 160, text: loops, note: "wheel angle and speed"}
+  drive:  {kind: step, col: 1, row: 3, width: 160, text: drive, note: "velocity commands"}
+  teleop: {kind: input, col: 0, row: 4, width: 160, text: teleop, note: "joystick, on the laptop"}
+  loc:    {kind: step, col: 1, row: 4, width: 160, text: localization, note: "EKF and SLAM"}
+  nav:    {kind: step, col: 2, row: 4, width: 160, text: nav, note: "Nav2"}
+edges:
+  - {from: can, to: boards}
+  - {from: boards, to: arm, route: fan}
+  - {from: boards, to: loops}
+  - {from: loops, to: drive}
+  - {from: drive, to: teleop, route: fan}
+  - {from: drive, to: loc}
+  - {from: loc, to: nav}

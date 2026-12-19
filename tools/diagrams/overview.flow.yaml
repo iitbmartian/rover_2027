@@ -1,0 +1,33 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: How the tools on the laptop reach the rover
+description: >-
+  You start one of three front ends on the laptop: the rover command, the terminal panel or the dashboard. They start
+  and stop programs on the Pi over SSH, with the address from connect/. They read and command the running nodes over ROS
+  domain 10. The processes on the Pi talk to the boards over CAN.
+width: 860
+columns: [160, 430, 700]
+gap: 44
+gaps: {1: 90, 3: 90}
+nodes:
+  you:     {kind: start, col: 1, row: 0, text: You}
+  command: {kind: step, col: 0, row: 1, width: 210, text: rover <command>, note: "commands/, stack/"}
+  panel:   {kind: step, col: 1, row: 1, width: 210, text: rover panel, note: "panel/, in a terminal"}
+  page:    {kind: step, col: 2, row: 1, width: 210, text: "rover up <user>@<pi>", note: "pi/, rover_dashboard/,\nin the browser"}
+  ssh:     {kind: check, col: 0, row: 2, width: 210, text: SSH, note: "connect/: address, key,\nfolder on the Pi"}
+  ros:     {kind: input, col: 2, row: 2, width: 210, text: ROS domain 10, note: "topics, services,\nlive parameters (params/)"}
+  nodes:   {kind: step, col: 1, row: 3, width: 250, text: Processes, note: "CAN, boards, drive, arm,\nnavigation, health"}
+  boards:  {kind: end, col: 1, row: 4, width: 250, text: Boards and motors, note: "over can0 and can1"}
+edges:
+  - {from: you, to: command, route: fan}
+  - {from: you, to: panel}
+  - {from: you, to: page, route: fan}
+  - {from: command, to: ssh, label: "start, stop"}
+  - {from: page, to: ros, label: "read, drive"}
+  - {from: panel, to: ssh, route: fan}
+  - {from: panel, to: ros, route: fan}
+  - {from: ssh, to: nodes, route: join}
+  - {from: ros, to: nodes, route: join}
+  - {from: nodes, to: boards}
+groups:
+  - {label: Laptop, nodes: [command, panel, page, ssh, ros], colour: blue}
+  - {label: Raspberry Pi, nodes: [nodes], colour: orange}

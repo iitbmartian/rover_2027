@@ -45,7 +45,7 @@ rover sync pi                   # laptop, after `rover connect --setup pi`: copy
 On the Pi, after every boot:
 
 ```bash
-cd ~/rover_2027_main           # rover build put install/setup.bash in ~/.bashrc
+cd ~/rover_2027                # rover build put install/setup.bash in ~/.bashrc
 sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh   # brings up can0, 500 kbit/s
 rover stack start input=none   # CAN, boards and drive stack; the brake starts released
 rover can doctor               # PASS, WARN or FAIL for every bus and board, with the fix
@@ -79,7 +79,7 @@ rover panel --demo                     # the panel with sample data, without a r
 ```
 
 To reach the Pi and start parts of the rover from the laptop without a screen
-([more](tools/README.md#reach-the-computers)). The Pi runs every process but the joystick:
+([more](tools/stack/README.md)). The Pi runs every process but the joystick:
 
 ```bash
 rover connect --setup pi               # once per laptop: address, SSH entry and key
@@ -103,7 +103,7 @@ rover stack stop                       # Pi: at the end
 | Screen | Use it to |
 |---|---|
 | [Dashboard](tools/rover_dashboard/README.md) | start and stop the Pi's stack, drive, change parameters, see the map and cameras |
-| [Panel](tools/README.md#the-terminal-panel) | do the same in a terminal, with every process, board and topic |
+| [Panel](tools/panel/README.md) | do the same in a terminal, with every process, board and topic |
 | Bench, in both (F7 and F3) | run one board by hand, wheels lifted |
 
 Both may be open together on one laptop: they share one Bench. Closing them leaves the stack on the Pi running.

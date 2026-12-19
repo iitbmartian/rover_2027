@@ -288,7 +288,7 @@ class FakeBench:
     def _setpoint_blocker(self):
         if self._loops_up():
             return ""
-        return "no wheel_controller hears the setpoints: on the Pi run ~/rover.sh start loops"
+        return "no wheel_controller hears the setpoints: on the Pi run rover stack start loops"
 
     def _lines(self, board, now):
         if board in self._wheels:
