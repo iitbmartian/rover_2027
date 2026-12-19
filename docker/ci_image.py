@@ -31,12 +31,32 @@ def inputs(files):
     return sorted(p for p in files if is_input(p))
 
 
+def setup_lists(repo):
+    return yaml.safe_load((Path(repo) / CONFIG).read_text(encoding="utf-8"))["setup"]
+
+
+def apt_list(repo):
+    return "".join(f"{name}\n" for name in setup_lists(repo)["apt"]).encode()
+
+
+def debs_list(repo):
+    return yaml.safe_dump({"setup": {"debs": setup_lists(repo)["debs"]}}).encode()
+
+
+def content(repo, path):
+    """What counts of an input, line endings made LF: of tools/config.yaml the apt and debs lists
+    alone, as the image holds nothing else of it."""
+    if path == CONFIG:
+        return apt_list(repo) + debs_list(repo)
+    return (Path(repo) / path).read_bytes().replace(b"\r\n", b"\n")
+
+
 def input_hash(repo, files):
     """Twelve hex digits over the paths and contents of the inputs, line endings made LF."""
     digest = hashlib.sha256()
     for path in inputs(files):
         digest.update(path.encode() + b"\0")
-        digest.update((Path(repo) / path).read_bytes().replace(b"\r\n", b"\n") + b"\0")
+        digest.update(content(repo, path) + b"\0")
     return digest.hexdigest()[:12]
 
 
@@ -46,19 +66,16 @@ def write_context(repo, files, out):
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    config = yaml.safe_load((Path(repo) / CONFIG).read_text(encoding="utf-8"))
-    apt = "".join(f"{name}\n" for name in config["setup"]["apt"])
-    (out / "apt.txt").write_bytes(apt.encode())  # LF on Windows too: apt reads a CR as a name
-    debs = yaml.safe_dump({"setup": {"debs": config["setup"]["debs"]}})
-    (out / "debs.yaml").write_bytes(debs.encode())
-    (out / "debs.py").write_bytes((Path(repo) / DEBS).read_bytes().replace(b"\r\n", b"\n"))
+    (out / "apt.txt").write_bytes(apt_list(repo))  # LF on Windows too: apt reads a CR as a name
+    (out / "debs.yaml").write_bytes(debs_list(repo))
+    (out / "debs.py").write_bytes(content(repo, DEBS))
     (out / "deps").mkdir()
     for path in inputs(files):
         if path.startswith("docker/") or path in (CONFIG, DEBS):
             continue
         target = out / ("manifests/" + path if path.endswith("package.xml") else path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes((Path(repo) / path).read_bytes().replace(b"\r\n", b"\n"))
+        target.write_bytes(content(repo, path))
     return out
 
 

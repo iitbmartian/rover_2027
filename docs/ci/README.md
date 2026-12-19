@@ -67,7 +67,7 @@ A new push to a pull request cancels its older run. A run on `main` that has sta
 `setup.debs` packages, rosdep keys of every package and of `deps/`, git-lfs, ccache, pre-commit). It holds no source
 code.
 [docker/ci_image.py](../../docker/ci_image.py) lists its inputs (`docker/`, `deps/`, every `package.xml`,
-`tools/config.yaml` and `tools/debs.py`), hashes them and writes the build context from them alone.
+the `setup.apt` and `setup.debs` lists of `tools/config.yaml`, and `tools/debs.py`), hashes them and writes the build context from them alone.
 
 | Where | What happens |
 |---|---|

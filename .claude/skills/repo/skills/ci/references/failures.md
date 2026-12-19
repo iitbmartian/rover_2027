@@ -7,7 +7,7 @@ gh pr checks <n>
 gh run list --workflow ci.yml --branch <branch> --limit 5
 gh run view <run-id>                      # jobs and failed steps
 gh run view <run-id> --log-failed
-gh run download <run-id> --name results-ros2 --dir <folder outside the repository>
+gh run download <run-id> --name results-ros2-launch --dir <folder outside the repository>
 ```
 
 The job summary on the run page holds the selection, the test tables, retries, coverage and report-only lint.
