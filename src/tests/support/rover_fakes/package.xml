@@ -12,6 +12,7 @@
   <depend>rover_motor_model</depend>
   <depend>rover_msgs</depend>
   <depend>python3-yaml</depend>
+  <depend>python3-websockets</depend>
   <depend>rover_node_kit</depend>
   <depend>rover_configs</depend>
   <depend>sensor_msgs</depend>

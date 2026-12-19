@@ -1,13 +1,11 @@
-"""Receives the packets of the power box ESP32 over UDP and publishes them as readings.
+"""Reads the lines that the power box ESP32 serves over a WebSocket and publishes them as readings.
 
 Publishes BatteryReadings on battery_readings and PowerBoxReadings on power_box_readings. Every
 value comes from configs/health/power_box.yaml and configs/health/nodes/power_box_bridge.yaml: a
-node started without them stops and names the missing parameter. A datagram that is not a good
-packet, or one from another address than sender_address, is counted and logged, never published.
+node started without them stops and names the missing parameter. A line that is not a good
+packet is counted and logged, never published. The box is the server: the node connects to `url`
+and, after a drop, tries again with a growing wait.
 """
-
-import socket
-import time
 
 from rclpy.node import Node
 from rover_msgs.msg import BatteryReadings, PowerBoxReadings
@@ -15,18 +13,18 @@ from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
 from std_msgs.msg import Header
 
+from rover_health.power_box.box_link import BoxLink, BoxLinkSettings
 from rover_health.power_box.current_sensor import CurrentSensor, CurrentSensorSettings
 from rover_health.power_box.link_stats import LinkSettings, LinkStats
 from rover_health.power_box.mapping import PacketMapper, RailSettings
 from rover_health.power_box.packet import PacketDecoder, PacketError, PacketSettings
 from rover_health.settings import SensorQos
 
-DATAGRAM_LIMIT = 2048  # bytes read from the socket at once; a packet is about 160
 SOURCE = "configs/health/power_box.yaml and configs/health/nodes/power_box_bridge.yaml"
 
 
 class PowerBoxBridgeNode(Node):
-    """UDP socket in, two readings out. The decoding and the mapping are in plain classes.
+    """WebSocket in, two readings out. The decoding and the mapping are in plain classes.
 
     Example:
         ros2 launch rover_health health.launch.py nodes:=power_box_bridge
@@ -42,13 +40,22 @@ class PowerBoxBridgeNode(Node):
         self.refused = 0
         poll_rate = float(read("poll_rate"))  # Hz
         qos = SensorQos(int(read("qos_depth")), str(read("qos_reliability"))).profile()
-        port, address = int(read("udp_port")), str(read("bind_address"))
-        self.sender = str(read("sender_address"))  # empty: any address
+        link = BoxLinkSettings(
+            url=str(read("url")),
+            reconnect_first=float(read("reconnect_first")),
+            reconnect_max=float(read("reconnect_max")),
+            reconnect_factor=float(read("reconnect_factor")),
+            ping_interval=float(read("ping_interval")),
+            ping_timeout=float(read("ping_timeout")),
+        )
         names = ["poll_rate", "rate_window", "zero_volts", "sensitivity", "maximum_length"]
         NodeParameters.guard(self, names, positive=("poll_rate", "rate_window", "sensitivity"))
         self.battery_pub = self.create_publisher(BatteryReadings, "battery_readings", qos)
         self.power_box_pub = self.create_publisher(PowerBoxReadings, "power_box_readings", qos)
-        self.socket = self._open(address, port)
+        self.box_link = BoxLink(link)
+        self.box_link.start()
+        self.was_connected = False
+        self.get_logger().info(f"connecting to the power box at {link.url}")
         self.create_timer(1.0 / poll_rate, self.on_poll)
 
     @staticmethod
@@ -80,28 +87,20 @@ class PowerBoxBridgeNode(Node):
         settings = CurrentSensorSettings(float(read("zero_volts")), float(read("sensitivity")))
         return CurrentSensor(settings)
 
-    def _open(self, address, port):
-        udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        udp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        udp.bind((address, port))
-        udp.setblocking(False)
-        self.get_logger().info(f"listening for the power box on UDP {address}:{port}")
-        return udp
-
     def on_poll(self):
-        """Take every datagram that waits on the socket."""
-        while True:
-            try:
-                data, (host, _) = self.socket.recvfrom(DATAGRAM_LIMIT)
-            except BlockingIOError:
-                return
-            if self.sender and host != self.sender:
-                self._refuse(f"it came from {host}, not from the power box at {self.sender}")
-                continue
-            self.on_datagram(data, time.monotonic())
+        """Take every line that arrived, and report the link coming and going."""
+        for data, arrived in self.box_link.lines():
+            self.on_datagram(data, arrived)
+        up = self.box_link.connected
+        if up != self.was_connected:
+            self.was_connected = up
+            if up:
+                self.get_logger().info("the power box link is up")
+            else:
+                self.get_logger().warn(f"the power box link is down: {self.box_link.last_error}")
 
     def on_datagram(self, data, now):
-        """Decode one datagram that arrived at `now` (s, steady clock) and publish its readings."""
+        """Decode one line that arrived at `now` (s, steady clock) and publish its readings."""
         try:
             packet = self.decoder.decode(data)
         except PacketError as why:
@@ -156,8 +155,8 @@ class PowerBoxBridgeNode(Node):
         )
 
     def destroy_node(self):
-        """Close the socket, then the node."""
-        self.socket.close()
+        """Close the link, then the node."""
+        self.box_link.stop()
         return super().destroy_node()
 
 
