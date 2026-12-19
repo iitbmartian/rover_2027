@@ -197,6 +197,9 @@ std::optional<Row> rule_row(const std::string & name)
   if (key == "length") {
     return restart(Checks::whole_number(name, 0, kMaxLength));
   }
+  if (key == "period" && name.rfind("rx.", 0) == 0) {  // 0: the frame is published at once
+    return restart(Checks::number_between(name, 0.0, 1e6));
+  }
   if (key == "at_start") {
     return restart(Checks::flag(name));
   }

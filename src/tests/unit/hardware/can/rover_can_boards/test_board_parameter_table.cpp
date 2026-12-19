@@ -29,7 +29,7 @@ const std::vector<std::string> kNames = {
   "dump_service", "trace.direction", "trace.throttle", "event_log_size", "heartbeat.reply",
   "heartbeat.timeout", "heartbeat.request", "heartbeat.period", "heartbeat.value_max",
   "rx.heartbeat_reply.type", "rx.heartbeat_reply.length", "rx.heartbeat_reply.fields",
-  "rx.heartbeat_reply.field.sum.offset", "rx.heartbeat_reply.field.sum.type", "tx.heartbeat.type",
+  "rx.motor1_sensors.period", "rx.heartbeat_reply.field.sum.offset", "rx.heartbeat_reply.field.sum.type", "tx.heartbeat.type",
   "tx.heartbeat.length", "status.field", "status.names", "ready.conditions",
   "ready.protocol.field", "ready.protocol.equals", "ready.fresh_start.status",
   "ready.fresh_start.clear", "ready.fresh_start.reason", "rx_frames", "tx_frames",
@@ -88,7 +88,8 @@ TEST(BoardParameterTable, IdsTopicsDepthsAndFrameRulesRestart)
     {"board", "node_id", "rx_topic", "command_topic", "dump_service", "rx_depth", "command_depth",
       "accept_commands", "heartbeat.reply", "heartbeat.request", "heartbeat.value_max",
       "status.names", "ready.conditions", "ready.protocol.equals", "rx_frames", "tx_frames",
-      "rx.heartbeat_reply.type", "rx.sensors.field.motor1.angle.scale", "tx.motors.safe"})
+      "rx.heartbeat_reply.type", "rx.motor1_sensors.period",
+      "rx.sensors.field.motor1.angle.scale", "tx.motors.safe"})
   {
     EXPECT_EQ(found.at(name).kind, ParameterKind::kRestart) << name;
   }
@@ -101,6 +102,7 @@ TEST(BoardParameterTable, ANameWithoutARowIsRefused)
     std::invalid_argument);
   EXPECT_THROW(BoardParameterTable::build({"ready.protocol.colour"}), std::invalid_argument);
   EXPECT_THROW(BoardParameterTable::build({"tx.motors.speed"}), std::invalid_argument);
+  EXPECT_THROW(BoardParameterTable::build({"tx.motors.period"}), std::invalid_argument);
 }
 
 TEST(BoardParameterTable, ANameAskedTwiceGivesOneEntry)
@@ -161,6 +163,11 @@ TEST(BoardParameterTable, TheFrameAndFieldRulesAreChecked)
   EXPECT_EQ(refusal("rx.heartbeat_reply.type", ParameterValue(int64_t{6})), "");
   EXPECT_NE(refusal("rx.heartbeat_reply.type", ParameterValue(int64_t{300})), "");
   EXPECT_NE(refusal("tx.heartbeat.length", ParameterValue(int64_t{9})), "");
+  const std::string period = "rx.motor1_sensors.period";
+  EXPECT_EQ(refusal(period, ParameterValue(0.01)), "");
+  EXPECT_EQ(refusal(period, ParameterValue(0.0)), "");  // not periodic: published at once
+  EXPECT_NE(refusal(period, ParameterValue(-0.01)), "");
+  EXPECT_NE(refusal(period, ParameterValue(kNan)), "");
   const std::string type = "rx.heartbeat_reply.field.sum.type";
   EXPECT_EQ(refusal(type, ParameterValue(std::string("uint16"))), "");
   EXPECT_NE(refusal(type, ParameterValue(std::string("uint7"))), "");
