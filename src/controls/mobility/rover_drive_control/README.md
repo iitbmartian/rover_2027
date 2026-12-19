@@ -164,14 +164,12 @@ The fitted signs and counts per turn leave out the target's `read_sign` and `rea
 applies on top. Restart `wheel_boards` to use the file. `offset` records `magnet_to_quad_offset`, the degrees the magnet turned further than the quadrature over that motion.
 It is a record only: the steering filter does not use it.
 
-`backlash` (degrees, steering only, 0 until measured) is the play of the gear train. After a turn around the filter
-leaves the encoder out until the motor has turned that far, then anchors it to the magnet again. This takes the
-magnet to sit on the output and the encoder on the motor, which nobody has confirmed: if it is wrong, the fit comes out
-near 0. The drive has no magnet, and motor control does not compensate the play.
-
-The boards' own 130 degree steering stop takes the zero of a `verified` calibration from `wheel_boards`, and
-`ros2 param set /wheel_boards steer_end_stop false` switches it off
-([the frame](../../../../docs/hardware/board-firmware.md)).
+`backlash` (degrees, steering only, 0 until measured) is the play of the gear train. The magnet sits on the wheel side
+and the encoder on the motor side. The filter lines the two up with the gears pressed one way, the first time the motor
+has turned further than the play after a start. From then on the magnet is 0 to `backlash` ahead of the encoder, never
+behind it. At the two ends the gears touch and the filter uses both sensors, in between it uses the magnet and the rate
+sensor. A magnet further outside than `slip_limit` is a slip, and the filter lines up again. The drive has no magnet,
+and motor control does not compensate the play.
 
 ## Settings
 
