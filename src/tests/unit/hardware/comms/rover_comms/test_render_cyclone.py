@@ -89,3 +89,22 @@ def test_it_writes_both_files_by_path_with_nothing_but_python_and_yaml(tmp_path)
     assert subprocess.run(command, env={"PATH": "/usr/bin:/bin"}, cwd=tmp_path).returncode == 0
     assert "ROVER_HOST=jetson" in (tmp_path / "ros.env").read_text()
     ET.parse(tmp_path / "cyclonedds.xml")
+
+
+def arguments(host):
+    return [host, "--site", str(CONFIGS / "site.yaml"), "--env-in", str(CONFIGS / "ros.env.in")]
+
+
+def test_the_command_prints_both_files_or_writes_them_to_a_new_folder(tmp_path, capsys):
+    xml, env = rc.cyclone_xml(site(), "nuc"), rc.ros_env(TEMPLATE, site(), "nuc")
+    rc.main(arguments("nuc"))
+    assert capsys.readouterr().out == f"{xml}\n{env}"
+    out = tmp_path / "new" / "folder"
+    rc.main([*arguments("nuc"), "--out-dir", str(out)])
+    assert (out / "cyclonedds.xml").read_text() == xml
+    assert (out / "ros.env").read_text() == env
+
+
+def test_the_command_refuses_a_computer_that_is_not_in_the_site_file():
+    with pytest.raises(SystemExit, match="render_cyclone: moon is not in the site file"):
+        rc.main(arguments("moon"))

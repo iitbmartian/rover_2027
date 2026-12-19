@@ -1,6 +1,7 @@
 """The bridge configurations made from link.yaml and site.yaml, and the files that go with them."""
 
 import copy
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -8,7 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
-from rover_comms.bridge.render_bridge import SIDES, check, check_lanes, load, render
+from rover_comms.bridge.render_bridge import SIDES, check, check_lanes, load, main, render
 
 PACKAGE = Path(__file__).resolve().parents[5] / "hardware" / "comms" / "rover_comms"
 CONFIGS = Path(__file__).resolve().parents[6] / "configs" / "comms"
@@ -313,3 +314,42 @@ def test_the_certificates_outlast_a_season(tmp_path):
         command = ["openssl", "x509", "-noout", "-in", str(tmp_path / name)]
         command += ["-checkend", str(days * 86400)]
         assert subprocess.run(command, capture_output=True).returncode == 0, name
+
+
+def arguments(site_file=SITE, link=LINK):
+    return ["rover", "--link", str(link), "--site", str(site_file)]
+
+
+def test_the_command_prints_the_configuration_or_writes_it_to_a_file(tmp_path, capsys):
+    main(arguments())
+    printed = json.loads(capsys.readouterr().out)
+    assert printed == render(data(), site(), "rover")
+    main([*arguments(), "--out", str(tmp_path / "b.json5")])
+    assert json.loads((tmp_path / "b.json5").read_text()) == printed
+    assert capsys.readouterr().out == ""
+
+
+def test_the_command_lists_the_keys_and_stops_when_one_is_missing(tmp_path, capsys):
+    link = yaml.safe_load(LINK.read_text())
+    link["link"]["cert_dir"] = str(tmp_path)
+    path, out = tmp_path / "link.yaml", tmp_path / "b.json5"
+    path.write_text(yaml.safe_dump(link))
+    command = [*arguments(link=path), "--require-keys", "--out", str(out)]
+    keys = [tmp_path / name for name in ("ca.pem", "rover.key", "rover.pem")]
+    for key in keys[:2]:
+        key.write_text("x")
+    with pytest.raises(SystemExit, match=r"missing: \S+rover\.pem\. "):
+        main(command)
+    assert not out.exists()
+    keys[2].write_text("x")
+    main(command)
+    assert sorted(capsys.readouterr().out.split()) == [str(key) for key in keys]
+    assert out.exists()
+
+
+def test_the_command_refuses_a_missing_file_and_keys_without_an_output(tmp_path, capsys):
+    with pytest.raises(SystemExit, match="render_bridge: .*none.yaml"):
+        main(arguments(link=tmp_path / "none.yaml"))
+    with pytest.raises(SystemExit):
+        main([*arguments(), "--require-keys"])
+    assert "--require-keys needs --out" in capsys.readouterr().err
