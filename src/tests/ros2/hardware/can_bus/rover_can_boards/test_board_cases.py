@@ -10,7 +10,7 @@ import math
 import pytest
 from board_case_book import BOARDS, BoardCaseBook
 from board_case_nodes import can_frame
-from board_node_files import board_argv
+from board_node_files import board_argv, board_parameters
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
     BoardHeartbeat,
@@ -108,10 +108,36 @@ def checks(book, expect):
     return found
 
 
-def frame_problems(side, book, case):
-    """Why the node's state is not the one of the case, empty when it is."""
+def partners(board):
+    """{type: [(type, length)]}: the other rx frames of each frame's group, the frames with its
+    period. The node publishes a group's state once all of them arrived."""
+    values = board_parameters(board)
+    frames = {
+        values[f"rx.{name}.type"]: (
+            values.get(f"rx.{name}.period", 0.0),
+            values[f"rx.{name}.length"],
+        )
+        for name in values.get("rx_frames", [])
+    }
+    return {
+        kind: [
+            (other, length)
+            for other, (p, length) in frames.items()
+            if other != kind and p == period
+        ]
+        for kind, (period, _) in frames.items()
+        if period > 0.0
+    }
+
+
+def frame_problems(side, book, case, rest=()):
+    """Why the node's state is not the one of the case, empty when it is. `rest` are the other
+    frames of the case's group, sent as zeros after it so the node publishes."""
     before = len(side.states())
     side.feed.publish(can_frame(book.node_id, case.type, case.data, case.stamp))
+    if case.expect:
+        for kind, length in rest:
+            side.feed.publish(can_frame(book.node_id, kind, bytes(length), case.stamp))
     if not case.expect:
         settle(QUIET)
         return [f"{case.id}: a state came out"] if len(side.states()) > before else []
@@ -119,6 +145,8 @@ def frame_problems(side, book, case):
         wait_for(lambda: len(side.states()) > before, 5.0, case.id)
     except AssertionError:
         return [f"{case.id}: no state"]
+    if rest:
+        settle(QUIET)  # a group held from before comes out first; the case's state is the last
     state = side.states()[-1]
     problems = []
     for path, wanted in checks(book, case.expect):
@@ -141,8 +169,9 @@ def test_the_frames_of_the_book_give_the_state_the_views_name(ros, tmp_path, boa
     problems = []
     with ros.running(side), node:
         wait_for(lambda: side.ready(commands=False), 10.0, "the node")
+        groups = partners(board)
         for case in book.rx:
-            problems += frame_problems(side, book, case)
+            problems += frame_problems(side, book, case, groups.get(case.type, ()))
         assert node.alive(), node.output()
     assert not problems, "\n".join(problems)
 

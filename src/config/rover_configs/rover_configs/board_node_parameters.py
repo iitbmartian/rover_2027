@@ -137,6 +137,9 @@ class BoardNodeParameters:
         found[f"{prefix}.length"] = frame["length"]
         if frame["fields"]:
             found[f"{prefix}.fields"] = list(frame["fields"])
+        # rx frames with the same period are published as one state (rover_can_boards StateBatch)
+        if side == "rx" and frame.get("period"):
+            found[f"{prefix}.period"] = float(frame["period"])
         for key in ("send_when", "unless", "safe", "at_start", "cancels"):
             value = frame.get(key)
             if value not in (None, [], ()):

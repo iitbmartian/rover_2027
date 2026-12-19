@@ -7,8 +7,9 @@
 // hw/<board>/health: at each reply, when the verdict changes, and every health_period. A board that
 // sends its heartbeat unasked has no request and no timer.
 //
-// State: every data frame of rx_frames is decoded into the newest state of the board and published
-// on hw/<board>/state, with the frame's own scale.
+// State: every data frame of rx_frames is decoded into the newest state of the board, with the
+// frame's own scale, and published on hw/<board>/state once per cycle: the frames with the same
+// period are one group, published together when all arrived (StateBatch).
 //
 // Command: with accept_commands, hw/<board>/command is encoded into the frames of tx_frames and
 // sent at once. While safety/brake is engaged the node sends the class's safe frames instead, once
@@ -41,6 +42,7 @@
 #include "rover_can_boards/board/board_counts.hpp"
 #include "rover_can_boards/board/board_diagnostics.hpp"
 #include "rover_can_boards/board/board_parameters.hpp"
+#include "rover_can_boards/board/state_batch.hpp"
 #include "rover_can_boards/codec/frame_decoder.hpp"
 #include "rover_can_boards/codec/frame_encoder.hpp"
 #include "rover_can_boards/codec/safe_frames.hpp"
@@ -74,6 +76,8 @@ private:
   void on_frame(const rover_msgs::msg::CanFrame & frame);
   void on_reply(const rover_msgs::msg::CanFrame & frame);
   void on_data(const rover_msgs::msg::CanFrame & frame);
+  // Labels the state with `frames` and the stamp of its last frame, and publishes it.
+  void publish_state(const std::string & frames);
   void on_command(const Command & command);
   void on_brake(bool engaged);
   void on_heartbeat();
@@ -112,9 +116,11 @@ private:
   HeartbeatCheck check_;
   HeartbeatSource source_;
   FrameDecoder decoder_;
+  StateBatch batch_;  // when the state is published: once per cycle of a group of frames
   FrameEncoder encoder_;
   SafeFrames safe_;
   State state_;
+  builtin_interfaces::msg::Time last_stamp_;  // of the last frame applied to state_
   std::vector<FieldUnit> units_;
   BoardCounts counts_;
   bool brake_ = false;

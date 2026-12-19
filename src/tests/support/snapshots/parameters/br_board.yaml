@@ -67,6 +67,7 @@ br_board:
     - motor1.encoder
     - motor1.magnet
     - motor1.rate
+    rx.motor1_sensors.period: 0.01
     rx.motor1_sensors.field.motor1.board_time.offset: 0
     rx.motor1_sensors.field.motor1.board_time.type: uint8
     rx.motor1_sensors.field.motor1.board_time.mask: 63
@@ -108,6 +109,7 @@ br_board:
     - motor2.encoder
     - motor2.magnet
     - motor2.rate
+    rx.motor2_sensors.period: 0.01
     rx.motor2_sensors.field.motor2.board_time.offset: 0
     rx.motor2_sensors.field.motor2.board_time.type: uint8
     rx.motor2_sensors.field.motor2.board_time.mask: 63

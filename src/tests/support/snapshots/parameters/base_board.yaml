@@ -48,6 +48,7 @@ base_board:
     - motor1.angle
     - motor2.angle
     - motor1.current
+    rx.feedback.period: 0.01
     rx.feedback.field.motor1.angle.offset: 0
     rx.feedback.field.motor1.angle.type: uint16
     rx.feedback.field.motor1.angle.unit: count

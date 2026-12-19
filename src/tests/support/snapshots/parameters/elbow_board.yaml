@@ -38,6 +38,7 @@ elbow_board:
     rx.heartbeat.field.procedure_result.type: uint8
     rx_frames:
     - heartbeat
+    rx.heartbeat.period: 0.1
     rx.heartbeat.field.axis_error.unit: bits
     rx.heartbeat.field.axis_state.unit: state
     rx.heartbeat.field.procedure_result.unit: state

@@ -60,6 +60,7 @@ void counters_text(std::string & out, const DumpInput & in)
   line(out, "replies_seen", count(c.replies_seen));
   line(out, "frames_seen", count(c.frames_seen));
   line(out, "decoded", count(c.frames_decoded));
+  line(out, "states published", count(c.states_published));
   line(out, "refused", count(c.frames_refused));
   line(out, "commands_sent", count(c.commands_sent));
   line(out, "commands_refused", count(c.commands_refused));

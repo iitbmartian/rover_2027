@@ -20,14 +20,14 @@ subscribes:
   - {topic: hw/elbow/command, type: rover_msgs/msg/OdriveAxisCommand, qos: "reliable, depth 1", only: elbow, note: "read only with accept_commands true; encoded into CANSimple frames and sent at once"}
   - {topic: safety/brake, type: std_msgs/msg/Bool, qos: "reliable", note: "a live and a latched subscription; engaged: the node sends the safe frames of its class once, and for each command"}
 publishes:
-  - {topic: hw/fr/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: fr, note: "the newest value of every field, once per data frame received"}
-  - {topic: hw/fl/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: fl, note: "the newest value of every field, once per data frame received"}
-  - {topic: hw/br/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: br, note: "the newest value of every field, once per data frame received"}
-  - {topic: hw/bl/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: bl, note: "the newest value of every field, once per data frame received"}
-  - {topic: hw/wrist/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: wrist, note: "the newest value of every field, once per data frame received"}
-  - {topic: hw/base/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: base, note: "the newest value of every field, once per data frame received"}
-  - {topic: hw/shoulder/state, type: rover_msgs/msg/OdriveAxisState, qos: "reliable, depth 10", only: shoulder, note: "the newest value of every field, once per data frame received"}
-  - {topic: hw/elbow/state, type: rover_msgs/msg/OdriveAxisState, qos: "reliable, depth 10", only: elbow, note: "the newest value of every field, once per data frame received"}
+  - {topic: hw/fr/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: fr, note: "the newest value of every field, once per cycle: the data frames with the same period come out together"}
+  - {topic: hw/fl/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: fl, note: "the newest value of every field, once per cycle: the data frames with the same period come out together"}
+  - {topic: hw/br/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: br, note: "the newest value of every field, once per cycle: the data frames with the same period come out together"}
+  - {topic: hw/bl/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: bl, note: "the newest value of every field, once per cycle: the data frames with the same period come out together"}
+  - {topic: hw/wrist/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: wrist, note: "the newest value of every field, once per cycle: the data frames with the same period come out together"}
+  - {topic: hw/base/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: base, note: "the newest value of every field, once per cycle: the data frames with the same period come out together"}
+  - {topic: hw/shoulder/state, type: rover_msgs/msg/OdriveAxisState, qos: "reliable, depth 10", only: shoulder, note: "the newest value of every field, once per cycle: the data frames with the same period come out together"}
+  - {topic: hw/elbow/state, type: rover_msgs/msg/OdriveAxisState, qos: "reliable, depth 10", only: elbow, note: "the newest value of every field, once per cycle: the data frames with the same period come out together"}
   - {topic: can/*/tx, type: rover_msgs/msg/CanFrame, qos: "reliable", note: "one topic per board: its heartbeat request every heartbeat.period, and the frames of a command of the board"}
   - {topic: hw/*/health, type: rover_msgs/msg/BoardHeartbeat, qos: "reliable, transient local, depth 1", note: "one topic per board: ready and why not, the delay of the reply, the status bits; at each reply, at each change and every health_period"}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status <board>_board: <board>: what the node counts and what its heartbeat says"}

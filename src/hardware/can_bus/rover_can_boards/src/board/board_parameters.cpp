@@ -119,6 +119,8 @@ FrameRule BoardParameters::read_rule(const std::string & side, const std::string
     rule.fields.push_back(read_field_rule(prefix, named, spec.length));
   }
   if (side == "rx") {
+    rule.period = optional<double>(prefix + ".period", "s between two frames, 0: none")
+      .value_or(0.0);
     return rule;
   }
   rule.send_when = optional<std::string>(prefix + ".send_when", "bool that sends it").value_or("");

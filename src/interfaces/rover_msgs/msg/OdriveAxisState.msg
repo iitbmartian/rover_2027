@@ -3,7 +3,7 @@
 
 std_msgs/Header header          # stamp: when the kernel received the frame that caused it
 string board                    # shoulder, elbow, ...
-string frame                    # the rx frame that caused it: heartbeat or encoder_estimates
+string frame                    # the rx frames in it, joined by commas: heartbeat, encoder_estimates
 builtin_interfaces/Time status_stamp     # of the newest heartbeat; zero: never
 int64 axis_error                # error bits of the axis; -1: not heard
 int32 axis_state                # 1 idle, 8 closed loop, ...; -1: not heard

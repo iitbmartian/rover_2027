@@ -43,6 +43,7 @@ struct FrameRule
   uint8_t type = 0;
   int length = 0;
   std::vector<FieldRule> fields;
+  double period = 0.0;                // rx: s between two frames from the board, 0: not periodic
   std::string send_when;              // tx: a bool command field that sends this frame
   std::vector<std::string> unless;    // tx: command fields whose being set holds this frame back
   std::vector<int> safe;              // tx: the bytes of the safe frame, empty: none

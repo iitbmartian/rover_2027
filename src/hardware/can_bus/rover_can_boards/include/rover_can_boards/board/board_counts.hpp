@@ -17,6 +17,7 @@ struct BoardCounts
   uint64_t replies_seen = 0;    // frames of the heartbeat reply type from the board
   uint64_t frames_seen = 0;     // every frame from the board
   uint64_t frames_decoded = 0;  // data frames that gave a state
+  uint64_t states_published = 0;  // states on the state topic: one per cycle of a group of frames
   uint64_t frames_refused = 0;  // data frames refused (too short, a field that cannot be read)
   uint64_t commands_sent = 0;
   uint64_t commands_refused = 0;  // a value that does not fit or a frame partly set

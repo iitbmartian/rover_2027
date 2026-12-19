@@ -70,6 +70,7 @@ BoardNode<Fields>::BoardNode(const rclcpp::NodeOptions & options)
   check_(settings_.rules),
   source_(static_cast<int>(settings_.value_max), std::random_device{}()),
   decoder_(settings_.rx_frames),
+  batch_(settings_.rx_frames),
   encoder_(settings_.tx_frames),
   safe_(settings_.tx_frames),
   state_(Fields::blank_state())
@@ -234,12 +235,27 @@ void BoardNode<Fields>::on_data(const CanFrame & frame)
     RCLCPP_WARN_THROTTLE(rx_log_, *get_clock(), 5000, "frame refused: %s", found.refusal.c_str());
     return;
   }
+  const std::string before = batch_.held();
+  const StateBatch::Step step = batch_.take(found.frame);
+  if (step.publish_before) {
+    publish_state(before);
+  }
   for (const DecodedValue & value : found.values) {
     Fields::set_state(state_, value.name, value.value, frame.header.stamp);
   }
-  Fields::label(state_, settings_.board, found.frame, frame.header.stamp);
-  state_pub_->publish(state_);
+  last_stamp_ = frame.header.stamp;
   ++counts_.frames_decoded;
+  if (step.publish_after) {
+    publish_state(batch_.held());
+  }
+}
+
+template<typename Fields>
+void BoardNode<Fields>::publish_state(const std::string & frames)
+{
+  Fields::label(state_, settings_.board, frames, last_stamp_);
+  state_pub_->publish(state_);
+  ++counts_.states_published;
 }
 
 template<typename Fields>
@@ -476,6 +492,7 @@ void BoardNode<Fields>::restart()
     settings_ = fresh.settings();
     check_ = std::move(check);
     decoder_ = FrameDecoder(settings_.rx_frames);
+    batch_ = StateBatch(settings_.rx_frames);
     encoder_ = FrameEncoder(settings_.tx_frames);
     // the frames that were stopped stay due, so a refused command is answered with their stop
     const std::vector<EncodedFrame> stopped = safe_.due();

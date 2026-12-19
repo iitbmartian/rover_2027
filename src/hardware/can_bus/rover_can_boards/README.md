@@ -34,14 +34,20 @@ One template, `BoardNode<Fields>`, two programs: `stm32_board_node` and `odrive_
 |---|---|---|---|
 | `can/<board>/rx` | `rover_msgs/CanFrame` | in | the frames of the board; the node reads its heartbeat reply |
 | `can/<board>/tx` | `rover_msgs/CanFrame` | out | the heartbeat request, every `heartbeat.period`; the frames of a command and the safe frames, for a board that takes commands |
-| `hw/<board>/state` | `Stm32BoardState` or `OdriveAxisState` | out | the newest value of every field, once per data frame received; a value the board does not send is NaN or -1 |
+| `hw/<board>/state` | `Stm32BoardState` or `OdriveAxisState` | out | the newest value of every field, once per cycle of the board (see below); a value the board does not send is NaN or -1 |
 | `hw/<board>/command` | `Stm32BoardCommand` or `OdriveAxisCommand` | in | read only while `accept_commands` is true; each command is encoded and sent at once; a value that is NaN or -1 is not set |
 | `safety/brake` | `std_msgs/Bool` | in | engaged: the node sends the safe frames of its class, once on engaging and for each command; released: commands go out again |
 | `hw/<board>/health` | `rover_msgs/BoardHeartbeat` | out | latched; ready and why not, delay, wrong replies, status bits; at each reply, at each change and every `health_period` |
 | `diagnostics` | `diagnostic_msgs/DiagnosticArray` | out | one status `<board>_board: <board>` at `diagnostics_rate`; keys `heartbeat.*`, `rx.*`, `tx.*`, `brake.*` and the units, listed below |
 
+One state per cycle: the rx frames with the same `period` form a group, such as `motor1_sensors` and
+`motor2_sensors` of a wheel board every 10 ms. The state is published once every frame of the group arrived. A
+frame of the group arriving again first, or a frame of another group, publishes what is held before it, so a lost
+frame costs one cycle. A frame alone in its period publishes at once. `frame` names the frames in the state.
+
 The diagnostics keys: `heartbeat.*` holds the verdict, its reason, the status bits set, the protocol version, the
-config hash, the requests, replies, wrong replies, delay and age; `rx.*` the frames seen, decoded and refused; `tx.*`
+config hash, the requests, replies, wrong replies, delay and age; `rx.*` the frames seen, decoded and refused, and
+the states published; `tx.*`
 the frames and commands sent and refused, the stop frames, the restarts and whether commands wait for a zero command;
 `brake.*` whether it is engaged and the safe frames sent; `<side>.unit.<frame>.<field>` the unit of each field.
 
@@ -59,6 +65,7 @@ the frames and commands sent and refused, the stop frames, the restarts and whet
 | `accept_commands` | false: the node does not read the command topic; true: it encodes every command. The brake's safe frame goes out either way |
 | `rx_frames`, `tx_frames` | the names of the data frames: those the board sends and those it is sent, the heartbeat frames of a board that is asked left out |
 | `rx.<frame>.fields`, `.field.<name>.offset`, `.type`, `.scale`, `.invalid`, `.range`, `.unit` | a data frame the board sends: `<name>` is a field of the state message; value = raw * scale, the raw `invalid` gives NaN, `range` gives `<name>_range` |
+| `rx.<frame>.period` | seconds between two frames from the board, from boards.yaml; frames with the same period are published as one state, 0 or absent: at once |
 | `tx.<frame>.fields`, `.field.<name>.offset`, `.type`, `.scale`, `.full`, `.sign_offset`, `.counter`, `.constant`, `.unit` | a data frame the board is sent: `<name>` is a field of the command message; raw = value * `full` (or value / `scale`), `sign_offset` is the byte of the direction, `counter` is `[first, last]` per frame sent |
 | `tx.<frame>.send_when`, `.unless`, `.safe`, `.at_start`, `.cancels` | a bool command field that sends a frame without fields; command fields that hold the frame back; the bytes of its safe frame; false: the safe frame only after the frame was sent; frames whose safe frame this one stops |
 | `heartbeat.reply`, `heartbeat.timeout` | the rx frame of the heartbeat and the seconds a right reply keeps the board alive |
