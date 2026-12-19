@@ -1,0 +1,513 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3700" height="3030" viewBox="0 0 3700 3030"><defs><marker id="mcmd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker><marker id="mfb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="mbrake" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="msrv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#db2777"/></marker><marker id="minfo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker><marker id="mcal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0891b2"/></marker></defs>
+<rect width="3700" height="3030" fill="#ffffff"/>
+<text x="40" y="52" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="bold" fill="#111827" text-anchor="start">Mobility: packages, nodes and topics</text>
+<text x="40" y="82" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="normal" fill="#374151" text-anchor="start">src/controls/mobility. &lt;w&gt; is each wheel board: fr, fl, br, bl. Rates and times are the values in configs/mobility for the real rover.</text>
+<path d="M40,112 L96,112" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<text x="106" y="117" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="normal" fill="#111827" text-anchor="start">command</text>
+<path d="M206,112 L262,112" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<text x="272" y="117" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="normal" fill="#111827" text-anchor="start">feedback</text>
+<path d="M380,112 L436,112" fill="none" stroke="#dc2626" stroke-width="3" stroke-linejoin="round" marker-end="url(#mbrake)"/>
+<text x="446" y="117" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="normal" fill="#111827" text-anchor="start">brake</text>
+<path d="M530,112 L586,112" fill="none" stroke="#db2777" stroke-width="3" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#msrv)"/>
+<text x="596" y="117" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="normal" fill="#111827" text-anchor="start">service or action</text>
+<path d="M776,112 L832,112" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" marker-end="url(#minfo)"/>
+<text x="842" y="117" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="normal" fill="#111827" text-anchor="start">status</text>
+<path d="M934,112 L990,112" fill="none" stroke="#0891b2" stroke-width="3" stroke-linejoin="round" marker-end="url(#mcal)"/>
+<text x="1000" y="117" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="normal" fill="#111827" text-anchor="start">calibration</text>
+<rect x="1132" y="100" width="40" height="24" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="1182" y="117" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="normal" fill="#111827" text-anchor="start">topic</text>
+<rect x="1262" y="100" width="40" height="24" rx="10" fill="#fce7f3" stroke="#db2777" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1312" y="117" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="normal" fill="#111827" text-anchor="start">service or action</text>
+<ellipse cx="1492" cy="112" rx="24" ry="13" fill="#7c3aed1f" stroke="#7c3aed" stroke-width="2.5"/>
+<text x="1526" y="117" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="normal" fill="#111827" text-anchor="start">node of mobility (other colours: nodes of other packages)</text>
+<text x="40" y="172" font-family="Segoe UI, Arial, sans-serif" font-size="26" font-weight="bold" fill="#111827" text-anchor="start">1. The nodes and what they send each other</text>
+<rect x="30" y="195" width="620" height="960" rx="14" fill="#2563eb0d" stroke="#2563eb" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="48" y="225" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="bold" fill="#2563eb" text-anchor="start">operator, autonomy, safety</text>
+<rect x="1115" y="195" width="1770" height="1120" rx="14" fill="#7c3aed0d" stroke="#7c3aed" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="1133" y="225" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="bold" fill="#7c3aed" text-anchor="start">rover_drive_control (Python)</text>
+<text x="1133" y="247" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="normal" fill="#374151" text-anchor="start">launch: rover_bringup mobility.launch.py, which includes mobility_nodes.launch.py</text>
+<rect x="3225" y="195" width="445" height="960" rx="14" fill="#16a34a0d" stroke="#16a34a" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="3243" y="225" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="bold" fill="#16a34a" text-anchor="start">wheel boards</text>
+<path d="M330,300 L3448,300" fill="none" stroke="#dc2626" stroke-width="4" stroke-linejoin="round"/>
+<path d="M840,300 L840,425" fill="none" stroke="#dc2626" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#mbrake)"/>
+<path d="M1300,300 L1300,416" fill="none" stroke="#dc2626" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#mbrake)"/>
+<path d="M1990,300 L1990,416" fill="none" stroke="#dc2626" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#mbrake)"/>
+<path d="M2660,300 L2660,416" fill="none" stroke="#dc2626" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#mbrake)"/>
+<path d="M3448,300 L3448,356" fill="none" stroke="#dc2626" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#mbrake)"/>
+<path d="M310,470 L355,470" fill="none" stroke="#ea580c" stroke-width="3.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<path d="M630,470 L695,470" fill="none" stroke="#ea580c" stroke-width="3.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<path d="M985,470 L1020,470" fill="none" stroke="#ea580c" stroke-width="3.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<path d="M1105,470 L1135,470" fill="none" stroke="#ea580c" stroke-width="3.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<path d="M1465,470 L1500,470" fill="none" stroke="#ea580c" stroke-width="3.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<path d="M1790,470 L1825,470" fill="none" stroke="#ea580c" stroke-width="3.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<path d="M2155,470 L2185,470" fill="none" stroke="#ea580c" stroke-width="3.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<path d="M2465,470 L2495,470" fill="none" stroke="#ea580c" stroke-width="3.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<path d="M2825,470 L2905,470" fill="none" stroke="#ea580c" stroke-width="3.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<path d="M3195,470 L3268,430" fill="none" stroke="#ea580c" stroke-width="3.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<ellipse cx="200" cy="470" rx="125" ry="52" fill="#ffffff"/><ellipse cx="200" cy="470" rx="125" ry="52" fill="#2563eb1f" stroke="#2563eb" stroke-width="2.5"/>
+<text x="200" y="459" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="bold" fill="#111827" text-anchor="middle">teleop</text>
+<text x="200" y="478" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">teleop_rover or teleop_joy</text>
+<text x="200" y="494" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">rover_teleop</text>
+<rect x="355.0" y="447" width="270" height="46" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="490" y="467" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">cmd_vel_teleop</text>
+<text x="490" y="484" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">geometry_msgs/TwistStamped</text>
+<ellipse cx="840" cy="470" rx="145" ry="43" fill="#ffffff"/><ellipse cx="840" cy="470" rx="145" ry="43" fill="#2563eb1f" stroke="#2563eb" stroke-width="2.5"/>
+<text x="840" y="467" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="bold" fill="#111827" text-anchor="middle">twist_mux</text>
+<text x="840" y="486" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">teleop wins over autonomy</text>
+<rect x="1019.0" y="447" width="86" height="46" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="1062" y="467" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">cmd_vel</text>
+<text x="1062" y="484" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">TwistStamped</text>
+<ellipse cx="1300" cy="470" rx="165" ry="52" fill="#ffffff"/><ellipse cx="1300" cy="470" rx="165" ry="52" fill="#7c3aed1f" stroke="#7c3aed" stroke-width="2.5"/>
+<text x="1300" y="459" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="bold" fill="#111827" text-anchor="middle">swerve_kinematics</text>
+<text x="1300" y="478" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">100 Hz</text>
+<text x="1300" y="494" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">steering/</text>
+<rect x="1500.0" y="447" width="290" height="61" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="1645" y="467" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">mobility/wheel_setpoints</text>
+<text x="1645" y="484" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">sensor_msgs/JointState</text>
+<text x="1645" y="500" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">4 angles (rad), 4 speeds (rad/s)</text>
+<ellipse cx="1990" cy="470" rx="165" ry="52" fill="#ffffff"/><ellipse cx="1990" cy="470" rx="165" ry="52" fill="#7c3aed1f" stroke="#7c3aed" stroke-width="2.5"/>
+<text x="1990" y="459" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="bold" fill="#111827" text-anchor="middle">wheel_controller</text>
+<text x="1990" y="478" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">100 Hz, eight PID loops</text>
+<text x="1990" y="494" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">loops/  pid/  outputs/</text>
+<rect x="2185.0" y="447" width="280" height="61" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="2325" y="467" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">mobility/effort_cmd</text>
+<text x="2325" y="484" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">sensor_msgs/JointState</text>
+<text x="2325" y="500" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">effort -1 to 1 of eight joints</text>
+<ellipse cx="2660" cy="470" rx="165" ry="52" fill="#ffffff"/><ellipse cx="2660" cy="470" rx="165" ry="52" fill="#7c3aed1f" stroke="#7c3aed" stroke-width="2.5"/>
+<text x="2660" y="459" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="bold" fill="#111827" text-anchor="middle">wheel_boards</text>
+<text x="2660" y="478" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">on each new effort, else 100 Hz</text>
+<text x="2660" y="494" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">boards/  command/  estimation/</text>
+<rect x="2905.0" y="447" width="290" height="76" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="3050" y="467" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">hw/&lt;w&gt;/controls_command</text>
+<text x="3050" y="484" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/Stm32BoardCommand</text>
+<text x="3050" y="500" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">duty of motor1 (steering), motor2 (drive)</text>
+<text x="3050" y="515" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">in simulation: hw/&lt;w&gt;/command</text>
+<ellipse cx="200" cy="300" rx="125" ry="43" fill="#ffffff"/><ellipse cx="200" cy="300" rx="125" ry="43" fill="#dc26261f" stroke="#dc2626" stroke-width="2.5"/>
+<text x="200" y="297" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="bold" fill="#111827" text-anchor="middle">brake</text>
+<text x="200" y="316" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">rover_safety</text>
+<rect x="355.0" y="277" width="270" height="46" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="490" y="297" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">safety/brake</text>
+<text x="490" y="314" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">std_msgs/Bool, latched</text>
+<rect x="355.0" y="577" width="270" height="61" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="490" y="597" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">mobility/steer_rate_cmd</text>
+<text x="490" y="614" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">std_msgs/Float64</text>
+<text x="490" y="630" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">explicit mode: steering rate, rad/s</text>
+<path d="M250,518 L352,590" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<path d="M627,600 L1090,600 L1190,508" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<rect x="355.0" y="697" width="270" height="61" rx="14" fill="#fce7f3" stroke="#db2777" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="490" y="717" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">mobility/set_steer_mode</text>
+<text x="490" y="734" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/SetSteerMode</text>
+<text x="490" y="750" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#9d174d" text-anchor="middle">ackermann, crab, spot, explicit</text>
+<path d="M210,524 L210,720 L352,720" fill="none" stroke="#db2777" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#msrv)"/>
+<path d="M627,720 L1170,720 L1235,515" fill="none" stroke="#db2777" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#msrv)"/>
+<ellipse cx="200" cy="900" rx="125" ry="43" fill="#ffffff"/><ellipse cx="200" cy="900" rx="125" ry="43" fill="#2563eb1f" stroke="#2563eb" stroke-width="2.5"/>
+<text x="200" y="897" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="bold" fill="#111827" text-anchor="middle">Nav2</text>
+<text x="200" y="916" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">autonomy</text>
+<rect x="355.0" y="877" width="270" height="46" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="490" y="897" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">cmd_vel_nav</text>
+<text x="490" y="914" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">geometry_msgs/TwistStamped</text>
+<path d="M325,900 L352,900" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<path d="M627,900 L840,900 L840,516" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<rect x="355.0" y="997" width="270" height="61" rx="14" fill="#fce7f3" stroke="#db2777" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="490" y="1017" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">safety/brake_request</text>
+<text x="490" y="1034" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">std_srvs/SetBool</text>
+<text x="490" y="1050" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#9d174d" text-anchor="middle">called by the teleop: stop or release</text>
+<path d="M352,1020 L50,1020 L50,300 L72,300" fill="none" stroke="#db2777" stroke-width="2" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#msrv)"/>
+<rect x="1500.0" y="577" width="290" height="61" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="1645" y="597" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">mobility/steer_mode</text>
+<text x="1645" y="614" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">std_msgs/String, latched</text>
+<text x="1645" y="630" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">mode in use; also to the teleop</text>
+<rect x="1500.0" y="667" width="290" height="61" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="1645" y="687" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">mobility/steer_modes, steer_aim</text>
+<text x="1645" y="704" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/SteerModes, std_msgs/Float64</text>
+<text x="1645" y="720" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">modes on offer, shared angle: to the teleop</text>
+<path d="M1410,508 L1498,590" fill="none" stroke="#64748b" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#minfo)"/>
+<path d="M1370,513 L1440,690 L1498,690" fill="none" stroke="#64748b" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#minfo)"/>
+<path d="M1792,600 L1885,514" fill="none" stroke="#64748b" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#minfo)"/>
+<rect x="2185.0" y="577" width="280" height="61" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="2325" y="597" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">mobility/state</text>
+<text x="2325" y="614" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/DriveStatus, latched</text>
+<text x="2325" y="630" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">state, brake, mode and the reason</text>
+<rect x="2185.0" y="667" width="280" height="61" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="2325" y="687" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">mobility/diagnostics</text>
+<text x="2325" y="704" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">diagnostic_msgs/DiagnosticArray</text>
+<text x="2325" y="720" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">also from swerve_kinematics</text>
+<path d="M2095,508 L2183,590" fill="none" stroke="#64748b" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#minfo)"/>
+<path d="M2055,514 L2120,690 L2183,690" fill="none" stroke="#64748b" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#minfo)"/>
+<path d="M2600,516 L2530,690 L2467,690" fill="none" stroke="#64748b" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#minfo)"/>
+<rect x="2905.0" y="587" width="290" height="61" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="3050" y="607" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">hw/&lt;w&gt;/state</text>
+<text x="3050" y="624" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/Stm32BoardState</text>
+<text x="3050" y="640" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">raw counts, currents, switches: 100 Hz</text>
+<rect x="2905.0" y="687" width="290" height="61" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="3050" y="707" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">hw/&lt;w&gt;/health</text>
+<text x="3050" y="724" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/BoardHeartbeat, latched</text>
+<text x="3050" y="740" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">ready or not, and why</text>
+<path d="M3268,610 L3197,610" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<path d="M3268,710 L3197,710" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<path d="M2903,610 L2775,508" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<path d="M2903,710 L2730,514" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<rect x="2375.0" y="827" width="290" height="61" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="2520" y="847" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">mobility/wheel_feedback</text>
+<text x="2520" y="864" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/WheelFeedback</text>
+<text x="2520" y="880" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">angle, speed, current of each wheel, 100 Hz</text>
+<rect x="2670.0" y="937" width="200" height="46" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="2770" y="957" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">mobility/joint_states</text>
+<text x="2770" y="974" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">sensor_msgs/JointState</text>
+<path d="M2640,517 L2560,825" fill="none" stroke="#16a34a" stroke-width="3.4" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<path d="M2690,517 L2770,935" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<path d="M2373,850 L1300,850" fill="none" stroke="#16a34a" stroke-width="3.4" stroke-linejoin="round"/>
+<path d="M1300,850 L1300,517" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<path d="M1990,850 L1990,517" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<text x="1312" y="800" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#166534" text-anchor="start">first angles, once</text>
+<text x="2002" y="800" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#166534" text-anchor="start">the loops close here</text>
+<ellipse cx="1300" cy="1010" rx="165" ry="52" fill="#ffffff"/><ellipse cx="1300" cy="1010" rx="165" ry="52" fill="#7c3aed1f" stroke="#7c3aed" stroke-width="2.5"/>
+<text x="1300" y="999" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="bold" fill="#111827" text-anchor="middle">mobility_health</text>
+<text x="1300" y="1018" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">for debugging, health:=true</text>
+<text x="1300" y="1034" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">health/</text>
+<ellipse cx="1990" cy="1010" rx="165" ry="52" fill="#ffffff"/><ellipse cx="1990" cy="1010" rx="165" ry="52" fill="#7c3aed1f" stroke="#7c3aed" stroke-width="2.5"/>
+<text x="1990" y="999" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="bold" fill="#111827" text-anchor="middle">wheel_odometry</text>
+<text x="1990" y="1018" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">on each feedback</text>
+<text x="1990" y="1034" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">odometry/</text>
+<path d="M1300,850 L1300,956" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<path d="M1990,850 L1990,956" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<rect x="1500.0" y="987" width="290" height="76" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="1645" y="1007" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">mobility/health</text>
+<text x="1645" y="1024" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">diagnostic_msgs/DiagnosticArray</text>
+<text x="1645" y="1040" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">also reads cmd_vel, setpoints, effort,</text>
+<text x="1645" y="1055" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">state and brake; 2 Hz</text>
+<path d="M1467,1010 L1498,1010" fill="none" stroke="#64748b" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#minfo)"/>
+<rect x="2185.0" y="987" width="280" height="61" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="2325" y="1007" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">mobility/wheel_odom</text>
+<text x="2325" y="1024" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">nav_msgs/Odometry</text>
+<text x="2325" y="1040" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">and tf odom &gt; base_footprint on the rover</text>
+<path d="M2157,1010 L2183,1010" fill="none" stroke="#64748b" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#minfo)"/>
+<ellipse cx="2680" cy="1170" rx="135" ry="43" fill="#ffffff"/><ellipse cx="2680" cy="1170" rx="135" ry="43" fill="#7c3aed1f" stroke="#7c3aed" stroke-width="2.5"/>
+<text x="2680" y="1167" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="bold" fill="#111827" text-anchor="middle">model_joints</text>
+<text x="2680" y="1186" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">model/</text>
+<path d="M2760,983 L2720,1128" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<rect x="2185.0" y="1147" width="280" height="61" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="2325" y="1167" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">joint_states</text>
+<text x="2325" y="1184" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">sensor_msgs/JointState</text>
+<text x="2325" y="1200" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">to robot_state_publisher, which sends tf</text>
+<path d="M2545,1170 L2467,1170" fill="none" stroke="#64748b" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#minfo)"/>
+<rect x="1865.0" y="1147" width="250" height="61" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="1990" y="1167" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">mobility/suspension_states</text>
+<text x="1990" y="1184" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">sensor_msgs/JointState</text>
+<text x="1990" y="1200" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">from Gazebo only</text>
+<path d="M1990,1218 L1990,1262 L2680,1262 L2680,1215" fill="none" stroke="#64748b" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#minfo)"/>
+<ellipse cx="3448" cy="410" rx="180" ry="52" fill="#ffffff"/><ellipse cx="3448" cy="410" rx="180" ry="52" fill="#16a34a1f" stroke="#16a34a" stroke-width="2.5"/>
+<text x="3448" y="399" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="bold" fill="#111827" text-anchor="middle">&lt;w&gt;_command_mux</text>
+<text x="3448" y="418" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">brake, then Bench, then controls</text>
+<text x="3448" y="434" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">rover_can_boards</text>
+<ellipse cx="3448" cy="640" rx="180" ry="61" fill="#ffffff"/><ellipse cx="3448" cy="640" rx="180" ry="61" fill="#16a34a1f" stroke="#16a34a" stroke-width="2.5"/>
+<text x="3448" y="621" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="bold" fill="#111827" text-anchor="middle">&lt;w&gt;_board</text>
+<text x="3448" y="640" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">command to CAN frames,</text>
+<text x="3448" y="656" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">frames to state and health</text>
+<text x="3448" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">rover_can_boards</text>
+<path d="M3448,464 L3448,578" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<text x="3460" y="525" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#111827" text-anchor="start">hw/&lt;w&gt;/command</text>
+<rect x="3300" y="775" width="296" height="66" rx="6" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+<text x="3448" y="802" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="middle">CAN bus, STM32 wheel board</text>
+<text x="3448" y="823" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#374151" text-anchor="middle">two motors, AS5600, encoders, switches</text>
+<path d="M3410,702 L3410,773" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<path d="M3486,775 L3486,705" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<text x="3448" y="890" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#166534" text-anchor="middle">in a simulator, instead of all the above</text>
+<ellipse cx="3448" cy="970" rx="195" ry="52" fill="#ffffff"/><ellipse cx="3448" cy="970" rx="195" ry="52" fill="#16a34a1f" stroke="#16a34a" stroke-width="2.5"/>
+<text x="3448" y="959" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="bold" fill="#111827" text-anchor="middle">board emulator</text>
+<text x="3448" y="978" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">WheelBoardEmulator of rover_drive_adapter_kit</text>
+<text x="3448" y="994" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">in rover_gazebo, rover_unity, rover_fakes</text>
+<text x="3448" y="1050" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="middle">same topics: hw/&lt;w&gt;/command in,</text>
+<text x="3448" y="1069" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="middle">hw/&lt;w&gt;/state and hw/&lt;w&gt;/health out;</text>
+<text x="3448" y="1088" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="middle">no mux and no Bench</text>
+<text x="40" y="1385" font-family="Segoe UI, Arial, sans-serif" font-size="26" font-weight="bold" fill="#111827" text-anchor="start">2. What happens inside the three nodes that drive</text>
+<rect x="30" y="1410" width="880" height="645" rx="14" fill="#7c3aed0d" stroke="#7c3aed" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="48" y="1440" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="bold" fill="#7c3aed" text-anchor="start">swerve_kinematics</text>
+<text x="48" y="1462" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="normal" fill="#374151" text-anchor="start">body motion in, wheel setpoints out</text>
+<rect x="60" y="1485" width="820" height="70" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="74" y="1508" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">CommandGate, TimedCommand</text>
+<text x="868" y="1508" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">steering/</text>
+<text x="74" y="1528" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">cmd_vel or steer_rate_cmd older than 0.5 s counts as zero.</text>
+<text x="74" y="1546" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">While the brake is engaged, and after its release until a new command, the rover stands.</text>
+<path d="M470.0,1555 L470.0,1579" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<rect x="60" y="1581" width="820" height="70" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="74" y="1604" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">ModeSwitch, SteerModeRegistry</text>
+<text x="868" y="1604" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">steering/</text>
+<text x="74" y="1624" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">set_steer_mode picks ackermann, crab, spot or explicit, or answers why not.</text>
+<text x="74" y="1642" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">The modes are defined once, in steering.yaml.</text>
+<path d="M470.0,1651 L470.0,1675" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<rect x="60" y="1677" width="820" height="52" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="74" y="1700" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">ExplicitAim</text>
+<text x="868" y="1700" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">steering/</text>
+<text x="74" y="1720" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">Explicit mode only: the steering rate moves one angle shared by all four wheels.</text>
+<path d="M470.0,1729 L470.0,1753" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<rect x="60" y="1755" width="820" height="70" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="74" y="1778" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">SwerveSolver, SwerveInverse</text>
+<text x="868" y="1778" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">rover_drive_kinematics</text>
+<text x="74" y="1798" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">v_wheel = v_body + omega x r gives each wheel a direction and a speed,</text>
+<text x="74" y="1816" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">inside the limits and ramps of limits.yaml and steering.yaml.</text>
+<path d="M470.0,1825 L470.0,1849" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<rect x="60" y="1851" width="820" height="52" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="74" y="1874" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">SteerFold</text>
+<text x="868" y="1874" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">rover_drive_kinematics</text>
+<text x="74" y="1894" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">Picks the way a wheel points: turn it round, or turn it less and drive backwards.</text>
+<path d="M470.0,1903 L470.0,1927" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<rect x="60" y="1929" width="820" height="52" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="74" y="1952" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">SteeringSession.step</text>
+<text x="868" y="1952" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">steering/</text>
+<text x="74" y="1972" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">mobility/wheel_setpoints: angle and turn rate of the steering, speed of the wheels.</text>
+<rect x="940" y="1410" width="880" height="645" rx="14" fill="#7c3aed0d" stroke="#7c3aed" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="958" y="1440" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="bold" fill="#7c3aed" text-anchor="start">wheel_controller</text>
+<text x="958" y="1462" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="normal" fill="#374151" text-anchor="start">setpoints and feedback in, effort out</text>
+<rect x="970" y="1485" width="820" height="70" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="984" y="1508" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">LoopInputs</text>
+<text x="1778" y="1508" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">loops/</text>
+<text x="984" y="1528" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">Newest setpoints and feedback with their age:</text>
+<text x="984" y="1546" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">setpoints are stale after 0.3 s, the feedback of a wheel after 0.2 s.</text>
+<path d="M1380.0,1555 L1380.0,1579" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<rect x="970" y="1581" width="820" height="70" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="984" y="1604" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">StaleFeedback, StaleLog</text>
+<text x="1778" y="1604" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">loops/</text>
+<text x="984" y="1624" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">A wheel with old feedback gets zero effort, the other three keep driving.</text>
+<text x="984" y="1642" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">mobility/state names it: fl: no feedback for 0.4 s.</text>
+<path d="M1380.0,1651 L1380.0,1675" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<rect x="970" y="1677" width="820" height="70" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="984" y="1700" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">DriveStateMachine</text>
+<text x="1778" y="1700" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">loops/</text>
+<text x="984" y="1720" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">Running, braking or stale, from the brake and the ages.</text>
+<text x="984" y="1738" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">On a brake or lost setpoints the loops hold the wheels still.</text>
+<path d="M1380.0,1747 L1380.0,1771" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<rect x="970" y="1773" width="820" height="70" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="984" y="1796" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">WheelController, Pid</text>
+<text x="1778" y="1796" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">loops/  pid/</text>
+<text x="984" y="1816" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">Four steering angle loops and four wheel speed loops: PID with feedforward.</text>
+<text x="984" y="1834" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">A wheel that still points the wrong way drives more slowly (cos_scaling).</text>
+<path d="M1380.0,1843 L1380.0,1867" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<rect x="970" y="1869" width="820" height="52" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="984" y="1892" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">EffortOutput, StateOutput, LoopDiagnostics</text>
+<text x="1778" y="1892" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">outputs/</text>
+<text x="984" y="1912" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">Effort -1 to 1 for eight joints, the state with its reason, the error of each loop.</text>
+<rect x="1850" y="1410" width="1820" height="645" rx="14" fill="#7c3aed0d" stroke="#7c3aed" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="1868" y="1440" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="bold" fill="#7c3aed" text-anchor="start">wheel_boards</text>
+<text x="1868" y="1462" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="normal" fill="#374151" text-anchor="start">the only node that knows the boards: efforts to duties, raw counts to angles and speeds</text>
+<text x="1880" y="1494" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="bold" fill="#ea580c" text-anchor="start">Command</text>
+<text x="2790" y="1494" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="bold" fill="#16a34a" text-anchor="start">Feedback</text>
+<rect x="1880" y="1508" width="860" height="52" rx="8" fill="#ffffff" stroke="#ea580c" stroke-width="1.8"/>
+<text x="1894" y="1531" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">EffortIntake</text>
+<text x="2728" y="1531" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">command/</text>
+<text x="1894" y="1551" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">Takes mobility/effort_cmd, clamps it to -1 to 1. Older than 0.25 s: zeros.</text>
+<path d="M2310.0,1560 L2310.0,1584" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<rect x="1880" y="1586" width="860" height="70" rx="8" fill="#ffffff" stroke="#ea580c" stroke-width="1.8"/>
+<text x="1894" y="1609" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">DutyShaper</text>
+<text x="2728" y="1609" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">command/</text>
+<text x="1894" y="1629" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">Effort to duty: the deadband gets the motor over its friction, at most max_duty 0.9,</text>
+<text x="1894" y="1647" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">start_effort and stop_effort keep it from chattering around zero.</text>
+<path d="M2310.0,1656 L2310.0,1680" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<rect x="1880" y="1682" width="860" height="70" rx="8" fill="#ffffff" stroke="#ea580c" stroke-width="1.8"/>
+<text x="1894" y="1705" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">cmd_sign, DutyCheck, ZeroWait</text>
+<text x="2728" y="1705" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">boards/</text>
+<text x="1894" y="1725" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">The sign each motor is wired with. One bad duty of the eight and none is sent.</text>
+<text x="1894" y="1743" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">Zeros while the brake is engaged, and after a restart of its parts until a zero effort.</text>
+<path d="M2310.0,1752 L2310.0,1776" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<rect x="1880" y="1778" width="860" height="70" rx="8" fill="#ffffff" stroke="#ea580c" stroke-width="1.8"/>
+<text x="1894" y="1801" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">SendPacer</text>
+<text x="2728" y="1801" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">command/</text>
+<text x="1894" y="1821" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">A new effort goes out at once, 8 ms apart at least; after 20 ms without one</text>
+<text x="1894" y="1839" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">the last is repeated at 100 Hz.</text>
+<path d="M2310.0,1848 L2310.0,1872" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<rect x="1880" y="1874" width="860" height="52" rx="8" fill="#ffffff" stroke="#ea580c" stroke-width="1.8"/>
+<text x="1894" y="1897" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">BoardGate</text>
+<text x="2728" y="1897" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">boards/</text>
+<text x="1894" y="1917" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">Only a board whose health report is ready and younger than 2 s gets a command.</text>
+<path d="M2310.0,1926 L2310.0,1950" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<rect x="1880" y="1952" width="860" height="52" rx="8" fill="#ffffff" stroke="#ea580c" stroke-width="1.8"/>
+<text x="1894" y="1975" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">BoardLinks, WheelMap</text>
+<text x="2728" y="1975" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">boards/</text>
+<text x="1894" y="1995" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">hw/&lt;w&gt;/controls_command: motor1 steers, motor2 drives.</text>
+<rect x="2790" y="1508" width="850" height="52" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="1.8"/>
+<text x="2804" y="1531" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">BoardClock, CountUnwrap</text>
+<text x="3628" y="1531" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">estimation/</text>
+<text x="2804" y="1551" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">The board&#x27;s 6 bit clock gives the true sample time, the counters become continuous.</text>
+<path d="M3215.0,1560 L3215.0,1584" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<rect x="2790" y="1586" width="850" height="52" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="1.8"/>
+<text x="2804" y="1609" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">WheelCalibration, HarmonicCorrection</text>
+<text x="3628" y="1609" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">calibration/</text>
+<text x="2804" y="1629" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">Takes off the zero, the sign and the magnet&#x27;s error over a turn, from wheels.yaml.</text>
+<path d="M3215.0,1638 L3215.0,1662" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<rect x="2790" y="1664" width="850" height="52" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="1.8"/>
+<text x="2804" y="1687" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">AgreementCheck, BacklashWatch</text>
+<text x="3628" y="1687" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">estimation/</text>
+<text x="2804" y="1707" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">Magnet and encoder move differently: no angle. In the gears&#x27; play: encoder left out.</text>
+<path d="M3215.0,1716 L3215.0,1740" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<rect x="2790" y="1742" width="850" height="52" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="1.8"/>
+<text x="2804" y="1765" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">SteerFilter</text>
+<text x="3628" y="1765" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">estimation/</text>
+<text x="2804" y="1785" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">Kalman filter of magnet, encoder and rate sensor: steering angle and rate.</text>
+<path d="M3215.0,1794 L3215.0,1818" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<rect x="2790" y="1820" width="850" height="52" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="1.8"/>
+<text x="2804" y="1843" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">DriveCounter, RateWindow</text>
+<text x="3628" y="1843" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">estimation/</text>
+<text x="2804" y="1863" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">Encoder counts of the drive motor: wheel angle, and speed over 40 ms.</text>
+<path d="M3215.0,1872 L3215.0,1896" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<rect x="2790" y="1898" width="850" height="52" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="1.8"/>
+<text x="2804" y="1921" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">WheelTrack, then read_sign and read_scale</text>
+<text x="3628" y="1921" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">estimation/</text>
+<text x="2804" y="1941" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">The state of one wheel, as the joint&#x27;s own value. Not ready: no value.</text>
+<path d="M3215.0,1950 L3215.0,1974" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<rect x="2790" y="1976" width="850" height="52" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="1.8"/>
+<text x="2804" y="1999" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">FeedbackNode, ModuleState</text>
+<text x="3628" y="1999" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">feedback/</text>
+<text x="2804" y="2019" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">mobility/wheel_feedback as soon as all four wheels sent a new sample.</text>
+<text x="40" y="2115" font-family="Segoe UI, Arial, sans-serif" font-size="26" font-weight="bold" fill="#111827" text-anchor="start">3. Calibrating a wheel: rover calibrate wheel &lt;w&gt; steer|drive &lt;step&gt;</text>
+<rect x="30" y="2140" width="2240" height="330" rx="14" fill="#0891b20d" stroke="#0891b2" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="48" y="2170" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="bold" fill="#0891b2" text-anchor="start">rover_drive_calibration (Python)</text>
+<text x="48" y="2192" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="normal" fill="#374151" text-anchor="start">the node calibrate_wheel runs for one measurement; the drive has to stand</text>
+<ellipse cx="230" cy="2305" rx="180" ry="52" fill="#ffffff"/><ellipse cx="230" cy="2305" rx="180" ry="52" fill="#0891b21f" stroke="#0891b2" stroke-width="2.5"/>
+<text x="230" y="2294" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="bold" fill="#111827" text-anchor="middle">calibrate_wheel</text>
+<text x="230" y="2313" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">session/ asks, shows old and new</text>
+<text x="230" y="2329" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">value, writes after a yes</text>
+<rect x="470" y="2255" width="330" height="88" rx="8" fill="#ffffff" stroke="#0891b2" stroke-width="1.8"/>
+<text x="484" y="2278" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">BenchMotor, EndOfTravel</text>
+<text x="788" y="2278" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="end">runs/</text>
+<text x="484" y="2298" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">Turns one motor in requests of 2 s,</text>
+<text x="484" y="2316" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">renewed at half time: if it dies,</text>
+<text x="484" y="2334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">the motor stops.</text>
+<rect x="875.0" y="2272" width="220" height="46" rx="14" fill="#fce7f3" stroke="#db2777" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="985" y="2292" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">bench/run</text>
+<text x="985" y="2309" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/BenchRun (action)</text>
+<ellipse cx="1260" cy="2295" rx="105" ry="43" fill="#ffffff"/><ellipse cx="1260" cy="2295" rx="105" ry="43" fill="#16a34a1f" stroke="#16a34a" stroke-width="2.5"/>
+<text x="1260" y="2292" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="bold" fill="#111827" text-anchor="middle">bench</text>
+<text x="1260" y="2311" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#374151" text-anchor="middle">rover_bench</text>
+<rect x="1430" y="2255" width="250" height="88" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="1.8"/>
+<text x="1444" y="2278" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">mux, board, motor</text>
+<text x="1444" y="2298" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">hw/&lt;w&gt;/bench_command,</text>
+<text x="1444" y="2316" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">above the controls,</text>
+<text x="1444" y="2334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">below the brake</text>
+<rect x="1745.0" y="2272" width="230" height="61" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+<text x="1860" y="2292" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#111827" text-anchor="middle">hw/&lt;w&gt;/state</text>
+<text x="1860" y="2309" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/Stm32BoardState</text>
+<text x="1860" y="2325" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#92400e" text-anchor="middle">raw counts</text>
+<path d="M412,2305 L468,2305" fill="none" stroke="#0891b2" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcal)"/>
+<path d="M802,2295 L873,2295" fill="none" stroke="#db2777" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#msrv)"/>
+<path d="M1097,2295 L1153,2295" fill="none" stroke="#db2777" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#msrv)"/>
+<path d="M1366,2295 L1428,2295" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcmd)"/>
+<path d="M1682,2295 L1743,2295" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<path d="M1860,2335 L1860,2433 L230,2433 L230,2361" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mfb)"/>
+<text x="1050" y="2425" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#166534" text-anchor="middle">samples/ keeps and records them; fits/ turns them into a zero, sign, counts per turn, offset, backlash, harmonics or current offset</text>
+<rect x="2010" y="2255" width="235" height="88" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.8"/>
+<text x="2024" y="2278" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">Also heard</text>
+<text x="2024" y="2298" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">mobility/effort_cmd:</text>
+<text x="2024" y="2316" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">above stop_effort the</text>
+<text x="2024" y="2334" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">run is refused</text>
+<rect x="2330" y="2245" width="420" height="112" rx="6" fill="#ffffff" stroke="#0891b2" stroke-width="2"/>
+<text x="2540" y="2271" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="middle">configs/mobility/calibration/</text>
+<text x="2540" y="2293" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="middle">wheels.yaml: the measured values</text>
+<text x="2540" y="2313" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="middle">runs.yaml: duty and time of the runs</text>
+<text x="2540" y="2335" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b7280" text-anchor="middle">wheels.yaml is written, runs.yaml is read</text>
+<path d="M2270,2305 L2328,2305" fill="none" stroke="#0891b2" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcal)"/>
+<path d="M2752,2305 L2838,2305" fill="none" stroke="#0891b2" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#mcal)"/>
+<rect x="2840" y="2245" width="800" height="112" rx="6" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+<text x="3240" y="2271" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="middle">wheel_boards loads wheels.yaml at its start (real rover)</text>
+<text x="3240" y="2295" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="middle">One value at once, without a restart:</text>
+<text x="3240" y="2317" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#374151" text-anchor="middle">ros2 param set /wheel_boards calibration.fl.steer.magnet_zero 3466</text>
+<text x="40" y="2530" font-family="Segoe UI, Arial, sans-serif" font-size="26" font-weight="bold" fill="#111827" text-anchor="start">4. The packages, and the file of each node&#x27;s settings</text>
+<rect x="30" y="2555" width="800" height="445" rx="14" fill="#7c3aed0d" stroke="#7c3aed" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="48" y="2585" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="bold" fill="#7c3aed" text-anchor="start">rover_drive_control</text>
+<text x="48" y="2607" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="normal" fill="#374151" text-anchor="start">five drive nodes and wheel_boards; uses kinematics and joints</text>
+<text x="48" y="2640" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="start">steering/</text>
+<text x="180" y="2640" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#374151" text-anchor="start">swerve_kinematics: modes, gate, session</text>
+<text x="48" y="2667" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="start">loops/  pid/</text>
+<text x="180" y="2667" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#374151" text-anchor="start">wheel_controller: states, inputs, the eight loops</text>
+<text x="48" y="2694" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="start">outputs/</text>
+<text x="180" y="2694" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#374151" text-anchor="start">effort, state, diagnostics, remote loops</text>
+<text x="48" y="2721" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="start">boards/</text>
+<text x="180" y="2721" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#374151" text-anchor="start">wheel_boards: topics, gate, motor map, parameters</text>
+<text x="48" y="2748" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="start">command/</text>
+<text x="180" y="2748" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#374151" text-anchor="start">effort to duty, and when it is sent</text>
+<text x="48" y="2775" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="start">estimation/</text>
+<text x="180" y="2775" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#374151" text-anchor="start">raw counts to angle and speed</text>
+<text x="48" y="2802" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="start">calibration/</text>
+<text x="180" y="2802" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#374151" text-anchor="start">applies the measured values</text>
+<text x="48" y="2829" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="start">feedback/</text>
+<text x="180" y="2829" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#374151" text-anchor="start">builds wheel_feedback and joint_states</text>
+<text x="48" y="2856" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="start">odometry/</text>
+<text x="180" y="2856" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#374151" text-anchor="start">wheel_odometry</text>
+<text x="48" y="2883" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="start">model/</text>
+<text x="180" y="2883" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#374151" text-anchor="start">model_joints</text>
+<text x="48" y="2910" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="start">health/</text>
+<text x="180" y="2910" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#374151" text-anchor="start">mobility_health and its rules</text>
+<text x="48" y="2937" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="start">settings.py</text>
+<text x="180" y="2937" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#374151" text-anchor="start">which file belongs to which node</text>
+<rect x="860" y="2555" width="680" height="205" rx="14" fill="#0891b20d" stroke="#0891b2" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="878" y="2585" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="bold" fill="#0891b2" text-anchor="start">rover_drive_calibration</text>
+<text x="878" y="2607" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="normal" fill="#374151" text-anchor="start">one node, started by hand; uses rover_drive_control</text>
+<text x="878" y="2640" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="start">session/</text>
+<text x="1010" y="2640" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#374151" text-anchor="start">calibrate_wheel, the dialogue, the file</text>
+<text x="878" y="2667" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="start">runs/</text>
+<text x="1010" y="2667" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#374151" text-anchor="start">a motor through the Bench, end of travel</text>
+<text x="878" y="2694" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="start">samples/</text>
+<text x="1010" y="2694" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#374151" text-anchor="start">raw samples in memory and on disk</text>
+<text x="878" y="2721" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="start">fits/</text>
+<text x="1010" y="2721" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#374151" text-anchor="start">samples to calibration values</text>
+<rect x="860" y="2775" width="680" height="225" rx="14" fill="#64748b0d" stroke="#64748b" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="878" y="2805" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="bold" fill="#64748b" text-anchor="start">Libraries, with no node of their own</text>
+<rect x="880" y="2817" width="640" height="52" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.8"/>
+<text x="894" y="2840" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">rover_drive_kinematics</text>
+<text x="894" y="2860" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">geometry/ swerve/ forward/ angles/: solver and odometry fit</text>
+<rect x="880" y="2876" width="640" height="52" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.8"/>
+<text x="894" y="2899" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">rover_drive_joints</text>
+<text x="894" y="2919" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">the eight joint names; wheel_feedback and JointState messages</text>
+<rect x="880" y="2935" width="640" height="52" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.8"/>
+<text x="894" y="2958" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#111827" text-anchor="start">rover_drive_adapter_kit</text>
+<text x="894" y="2978" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#374151" text-anchor="start">emulation/: WheelBoardEmulator and joint maps of the simulators</text>
+<rect x="1570" y="2555" width="2100" height="445" rx="14" fill="#d977060d" stroke="#d97706" stroke-width="2" stroke-dasharray="9 6"/>
+<text x="1588" y="2585" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="bold" fill="#d97706" text-anchor="start">Settings: configs/mobility/</text>
+<text x="1588" y="2607" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="normal" fill="#374151" text-anchor="start">ROS parameter files. A target&#x27;s file is loaded last and wins</text>
+<text x="1590" y="2638" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#92400e" text-anchor="start">File</text>
+<text x="2060" y="2638" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#92400e" text-anchor="start">Read by</text>
+<text x="2580" y="2638" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#92400e" text-anchor="start">Holds</text>
+<line x1="1590" x2="3650" y1="2648" y2="2648" stroke="#fcd34d" stroke-width="1"/>
+<text x="1590" y="2668" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#111827" text-anchor="start">limits.yaml</text>
+<text x="2060" y="2668" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">swerve_kinematics, teleop</text>
+<text x="2580" y="2668" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">speeds, yaw rates, turn radius, steering range</text>
+<line x1="1590" x2="3650" y1="2678" y2="2678" stroke="#fcd34d" stroke-width="1"/>
+<text x="1590" y="2698" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#111827" text-anchor="start">nodes/steering.yaml</text>
+<text x="2060" y="2698" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">swerve_kinematics</text>
+<text x="2580" y="2698" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">modes, ramps, command timeout</text>
+<line x1="1590" x2="3650" y1="2708" y2="2708" stroke="#fcd34d" stroke-width="1"/>
+<text x="1590" y="2728" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#111827" text-anchor="start">nodes/loops.yaml</text>
+<text x="2060" y="2728" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">wheel_controller</text>
+<text x="2580" y="2728" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">gains, stale times, rates</text>
+<line x1="1590" x2="3650" y1="2738" y2="2738" stroke="#fcd34d" stroke-width="1"/>
+<text x="1590" y="2758" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#111827" text-anchor="start">nodes/odometry.yaml, health.yaml, model.yaml</text>
+<text x="2060" y="2758" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">wheel_odometry, mobility_health, model_joints</text>
+<text x="2580" y="2758" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">one file each</text>
+<line x1="1590" x2="3650" y1="2768" y2="2768" stroke="#fcd34d" stroke-width="1"/>
+<text x="1590" y="2788" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#111827" text-anchor="start">nodes/names.yaml</text>
+<text x="2060" y="2788" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">all drive nodes</text>
+<text x="2580" y="2788" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">the real topic name behind each placeholder in the code</text>
+<line x1="1590" x2="3650" y1="2798" y2="2798" stroke="#fcd34d" stroke-width="1"/>
+<text x="1590" y="2818" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#111827" text-anchor="start">names.yaml</text>
+<text x="2060" y="2818" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">all</text>
+<text x="2580" y="2818" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">renames a topic for one machine</text>
+<line x1="1590" x2="3650" y1="2828" y2="2828" stroke="#fcd34d" stroke-width="1"/>
+<text x="1590" y="2848" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#111827" text-anchor="start">mux.yaml</text>
+<text x="2060" y="2848" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">twist_mux</text>
+<text x="2580" y="2848" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">who drives: teleop 100, navigation 10, brake locks</text>
+<line x1="1590" x2="3650" y1="2858" y2="2858" stroke="#fcd34d" stroke-width="1"/>
+<text x="1590" y="2878" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#111827" text-anchor="start">calibration/wheels.yaml</text>
+<text x="2060" y="2878" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">wheel_boards (real rover)</text>
+<text x="2580" y="2878" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">zero, signs, counts per turn, harmonics, current of each motor</text>
+<line x1="1590" x2="3650" y1="2888" y2="2888" stroke="#fcd34d" stroke-width="1"/>
+<text x="1590" y="2908" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#111827" text-anchor="start">calibration/runs.yaml</text>
+<text x="2060" y="2908" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">calibrate_wheel</text>
+<text x="2580" y="2908" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">duty and time of the calibration runs</text>
+<line x1="1590" x2="3650" y1="2918" y2="2918" stroke="#fcd34d" stroke-width="1"/>
+<text x="1590" y="2938" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#111827" text-anchor="start">targets/real_drive.yaml</text>
+<text x="2060" y="2938" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">wheel_boards, wheel_controller, wheel_odometry</text>
+<text x="2580" y="2938" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">duty, pacing, filter, signs, topics of the real rover</text>
+<line x1="1590" x2="3650" y1="2948" y2="2948" stroke="#fcd34d" stroke-width="1"/>
+<text x="1590" y="2968" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#111827" text-anchor="start">gazebo_drive.yaml, unity_drive.yaml, mock_drive.yaml</text>
+<text x="2060" y="2968" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">the same nodes in a simulator</text>
+<text x="2580" y="2968" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#111827" text-anchor="start">in the simulator&#x27;s own package</text>
+</svg>
