@@ -13,20 +13,27 @@ everything is selected.
 | src/tests/<layer>/<path>/<package> | that suite, and the suites that read the package |
 | src/tests/ros2/system/<name> | as a change of the suite of rover_bringup, which launches it |
 | firmware/<chip>/<board>, src/tests/ros2/firmware/<board>, config/<board>.yaml | that board |
+| firmware/<chip>/<project> that <chip>/imported.txt lists | that imported project |
+| firmware/<chip>/imported.txt | every imported project of that chip |
 | a ROS YAML file or driver folder that a board's board.yaml names | that board |
 | the CAN codec and driver (rover_can_bus), shared firmware files | every board |
 | anything else: root files, .github, docker, deps, tools, shared test code, unknown paths | all |
 
+Imported projects are the exception to "all": a change selects those it touches, and a run without
+a base-ref selects every one.
+
 Output: packages (all, the changed packages, or empty), names (suites to run, empty with all),
-compare (packages whose coverage is compared with main), boards (all, or the boards), chips
-(the chips of those boards, empty when there is no board to test), and build and ignore (the
-packages a narrowed run builds and leaves out, see build_scope.py; empty: build everything).
+compare (packages whose coverage is compared with main), boards (all, or the boards), projects
+(all, or the imported projects as <chip>/<name>, which project_build.py compiles), chips (the
+chips of those boards and projects, empty when there is no firmware to test), and build and
+ignore (the packages a narrowed run builds and leaves out, see build_scope.py; empty: build
+everything).
 """
 
 import ast
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lint"))
@@ -47,27 +54,38 @@ class Selection:
     names: list = field(default_factory=list)
     compare: list = field(default_factory=list)
     boards: object = field(default_factory=list)
+    projects: object = field(default_factory=list)
     build: list = field(default_factory=list)
     ignore: list = field(default_factory=list)
 
     def lines(self, root):
         catalogue = Catalogue.of_repository(root)
         names = catalogue.names() if self.boards == "all" else self.boards
-        boards = self.boards if self.boards == "all" else " ".join(self.boards)
+        # "all" of no board is empty, so the board steps of 3 firmware stay skipped
+        boards = "all" if self.boards == "all" and names else " ".join(names)
+        projects = imported_projects(root) if self.projects == "all" else self.projects
+        chips = set(catalogue.chips(names)) | {p.split("/")[0] for p in projects}
+        listed = self.projects if self.projects == "all" else " ".join(self.projects)
         return [
             f"packages={self.packages}",
             f"names={' '.join(self.names)}",
             f"compare={' '.join(self.compare)}",
             f"boards={boards}",
-            f"chips={' '.join(catalogue.chips(names))}",
+            f"projects={listed}",
+            f"chips={' '.join(sorted(chips))}",
             f"build={' '.join(self.build)}",
             f"ignore={' '.join(self.ignore)}",
         ]
 
 
-ALL = Selection(packages="all", boards="all")
+ALL = Selection(packages="all", boards="all", projects="all")
 # folders at the repository root that hold the data of one package: folder -> package
 DATA_OWNERS = {"configs": "rover_configs"}
+
+
+def imported_projects(root):
+    """<chip>/<name> of each project folder that firmware/<chip>/imported.txt lists."""
+    return [f"{chip}/{name}" for chip, name in Catalogue.of_repository(root).projects()]
 
 
 def source_packages(root):
@@ -131,11 +149,16 @@ def _owner(path, packages):
     return next((n for n, (folder, _) in packages.items() if folder in path.parents), None)
 
 
-def classify(path, packages, boards):
-    """(kind, name) of one changed file: nothing, package, suite, board, boards or all."""
+def classify(path, packages, boards, projects=()):
+    """(kind, name) of one changed file: nothing, package, suite, board, boards, project,
+    projects or all. projects holds the imported projects as <chip>/<name>."""
     parts = path.parts
     if _is_text(path):
         return "nothing", None
+    if parts[0] == "firmware" and len(parts) == 3 and parts[2] == "imported.txt":
+        return "projects", parts[1]
+    if parts[0] == "firmware" and len(parts) > 3 and "/".join(parts[1:3]) in projects:
+        return "project", "/".join(parts[1:3])
     if parts[0] == "firmware":
         board = parts[2] if len(parts) > 3 and parts[2] != SHARED else None
         return ("board", board) if board else ("boards", None)
@@ -176,11 +199,14 @@ def select(root, files):
         return ALL
     catalogue = Catalogue.of_repository(root)
     packages, boards = source_packages(root), catalogue.names()
-    changed, suites, chosen = set(), set(), set()
+    projects = imported_projects(root)
+    changed, suites, chosen, built = set(), set(), set(), set()
+    everything = False
     for path in map(PurePosixPath, files):
-        kind, name = classify(path, packages, boards)
+        kind, name = classify(path, packages, boards, projects)
         if kind == "all":
-            return ALL
+            everything = True
+            continue
         if kind != "nothing":
             chosen |= _boards_naming(catalogue, path)
         if kind == "package":
@@ -192,6 +218,13 @@ def select(root, files):
             chosen.add(name)
         elif kind == "boards":
             chosen |= set(boards)
+        elif kind == "project":
+            built.add(name)
+        elif kind == "projects":
+            built |= {p for p in projects if p.startswith(f"{name}/")}
+    if everything:
+        # an imported project the change leaves alone must not block it
+        return replace(ALL, projects=sorted(built))
     run = dependents(changed, packages) | suites
     reads = suite_reads(root, packages) if run else {}
     readers = {n for n, found in reads.items() if found & run}
@@ -206,6 +239,7 @@ def select(root, files):
         names=names,
         compare=sorted(dependents(changed, packages) | alone),
         boards=sorted(chosen & set(boards)),
+        projects=sorted(built),
     )
 
 

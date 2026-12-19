@@ -20,12 +20,14 @@ select, or everything when one file selects everything.
 
 Follow the questions from the top. The first "yes" decides.
 
-<p align="center"><img src="diagrams/file-selection.svg" alt="Questions in order for one changed file: text file, under firmware, system or board suite, suite of one package, inside a ROS package. A path that matches none selects everything."></p>
+<p align="center"><img src="diagrams/file-selection.svg" alt="Questions in order for one changed file: text file, under firmware (imported project, board folder or every board), system or board suite, suite of one package, inside a ROS package. A path that matches none selects everything."></p>
 
-In words: a text file selects nothing. A firmware file selects its board, or every board when it sits outside a
-board folder. A system suite selects the `rover_bringup` suite, and a board suite its board. A package suite selects
-itself and its readers. A package file selects the package, its dependents and their readers. Other paths select
-everything.
+In words: a text file selects nothing. A firmware file in a folder that `imported.txt` lists selects that imported
+project, and `imported.txt` itself every imported project of its chip. Another firmware file selects its board, or
+every board when it sits outside a board folder. A system suite selects the `rover_bringup` suite, and a board
+suite its board. A package suite selects itself and its readers. A package file selects the package, its dependents
+and their readers. Other paths select everything except the imported projects, which a pull request selects only by
+changing them.
 
 | Place | Meaning |
 |---|---|
@@ -62,7 +64,8 @@ A file inside a ROS package, a package suite or a system suite can also select b
 | a `<board>.yaml` file inside a ROS package | that board |
 | a ROS YAML file or driver folder that a `board.yaml` names | that board |
 
-The repository holds no board yet, so `chips` is empty and `3 firmware` is skipped.
+The repository holds no board yet. `chips` holds the chips of the selected boards and imported projects, and
+`3 firmware` is skipped only when it is empty.
 
 ## Examples
 
@@ -71,5 +74,6 @@ The repository holds no board yet, so `chips` is empty and `3 firmware` is skipp
 | only `README.md` files and `docs/` | runs | skipped | skipped |
 | one package under `src/` | runs | its selection | skipped |
 | `tools/` or `.github/` | runs | everything | skipped |
+| a file in `firmware/stm32/Blackpill_LB_Node_F401/` | runs | skipped | that project |
 
-`gate` runs in all three.
+`gate` runs in every case.

@@ -1,5 +1,6 @@
 # Three stages and one required check. 1 lint runs first, then 2 unit and 3 ros2 side by side.
-# Stage 3 also tests the firmware boards a change reaches (src/tests/ros2/firmware/README.md).
+# Stage 3 also tests the firmware boards a change reaches (src/tests/ros2/firmware/README.md), and
+# compiles the imported firmware projects it changes and runs their host tests (project_build.py).
 # A pull request tests the packages it touches, their dependents and the suites that read them.
 # Test jobs run in the dependency image (docker.yml) or, when it is missing, ros:jazzy-ros-base plus setup.
 # Pushes to main and the weekly run cover everything. The workflow runs on every pull request, so the
@@ -33,6 +34,7 @@ jobs:
       names: ${{ steps.select.outputs.names }}
       compare: ${{ steps.select.outputs.compare }}
       boards: ${{ steps.select.outputs.boards }}
+      projects: ${{ steps.select.outputs.projects }}
       chips: ${{ steps.select.outputs.chips }}
       build: ${{ steps.select.outputs.build }}
       ignore: ${{ steps.select.outputs.ignore }}
@@ -278,7 +280,7 @@ jobs:
   firmware:
     name: 3 firmware
     needs: [scope, lint]
-    # no chips: no board is selected, or there are no boards yet. The gate says which.
+    # no chips: no board and no imported project is selected. The gate says which.
     if: needs.scope.outputs.chips != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -287,6 +289,7 @@ jobs:
       options: --cap-add NET_ADMIN --shm-size=1g
     env:
       BOARDS: ${{ needs.scope.outputs.boards }}
+      PROJECTS: ${{ needs.scope.outputs.projects }}
       BOARD_BUILD_REQUIRED: "1"
     steps:
       - name: Install checkout tools
@@ -296,12 +299,14 @@ jobs:
         with:
           lfs: true
       - name: Install dependencies
+        if: needs.scope.outputs.boards != ''
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           tools/rover setup --ci
       - name: Install the STM32 compiler
         if: contains(needs.scope.outputs.chips, 'stm32')
-        run: apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib make cmake
+        # gcc builds the host tests of the imported projects
+        run: apt-get install -y gcc gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib make cmake
       - name: Install arduino-cli
         if: contains(needs.scope.outputs.chips, 'esp32')
         uses: arduino/setup-arduino-cli@v2
@@ -317,7 +322,12 @@ jobs:
         if: contains(needs.scope.outputs.chips, 'esp32')
         # the DHT11, the BLE stack and the WebSocket server of the power box (see firmware/esp32/power_box/README.md)
         run: arduino-cli lib install "DHT sensor library" "Adafruit Unified Sensor" "NimBLE-Arduino" "WebSockets"
+      # blocking: each imported project compiles and links, and its host tests pass
+      - name: Build the imported projects
+        if: needs.scope.outputs.projects != ''
+        run: python3 src/tests/tools/run/project_build.py --projects "$PROJECTS"
       - name: Create the virtual CAN bus
+        if: needs.scope.outputs.boards != ''
         run: |
           apt-get install -y iproute2 kmod
           modprobe vcan 2>/dev/null || true
@@ -325,12 +335,14 @@ jobs:
           ip link set up vcan0
           echo "BUS_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
       - name: Build the board drivers
+        if: needs.scope.outputs.boards != ''
         shell: bash
         run: |
           packages=$(python3 src/tests/tools/run/board_runner.py packages --boards "$BOARDS")
           # shellcheck disable=SC2086  # one word per package
           tools/rover build -- --event-handlers console_cohesion+ --packages-up-to $packages
       - name: Test the boards
+        if: needs.scope.outputs.boards != ''
         shell: bash
         run: |
           source install/setup.bash
@@ -368,8 +380,9 @@ jobs:
           PACKAGES: ${{ needs.scope.outputs.packages }}
           BOARDS: ${{ needs.scope.outputs.boards }}
           CHIPS: ${{ needs.scope.outputs.chips }}
+          PROJECTS: ${{ needs.scope.outputs.projects }}
         run: >-
-          python3 src/tests/tools/run/gate.py "$PACKAGES" "$BOARDS" "$CHIPS"
+          python3 src/tests/tools/run/gate.py "$PACKAGES" "$BOARDS" "$CHIPS" "$PROJECTS"
           scope=${{ needs.scope.result }} lint=${{ needs.lint.result }}
           unit=${{ needs.unit.result }} ros2=${{ needs.ros2.result }}
           firmware=${{ needs.firmware.result }}
