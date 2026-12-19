@@ -6,9 +6,10 @@ uint8 motor        # 1 or 2, as on the board
 string step        # zero: straight and still now; current: at rest now; sign: of the last run;
                    # mark: start collecting; turns: counts per turn since mark, else of the last run;
                    # offset: degrees the magnet turned further than the quadrature, same samples;
-                   # backlash: degrees of gear play in the steering, of a run both ways since mark
+                   # backlash: degrees of gear play in the steering, of a run both ways since mark;
+                   # harmonics: the magnet's error over a turn, of runs from end to end since mark
 float64 turns      # step turns: output turns made
 ---
 bool success
-string message     # what was fitted, or what is missing
+string message     # what was fitted, or what is missing; harmonics: the CSV of the report
 string values      # YAML of {calibration key: value}

@@ -10,9 +10,12 @@ from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from rover_msgs.srv import CalibrateWheel, RunMotor
 from rover_node_kit.values.wheels import WHEELS
 
-from rover_drive_control.bench.independent_run import IndependentRun, RunState
+from rover_drive_control.bench.independent_run import EndOfTravel, IndependentRun, RunState
 from rover_drive_control.bench.sample_recorder import Sample, SampleRecorder
+from rover_drive_control.boards.wheel_parameters import HARMONICS
 from rover_drive_control.calibration.calibration_fit import CalibrationFit, FitError
+from rover_drive_control.calibration.harmonic_fit import HarmonicFit
+from rover_drive_control.calibration.harmonic_report import HarmonicReport
 
 RECENT = 50  # samples at rest a zero or current fit reads, about 0.5 s
 MARKED = 100_000  # the most samples kept after a mark
@@ -34,6 +37,7 @@ class WheelBench:
         self.run = IndependentRun(limits)
         self.record_folder = record_folder
         self._recorder = None
+        self._end = None  # the EndOfTravel of a run that ends there
         self._last_duty = 0.0
         self._recent = {(w, m): deque(maxlen=RECENT) for w in WHEELS for m in (1, 2)}
         self._last_run = {}  # (wheel, motor) -> (samples, duty)
@@ -105,6 +109,8 @@ class WheelBench:
                 self._marked[key].append(sample)
             if self.active and key == (self.run.wheel, self.run.motor):
                 self._recorder.add(sample)
+                if self._end is not None:
+                    self._end.take(sample.t, sample.encoder)
 
     # -- the run -----------------------------------------------------------------
     def on_run(self, request, response):
@@ -115,6 +121,11 @@ class WheelBench:
             response.message = "stopped" if running else "no run was on"
             if running:
                 self._finish(response.message)
+            return response
+        expires = request.expires.sec + request.expires.nanosec * 1e-9
+        if expires and self._seconds() > expires:
+            response.message = "the request came too late: the computer is too busy"
+            self._node.get_logger().warn(f"bench run refused: {response.message}")
             return response
         why = self.run.start(
             self._seconds(),
@@ -128,6 +139,7 @@ class WheelBench:
         response.success, response.message = not why, why or "running"
         if not why:
             self._last_duty = self.run.duty
+            self._end = EndOfTravel() if request.until_end else None
             name = f"{datetime.now():%Y%m%d-%H%M%S}_{request.wheel}_motor{request.motor}"
             self._recorder = SampleRecorder(Path(self.record_folder).expanduser(), name)
             response.record = str(Path(self.record_folder).expanduser() / f"{name}.csv")
@@ -141,6 +153,9 @@ class WheelBench:
         if not self.active:
             return
         ended = self.run.step(self._seconds(), self._state(self.run.wheel))
+        if not ended and self._end is not None and self._end.reached:
+            self.run.stop()
+            ended = "the motor stopped turning"
         if ended:
             self._finish(ended)
 
@@ -162,12 +177,15 @@ class WheelBench:
     # -- calibration -------------------------------------------------------------
     def on_calibrate(self, request, response):
         try:
-            values = self._fit(request)
-        except FitError as error:
+            if request.step == "harmonics":
+                response.message, values = self._harmonics(request.wheel, request.motor)
+            else:
+                values = self._fit(request)
+                response.message = "collecting" if request.step == "mark" else "fitted, not written"
+        except (FitError, OSError) as error:
             response.success, response.message = False, str(error)
             return response
         response.success = True
-        response.message = "collecting" if request.step == "mark" else "fitted, not written"
         response.values = yaml.safe_dump(values, sort_keys=False) if values else ""
         return response
 
@@ -210,7 +228,8 @@ class WheelBench:
             scale = self._node.read_scale[self._motor_joint(*key)]
             return {"quad_counts_per_turn": counts * scale}
         raise FitError(
-            f"step {request.step!r} is not zero, current, sign, mark, turns, offset or backlash"
+            f"step {request.step!r} is not zero, current, sign, mark, turns, offset, "
+            "backlash or harmonics"
         )
 
     def _compare(self, step, key, steer, calibration):
@@ -227,6 +246,22 @@ class WheelBench:
         samples = self._marked.get(key) or self._last_run.get(key, ([], 0))[0]
         turns = CalibrationFit(samples).relative_offset(*signs, counts)
         return {"magnet_to_quad_offset": 360.0 * turns}
+
+    def _harmonics(self, wheel, motor):
+        """(the path of the report, {parameter: counts}) of the samples since the mark."""
+        key = (wheel, motor)
+        if key not in self._recent:
+            raise FitError(f"no motor {motor} of wheel {wheel!r}")
+        if not self._motor_joint(*key).endswith("_steer"):
+            raise FitError("the drive has no magnet, so it has no harmonics")
+        if self.active or self._state(wheel).driven:
+            raise FitError("the rover has to stand still while the harmonics are fitted")
+        counts = self._node.tracks[wheel].steer_counts_per_turn
+        result = HarmonicFit(self._marked.get(key, []), counts).result()
+        name = f"{datetime.now():%Y%m%d-%H%M%S}_{wheel}_harmonics.csv"
+        report = HarmonicReport(Path(self.record_folder).expanduser() / name).write(result)
+        values = {k: round(getattr(result.correction, f), 2) for k, f in HARMONICS.items()}
+        return str(report), values
 
     def _calibration(self, wheel, steer):
         calibration = self._node.tracks[wheel].calibration

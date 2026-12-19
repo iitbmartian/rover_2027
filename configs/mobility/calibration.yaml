@@ -4,6 +4,8 @@
 #   magnet_sign, quad_sign  1 or -1: the sensor counts up (1) or down with a positive command
 #   magnet_to_quad_offset  degrees the magnet turned further than the quadrature, a record only
 #   backlash              degrees of gear play in the steering, 0 until measured
+#   harmonic_a1, b1, a2, b2  AS5600 counts the magnet reads too much at the raw angle x:
+#                         a1 cos(x) + b1 sin(x) + a2 cos(2x) + b2 sin(2x). 0 until measured; the zero stays
 #   quad_counts_per_turn  counts per turn of the wheel or steering; 0: rover_motors.yaml
 #   current_offset (A), current_gain  the board's current is read as (value - offset) * gain
 # The zeros are those measured on 2026-12-13 for the wheel firmware (STEER_ZERO of each board_config.h).
@@ -17,13 +19,17 @@ wheel_boards:
           magnet_sign: 1
           magnet_to_quad_offset: 0.0
           backlash: 0.0
+          harmonic_a1: 35.15
+          harmonic_b1: -101.93
+          harmonic_a2: -28.95
+          harmonic_b2: 126.6
           quad_sign: 1
           quad_counts_per_turn: 0.0
           current_offset: 0.0
           current_gain: 1.0
           status: unverified
-          date: "2026-12-13"
-          method: "zero measured for the wheel firmware"
+          date: "2026-12-19"
+          method: "harmonics: rover calibrate wheel; zero: measured 2026-12-13 for the wheel firmware"
         drive:
           quad_sign: 1
           quad_counts_per_turn: 0.0
@@ -38,6 +44,10 @@ wheel_boards:
           magnet_sign: 1
           magnet_to_quad_offset: 0.0
           backlash: 0.0
+          harmonic_a1: 0.0
+          harmonic_b1: 0.0
+          harmonic_a2: 0.0
+          harmonic_b2: 0.0
           quad_sign: 1
           quad_counts_per_turn: 0.0
           current_offset: 0.0
@@ -59,13 +69,17 @@ wheel_boards:
           magnet_sign: 1
           magnet_to_quad_offset: 0.0
           backlash: 0.0
+          harmonic_a1: -15.45
+          harmonic_b1: -39.62
+          harmonic_a2: -43.3
+          harmonic_b2: 28.13
           quad_sign: 1
           quad_counts_per_turn: 0.0
           current_offset: 0.0
           current_gain: 1.0
           status: unverified
-          date: "2026-12-13"
-          method: "zero measured for the wheel firmware"
+          date: "2026-12-19"
+          method: "harmonics: rover calibrate wheel; zero: measured 2026-12-13 for the wheel firmware"
         drive:
           quad_sign: 1
           quad_counts_per_turn: 0.0
@@ -80,6 +94,10 @@ wheel_boards:
           magnet_sign: 1
           magnet_to_quad_offset: 0.0
           backlash: 0.0
+          harmonic_a1: 0.0
+          harmonic_b1: 0.0
+          harmonic_a2: 0.0
+          harmonic_b2: 0.0
           quad_sign: 1
           quad_counts_per_turn: 0.0
           current_offset: 0.0

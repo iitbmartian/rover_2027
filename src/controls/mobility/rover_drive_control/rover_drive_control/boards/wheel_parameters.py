@@ -8,6 +8,7 @@ from rover_node_kit.node.live_changes import LIVE, RESTART, Checks, ParameterTab
 from rover_node_kit.values.wheels import WHEELS
 
 from rover_drive_control.boards.wheel_track import WheelTrackSettings
+from rover_drive_control.calibration.harmonic_correction import HarmonicCorrection
 from rover_drive_control.calibration.wheel_calibration import MotorCalibration, WheelCalibration
 from rover_drive_control.estimation.drive_counter import DriveCounterSettings
 from rover_drive_control.estimation.steer_filter import SteerFilterNoise, SteerFilterSettings
@@ -52,8 +53,11 @@ STEER_FILTER = (
 # a wheel's own value of these replaces the common one: its sensors differ
 PER_WHEEL = ("r_magnet", "r_rate")
 # calibration.<wheel>.<motor>.<key>: what MotorCalibration takes, then the record of the measurement
+# the magnet's error over a turn: parameter -> the HarmonicCorrection field, in AS5600 counts
+HARMONICS = {f"harmonic_{name}": name for name in ("a1", "b1", "a2", "b2")}
+MAX_HARMONIC = 512.0  # 45 degrees
 CALIBRATED = {
-    "steer": ("magnet_zero", "magnet_sign", "magnet_to_quad_offset", "backlash"),
+    "steer": ("magnet_zero", "magnet_sign", "magnet_to_quad_offset", "backlash", *HARMONICS),
     "drive": (),
 }
 CALIBRATED_BOTH = ("quad_sign", "quad_counts_per_turn", "current_offset", "current_gain")
@@ -82,6 +86,8 @@ class CalibrationChecks:
 
     @staticmethod
     def of(name, key):
+        if key in HARMONICS:
+            return Checks.number(name, at_least=-MAX_HARMONIC, at_most=MAX_HARMONIC)
         return {
             "magnet_zero": Checks.whole(name, 0, 4095),
             "magnet_sign": Checks.sign(name),
@@ -351,4 +357,7 @@ class WheelEstimation:
         for key in ("magnet_zero", "magnet_sign", "quad_sign"):
             if key in found:
                 found[key] = int(found[key])
-        return MotorCalibration(verified=status == "verified", **found)
+        harmonics = HarmonicCorrection(
+            **{field: float(found.pop(key)) for key, field in HARMONICS.items() if key in found}
+        )
+        return MotorCalibration(verified=status == "verified", harmonics=harmonics, **found)

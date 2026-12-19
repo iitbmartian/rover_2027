@@ -3,6 +3,9 @@ written to the calibration file after a yes."""
 
 from dataclasses import dataclass
 
+from rover_drive_control.calibration.harmonic_report import HarmonicReport
+from rover_drive_control.calibration.harmonic_settings import HarmonicSettings
+
 # what the person does before a step is fitted
 PREPARE = {
     "zero": "Point the {wheel} wheel straight ahead and keep it still.",
@@ -19,24 +22,26 @@ BACKLASH_RUNS = (0.1, -0.1, 0.1)  # duty: forward, back, forward
 class Request:
     wheel: str
     motor: str  # steer or drive
-    step: str  # zero, current, sign, turns, offset or backlash
+    step: str  # zero, current, sign, turns, offset, backlash or harmonics
     turns: float = 0.0
     dry_run: bool = False
+    harmonics: HarmonicSettings | None = None  # step harmonics: how the steering is turned
 
 
 class CalibrationSession:
     """rover: calibrate(wheel, motor, step, turns) -> (ok, message, values) and
-    run(wheel, motor) -> (ok, message) once the run has ended. ask returns the answer to a
-    question, say shows a line.
+    run(wheel, motor, duty, seconds, until_end) -> (ok, message) once the run has ended. ask returns
+    the answer to a question, say shows a line. report(path) gives the HarmonicReport of a path.
 
     Example:
         CalibrationSession(rover, CalibrationFile(path), input, print, "2027-01-02").do(request)
     """
 
-    def __init__(self, rover, file, ask, say, date):
+    def __init__(self, rover, file, ask, say, date, report=HarmonicReport):
         self._rover, self._file = rover, file
         self._ask, self._say = ask, say
         self._date = date
+        self._report = report
 
     def do(self, request):
         """One step. Returns the exit code."""
@@ -48,6 +53,8 @@ class CalibrationSession:
         if not ready:
             self._say(f"not calibrated: {why}")
             return 1
+        if request.step == "harmonics":
+            self._show(why)
         self._offer(request, values)
         return 0
 
@@ -59,7 +66,11 @@ class CalibrationSession:
         if request.step == "sign":
             return self._run(request)
         if request.step == "backlash":
-            return self._run_both_ways(request)
+            return self._run_both_ways(request, "forward, back and forward", BACKLASH_RUNS)
+        if request.step == "harmonics":
+            how = request.harmonics
+            times = f"end to end, {how.passes} times, at duty {how.duty}"
+            return self._run_both_ways(request, times, how.ways, how.pass_seconds, True)
         self._ask(PREPARE[request.step].format(**vars(request)) + " Press Enter. ")
         if request.step in ("turns", "offset"):
             ok, why, _ = self._rover.calibrate(request.wheel, request.motor, "mark")
@@ -73,16 +84,25 @@ class CalibrationSession:
         self._say("keep the power stop in reach.")
         return self._yes(f"Run the {request.wheel} {request.motor} motor {times}?")
 
-    def _run_both_ways(self, request):
+    def _run_both_ways(self, request, times, duties, *how):
         if request.motor != "steer":
-            return False, "the drive has no magnet, so its play cannot be measured"
-        if not self._allowed(request, "forward, back and forward"):
+            return False, "the drive has no magnet to compare with its encoder"
+        if not self._allowed(request, times):
             return False, "the motor was not run"
         ok, why, _ = self._rover.calibrate(request.wheel, request.motor, "mark")
-        for duty in BACKLASH_RUNS:
+        for duty in duties:
             if ok:
-                ok, why = self._rover.run(request.wheel, request.motor, duty)
+                ok, why = self._rover.run(request.wheel, request.motor, duty, *how)
         return ok, why
+
+    def _show(self, path):
+        """The text and the graph of a harmonics fit. Without them the values still count."""
+        report = self._report(path)
+        try:
+            self._say(report.text)
+            self._say(f"graph: {report.draw()}")
+        except (OSError, ImportError) as error:
+            self._say(f"no graph of {path}: {error}")
 
     def _run(self, request):
         if not self._allowed(request, "now"):

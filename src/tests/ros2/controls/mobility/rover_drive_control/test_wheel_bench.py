@@ -7,11 +7,13 @@ from pathlib import Path
 import pytest
 import rclpy
 import yaml
+from rclpy.duration import Duration
 from rover_configs import ConfigFiles
 from rover_drive_control.boards.wheel_boards_node import WheelBoardsNode
 from rover_drive_control.calibration.calibrate_wheel import RoverServices
 from rover_drive_control.calibration.calibration_file import CalibrationFile
 from rover_drive_control.calibration.calibration_session import CalibrationSession, Request
+from rover_drive_control.calibration.harmonic_correction import HarmonicCorrection
 from rover_msgs.srv import CalibrateWheel, RunMotor
 from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import file_overrides, settle, wait_for
@@ -81,6 +83,34 @@ def test_a_run_without_confirm_is_refused_and_nothing_moves(bench):
     answer = call(run, request(confirm=False))
     assert not answer.success and "confirm" in answer.message
     settle(0.2)
+    assert rig.last_duty("fl") == (0.0, 0.0)
+
+
+@pytest.mark.limit(60)
+def test_a_request_read_after_it_expired_moves_nothing(bench):
+    rig, run, _ = bench
+    now = rig.probe.get_clock().now()
+    late = call(run, request(expires=(now - Duration(seconds=0.5)).to_msg()))
+    assert not late.success and "too late" in late.message
+    settle(0.2)
+    assert rig.last_duty("fl") == (0.0, 0.0)
+    assert call(run, request(expires=(now + Duration(seconds=20.0)).to_msg())).success
+
+
+@pytest.mark.limit(60)
+def test_a_run_until_the_end_ends_when_the_motor_stops_turning(bench):
+    rig, run, _ = bench
+    answer = call(run, request(duration=10.0, until_end=True))
+    assert answer.success, answer.message
+    for i in range(50):
+        rig.report()
+        feed(rig, 100 + i, 20 * i)
+        settle(0.02)
+    assert rig.last_duty("fl") == pytest.approx((0.15, 0.0))
+    for _ in range(70):
+        rig.report()
+        feed(rig, 150, 1000)
+        settle(0.02)
     assert rig.last_duty("fl") == (0.0, 0.0)
 
 
@@ -200,3 +230,27 @@ def test_every_board_is_told_its_steering_end_stop_without_any_duty(bench):
     zero, _, duty = [e for e in rig.end_stops("fl") if e[1] == 1][-1]
     assert zero == 65535 and duty == 0.0  # fl's calibration is not verified: the board's own zero
     wait_for(lambda: any(e[1] == -1 for e in rig.end_stops("fl")), 5, "a command without it")
+
+
+@pytest.mark.limit(60)
+def test_the_harmonics_are_fitted_since_the_mark_reported_and_become_a_live_value(bench, tmp_path):
+    rig, _, calibrate = bench
+    made = HarmonicCorrection(a1=60.0, b1=-30.0)
+    ask = CalibrateWheel.Request(wheel="fl", motor=1, step="harmonics")
+    assert call(calibrate, CalibrateWheel.Request(wheel="fl", motor=1, step="mark")).success
+    assert not call(calibrate, ask).success  # nothing was turned yet
+    turn = [*range(270), *range(270, 0, -1)] * 4
+    for degrees in turn:
+        raw = true = degrees * 4096 / 360
+        for _ in range(60):
+            raw = true + made.at(raw)
+        feed(rig, round(raw) % 4096, round(degrees * 16128 / 360))
+        settle(0.005)
+    answer = call(calibrate, ask)
+    assert answer.success, answer.message
+    found = yaml.safe_load(answer.values)
+    assert found["harmonic_a1"] == pytest.approx(60.0, abs=6.0)
+    assert found["harmonic_b1"] == pytest.approx(-30.0, abs=6.0)
+    assert Path(answer.message).parent == tmp_path and Path(answer.message).exists()
+    drive = call(calibrate, CalibrateWheel.Request(wheel="fl", motor=2, step="harmonics"))
+    assert not drive.success and "drive" in drive.message

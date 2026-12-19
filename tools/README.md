@@ -90,7 +90,7 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 | `sim [world] [--headless] [--autonomy]` | start the simulator |
 | `can start\|stop\|restart\|status [board ...] [--bus <bus>]` | every CAN bus, one bus or single boards |
 | `can doctor` | checklist of the CAN system: PASS, WARN or FAIL, each with a fix |
-| `calibrate wheel <wheel> steer\|drive zero\|current\|sign\|turns\|offset\|backlash [--turns N] [--dry-run]` | measure a wheel's sensor calibration, written only after a yes |
+| `calibrate wheel <wheel> steer\|drive zero\|current\|sign\|turns\|offset\|backlash\|harmonics [--turns N] [--duty D] [--dry-run]` | measure a wheel's sensor calibration, written only after a yes |
 | `stack start\|stop\|status\|watch\|record\|unrecord\|log\|joy [name]` | the whole rover stack, its recording, or the joystick of another computer |
 | `bench <board> <motor1> <motor2> <seconds>` | run one board by hand for a time, through the bench node |
 | `bench <board> --velocity <v> <seconds>` | run an ODrive axis, in turn/s |

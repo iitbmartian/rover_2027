@@ -66,9 +66,9 @@ wheel_boards:
     source_timeout: 0.15       # s without data of a wheel: dropped, and its wheel angle holds
     run:                        # one motor alone on the bench (mobility/run_motor)
       default_duty: 0.1
-      max_duty: 0.2
+      max_duty: 0.7             # 0.4 was tried on the rover's steering, 2026-12-19
       default_duration: 2.0     # s
-      max_duration: 10.0        # s
+      max_duration: 30.0        # s, the steering from end to end
       record_folder: "~/.ros/wheel_runs"
     drive_rate_window: 0.04    # s over which the drive speed is taken from the counts
     # The steering filter (rover_drive_control estimation/steer_filter.py), in rad. The values are the

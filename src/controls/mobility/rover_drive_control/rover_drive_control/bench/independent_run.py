@@ -5,6 +5,11 @@ from dataclasses import dataclass
 
 from rover_node_kit.values.wheels import WHEELS
 
+from rover_drive_control.bench.sample_recorder import COUNT_RANGE
+
+STILL_TIME = 1.0  # s
+STILL_COUNTS = 60  # quadrature counts; fewer in STILL_TIME and the motor stands still
+
 
 @dataclass(frozen=True)
 class RunLimits:
@@ -95,3 +100,27 @@ class IndependentRun:
     def stop(self):
         self.active = False
         self.duty = 0.0
+
+
+class EndOfTravel:
+    """Whether a motor that is driven has stopped turning: it reached its end or it is stuck.
+
+    Example:
+        end = EndOfTravel()
+        end.take(t, encoder)  # every sample of the run, t in s
+        end.reached
+    """
+
+    def __init__(self):
+        self._since = None  # when the motor was last seen to turn
+        self._from = 0.0  # the count then
+        self.reached = False
+
+    def take(self, t, encoder):
+        if not math.isfinite(encoder):
+            return
+        half = COUNT_RANGE / 2
+        moved = 0.0 if self._since is None else (encoder - self._from + half) % COUNT_RANGE - half
+        if self._since is None or abs(moved) >= STILL_COUNTS:
+            self._since, self._from = t, encoder
+        self.reached = t - self._since >= STILL_TIME
