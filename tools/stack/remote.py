@@ -1,8 +1,11 @@
 """A process of another computer: the same command, run there over SSH."""
 
 import shlex
+import subprocess
 
 from connect.ssh_command import SshCommand
+
+ANSWER = 20  # s for another computer to say what it started
 
 
 class Remote:
@@ -34,3 +37,20 @@ class Remote:
     def run(self, computer, action, processes, flags=()) -> int:
         """The exit code of the far command; its output comes through as it is printed."""
         return self._shell.run(self.command(computer, action, processes, flags), check=False)
+
+    def started(self, computer):
+        """The processes rover started on that computer; None when it does not answer. A dry run
+        asks nothing."""
+        if self._shell.dry_run:
+            return []
+        try:
+            done = subprocess.run(
+                self.command(computer, "status", [], ["--started"]),
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=ANSWER,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return None if done.returncode else done.stdout.split()

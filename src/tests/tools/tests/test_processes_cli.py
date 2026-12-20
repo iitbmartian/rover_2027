@@ -332,3 +332,44 @@ def test_logs_of_a_system_are_those_of_its_only_process(dry):
     code, lines = dry("logs", "autonomy", "--computer", "laptop")
     assert code == 1 and not commands(lines)
     assert "autonomy is localization and nav" in "\n".join(lines)
+
+
+def test_on_puts_the_process_named_on_that_computer(dry):
+    ssh, launch = commands(dry("up", "nav", "on:Laptop", "--computer", "laptop")[1])
+    assert "rover up can boards joints brake loops drive localization --here" in ssh
+    assert launch.startswith("ros2 launch rover_nav2")
+
+
+def test_a_plan_shows_the_computer_of_on(dry):
+    code, lines = dry("up", "autonomy", "on:laptop", "--plan", "--computer", "laptop")
+    places = {line.split()[1]: line.split()[2] for line in lines}
+    assert code == 0 and places["nav"] == places["localization"] == "laptop"
+    assert places["drive"] == "pi"
+
+
+@pytest.mark.parametrize(
+    ("words", "reason"),
+    [
+        (["up", "can", "on:laptop"], "can uses can, which laptop does not have"),
+        (["up", "nav", "on:toaster"], "toaster is not a computer"),
+        (["up", "nav", "on:laptop", "--sim", "mock"], "leave out on:laptop"),
+        (["down", "on:laptop"], "on:laptop is not a process"),
+    ],
+)
+def test_a_wrong_on_is_refused_and_nothing_runs(dry, words, reason):
+    code, lines = dry(*words, "--computer", "laptop")
+    assert code == 1 and not commands(lines) and reason in "\n".join(lines)
+
+
+def test_on_goes_once_and_not_with_here(dry):
+    assert dry("up", "nav", "on:pi", "on:laptop", "--computer", "laptop")[0] == 2
+    assert dry("up", "nav", "on:pi", "--here", "--computer", "laptop")[0] == 2
+
+
+def test_another_computer_can_ask_what_was_started_here(dry, own_home, monkeypatch):
+    folder = own_home.parents[2] / ".rover" / "processes"
+    folder.mkdir(parents=True)
+    (folder / "nav.pid").write_text('1\nlog\n{"simulator": ""}\n')  # program 1 always runs
+    (folder / "drive.pid").write_text('1\nlog\n{"simulator": "gazebo"}\n')
+    code, lines = dry("status", "--started", "--here", "--plain", "--computer", "pi")
+    assert code == 0 and lines == ["nav"]

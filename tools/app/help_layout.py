@@ -78,7 +78,7 @@ PLACEMENTS = (
         "open the dashboard: the rover from this laptop",
         examples=("rover up pi@192.168.1.5", "rover up --setup"),
     ),
-    Placement(RUN, "up", 1, "up <process ...> [name=value] [--here]"),
+    Placement(RUN, "up", 1, "up <process ...> [on:<computer>] [name=value]"),
     Placement(RUN, "down", 0, "down [process ...] [--here]"),
     Placement(RUN, "restart", 0, "restart <process ...> [--here]"),
     Placement(RUN, "status", 0, "status [-v] [--watch]"),

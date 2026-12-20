@@ -26,11 +26,17 @@ class Runner:
     def __init__(self, parts):
         """parts: a RunnerParts with the collaborators, so tests can give fakes."""
         self._p = parts
-        self._pids = Pids(parts.state, parts.programs)
+        self._pids = Pids(parts.state, parts.programs, simulator=parts.simulator)
 
     @property
     def pids(self) -> Pids:
         return self._pids
+
+    def started(self, names) -> list:
+        """Those of the processes that rover started here and that still run. One on a simulator
+        counts only for a command with that --sim."""
+        found = {name: self._pids.read(name) for name in names if self._pids.same_target(name)}
+        return [name for name in names if found.get(name) and self._runs(found[name][0])]
 
     # ---- up
 

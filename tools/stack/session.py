@@ -7,6 +7,7 @@ from app.output import PARTLY, UP, WAITING, ProcessRow
 from .computers import ComputersError
 from .graph import Classifier
 from .processes import ProcessesError
+from .whereabouts import Whereabouts
 
 SIM = "sim"  # the process that is the simulator
 
@@ -33,12 +34,14 @@ class Session:
         self._remote = remote
         self._graph = graph
         self._out = out
+        self._whereabouts = Whereabouts(processes, computers, this, runner, remote, graph, out)
 
-    def up(self, names, extra=None, here=False, needed=()) -> int:
+    def up(self, names, extra=None, here=False, needed=(), on="", places=None) -> int:
         """Start the processes and what they need, bottom first, each on its computer.
 
         here: exactly the processes named, on this computer, nothing placed or added. needed: those
-        of them that nobody asked for by name."""
+        of them that nobody asked for by name. on: the computer for the processes named,
+        this time only. places: {process: computers}, the same for each."""
         began = time.monotonic()
         try:
             if here:
@@ -46,7 +49,8 @@ class Session:
                 self._check_computer(self._this, names)
                 return self._finish(self._runner.up(names, extra, needed), names, "up", began)
             order = self._processes.start_order(names, self._simulator)
-            steps = self._computers.steps(order, self._this_name(), self._simulator)
+            places = self._whereabouts.put(on, names, self._simulator) if on else places
+            steps = self._computers.steps(order, self._this_name(), self._simulator, places)
             for step in steps:  # all of them can run and be reached, before the first one starts
                 self._check_computer(step.computer, step.processes)
                 if step.computer != self._this:
@@ -61,11 +65,12 @@ class Session:
                 break
         return self._finish(code, names, "up", began)
 
-    def plan(self, names) -> int:
+    def plan(self, names, on="") -> int:
         """Say what `up` would do with these names, bottom first, and start nothing."""
         try:
             order = self._processes.start_order(names, self._simulator)
-            steps = self._computers.steps(order, self._this or "here", self._simulator)
+            places = self._whereabouts.put(on, names, self._simulator) if on else {}
+            steps = self._computers.steps(order, self._this or "here", self._simulator, places)
             for step in steps:
                 self._check_computer(step.computer, step.processes)
         except (ProcessesError, ComputersError) as error:
@@ -116,10 +121,10 @@ class Session:
         alone: only those named. gone and clear come from the computer that leads: stop those of
         `names` that nothing needs now that `gone` stopped, and clear this computer."""
         everything = not names
-        names = list(names) or self._every()
         began = time.monotonic()
         try:
             if here:
+                names = list(names) or self._every(self._runner.started(self._processes.names))
                 self._processes.check_names(names)
                 if gone is not None:
                     return self._runner.down_unneeded(names, gone)
@@ -127,8 +132,10 @@ class Session:
                 if clear or everything:
                     self._runner.clear()
                 return self._finish(code, names, "down", began)
+            places = self._moved(names or self._processes.names, alone or everything)
+            names = list(names) or self._every(places)
             order = self._processes.stop_order(names)
-            steps = self._computers.steps(order, self._this_name(), self._simulator)
+            steps = self._computers.steps(order, self._this_name(), self._simulator, places)
         except (ProcessesError, ComputersError) as error:
             self._out.error(str(error))
             return 1
@@ -149,7 +156,7 @@ class Session:
                 code = 1
             failed = code or failed  # the others still stop
         if not (failed or everything or alone):
-            failed = self._stop_unneeded(names)
+            failed = self._stop_unneeded(names, places)
         return self._finish(failed, names, "down", began, left)
 
     def _out_of_reach(self, computer) -> bool:
@@ -160,13 +167,22 @@ class Session:
         there = self._computers.get(computer)
         return not there.address and there.number is None
 
-    def _stop_unneeded(self, names) -> int:
+    def _moved(self, names, alone=True) -> dict:
+        """Where those of the processes run that are not on their computer; alone: without the
+        ones they need."""
+        if self._simulator:
+            return {}
+        self._this_name()
+        self._processes.check_names(names)
+        return self._whereabouts.moved(names if alone else self._processes.start_order(names))
+
+    def _stop_unneeded(self, names, places) -> int:
         """Ask each computer to stop what only ran for the processes that just stopped."""
         below = [n for n in self._processes.start_order(names, self._simulator) if n not in names]
         if not below:
             return 0
         order, failed = self._processes.stop_order(below), 0
-        for step in self._computers.steps(order, self._this_name(), self._simulator):
+        for step in self._computers.steps(order, self._this_name(), self._simulator, places):
             if step.computer == self._this:
                 code = self._runner.down_unneeded(list(step.processes), names)
             else:
@@ -175,15 +191,20 @@ class Session:
             failed = code or failed
         return failed
 
-    def _every(self) -> list:
+    def _every(self, places=()) -> list:
         """Every process that a computer of the rover runs; on a simulator all of them."""
         names = self._processes.names
-        return [n for n in names if self._simulator or self._computers.runs(n)]
+        return [n for n in names if self._simulator or n in places or self._computers.runs(n)]
 
     def restart(self, names, here=False) -> int:
-        """Stop the processes named, then start them again."""
+        """Stop the processes named, then start them again, each on the computer it ran on."""
+        try:
+            places = {} if here else self._moved(names)
+        except (ProcessesError, ComputersError) as error:
+            self._out.error(str(error))
+            return 1
         code = self.down(names, here, alone=True)
-        return code or self.up(names, None, here)
+        return code or self.up(names, None, here, places=places)
 
     def _sim_flags(self) -> list:
         return ["--sim", self._simulator] if self._simulator else []
@@ -225,10 +246,17 @@ class Session:
     def logs_elsewhere(self, process, follow, here):
         """The exit code of showing the log on the computer that runs the process, None when this
         computer runs it, or --here asks for it."""
-        places = self._computers.runs(process)
-        if here or self._simulator or not places or self._this in places:
+        if here or self._simulator or self._runner.started([process]):
+            return None
+        places = self._moved([process]).get(process) or self._computers.runs(process)
+        if not places or self._this in places:
             return None
         return self._remote.run(places[0], "logs", [process], ["-f"] if follow else [])
+
+    def started(self) -> int:
+        """Print the processes that rover started on this computer, for another one that asks."""
+        self._out.line(" ".join(self._runner.started(self._processes.names)))
+        return 0
 
     def log_file(self, process):
         return self._runner.pids.log(process)
@@ -273,6 +301,8 @@ class Session:
     def _where(self, name) -> str:
         if self._simulator:
             return self._this or "here"
+        if self._this and self._runner.started([name]):  # also one that on: put here
+            return self._this
         return ",".join(self._computers.runs(name))
 
     def status(self, verbose=False) -> int:
