@@ -1,4 +1,4 @@
-"""wheel_boards live and restart parameters: a live value acts at once and keeps the state of the
+"""wheel_joints live and restart parameters: a live value acts at once and keeps the state of the
 commands, a restart value sends every board its zero duty on the topics in use, rebuilds once for a
 burst of changes and sends zeros until an effort of zero arrives, a brake stays engaged through it,
 and a bad value changes nothing."""
@@ -11,8 +11,8 @@ from rclpy.parameter import Parameter
 from rover_msgs.msg import Stm32BoardCommand
 from rover_test_utils import settle, wait_for
 from std_msgs.msg import Bool
-from test_wheel_boards_chain import node_with
-from wheel_boards_rig import BoardsRig
+from test_wheel_joints_chain import node_with
+from wheel_joints_rig import JointsRig
 
 pytestmark = pytest.mark.ros
 
@@ -22,7 +22,7 @@ MOVING = {"fr_drive": 1.0}
 
 @pytest.fixture
 def running(ros):
-    rig = BoardsRig()
+    rig = JointsRig()
     node = node_with(restart_delay=DELAY)
     try:
         with ros.running(rig.probe, node):
@@ -130,7 +130,7 @@ def test_a_brake_stays_engaged_through_a_restart(running):
     moving(rig)
     rig.brake.publish(Bool(data=True))
     wait_for(lambda: drive(rig) == 0.0, 5.0, "the brake")
-    assert not change(node, brake_hold=True)
+    assert not change(node, joints__fr_drive__cmd_sign=1.0)
     wait_for(lambda: node._restart.count == 1, 10.0, "the restart")
     settle(1.0)
     assert node.brake and drive(rig) == 0.0
@@ -158,11 +158,12 @@ def test_a_brake_stays_engaged_through_a_restart(running):
         {"update_rate": 1000.0},
         {"repeat_after": 5.0},
         {"restart_delay": 0.0},
-        {"wheel__steer_motor": "motor2"},
+        {"steer__board_motor": "motor2"},
         {"topics__state": "hw/state"},
         {"state_depth": 0},
         {"joints__fr_drive__cmd_sign": 2.0},
-        {"feedback_source": "other"},
+        {"steer__gear_ratio": 0.0},
+        {"drive__encoder_counts_per_motor_turn": -1.0},
         {"no_such_parameter": 1.0},
     ],
 )

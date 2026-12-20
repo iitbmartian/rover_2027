@@ -1,4 +1,4 @@
-"""When wheel_boards sends: a fake clock drives the pacer and its one timer."""
+"""When wheel_joints sends: a fake clock drives the pacer and its one timer."""
 
 import pytest
 from rover_joints.common.send_pacer import SendPacer
@@ -9,7 +9,7 @@ MIN, PERIOD, AFTER = 0.008, 0.01, 0.02
 
 
 class Clocked:
-    """The pacer as wheel_boards uses it: data and a timer that fires at due."""
+    """The pacer as wheel_joints uses it: data and a timer that fires at due."""
 
     def __init__(self):
         self.pacer = SendPacer(MIN, PERIOD, AFTER)

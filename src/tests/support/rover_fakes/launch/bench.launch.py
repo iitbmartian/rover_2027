@@ -3,7 +3,7 @@
 ros2 launch rover_fakes bench.launch.py input:=keyboard
 
 The arguments are those of rover_bringup mobility.launch.py, which builds the stack with
-domain:=real (wheel_boards and the drive nodes). The real board nodes fr_board ... bl_board of
+domain:=real (wheel_joints and the drive nodes). The real board nodes fr_board ... bl_board of
 rover_can_boards run beside it, and fake_wheels stands in for the CAN driver and the four boards
 on can/<w>/rx and tx.
 """

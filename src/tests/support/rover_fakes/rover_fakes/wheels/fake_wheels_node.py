@@ -5,7 +5,7 @@ as CanFrame on the topics of the driver. A board answers a heartbeat request wit
 the motors frame with its 200 ms timeout and sends the two motor sensor frames at the board
 period. As the firmware does, a board reports `restarted` until
 restarted_hold after its first heartbeat reply following a boot. The real board nodes of
-rover_can_boards run on it, and wheel_boards on them.
+rover_can_boards run on it, and wheel_joints on them.
 """
 
 from rclpy.node import Node

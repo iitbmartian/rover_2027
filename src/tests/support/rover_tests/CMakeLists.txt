@@ -14,7 +14,6 @@ install(PROGRAMS
   ${CHECKS}/scripts/autonomy_check.py
   ${CHECKS}/scripts/scripted_drive.py
   ${CHECKS}/scripts/estimation_check.py
-  ${CHECKS}/scripts/check_wheel_feedback.py
   ${CHECKS}/run_stability_suite.sh
   DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY ${CHECKS}/docs DESTINATION share/${PROJECT_NAME})

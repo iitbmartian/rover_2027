@@ -1,7 +1,7 @@
 """The command half of the drive adapter: mobility/effort_cmd (u in -1 to 1) in.
 
-wheel_boards takes the same effort on every target and rescales it for the wheel boards with
-deadband and max_duty from its settings file, so one controller works on every target. A joint's
+wheel_joints and the adapters take the same effort on every target and rescale it for their
+actuators with deadband and max_duty from their settings file, so one controller works on every target. A joint's
 settings add
     cmd_sign  sign of the actuator
     deadband  as the parameter deadband, for this joint only

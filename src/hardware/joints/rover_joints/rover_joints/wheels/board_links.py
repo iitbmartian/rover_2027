@@ -1,4 +1,4 @@
-"""The topics between wheel_boards and the four wheel boards."""
+"""The topics between wheel_joints and the four wheel boards."""
 
 from functools import partial
 

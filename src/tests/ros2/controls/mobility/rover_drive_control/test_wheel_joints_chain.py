@@ -1,7 +1,8 @@
-"""wheel_boards against fake board topics (hw/<w>/state, hw/<w>/health, hw/<w>/command), checked
+"""wheel_joints against fake board topics (hw/<w>/state, hw/<w>/health,
+hw/<w>/controls_command), checked
 with the wheel chain cases of support/board_cases/chains.yaml through the views of the wheel book:
-mobility/effort_cmd to the duties of motor1 (steering) and motor2 (drive), and board states to
-mobility/wheel_feedback and mobility/joint_states."""
+mobility/effort_cmd to the duties of motor1 (steering) and motor2 (drive), and the joint health
+when no board state comes."""
 
 import math
 import struct
@@ -10,18 +11,24 @@ import time
 import pytest
 from board_case_book import case_file, frame_bytes
 from rover_configs import ConfigFiles
-from rover_drive_control.boards.wheel_boards_node import WheelBoardsNode
-from rover_msgs.msg import WheelModuleState
+from rover_joints.wheels.wheel_joints_node import WheelJointsNode
 from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import file_overrides, settle, wait_for
 from std_msgs.msg import Bool
-from wheel_boards_rig import BoardsRig
+from wheel_joints_rig import JointsRig
 
 pytestmark = pytest.mark.ros
 
 CHAINS = case_file("chains")
 COMMAND, FEEDBACK = CHAINS["wheel_command"], CHAINS["wheel_feedback"]
-REAL_DRIVE = ConfigFiles().path("mobility/targets/real_drive.yaml")
+JOINT_FILES = [
+    ConfigFiles().path(name)
+    for name in (
+        "joints/mobility/wheels.yaml",
+        "joints/mobility/calibration/sensors.yaml",
+        "joints/mobility/calibration/filter.yaml",
+    )
+]
 
 
 def duties(text):
@@ -37,7 +44,9 @@ def same_duty(got, want):
 
 
 def node_with(**values):
-    return WheelBoardsNode(parameter_overrides=file_overrides("wheel_boards", REAL_DRIVE, **values))
+    return WheelJointsNode(
+        parameter_overrides=file_overrides("wheel_joints", *JOINT_FILES, **values)
+    )
 
 
 def on_the_bus(rig, expect, timeout=8.0):
@@ -56,7 +65,7 @@ def on_the_bus(rig, expect, timeout=8.0):
 
 @pytest.fixture
 def commanded(ros):
-    rig = BoardsRig()
+    rig = JointsRig()
     node = node_with()
     try:
         with ros.running(rig.probe, node):
@@ -140,7 +149,7 @@ def test_a_board_that_is_not_ready_is_sent_nothing_and_the_others_still_are(comm
 
 @pytest.mark.limit(60)
 def test_a_board_whose_report_is_older_than_health_timeout_is_sent_nothing(ros):
-    rig = BoardsRig()
+    rig = JointsRig()
     node = node_with(health_timeout=0.3)
     try:
         with ros.running(rig.probe, node):
@@ -156,7 +165,7 @@ def test_a_board_whose_report_is_older_than_health_timeout_is_sent_nothing(ros):
 
 @pytest.mark.limit(60)
 def test_no_board_is_commanded_before_its_first_report(ros):
-    rig = BoardsRig()
+    rig = JointsRig()
     node = node_with()
     try:
         with ros.running(rig.probe, node):
@@ -191,169 +200,26 @@ def test_a_new_effort_goes_out_at_once_and_two_are_spaced(commanded):
     assert second_at - first_at >= case["spacing_at_least"]
 
 
-@pytest.fixture
-def sensed(ros):
-    rig = BoardsRig()
+@pytest.mark.limit(60)
+def test_no_joint_states_come_without_board_states_and_health_says_why(commanded):
+    settle(1.0)
+    assert not commanded.joint_states()
+    wait_for(lambda: commanded.health().get("joint_states"), 10.0, "the health report")
+    top = commanded.health()["joint_states"]
+    assert top.message.startswith("not published: fl_steer")
+    assert commanded.health()["fl_steer"].message == "no_state"
+
+
+@pytest.mark.limit(60)
+def test_a_board_that_is_not_ready_is_named_by_the_health(ros):
+    rig = JointsRig()
     node = node_with()
     try:
         with ros.running(rig.probe, node):
-            yield rig
+            rig.report(healthy=["fr", "fl", "br"], unready=["bl"])
+            wait_for(lambda: rig.health().get("bl_steer"), 10.0, "the health report")
+            settle(0.5)
+            assert rig.health()["bl_steer"].message in ("board_not_ready", "no_state")
+            assert rig.health()["commands"].message == "board_not_ready"
     finally:
         node.destroy_node()
-
-
-def modules(rig):
-    return rig.modules()
-
-
-def feed_all(rig, wheels, age=None):
-    now = rig.probe.get_clock().now()
-    for wheel, spec in wheels.items():
-        rig.sensors(wheel, frame_bytes(spec["data"]), (age or {}).get(wheel, 0.0), now)
-
-
-def same(got, want):
-    return math.isclose(got, want, rel_tol=1e-3, abs_tol=1e-4)
-
-
-@pytest.mark.limit(60)
-def test_four_ready_wheels_become_one_feedback(sensed):
-    wheels = FEEDBACK["complete_set"]["wheels"]
-    sensed.report()
-    settle(0.2)
-    feed_all(sensed, wheels)
-
-    def complete():
-        found = modules(sensed)
-        return set(found) == set(WHEELS) and all(
-            same(found[w].steer_position, s["steer"]) for w, s in wheels.items()
-        )
-
-    wait_for(complete, 10.0, "a feedback with the four wheels")
-    for wheel, spec in wheels.items():
-        got = modules(sensed)[wheel]
-        assert same(got.drive_velocity, spec["speed"]), wheel
-        assert same(got.drive_current, spec["drive_current"]), wheel
-        assert same(got.steer_current, spec["steer_current"]), wheel
-        assert got.flags & (WheelModuleState.STEER_VALID | WheelModuleState.DRIVE_VALID) == 3
-    joints = sensed.probe.messages("mobility/joint_states", last=1)[0]
-    velocity = dict(zip(joints.name, joints.velocity, strict=True))
-    assert same(velocity["fl_drive"], wheels["fl"]["speed"])
-
-
-def stream(rig, case):
-    now = rig.probe.get_clock().now()
-    for frame in case["frames"]:
-        rig.sensors(case["wheel"], frame_bytes(frame["data"]), frame["age"], now)
-
-
-@pytest.mark.limit(60)
-def test_the_rate_window_and_the_wheel_angle_follow_the_stamps(sensed):
-    case = FEEDBACK["rates"]
-    sensed.report()
-    settle(0.2)
-    stream(sensed, case)
-
-    def values():
-        found = modules(sensed).get(case["wheel"])
-        return found and all(same(getattr(found, k), v) for k, v in case["expect"].items())
-
-    wait_for(values, 10.0, f"the values {case['expect']}")
-
-
-@pytest.mark.limit(60)
-def test_a_gap_longer_than_the_source_timeout_adds_nothing_to_the_wheel_angle(sensed):
-    case = FEEDBACK["gap"]
-    sensed.report()
-    settle(0.2)
-    stream(sensed, case)
-    settle(0.05)
-    got = modules(sensed)[case["wheel"]]
-    assert same(got.drive_position, case["expect"]["drive_position"])
-    assert same(got.drive_velocity, case["expect"]["drive_velocity"])
-
-
-def absent(rig, wheel, others):
-    """Wait for a feedback of the other wheels, and see that `wheel` was in none of them."""
-    wait_for(lambda: set(others) <= set(modules(rig)), 10.0, f"a feedback of {others}")
-    for message in rig.probe.messages("mobility/wheel_feedback"):
-        assert wheel not in {m.wheel for m in message.modules}
-
-
-@pytest.mark.limit(60)
-@pytest.mark.parametrize("name", ["not_ready", "unhealthy", "stale_stamp"])
-def test_a_wheel_that_cannot_be_used_is_not_in_the_feedback(sensed, name):
-    case = FEEDBACK[name]
-    wheel = case["wheel"]
-    wheels = FEEDBACK["complete_set"]["wheels"]
-    if name == "not_ready":
-        sensed.report(healthy=[w for w in WHEELS if w != wheel], unready=[wheel])
-    elif name == "unhealthy":
-        sensed.report(healthy=[w for w in WHEELS if w != wheel])  # no report of that board
-    else:
-        sensed.report()
-    settle(0.2)
-    feed_all(sensed, wheels, age={wheel: case.get("age", 0.0)})
-    absent(sensed, wheel, [w for w in WHEELS if w != wheel])
-
-
-@pytest.mark.limit(60)
-def test_a_limit_frame_between_two_sensors_frames_shows_in_the_flags(sensed):
-    case = FEEDBACK["limit_between_two_sensors_frames"]
-    wheel, mask = case["wheel"], WheelModuleState.LIMIT_SWITCH | WheelModuleState.LIMIT_LEFT
-    sensed.report()
-    settle(0.2)
-    data = frame_bytes(FEEDBACK["complete_set"]["wheels"][wheel]["data"])
-    sensed.sensors(wheel, data)
-    wait_for(lambda: wheel in modules(sensed), 10.0, "the wheel in the feedback")
-    assert modules(sensed)[wheel].flags & mask == case["flags_before"]
-    sensed.limit(wheel, frame_bytes(case["limit"]))
-    settle(0.05)
-    sensed.sensors(wheel, data)
-    wait_for(
-        lambda: (
-            wheel in modules(sensed) and modules(sensed)[wheel].flags & mask == case["flags_after"]
-        ),
-        10.0,
-        "the limit flags",
-    )
-
-
-@pytest.mark.limit(60)
-def test_a_limit_frame_alone_is_no_new_sample(sensed):
-    wheel = "br"
-    sensed.report()
-    settle(0.2)
-    data = frame_bytes(FEEDBACK["complete_set"]["wheels"][wheel]["data"])
-    sensed.sensors(wheel, data)
-    wait_for(lambda: wheel in modules(sensed), 10.0, "the wheel in the feedback")
-    position = modules(sensed)[wheel].drive_position
-    for _ in range(3):
-        sensed.limit(wheel, frame_bytes("0100"))
-        settle(0.02)
-    assert modules(sensed).get(wheel) is None or same(
-        modules(sensed)[wheel].drive_position, position
-    )
-
-
-@pytest.mark.limit(60)
-def test_the_status_bits_of_a_board_show_in_the_flags(sensed):
-    wheel = "fl"
-    sensed.report(flags={wheel: ["steer_cut"]})
-    settle(0.2)
-    sensed.sensors(wheel, frame_bytes(FEEDBACK["complete_set"]["wheels"][wheel]["data"]))
-    wait_for(lambda: wheel in modules(sensed), 10.0, "the wheel in the feedback")
-    assert modules(sensed)[wheel].flags & WheelModuleState.STEER_CUT
-
-
-@pytest.mark.limit(60)
-def test_the_feedback_stops_when_the_states_stop(sensed):
-    case = FEEDBACK["silence"]
-    sensed.report()
-    settle(0.2)
-    feed_all(sensed, FEEDBACK["complete_set"]["wheels"])
-    wait_for(lambda: set(modules(sensed)) == set(WHEELS), 10.0, "a feedback")
-    settle(0.5)  # past source_timeout 0.15 s
-    count = sensed.probe.count("mobility/wheel_feedback")
-    settle(case["quiet_for"])
-    assert sensed.probe.count("mobility/wheel_feedback") == count

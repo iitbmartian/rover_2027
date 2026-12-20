@@ -30,7 +30,7 @@ class SteerFilterNoise:
 
 @dataclass(frozen=True)
 class SteerFilterSettings:
-    """The filter's noise, model and rules, the `steer_filter` parameters of `wheel_boards`."""
+    """The filter's noise, model and rules, the `steer_filter` parameters of `wheel_joints`."""
 
     noise: SteerFilterNoise = field(default_factory=SteerFilterNoise)
     motor_time_constant: float = 0.15  # s, STEER_FILTER_T_MOTOR

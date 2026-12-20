@@ -5,7 +5,7 @@
 # The numbers can change while the mux runs, at once:  ros2 param set /fr_command_mux bench_hold 1.0
 # A changed topic sends the stop and rebuilds the mux, which then waits for a zero command.
 topics:                        # {board} is a board of boards.yaml
-  controls: hw/{board}/controls_command  # wheel_boards and arm_boards send here (configs/mobility, configs/arm)
+  controls: hw/{board}/controls_command  # wheel_joints and arm_boards send here (configs/joints/mobility, configs/arm)
   bench: hw/{board}/bench_command        # the bench node sends here
   source: hw/{board}/command_source      # std_msgs/String, latched: brake, bench, controls or none
 bench_hold: 0.5                # s a Bench command keeps the board, 0.1 to 10; longer than tick_period of bench/boards.yaml
