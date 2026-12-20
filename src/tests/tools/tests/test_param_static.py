@@ -52,3 +52,13 @@ def test_the_command_writes_one_json_per_target(tmp_path):
     assert param_dump.main(["static", "--out", str(tmp_path), "--targets", "mock,real"]) == 0
     assert sorted(p.name for p in tmp_path.glob("*.json")) == ["mock.json", "real.json"]
     assert param_dump.main(["compare", str(tmp_path), str(tmp_path)]) == 0
+
+
+def test_the_stand_ins_give_the_real_launch_modules_back():
+    import launch.actions
+    from dump_stubs import LaunchStubs, PackageMap
+
+    real = sys.modules["launch.actions"]
+    with LaunchStubs(PackageMap(TOOLS.parents[2])):
+        assert sys.modules["launch.actions"] is not real
+    assert sys.modules["launch.actions"] is real is launch.actions
