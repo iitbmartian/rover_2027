@@ -8,21 +8,12 @@
 
 #include "main.h"
 #include "CANSPI.h"
+#include "board_config.h"
 #include <stdbool.h>
 #include <stdint.h>
 
-/* CAN node and message IDs --------------------------------------------------*/
-#define wrist 9
-
-#define HEARTBEAT 0b00000   //heartbeat received
-#define HEARTBEATED 0b00001 //heartbeat sent back
-#define MOTOR_LEFT_SENSORS 0b01100  //left motor sensor frame, type 12, same layout as the wheel nodes
-#define MOTOR_RIGHT_SENSORS 0b01101 //right motor sensor frame, type 13
-#define PWM 0b10010         //PWM for both motors in one frame
-
-#define MAKE_ARBITRATION_ID(node, msg) (((node) << 5) | (msg))
-
-#define PWM_FRAME_DLC 4            // left dir, left pwm, right dir, right pwm
+/* CAN: node id, message types and lengths are in board_config.h ---------------*/
+#define MAKE_ARBITRATION_ID(node, msg) (((node) << ID_SHIFT) | (msg))
 
 /* Motors: left = motor 1 (ROS wrist_l), right = motor 2 (ROS wrist_r) --------*/
 #define LEFT_PWM_CH TIM_CHANNEL_3  // PA2, direction DIR1 (PA4)
@@ -30,13 +21,9 @@
 #define LEFT_QUAD_TIM htim3
 #define RIGHT_QUAD_TIM htim2
 
-// Sent for sensors this board doesn't have, read as NaN (same values as the wheel nodes)
-#define MAGNET_INVALID 0xFFFF
-#define RATE_INVALID (-32768)
-
 /* Timing --------------------------------------------------------------------*/
-#define CAN_TX_PERIOD_MS 10        // 100 Hz sensor frames, same as the wheel nodes (BOARD_PERIOD_MS)
-#define CMD_TTL_MS 200             // both motors stop if no PWM command arrives within this time
+#define CAN_TX_PERIOD_MS BOARD_PERIOD_MS // 100 Hz sensor frames, same as the wheel nodes
+#define CMD_TTL_MS COMMAND_TIMEOUT_MS    // both motors stop if no motor command arrives within this time
 #define CAN_RX_MAX_PER_PASS 8      // CAN_ProcessRx drains at most this many frames per main-loop pass
 // MCP2515 health: one 7-register SPI read every CAN_HEALTH_PERIOD_MS (catches a chip reset, a
 // wrong mode, bus-off, dead SPI or an un-ACKed TXB0 / TXB1) -> CANSPI_Recover(). Same as the wheel nodes.
@@ -57,11 +44,12 @@ extern volatile uint16_t adc_buf[2];
 extern volatile bool CAN_checker;
 extern volatile uint32_t can_init_attempts;
 extern volatile uint32_t last_cmd_tick;
+extern volatile bool motors_timed_out;
 
 /* Functions -----------------------------------------------------------------*/
 // CAN
 void CAN_Send_Msgs(void);
-void CAN_Heartbeat(void);
+void CAN_Heartbeat(uint16_t sum);
 void CAN_ProcessRx(void);
 void CAN_FlushRx(void);
 void CAN_ConfigFilters(void);
