@@ -16,7 +16,7 @@ The tests of `src/<group>/<package>` are in `src/tests/<layer>/<group>/<package>
 | `tools/live/` | | `live_check.py <target>`: graph, QoS, rates and TF of a running stack against `live_stack.yaml`; `--drive` drives it through `joy` and turns the wheels |
 | `tools/param_dump/` | | `param_dump.py`: dumps the parameters of each drive node per target and compares two dumps ([below](#parameter-dump)) |
 | `tools/tests/` | `unit` | tests of the rules and runners |
-| `tools/panel/` | `unit` | the screens of the terminal panel, run by hand: they need its environment, `~/.rover/venv` |
+| `tools/panel/` | `unit` | the screens of the terminal panel; they need its environment, `~/.rover/venv`, which `rover setup --panel` makes |
 
 `ros2/system/<name>/` holds the [system checks](#system-checks) of one launch file.
 
