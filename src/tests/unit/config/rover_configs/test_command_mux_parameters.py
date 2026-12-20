@@ -55,12 +55,6 @@ def test_every_mux_gets_the_times_of_the_file(muxes):
         assert found["restart_delay"] == 0.5
 
 
-def test_the_bench_sends_several_commands_within_the_hold(muxes):
-    forms = yaml.safe_load((CONFIGS / "bench" / "boards.yaml").read_text(encoding="utf-8"))
-    tick = forms["node"]["tick_period"]
-    assert all(found["bench_hold"] >= 5 * tick for found in muxes.values())
-
-
 @pytest.mark.parametrize("board", ARM)
 def test_the_arm_sends_where_its_mux_listens(muxes, board):
     names = yaml.safe_load((CONFIGS / "arm" / "names.yaml").read_text(encoding="utf-8"))

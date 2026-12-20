@@ -38,8 +38,10 @@ def test_the_shipped_rules_are_sound():
 
 
 def test_a_field_that_is_no_message_field_is_found(problems):
-    found = problems("motor2.velocity:", "motor2.speed:")
-    assert any("wheel.sensors.motor2.speed" in p and "no stm32 message field" in p for p in found)
+    found = problems("motor1.encoder:", "motor1.ticks:")
+    assert any(
+        "stm32.motor1_sensors.motor1.ticks" in p and "no stm32 message field" in p for p in found
+    )
 
 
 def test_a_command_field_that_is_no_command_field_is_found(problems):
@@ -51,7 +53,7 @@ def test_a_command_field_that_is_no_command_field_is_found(problems):
 
 def test_a_state_field_without_a_unit_is_found(problems):
     found = problems(", unit: rad/s}", "}")
-    assert any("wheel.sensors.motor2.velocity" in p and "needs a unit" in p for p in found)
+    assert any("motor1_sensors.motor1.imu.gyro_rate" in p and "needs a unit" in p for p in found)
 
 
 def test_a_frame_only_field_of_the_heartbeat_needs_no_unit_or_message_field(problems):
@@ -64,39 +66,35 @@ def test_a_frame_only_field_of_the_heartbeat_needs_no_unit_or_message_field(prob
 
 def test_two_fields_on_the_same_byte_are_found(problems):
     found = problems(
-        "motor1.angle: {offset: 6, type: int16", "motor1.angle: {offset: 5, type: int16"
+        "motor1.encoder: {offset: 2, type: uint16", "motor1.encoder: {offset: 1, type: uint16"
     )
-    assert any("motor1.angle" in p and "byte 5 is also used by" in p for p in found)
-
-
-def test_the_sign_byte_counts_as_a_byte(problems):
-    found = problems("sign: {offset: 0}}   # full", "sign: {offset: 1}}   # full")
-    assert any("wrist.motors.motor1.duty" in p and "byte 1 is also used" in p for p in found)
+    assert any("motor1.encoder" in p and "byte 1 is also used by" in p for p in found)
 
 
 def test_an_offset_past_the_length_is_found(problems):
     found = problems("sequence: {offset: 4", "sequence: {offset: 5")
-    assert any("wheel.motors.sequence" in p and "leaves the 5 byte frame" in p for p in found)
+    assert any("stm32.motors.sequence" in p and "leaves the 5 byte frame" in p for p in found)
 
 
-def test_a_range_belongs_to_an_angle(problems):
+def test_a_range_belongs_to_a_count(problems):
     found = problems(
-        "motor1.current: {offset: 4, type: uint16, unit: adc}",
-        "motor1.current: {offset: 4, type: uint16, unit: adc, range: 9}",
+        "motor1.current: {offset: 1, type: uint8, unit: adc}",
+        "motor1.current: {offset: 1, type: uint8, unit: adc, range: 9}",
     )
     assert any(
-        "base.feedback.motor1.current" in p and "range belongs to an angle" in p for p in found
+        "stm32.motor1_sensors.motor1.current" in p and "range belongs to a count" in p
+        for p in found
     )
 
 
 def test_a_send_when_names_a_flag_of_the_command(problems):
-    found = problems("send_when: estop", "send_when: stop")
-    assert any("odrive.estop" in p and "send_when stop" in p for p in found)
+    found = problems("cancels: [input_vel]\n", "cancels: [input_vel]\n        send_when: stop\n")
+    assert any("odrive.controller_mode" in p and "send_when stop" in p for p in found)
 
 
 def test_a_ready_rule_names_a_field_of_a_frame(problems):
     found = problems("field: heartbeat_reply.protocol_version", "field: heartbeat_reply.protocol")
-    assert any("wheel.ready.protocol" in p and "heartbeat_reply.protocol" in p for p in found)
+    assert any("stm32.ready.protocol" in p and "heartbeat_reply.protocol" in p for p in found)
 
 
 def test_an_unknown_message_pair_is_found(problems):

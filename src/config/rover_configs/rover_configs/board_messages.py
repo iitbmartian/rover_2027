@@ -35,7 +35,6 @@ COMMAND = {
         (
             "motor1.duty",
             "motor2.duty",
-            "servo",
         )
     ),
     "stm32_servo": frozenset(("motor1.duty", "servo")),
@@ -48,5 +47,5 @@ COMMAND = {
         )
     ),
 }
-# the command fields that are bools: a `send_when` names one of them
-FLAGS = frozenset(("estop",))
+# the command fields that are bools: a `send_when` names one of them; no board has one now
+FLAGS = frozenset()

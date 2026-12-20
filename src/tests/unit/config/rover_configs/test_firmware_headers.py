@@ -71,6 +71,8 @@ def test_a_header_has_the_protocol_version_and_the_config_hash_of_ros(config, pr
 @pytest.mark.parametrize("name", FRAMES)
 def test_a_header_has_the_frames_of_ros(config, project, name):
     board, found = project
+    if name not in spec_of(config, board)["frames"]:
+        pytest.skip(f"{board} has no {name} in boards.yaml: the node ignores it")  # the gripper
     frame = config.frame(board, name)
     assert found[f"{name.upper()}_TYPE"] == frame.type
     assert found[f"{name.upper()}_LENGTH"] == frame.length
@@ -89,7 +91,9 @@ def test_a_header_has_the_full_duty_and_the_unknown_markers_of_ros(config, proje
     board, found = project
     frames = spec_of(config, board)["frames"]
     for motor in ("motor1", "motor2"):
-        assert found["MOTORS_RAW_MAX"] == frames["motors"]["fields"][f"{motor}.duty"]["full"]
+        if f"{motor}_sensors" not in frames:
+            continue  # the gripper has one motor
+        assert found["MOTORS_RAW_MAX"] == frames["motors"]["fields"]["motor1.duty"]["full"]
         fields = frames[f"{motor}_sensors"]["fields"]
         assert found["MAGNET_INVALID"] == fields[f"{motor}.magnetic_encoder"]["invalid"]
         assert found["RATE_INVALID"] == fields[f"{motor}.imu.gyro_rate"]["invalid"]

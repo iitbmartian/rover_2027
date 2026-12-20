@@ -53,8 +53,8 @@ def test_the_loader_reads_an_installed_share_folder(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "ament_index_python.packages", packages)
     loader = ConfigLoader()
     assert loader.root == share
-    assert loader.load().can_id("fl", "sensors") == ConfigLoader(SOURCE_ROOT).load().can_id(
-        "fl", "sensors"
+    assert loader.load().can_id("fl", "motors") == ConfigLoader(SOURCE_ROOT).load().can_id(
+        "fl", "motors"
     )
 
 
