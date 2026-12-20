@@ -2,5 +2,6 @@
 
 Control of the biobox.
 
-Not implemented yet. The biobox driver, box switching, assay and panorama are in
-[`rover_biobox`](../../hardware/rover_biobox/README.md).
+The package is [`rover_bio_control`](rover_bio_control/README.md): box switching, the LED and Peltier, the assay and
+the panorama. The link to the ESP32-CAM board is `biobox_driver` of
+[`rover_biobox`](../../hardware/rover_biobox/README.md), which opens the sockets and so lives in hardware.

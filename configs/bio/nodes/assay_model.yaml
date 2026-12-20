@@ -1,4 +1,4 @@
-# Values of assay_model of rover_biobox: where each tube sits in a frame of each biobox, and the
+# Values of assay_model of rover_bio_control: where each tube sits in a frame of each biobox, and the
 # trained model of each tube. Read once at start; a missing value stops the node and names it.
 assay_model:
   ros__parameters:

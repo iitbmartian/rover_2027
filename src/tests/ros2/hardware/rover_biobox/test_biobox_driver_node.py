@@ -161,8 +161,7 @@ def box(tmp_path):
 def build(board_file, **params):
     values = {"board_file": board_file, "retry_delay": 0.2, "connect_timeout": 1.0, **params}
     overrides = [Parameter(k, value=v) for k, v in values.items()]
-    name = "biobox_driver"
-    return BioboxDriverNode(cli_args=PackageFiles().cli_args(name), parameter_overrides=overrides)
+    return BioboxDriverNode(cli_args=PackageFiles().cli_args(), parameter_overrides=overrides)
 
 
 def probe():

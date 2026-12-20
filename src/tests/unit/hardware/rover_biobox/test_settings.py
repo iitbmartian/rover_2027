@@ -1,47 +1,27 @@
-"""PackageFiles: every node has its parameter files and its names."""
+"""PackageFiles: the driver has its parameter file and its names."""
 
 from pathlib import Path
 
 import pytest
 import yaml
-from rover_biobox.settings import NODES, PackageFiles
+from rover_biobox.settings import NODE, PackageFiles
 from rover_configs import ConfigFiles
 
 pytestmark = pytest.mark.unit
 
 
-def test_names_yaml_names_exactly_the_six_nodes():
+def test_names_yaml_names_the_driver():
     with open(PackageFiles().names_path(), encoding="utf-8") as file:
-        assert set(yaml.safe_load(file)) == set(NODES)
+        assert NODE in yaml.safe_load(file)
 
 
-FILES = {
-    "biobox_driver": "bio/nodes/biobox_driver.yaml",
-    "box_supervisor": "bio/nodes/box_supervisor.yaml",
-    "assay_supervisor": "bio/nodes/assay_supervisor.yaml",
-    "assay_model": "bio/nodes/assay_model.yaml",
-    "panorama_supervisor": "bio/nodes/panorama_supervisor.yaml",
-    "panorama_stitcher": "bio/nodes/panorama_stitcher.yaml",
-}
-
-
-def test_each_node_reads_its_own_file_below_configs():
-    for node, name in FILES.items():
-        (path,) = PackageFiles().parameters(node)
-        assert path == str(ConfigFiles().path(name))
-    assert set(FILES) == set(NODES)
+def test_the_driver_reads_its_own_file_below_configs():
+    (path,) = PackageFiles().parameters()
+    assert path == str(ConfigFiles().path("bio/nodes/biobox_driver.yaml"))
 
 
 def test_the_names_are_read_from_configs_bio():
     assert PackageFiles().names_path() == str(ConfigFiles().path("bio/names.yaml"))
-
-
-def test_configs_bio_holds_the_board_file_the_names_and_one_file_per_node():
-    folder = Path(ConfigFiles().path("bio/names.yaml")).parent
-    assert sorted(p.name for p in folder.iterdir()) == ["biobox.yaml", "names.yaml", "nodes"]
-    assert sorted(p.name for p in (folder / "nodes").iterdir()) == sorted(
-        f"{node}.yaml" for node in NODES
-    )
 
 
 def test_the_package_keeps_no_config_folder():
@@ -51,24 +31,20 @@ def test_the_package_keeps_no_config_folder():
     assert not (package_root / "config").exists()
 
 
-def test_every_node_has_its_parameter_file():
-    for node in NODES:
-        (path,) = PackageFiles().parameters(node)
-        with open(path, encoding="utf-8") as file:
-            assert node in yaml.safe_load(file), path
+def test_the_parameter_file_holds_the_driver():
+    (path,) = PackageFiles().parameters()
+    with open(path, encoding="utf-8") as file:
+        assert NODE in yaml.safe_load(file), path
 
 
-def test_an_unknown_node_has_no_files():
-    with pytest.raises(KeyError):
-        PackageFiles().parameters("wheel")
+def test_the_cli_args_carry_the_file_and_every_name():
+    args = PackageFiles().cli_args()
+    assert args[:3] == ["--ros-args", "--params-file", PackageFiles().parameters()[0]]
+    assert [a for a in args if a != "-r"][3:] == [
+        f"{placeholder}:={name}" for placeholder, name in PackageFiles().remappings()
+    ]
 
 
-def node_values(node):
-    (path,) = PackageFiles().parameters(node)
-    return yaml.safe_load(Path(path).read_text())[node]["ros__parameters"]
+def test_a_missing_value_is_reported_with_its_file():
+    assert PackageFiles.source() == "configs/bio/nodes/biobox_driver.yaml"
 
-
-def test_a_box_switch_waits_longer_than_both_driver_connects():
-    # biobox_driver connects the feed, then the control socket, each up to its connect_timeout
-    driver = node_values("biobox_driver")["connect_timeout"]
-    assert node_values("box_supervisor")["connect_timeout"] > 2 * driver

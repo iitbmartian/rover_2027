@@ -3,7 +3,7 @@
 <package format="3">
   <name>rover_biobox</name>
   <version>0.1.0</version>
-  <description>The biobox on the onboard computer: the ESP32-CAM driver, box switching with the LED and Peltier, the assay and the panorama.</description>
+  <description>The biobox driver on the onboard computer: the TCP link to the ESP32-CAM of the active box.</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <depend>rclpy</depend>
@@ -11,16 +11,8 @@
   <depend>rover_msgs</depend>
   <exec_depend>rover_configs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
-  <exec_depend>builtin_interfaces</exec_depend>
-  <exec_depend>rcl_interfaces</exec_depend>
-  <exec_depend>std_msgs</exec_depend>
-  <exec_depend>python3-numpy</exec_depend>
-  <exec_depend>python3-opencv</exec_depend>
-  <exec_depend>python3-matplotlib</exec_depend>
-  <exec_depend>python3-yaml</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
-  <exec_depend>ament_index_python</exec_depend>
   <export>
     <build_type>ament_python</build_type>
   </export>

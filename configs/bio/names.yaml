@@ -1,5 +1,5 @@
-# The exact topic, service and action name behind each placeholder of a node. biobox.launch.py and
-# the tests remap them through PackageFiles (rover_biobox/settings.py). One biobox is active at a time,
+# The exact topic, service and action name behind each placeholder of a node. biobox.launch.py, bio_control.launch.py
+# and the tests remap them through PackageFiles (settings.py of each package). One biobox is active at a time,
 # so these names never change when the box changes: biobox/active_box says which box it is.
 
 biobox_driver:

@@ -83,9 +83,7 @@ def driver(ros, board):
     function and kill(), which ends the driver as a crash would: node gone, sockets closed."""
     host, feed, path = board
     overrides = [Parameter("board_file", value=path), Parameter("retry_delay", value=0.2)]
-    node = BioboxDriverNode(
-        cli_args=PackageFiles().cli_args("biobox_driver"), parameter_overrides=overrides
-    )
+    node = BioboxDriverNode(cli_args=PackageFiles().cli_args(), parameter_overrides=overrides)
     probe = Probe("board_probe")
     probe.listen(
         "feed", CompressedImage, QoSProfile(depth=5, reliability=QoSReliabilityPolicy.BEST_EFFORT)

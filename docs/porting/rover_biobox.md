@@ -7,7 +7,8 @@ Status: built on 2026-12-16, with the decisions listed under Decisions. Uncommit
 The biobox is a box of four test tubes that an ESP32-CAM watches, with an LED and a Peltier switched by a relay.
 Up to four boxes exist, and one is active at a time. The board's firmware is in `firmware/esp32/biobox`: it sends
 time stamped JPEG frames at 5 Hz on TCP port 5000, and it takes LED and Peltier commands on port 5001. This plan is
-the onboard side, a new Python package `src/hardware/rover_biobox` with six nodes:
+the onboard side, six nodes in two Python packages: `biobox_driver` in `src/hardware/rover_biobox`, and the other five in
+`src/controls/bio/rover_bio_control`:
 
 | Node | Job |
 |---|---|
@@ -25,7 +26,8 @@ behaviour kept and its tests as characterization tests.
 
 | Topic | Decision |
 |---|---|
-| Place | `src/hardware/rover_biobox`, not `src/controls/bio` |
+| Place | the driver opens the sockets, so it is in `src/hardware/rover_biobox`. The rest closes the loop on the LED and Peltier, or processes frames, so it is in `src/controls/bio/rover_bio_control` (moved there on 2026-12-20, after review) |
+| Files | every value and name is below `configs/bio/` (`names.yaml`, `biobox.yaml`, `nodes/<node>.yaml`), found through `ConfigFiles`. `BoardFile` of `rover_configs` reads `biobox.yaml` for both packages |
 | One box at a time | topic names never change. `biobox/active_box` (latched) says which box `feed` comes from, 0 during a switch |
 | Box switch | the old box's LED and Peltier are switched off and confirmed, then the driver connects, then the first frame arrives. Refused during an assay run |
 | Box addresses | `box_addresses` in `configs/bio/biobox.yaml`, checked against the firmware's `settings.h` |

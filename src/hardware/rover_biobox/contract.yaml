@@ -3,27 +3,8 @@ status: active
 # One biobox is active at a time; these names never change when the box changes.
 subscribes:
   - {topic: relay_commands, type: rover_msgs/msg/BioboxOutputs, qos: "reliable, depth 10", note: "biobox_driver: each message becomes one relay_command packet on port 5001 of the connected box; a message for another box is ignored"}
-  - {topic: feed, type: sensor_msgs/msg/CompressedImage, qos: "best effort, depth 5", note: "box_supervisor: arrival of the first frame after a connect; assay_supervisor: the newest frame, sampled every sample_period during a run"}
-  - {topic: biobox/assay_running, type: std_msgs/msg/Bool, qos: "reliable, transient local, depth 1", note: "box_supervisor: a SelectBox goal is refused while true"}
-  - {topic: biobox/output_request, type: rover_msgs/msg/BioboxOutputs, note: "box_supervisor: the LED and Peltier the dashboard wants; a request for a box that is not active is ignored", gap: "rover_dashboard (planned)"}
-  - {topic: biobox/board_state, type: rover_msgs/msg/BioboxOutputs, qos: "reliable, depth 10", note: "box_supervisor: what the board says it has on"}
-  - {topic: biobox/active_box, type: std_msgs/msg/UInt8, qos: "reliable, transient local, depth 1", note: "assay_supervisor: a run is refused while 0"}
-  - {topic: panorama_camera, type: sensor_msgs/msg/CompressedImage, qos: "best effort, depth 5", note: "panorama_supervisor: the camera that takes the panorama", gap: "the panorama camera driver"}
 publishes:
   - {topic: feed, type: sensor_msgs/msg/CompressedImage, qos: "best effort, depth 5", note: "biobox_driver: JPEG of the active box, 5 Hz, stamped with the capture time mapped from the board's uptime"}
   - {topic: biobox/board_state, type: rover_msgs/msg/BioboxOutputs, qos: "reliable, depth 10", note: "biobox_driver: each state packet of the board, confirmed true"}
-  - {topic: biobox/active_box, type: std_msgs/msg/UInt8, qos: "reliable, transient local, depth 1", note: "box_supervisor: the active box 1 to 4, 0 at start and during a switch"}
-  - {topic: relay_commands, type: rover_msgs/msg/BioboxOutputs, qos: "reliable, depth 10", note: "box_supervisor: on a change, and the Peltier on repeated every command_timeout / 4 until off or max_on_time"}
-  - {topic: biobox/output_state, type: rover_msgs/msg/BioboxOutputs, qos: "reliable, transient local, depth 1", note: "box_supervisor: the wanted LED and Peltier, confirmed when the board's state matches"}
-  - {topic: biobox/assay_running, type: std_msgs/msg/Bool, qos: "reliable, transient local, depth 1", note: "assay_supervisor: true during a run"}
-  - {topic: biobox/readings, type: rover_msgs/msg/AssayReading, qos: "reliable, depth 10", note: "assay_supervisor: one per sample during a run, stamped like the frame; NaN without a trained model"}
-  - {topic: biobox/pan_target, type: std_msgs/msg/Float64, qos: "reliable, depth 10", note: "panorama_supervisor: rad, the next pan angle, only when angles_deg is set; nothing listens yet"}
 services:
   - {name: biobox/connect_box, type: rover_msgs/srv/ConnectBox, note: "biobox_driver: connects the feed and control sockets to one box, called by box_supervisor"}
-  - {name: biobox/estimate_concentration, type: rover_msgs/srv/EstimateConcentration, note: "assay_model: one value per tube of one frame, called by assay_supervisor"}
-  - {name: biobox/assay_plot, type: rover_msgs/srv/GetAssayPlot, note: "assay_supervisor: the plot of the current or last run, success false before any run"}
-actions:
-  - {name: biobox/select_box, type: rover_msgs/action/SelectBox, note: "box_supervisor: makes one box active; refused during an assay run"}
-  - {name: biobox/run_assay, type: rover_msgs/action/AssayRun, note: "assay_supervisor: runs until cancelled, the result carries the plot"}
-  - {name: biobox/take_panorama, type: rover_msgs/action/TakePanorama, note: "panorama_supervisor: N photos T s apart, then stitched"}
-  - {name: biobox/stitch_panorama, type: rover_msgs/action/StitchPanorama, note: "panorama_stitcher: stitches the photos it is sent, saves and returns the panorama"}

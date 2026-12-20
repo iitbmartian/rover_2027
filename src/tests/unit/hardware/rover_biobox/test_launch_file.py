@@ -1,4 +1,4 @@
-"""biobox.launch.py starts the chosen biobox nodes with their own file and names."""
+"""biobox.launch.py starts the biobox driver with its own file and names."""
 
 import importlib.util
 from pathlib import Path
@@ -7,7 +7,6 @@ import pytest
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
-from rover_biobox.settings import NODES
 
 pytestmark = pytest.mark.unit
 
@@ -32,9 +31,9 @@ def started(monkeypatch, **given):
     return seen
 
 
-def test_it_starts_all_six_nodes_by_default(monkeypatch):
+def test_it_starts_the_driver_by_default(monkeypatch):
     nodes = started(monkeypatch)
-    assert [n["name"] for n in nodes] == list(NODES)
+    assert [n["name"] for n in nodes] == ["biobox_driver"]
     assert all(n["executable"] == n["name"] for n in nodes)
 
 
@@ -47,14 +46,4 @@ def test_each_node_loads_its_own_file_first(monkeypatch):
 def test_names_come_from_names_yaml(monkeypatch):
     by_name = {n["name"]: dict(n["remappings"]) for n in started(monkeypatch)}
     assert by_name["biobox_driver"]["feed"] == "feed"
-    assert by_name["assay_model"]["estimate"] == "biobox/estimate_concentration"
-
-
-def test_a_chosen_subset_starts_alone(monkeypatch):
-    nodes = started(monkeypatch, nodes="biobox_driver, box_supervisor")
-    assert [n["name"] for n in nodes] == ["biobox_driver", "box_supervisor"]
-
-
-def test_an_unknown_node_stops_the_launch(monkeypatch):
-    with pytest.raises(RuntimeError, match="not a biobox node: wheel"):
-        started(monkeypatch, nodes="wheel")
+    assert by_name["biobox_driver"]["relay_commands"] == "relay_commands"

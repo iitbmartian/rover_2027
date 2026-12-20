@@ -42,7 +42,7 @@ class BioboxDriverNode(Node):
 
     def __init__(self, **node_kwargs):
         super().__init__("biobox_driver", **node_kwargs)
-        read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
+        read = RequiredSettings(self, PackageFiles.source()).read
         self._board = BoardFile.load(read("board_file") or None).values
         self._connect_timeout = float(read("connect_timeout"))  # s
         self._socket_values = SocketValues(

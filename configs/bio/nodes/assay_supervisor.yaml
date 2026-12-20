@@ -1,4 +1,4 @@
-# Values of assay_supervisor (rover_biobox). Names are in names.yaml.
+# Values of assay_supervisor (rover_bio_control). Names are in names.yaml.
 assay_supervisor:
   ros__parameters:
     sample_period: 1.0                  # s, the wait between two samples of a run (the user's value)

@@ -7,7 +7,7 @@ layering:
 undeclared:
   gz_ros2_control: [gz, gz-plugin, gz-sim] # upstream copy, kept as it is
   rover_gazebo: [PIL] # tools/make_marsyard.py, run by hand
-  rover_biobox: [torch] # tools/cnn: the CNN definition and ONNX export, run off the rover
-  tests:rover_biobox: [torch, draw_tube_boxes, export_onnx] # tests of tools/, which setup.py does not install
+  rover_bio_control: [torch] # tools/cnn: the CNN definition and ONNX export, run off the rover
+  tests:rover_bio_control: [torch, draw_tube_boxes, export_onnx] # tests of tools/, which setup.py does not install
   rover_slam: [rover_gazebo]
   tests:rover_bench: [bench] # test_bench_pages_link.py runs the Bench pages of tools/pi against the real bench node

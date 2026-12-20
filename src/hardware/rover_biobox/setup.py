@@ -5,11 +5,6 @@ from setuptools import find_packages, setup
 package_name = "rover_biobox"
 NODES = {
     "biobox_driver": "biobox_driver.biobox_driver_node",
-    "box_supervisor": "box_supervisor.box_supervisor_node",
-    "assay_supervisor": "assay_supervisor.supervisor_node",
-    "assay_model": "assay.assay_model_node",
-    "panorama_supervisor": "panorama_supervisor.supervisor_node",
-    "panorama_stitcher": "panorama.panorama_stitcher_node",
 }
 
 setup(

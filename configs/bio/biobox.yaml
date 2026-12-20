@@ -14,7 +14,7 @@ biobox:
     packet_header_bytes: 2   # bytes: type and length
     packet_data_max: 8       # bytes of data at most
     # Static IPv4 address of boxes 1 to 4, index = box - 1: NET_PREFIX_1..3 + (NET_HOST_BASE + BOX_ID)
-    # of firmware/esp32/biobox/settings.h. box_supervisor of rover_biobox reads it.
+    # of firmware/esp32/biobox/settings.h. The driver and box_supervisor read it through BoardFile.
     box_addresses: ["192.168.0.69", "192.168.0.70", "192.168.0.71", "192.168.0.72"]
     relay_command:           # ROS to board; led and peltier are 0 (off) or 1 (on)
       type: 1

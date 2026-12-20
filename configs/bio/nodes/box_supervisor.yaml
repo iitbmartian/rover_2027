@@ -1,4 +1,4 @@
-# Values of box_supervisor (rover_biobox). command_timeout and box_addresses come from the board file.
+# Values of box_supervisor (rover_bio_control). command_timeout and box_addresses come from the board file.
 box_supervisor:
   ros__parameters:
     board_file: ""             # path of the board file, "": configs/bio/biobox.yaml
