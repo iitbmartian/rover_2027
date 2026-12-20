@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Start the operator dashboard on this laptop, view only: a foxglove_bridge that lets the browser read
 # every topic but publish nothing and call no service, and the web page.
-#   src/station/rover_dashboard/start.sh
-#   ADDRESS=127.0.0.1 src/station/rover_dashboard/start.sh   # this laptop only, not the network
+#   tools/rover_dashboard/start.sh
+#   ADDRESS=127.0.0.1 tools/rover_dashboard/start.sh   # this laptop only, not the network
 # WORKSPACE=<checkout> sources another built checkout, for the rover's message types (default: this one).
 # DOMAIN=<n> is the ROS domain, the Pi's (default 10, whatever the shell exports). Ctrl+C stops both. Start it again after the Pi's stack restarts.
 
@@ -10,7 +10,7 @@ set -eu
 PAGE=""
 trap : USR1 # nothing to restart yet
 HERE=$(cd "$(dirname "$0")" && pwd)
-ROOT=$(cd "$HERE/../../.." && pwd)
+ROOT=$(cd "$HERE/../.." && pwd)
 WORKSPACE=${WORKSPACE:-$ROOT}
 ADDRESS=${ADDRESS:-0.0.0.0}
 PAGE_PORT=${PAGE_PORT:-5173}
@@ -33,7 +33,7 @@ if ! ros2 pkg prefix foxglove_bridge > /dev/null 2>&1; then
   exit 1
 fi
 if ! command -v npm > /dev/null; then
-  echo "npm is missing: install Node.js 20 or newer" >&2
+  echo "npm is missing: install Node.js 20.19 or newer" >&2
   exit 1
 fi
 

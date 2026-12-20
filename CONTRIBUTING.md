@@ -5,7 +5,7 @@ Run `tools/rover setup` once. The [rover command](tools/README.md) lists the com
 ## Make a change
 
 1. Work on the branch of the group you change: `simulation`, `autonomy`, `controls`, `hardware`, `interfaces`, `config`,
-   `common`, `description`, `station` or `bringup`. Start it from an up to date `main`. Nothing goes straight to `main`.
+   `common`, `description` or `bringup`. Start it from an up to date `main`. Nothing goes straight to `main`.
 2. Keep the change inside one package where you can.
 3. `rover check` and `rover test <package>`.
 4. Commit with a gitmoji and the imperative: `✨ Add ...`, `🐛 Fix ...`, `✅ Add tests ...`, `♻️ Refactor ...`,

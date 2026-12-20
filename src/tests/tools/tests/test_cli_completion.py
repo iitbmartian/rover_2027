@@ -62,7 +62,10 @@ def test_each_command_lists_its_fixed_words_options_and_packages(script):
     ("line", "expected"),
     [
         ("b", {"build", "bag", "bench"}),
-        ("--dry-run c", {"check", "create", "can", "completion", "calibrate"}),
+        (
+            "--dry-run c",
+            {"check", "create", "can", "connect", "copy", "completion", "calibrate"},
+        ),
         ("can st", {"start", "stop", "status"}),
         ("test li", {"lint"}),
         ("build rover_ca", {"rover_can_boards", "rover_can_bus"}),
