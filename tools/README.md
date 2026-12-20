@@ -51,7 +51,7 @@ rover sim marsyard.sdf                 # Gazebo with the wheel joints; the contr
 
 # the real rover, from the laptop
 rover connect --setup pi               # once per laptop
-rover sync pi                          # your code to the Pi
+rover sync                             # one version of the code on every computer
 rover up <user>@<pi-address>           # the dashboard
 rover panel                            # or the terminal panel
 rover bench fl 0.2 0 2                 # on the Pi: one board by hand, wheels lifted
@@ -90,7 +90,7 @@ rover can doctor                       # on the Pi: PASS, WARN or FAIL for every
 | `connect [computer] [--setup] [--wait <seconds>]` | open the shell of a rover computer, or list which ones answer |
 | `run <computer> -- <command ...>` | run one command on a rover computer, in its folder of the repository |
 | `copy <from> <to>` | copy files to or from a rover computer: pi:<path> is a path there |
-| `sync [computer] [-n] [--all] [--no-build] [--yes] [--force]` | copy this checkout to a rover computer and build there what changed |
+| `sync [-n] [--all] [--no-build] [--yes] [--force] [--first send\|take] \| sync <computer> --direct` | bring this checkout and the rover computers to one version, and build |
 | `reboot <computer> [--force]` | start a rover computer again; it asks first |
 | `shutdown <computer> [--force]` | turn a rover computer off; it asks first |
 | `can start\|stop\|restart\|status [board ...] [--bus <bus>]` | every CAN bus, one bus or single boards |

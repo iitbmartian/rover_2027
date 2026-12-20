@@ -24,7 +24,6 @@ package that depends on it. rover_tests is never built on the Pi.
 
 import argparse
 import os
-import re
 import shlex
 import subprocess
 import sys
@@ -33,6 +32,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(1, str(ROOT / "tools"))
 
+from code_sync.packages import Build, PackagePlan  # noqa: E402
 from connect.far_programs import running_from  # noqa: E402
 from connect.profiles import Profiles  # noqa: E402
 from connect.ssh_command import SshCommand  # noqa: E402
@@ -50,26 +50,8 @@ EXCLUDES = [
     ".ruff_cache",
     ".pytest_cache",
 ]
-LIVE_SUFFIXES = {
-    ".py",
-    ".yaml",
-    ".yml",
-    ".json",
-    ".md",
-    ".txt",
-    ".rviz",
-    ".urdf",
-    ".xacro",
-    ".sdf",
-    ".csv",
-}
-ALWAYS_BUILD = {"setup.py", "setup.cfg", "CMakeLists.txt", "package.xml"}
 REFUSED = ("", "~", "~/", "/", ".")  # --delete would empty the home folder or the disk
 NO_SUCH, OURS, OTHER = "missing", "repository", "something else"
-DEPENDENTS_PARTS = {"msg", "srv", "action", "include"}
-DEPENDENTS_FILES = {"package.xml", "CMakeLists.txt"}
-OUTSIDE_PACKAGES = {"configs": "rover_configs"}  # folders installed by a package elsewhere
-SKIP = {"rover_tests"}
 
 
 def rsync(target, remote_dir, dry_run):
@@ -143,39 +125,6 @@ def agreed(changes, folder, ask=input):
         return False
 
 
-def package_of(path):
-    """(package name, path inside the package) or None for files outside every package."""
-    parts = Path(path).parts
-    if parts and parts[0] in OUTSIDE_PACKAGES:
-        return OUTSIDE_PACKAGES[parts[0]], Path(*parts[1:])
-    folder = (ROOT / path).parent
-    while folder != ROOT and ROOT in folder.parents:
-        manifest = folder / "package.xml"
-        if manifest.exists():
-            name = re.search(r"<name>\s*(\S+)\s*</name>", manifest.read_text())
-            return (name.group(1) if name else folder.name), (ROOT / path).relative_to(folder)
-        folder = folder.parent
-    return None
-
-
-def plan(changes):
-    """(packages to rebuild, those whose dependents too, those that lost a file)."""
-    build, dependents, removed = set(), set(), set()
-    for kind, path in changes:
-        found = package_of(path)
-        if not found or found[0] in SKIP:
-            continue
-        name, inner = found
-        if kind == "deleted":
-            removed.add(name)  # the old build folder still points at the file
-        edited = kind == "changed" and inner.name not in ALWAYS_BUILD
-        if not (edited and inner.suffix in LIVE_SUFFIXES):
-            build.add(name)
-        if DEPENDENTS_PARTS & set(inner.parts[:-1]) or inner.name in DEPENDENTS_FILES:
-            dependents.add(name)
-    return build, dependents, removed
-
-
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -213,32 +162,14 @@ def main():
         changes = rsync(args.pi, args.dir, dry_run=False)
         print(f"{len(changes)} files copied", flush=True)
 
-    build, dependents, removed = plan(changes)
-    if args.no_build or (not args.all and not build):
-        print("nothing to build" if not build else "build skipped")
+    build = Build(every=True) if args.all else PackagePlan(ROOT).build(changes)
+    if args.no_build or not build:
+        print("build skipped" if build else "nothing to build")
         return
-    skip = " ".join(f"--packages-skip {p}" for p in sorted(SKIP))
-    if args.all:
-        selection = skip
-    else:
-        above = " ".join(sorted(dependents))
-        listing = f"colcon list --names-only --packages-above {above} | grep -vx rover_tests"
-        extra = f"$({listing})" if above else ""
-        selection = f"--packages-select {' '.join(sorted(build))} {extra}"
-    told = "all" if args.all else ", ".join(sorted(build))
-    if dependents and not args.all:
-        told += f" and what depends on {', '.join(sorted(dependents))}"
-    print(f"build: {told}")
+    print(f"build: {build.told}")
     if args.dry_run:
         return
-    clean = "".join(f"rm -rf build/{p} install/{p} && " for p in sorted(removed))
-    remote = (
-        # pipefail: a failed build is a failure here too, not the success of tail
-        f"set -o pipefail; cd {SshCommand.folder(args.dir)} && {clean}"
-        "source /opt/ros/jazzy/setup.bash && "
-        "colcon build --symlink-install --cmake-args -DBUILD_TESTING=OFF "
-        f"--event-handlers console_cohesion- status- {selection} 2>&1 | tail -15"
-    )
+    remote = build.script(SshCommand.folder(args.dir))
     command = SshCommand(args.pi, ask=True).run(f"bash -lc {shlex.quote(remote)}")
     sys.exit(subprocess.run(command).returncode)
 

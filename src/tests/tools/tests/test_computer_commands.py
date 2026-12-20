@@ -65,15 +65,23 @@ def test_copy_needs_one_end_there_and_one_here(dry, ends):
 
 
 @pytest.mark.parametrize(
-    "words", [["run", "nuc", "--", "ls"], ["copy", "nuc:a", "b"], ["sync", "nuc"]]
+    "words",
+    [["run", "jetson", "--", "ls"], ["copy", "jetson:a", "b"], ["sync", "jetson", "--direct"]],
 )
 def test_a_computer_without_an_address_is_refused(dry, words):
     code, text = dry(*words)
-    assert code == 1 and "nuc has no address" in text
+    assert code == 1 and "jetson has no address" in text
 
 
-def test_sync_runs_the_script_for_the_computer(dry):
-    code, text = dry("sync", "-n", "--no-build")
+def test_sync_goes_over_the_primary(dry):
+    code, text = dry("sync")
+    assert code == 0 and "sync with 10.0.0.103, which hands on to pi, jetson" in text
+    code, text = dry("sync", "pi")
+    assert code == 1 and "pi takes its code from nuc" in text
+
+
+def test_a_direct_sync_runs_the_script_for_the_computer(dry):
+    code, text = dry("sync", "pi", "--direct", "-n", "--no-build")
     assert code == 0 and text.endswith("tools/pi/sync.py --computer pi -n --no-build")
 
 

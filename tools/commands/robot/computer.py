@@ -5,6 +5,9 @@ import shlex
 import sys
 
 from app.output import make_output
+from code_sync.laptop import LaptopSync, Settings, Wish
+from code_sync.remote import Remote
+from code_sync.store import StoreError
 from connect.far_programs import running_from
 from connect.profiles import Profiles
 from connect.ssh_command import SSH_FAILED, SshCommand
@@ -107,35 +110,88 @@ class CopyCommand(ComputerCommand):
 
 
 class SyncCommand(ComputerCommand):
-    """Copies this checkout to a computer and builds there only what changed.
+    """Brings this checkout and the rover computers to one version, over the primary computer.
 
-    It lists what would change first and asks, and refuses while rover programs run from that
-    folder. The folder is the one of `rover connect --setup`.
+    It first takes what is newer there, then sends what changed here; changes in other lines of one
+    file are joined. The primary hands the version to its copies, and each builds what changed. It
+    lists everything and asks before it changes a file. While rover programs run on a computer, that
+    one waits: sync again afterwards. A file made on a rover computer by hand is copied aside.
 
-    Example: rover sync -n; rover sync pi
+    With --direct it copies straight to one computer, for when the primary is broken.
+
+    Example: rover sync -n; rover sync; rover sync pi --direct
     """
 
     name = "sync"
-    usage = "sync [computer] [-n] [--all] [--no-build] [--yes] [--force]"
-    description = "copy this checkout to a rover computer and build there what changed"
-    summary = "this checkout to a rover computer"
+    usage = (
+        "sync [-n] [--all] [--no-build] [--yes] [--force] [--first send|take] | "
+        "sync <computer> --direct"
+    )
+    description = "bring this checkout and the rover computers to one version, and build"
+    summary = "one version of the code on every computer"
     see_also = ("connect", "run")
 
     def arguments(self, parser):
-        parser.add_argument("computer", nargs="?", default="pi")
+        parser.add_argument("computer", nargs="?", default="")
         parser.add_argument("-n", "--preview", action="store_true", help="only list the changes")
         parser.add_argument("--all", action="store_true", help="build every package")
         parser.add_argument("--no-build", action="store_true", help="copy only")
         parser.add_argument("--yes", action="store_true", help="do not ask")
         parser.add_argument("--force", action="store_true", help="also while the rover runs there")
+        parser.add_argument(
+            "--first",
+            choices=("send", "take"),
+            default="",
+            help="for a folder that never synced: which side counts where files differ",
+        )
+        parser.add_argument(
+            "--direct", action="store_true", help="to this computer alone, without the primary"
+        )
 
     def act(self, args, computers) -> int:
-        computers.reach(args.computer)
+        if args.direct or not computers.primary:
+            return self._direct(args, computers)
+        if args.computer not in ("", computers.primary):
+            raise ComputersError(
+                f"{args.computer} takes its code from {computers.primary}: rover sync brings it "
+                f"there. With a broken {computers.primary}: rover sync {args.computer} --direct"
+            )
+        try:
+            return self._over_primary(args, computers)
+        except StoreError as error:
+            raise ComputersError(str(error)) from error
+
+    def _direct(self, args, computers) -> int:
+        name = args.computer or "pi"
+        computers.reach(name)
         given = {"-n": args.preview, "--all": args.all, "--no-build": args.no_build}
         given |= {"--yes": args.yes, "--force": args.force}
         options = [option for option, wanted in given.items() if wanted]
         script = self._context.repo / "tools" / "pi" / "sync.py"
-        return self._do([self._context.python, script, "--computer", args.computer, *options])
+        return self._do([self._context.python, script, "--computer", name, *options])
+
+    def _over_primary(self, args, computers) -> int:
+        repo = self._context.repo
+        settings = Settings.load(repo / "configs" / "stack" / "sync.yaml")
+        primary = computers.reach(computers.primary)
+        copies = [computers.get(name) for name in settings.copies if name != primary.name]
+        say = make_output().line
+        if self._context.shell.dry_run:
+            say(f"sync with {primary.target}, which hands on to {', '.join(settings.copies)}")
+            return 0
+        sync = LaptopSync(
+            repo,
+            settings,
+            {"name": primary.name, "checkout": computers.checkout_on(primary.name)},
+            [
+                {"name": c.name, "target": c.target, "checkout": computers.checkout_on(c.name)}
+                for c in copies
+            ],
+            Remote(primary.target, ask=True),
+            say,
+        )
+        wish = Wish(args.preview, args.yes, args.force, not args.no_build, args.all, args.first)
+        return sync.run(wish)
 
 
 class PowerCommand(ComputerCommand):

@@ -125,7 +125,7 @@ def test_the_ssh_files_are_read_by_ssh_itself(profiles):
         assert "hostname 10.0.0.101\n" in told and "user me\n" in told
         assert "identityfile ~/.ssh/rover_ed25519\n" in told
     assert mode(profiles.ssh.path) == 0o600 and mode(profiles.ssh.folder) == 0o700
-    assert "nuc" not in profiles.ssh.path.read_text()
+    assert "jetson" not in profiles.ssh.path.read_text()
 
 
 def test_a_key_the_laptop_already_uses_stays_in_the_entry(profiles):
@@ -267,11 +267,11 @@ def test_the_setup_asks_once_writes_the_files_and_installs_the_key(profiles, cap
 
 
 def test_running_the_setup_again_with_enter_changes_nothing(profiles):
-    own = Own("laptop", PREFIX, {"pi": {"user": "me", "checkout": "~/r"}})
+    own = Own("laptop", PREFIX, {"pi": {"user": "me", "checkout": "~/r"}, "nuc": {"user": "me"}})
     profiles.save(own)
     keys = Keys(profiles.ssh.folder, FakeRun(accepts=True))
     setup = ConnectSetup(profiles, keys, Boot(0).waiter(), PlainOutput(), lambda q: "")
-    assert setup.run() == 0 and profiles.own.read() == own  # only the Pi has a number
+    assert setup.run() == 0 and profiles.own.read() == own  # the Jetson has no number
 
 
 def test_the_setup_finds_the_network_in_an_address_that_was_typed_before(profiles):
@@ -315,7 +315,7 @@ def rows(profiles, stdout="", code=0, stderr="", after=0):
 def test_the_list_has_the_folder_the_branch_and_the_clock(profiles):
     found = rows(profiles, "folder=yes\nbranch=main\nclock=64000\n")
     assert found["pi"].note.endswith("branch main  clock 10 h behind") and found["pi"].answers
-    assert found["nuc"].note == "no address yet" and found["laptop"].note == "this computer"
+    assert found["jetson"].note == "no address yet" and found["laptop"].note == "this computer"
     assert found["rover_router"].answers and not found["base_router"].answers
 
 
@@ -348,7 +348,7 @@ def test_connect_opens_a_shell_in_the_folder(profiles, capsys):
         ("rover_router", "has no shell"),
         ("laptop", "this computer is laptop"),
         ("toaster", "is not a computer"),
-        ("nuc", "nuc has no address: rover connect --setup nuc"),
+        ("jetson", "jetson has no address: rover connect --setup jetson"),
     ],
 )
 def test_connect_refuses_what_has_no_shell(profiles, capsys, name, words):

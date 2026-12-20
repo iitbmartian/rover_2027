@@ -1,0 +1,16 @@
+# What `rover sync` copies between the computers. The primary one is `primary` in computers.yaml.
+copies: [pi, jetson]   # they take the code from the primary and never change it
+# never copied, and never deleted there. With a leading / it is below the repository, else a name in any folder
+never:
+  - /build
+  - /install
+  - /log
+  - /test-results
+  - /bags
+  - /firmware        # the boards are flashed from a laptop
+  - .git
+  - .rover-new       # files of a sync that are not complete yet
+  - node_modules
+  - __pycache__
+  - .ruff_cache
+  - .pytest_cache

@@ -48,7 +48,7 @@ The full procedure, with the board checks and the safety list, is [tools/pi](too
 safety section before the first run: **the brake is not a power cut.**
 
 ```bash
-rover sync pi                   # laptop, after `rover connect --setup pi`: copy your changes and build what changed
+rover sync                      # laptop, after `rover connect --setup nuc`: one version of the code on every computer
 ```
 
 On the Pi, after every boot:

@@ -46,7 +46,7 @@ From your laptop, copy the checkout to the Pi:
 
 ```bash
 rover connect --setup pi                # the address, the user and the folder ~/rover_2027
-rover sync pi --no-build                # copies the checkout
+rover sync pi --direct --no-build       # copies the checkout
 rover connect pi                        # a shell on the Pi, in that folder
 ```
 
@@ -59,7 +59,7 @@ rover build                             # new terminals then source install/setu
 echo 'export ROS_DOMAIN_ID=10' >> ~/.bashrc
 ```
 
-Later `rover sync pi` copies what changed and builds only the packages that need it:
+Later `rover sync` copies what changed and builds only the packages that need it:
 [what sync does](../connect/README.md#what-sync-does). So that a plain `colcon build` on the Pi does the same, put this in its
 `~/.colcon/defaults.yaml`:
 
@@ -249,7 +249,7 @@ with `rover stack stop`.
 | CAN at every boot | `install_can_service.sh` | Pi, once |
 | recording a bag | `record_bag.py` | Pi |
 | the server of the dashboard | `rover_up.py`, `up/` | laptop |
-| copying the checkout: `rover sync` | `sync.py` | laptop |
+| copying the checkout to one computer: `rover sync <computer> --direct` | `sync.py` | laptop |
 
 ## Tests
 

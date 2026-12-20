@@ -48,6 +48,7 @@ class Computers:
         """own: the file the addresses come from, for a person. this: the name of this computer."""
         self._own, self._this = own, this
         self.network = Network()
+        self.primary = ""  # the computer `rover sync` sends to; empty: each one by itself
         self._computers = {c.name: c for c in computers}
         self.domain = domain
         self.sim_domain = sim_domain
@@ -78,6 +79,9 @@ class Computers:
             stands_for = str(data.get("sim_computer", "pi"))
             if stands_for not in {c.name for c in found}:
                 raise ComputersError(f"{path}: sim_computer {stands_for} is no computer of it")
+            primary = str(data.get("primary") or "")
+            if primary and primary not in {c.name for c in found}:
+                raise ComputersError(f"{path}: primary {primary} is no computer of it")
             domain, sim_domain = int(data["domain"]), int(data["sim_domain"])
             checkout = data["checkout"]
             network = Network.parse(data["network"])
@@ -87,7 +91,7 @@ class Computers:
         network = replace(network, prefix=own.network)
         found = cls._with_own(found, network, own, own_path)
         made = cls(found, domain, sim_domain, checkout, stands_for, own_path, own.this)
-        made.network = network
+        made.network, made.primary = network, primary
         return made
 
     @staticmethod
