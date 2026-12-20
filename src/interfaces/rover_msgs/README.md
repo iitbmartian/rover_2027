@@ -5,7 +5,6 @@ from the repo, so a change here reaches everyone.
 
 | Message | Purpose |
 |---|---|
-| `WheelFeedback`, `WheelModuleState` | Wheel angles, speeds, validity and health from a drive adapter |
 | `WheelNoiseMode` | Test control: makes a wheel relay publish Gaussian noise instead of the measurement |
 | `DriveStatus` | What the drive is doing and why: state, brake, steering mode and the wheels with old feedback, for `mobility/state` |
 | `Stm32BoardState`, `Stm32ServoBoardState`, `Stm32MotorState` | One STM32 board's report on `hw/<board>/state`: two motors for the class `stm32` (wheels, wrist, link base), one for `stm32_servo` (the gripper). A motor has the current in amps, two limit switches and the raw sensor frame (encoder count, magnet angle, gyro rate, board time). Blank: NaN for floats, -1 for integers |

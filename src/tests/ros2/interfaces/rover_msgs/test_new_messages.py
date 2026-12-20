@@ -24,9 +24,3 @@ def test_drive_status_fields_use_the_brake_naming():
         "reason": "string",
     }
     assert not hasattr(DriveStatus, "ESTOP") and not hasattr(DriveStatus, "DISARMED")
-
-
-def test_wheel_module_state_limit_flags():
-    from rover_msgs.msg import WheelModuleState
-
-    assert (WheelModuleState.LIMIT_LEFT, WheelModuleState.STEER_CUT) == (256, 1024)
