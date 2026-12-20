@@ -11,8 +11,8 @@
 namespace rover_can_boards
 {
 
-// One decoded field: the message field and its value after the field's zero and scale. A field whose
-// raw value is its invalid marker is NaN. A field with a range also gives `<name>_range`.
+// One decoded field: the message field and its value after the field's zero and scale. A field
+// whose raw value is its invalid marker is NaN. A field with a range also gives `<name>_range`.
 struct DecodedValue
 {
   std::string name;

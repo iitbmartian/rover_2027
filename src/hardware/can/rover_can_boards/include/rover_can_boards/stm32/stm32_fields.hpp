@@ -46,7 +46,7 @@ public:
   // The value of a command field; empty when it is NaN (not set) or no field.
   static std::optional<double> command_value(const Command & command, const std::string & name);
 
-  // True for a command that moves nothing: at least one duty is set and every duty that is set is 0.
+  // True for a command that moves nothing: a duty is set and every duty that is set is 0.
   static bool is_zero(const Command & command);
 };
 

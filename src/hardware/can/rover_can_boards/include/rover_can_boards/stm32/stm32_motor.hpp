@@ -1,6 +1,6 @@
-// What the two STM32 field tables share: one motor of the state and one motor of the command, by the
-// name of a field without its motor, such as encoder or duty. Stm32Fields and Stm32ServoFields hold
-// the motors of their board and call these.
+// What the two STM32 field tables share: one motor of the state and one motor of the command, by
+// the name of a field without its motor, such as encoder or duty. Stm32Fields and
+// Stm32ServoFields hold the motors of their board and call these.
 #pragma once
 
 #include <optional>

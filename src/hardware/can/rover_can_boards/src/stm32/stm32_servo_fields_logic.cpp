@@ -58,7 +58,8 @@ std::optional<double> Stm32ServoFields::command_value(
 
 bool Stm32ServoFields::is_zero(const Command & command)
 {
-  return !command_value(command, "servo") && Stm32Motor::all_zero({Stm32Motor::duty(command.motor1)});
+  return !command_value(command, "servo") &&
+         Stm32Motor::all_zero({Stm32Motor::duty(command.motor1)});
 }
 
 }  // namespace rover_can_boards

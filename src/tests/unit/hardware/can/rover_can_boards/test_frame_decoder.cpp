@@ -128,7 +128,8 @@ TEST(FrameDecoder, ARangeIsGivenNextToTheValueAndOnlyForItsField)
   rule.name = "feedback";
   rule.type = 2;
   rule.length = 4;
-  rule.fields = {field("motor1.encoder", 0, Type::kUint16), field("motor2.encoder", 2, Type::kUint16)};
+  rule.fields = {
+    field("motor1.encoder", 0, Type::kUint16), field("motor2.encoder", 2, Type::kUint16)};
   rule.fields[1].range = 5000.0;
   const FrameDecoder decoder({rule});
   const Decoding found = decoder.take(2, bytes({0xef, 0xbe, 0x87, 0x13}), 4);
@@ -185,7 +186,8 @@ FrameRule motor_sensors(const std::string & motor, double current_scale)
     field(motor + ".board_time", 0, Type::kUint8), field(motor + ".limit1", 0, Type::kUint8),
     field(motor + ".limit2", 0, Type::kUint8),
     field(motor + ".current", 1, Type::kInt8, current_scale),
-    field(motor + ".encoder", 2, Type::kUint16), field(motor + ".magnetic_encoder", 4, Type::kUint16),
+    field(motor + ".encoder", 2, Type::kUint16),
+    field(motor + ".magnetic_encoder", 4, Type::kUint16),
     field(motor + ".imu.gyro_rate", 6, Type::kInt16, 0.00109083078)};
   rule.fields[0].field.mask = 0x3F;
   rule.fields[1].field.mask = 0x40;

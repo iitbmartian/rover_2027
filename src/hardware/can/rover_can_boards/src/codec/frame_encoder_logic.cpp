@@ -124,8 +124,8 @@ Encoding FrameEncoder::encode(const Lookup & value)
         number = value(item.name);
         if (!number) {
           out.frames.clear();
-          out.refusal = rule.name + ": " + item.name + " is not set, " + std::to_string(values.set) +
-            " of " + std::to_string(values.read) + " values are";
+          out.refusal = rule.name + ": " + item.name + " is not set, " +
+            std::to_string(values.set) + " of " + std::to_string(values.read) + " values are";
           return out;
         }
       }

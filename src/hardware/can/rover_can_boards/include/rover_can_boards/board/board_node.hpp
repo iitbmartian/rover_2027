@@ -8,8 +8,8 @@
 // sends its heartbeat unasked has no request and no timer.
 //
 // State: every data frame of rx_frames is decoded into the newest state of the board, with each
-// field's own zero and scale, and published on hw/<board>/state once per cycle: the frames with the same
-// period are one group, published together when all arrived (StateBatch).
+// field's own zero and scale, and published on hw/<board>/state once per cycle: the frames with the
+// same period are one group, published together when all arrived (StateBatch).
 //
 // Command: with accept_commands, hw/<board>/command is encoded into the frames of tx_frames and
 // sent at once. The node knows no brake: its command mux sends it the stop as a command.

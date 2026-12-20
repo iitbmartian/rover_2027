@@ -61,8 +61,8 @@ FrameRule wheel_motors()
   return rule;
 }
 
-// The gripper's motors frame: the wheel's, without the duty of a second motor, and a servo byte. The
-// bytes 0 and 1 are the ones of that duty: no field claims them, so they stay 0.
+// The gripper's motors frame: the wheel's, without the duty of a second motor, and a servo byte.
+// The bytes 0 and 1 are the ones of that duty: no field claims them, so they stay 0.
 FrameRule gripper_motors()
 {
   FrameRule rule;
