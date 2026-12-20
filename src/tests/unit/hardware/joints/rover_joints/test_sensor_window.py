@@ -20,7 +20,7 @@ from rover_joints.window.sensors.sensor_window import SensorWindow  # noqa: E402
 from rover_joints.window.session.save import Save  # noqa: E402
 from rover_joints.window.session.wheel_part import WheelPart  # noqa: E402
 from rover_joints.window.widgets.live_view import LiveText, LiveTrace  # noqa: E402
-from sensor_stand_ins import FOUND, OLD_ZERO, RUNS, SENSORS, Wheel  # noqa: E402
+from sensor_stand_ins import FOUND, OLD_ZERO, RUNS, Wheel, unverified_sensors  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
@@ -31,8 +31,7 @@ def app():
 
 
 def make(tmp_path):
-    path = tmp_path / "sensors.yaml"
-    path.write_text(SENSORS.read_text(encoding="utf-8"), encoding="utf-8")
+    path = unverified_sensors(tmp_path)
     pushed, stops = [], []
 
     def open_wheel(name):

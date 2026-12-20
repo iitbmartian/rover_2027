@@ -14,6 +14,14 @@ OLD_ZERO = CalibrationFile(SENSORS).values("fl", "steer")["magnet_zero"]  # of t
 RUNS = RunSettings.read(FILES.path("joints/mobility/calibration/runs.yaml"))
 
 
+def unverified_sensors(folder):
+    """A copy of sensors.yaml in this folder in which nobody verified a wheel yet."""
+    path = folder / "sensors.yaml"
+    text = SENSORS.read_text(encoding="utf-8")
+    path.write_text(text.replace("status: verified", "status: unverified"), encoding="utf-8")
+    return path
+
+
 class Wheel:
     """A RoverWheel that remembers the calls and fits what the test says."""
 
