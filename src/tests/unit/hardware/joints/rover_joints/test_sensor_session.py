@@ -8,15 +8,14 @@ from rover_joints.calibration.session.calibration_file import CalibrationFile
 from rover_joints.window.sensors.sensor_session import SensorSession
 from rover_joints.window.session.save import Save
 from rover_joints.window.session.steps import DONE, FAILED, TODO
-from sensor_stand_ins import FOUND, OLD_ZERO, RUNS, SENSORS, Wheel
+from sensor_stand_ins import FOUND, OLD_ZERO, RUNS, Wheel, unverified_sensors
 
 pytestmark = pytest.mark.unit
 
 
 @pytest.fixture
 def made(tmp_path):
-    path = tmp_path / "sensors.yaml"
-    path.write_text(SENSORS.read_text(encoding="utf-8"), encoding="utf-8")
+    path = unverified_sensors(tmp_path)
     pushed = []
     save = Save(
         CalibrationFile(path), lambda values: pushed.append(values) or "", "sensors",
