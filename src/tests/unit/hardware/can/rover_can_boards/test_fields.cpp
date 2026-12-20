@@ -162,63 +162,60 @@ TEST(Stm32ServoFields, ASetServoPositionIsNoStopAndBelowZeroIsNone)
   EXPECT_FALSE(Stm32ServoFields::command_value(command, "motor2.duty").has_value());
 }
 
-TEST(OdriveFields, ABlankStateHasMinusOneIntegersAndNanEstimates)
+TEST(OdriveFields, ABlankStateHasMinusOneIntegers)
 {
   const auto state = OdriveFields::blank_state();
   EXPECT_EQ(state.axis_error, -1);
   EXPECT_EQ(state.axis_state, -1);
   EXPECT_EQ(state.procedure_result, -1);
-  EXPECT_TRUE(std::isnan(state.position_estimate));
-  EXPECT_TRUE(std::isnan(state.velocity_estimate));
 }
 
-TEST(OdriveFields, EveryStateFieldCanBeSetByNameWithTheStampOfItsFrame)
+TEST(OdriveFields, EveryStateFieldCanBeSetByName)
 {
   auto state = OdriveFields::blank_state();
-  builtin_interfaces::msg::Time stamp;
-  stamp.sec = 4;
   for (const std::string & name : OdriveFields::state_names()) {
-    EXPECT_TRUE(OdriveFields::set_state(state, name, 8.0, stamp)) << name;
+    EXPECT_TRUE(OdriveFields::set_state(state, name, 8.0, {})) << name;
   }
   EXPECT_EQ(state.axis_error, 8);
   EXPECT_EQ(state.axis_state, 8);
   EXPECT_EQ(state.procedure_result, 8);
-  EXPECT_EQ(state.position_estimate, 8.0);
-  EXPECT_EQ(state.velocity_estimate, 8.0);
-  EXPECT_EQ(state.status_stamp.sec, 4);
-  EXPECT_EQ(state.estimates_stamp.sec, 4);
+  EXPECT_EQ(OdriveFields::state_names().size(), 3u);
+}
+
+TEST(OdriveFields, ALabelCarriesTheBoardAndTheStamp)
+{
+  auto state = OdriveFields::blank_state();
+  builtin_interfaces::msg::Time stamp;
+  stamp.sec = 4;
+  OdriveFields::label(state, "shoulder", stamp);
+  EXPECT_EQ(state.board, "shoulder");
+  EXPECT_EQ(state.header.stamp.sec, 4);
 }
 
 TEST(OdriveFields, AnUnknownStateNameIsRefused)
 {
   auto state = OdriveFields::blank_state();
   EXPECT_FALSE(OdriveFields::set_state(state, "axis_status", 1.0, {}));
-  EXPECT_FALSE(OdriveFields::set_state(state, "motor1.encoder", 1.0, {}));
+  EXPECT_FALSE(OdriveFields::set_state(state, "position_estimate", 1.0, {}));
 }
 
 TEST(OdriveFields, EveryCommandFieldIsReadByNameAndNotSetIsEmpty)
 {
   OdriveFields::Command command;
-  command.estop = true;
   command.requested_state = 8;
   command.control_mode = 2;
   command.input_mode = 1;
-  command.input_position = std::nan("");
-  command.velocity_feedforward = 0.5;
   command.input_velocity = -2.0;
-  EXPECT_EQ(OdriveFields::command_value(command, "estop"), 1.0);
   EXPECT_EQ(OdriveFields::command_value(command, "requested_state"), 8.0);
   EXPECT_EQ(OdriveFields::command_value(command, "control_mode"), 2.0);
   EXPECT_EQ(OdriveFields::command_value(command, "input_mode"), 1.0);
-  EXPECT_FALSE(OdriveFields::command_value(command, "input_position").has_value());
-  EXPECT_EQ(OdriveFields::command_value(command, "velocity_feedforward"), 0.5);
   EXPECT_EQ(OdriveFields::command_value(command, "input_velocity"), -2.0);
-  command.estop = false;
   command.requested_state = -1;
-  EXPECT_FALSE(OdriveFields::command_value(command, "estop").has_value());
+  command.input_velocity = std::nan("");
   EXPECT_FALSE(OdriveFields::command_value(command, "requested_state").has_value());
-  EXPECT_FALSE(OdriveFields::command_value(command, "nothing").has_value());
-  EXPECT_EQ(OdriveFields::command_names().size(), 7u);
+  EXPECT_FALSE(OdriveFields::command_value(command, "input_velocity").has_value());
+  EXPECT_FALSE(OdriveFields::command_value(command, "estop").has_value());
+  EXPECT_EQ(OdriveFields::command_names().size(), 4u);
 }
 
 TEST(Stm32Fields, AZeroCommandSetsNoDutyOtherThanZero)
@@ -236,25 +233,18 @@ TEST(Stm32Fields, AZeroCommandSetsNoDutyOtherThanZero)
   EXPECT_FALSE(Stm32Fields::is_zero(command));  // no duty at all is no zero
 }
 
-TEST(OdriveFields, AZeroCommandHasNoPositionAndNoVelocityOrTheEstop)
+TEST(OdriveFields, AZeroCommandHasAVelocityOfZero)
 {
   OdriveFields::Command command;
   command.requested_state = -1;
   command.control_mode = -1;
   command.input_mode = -1;
-  command.input_position = std::nan("");
-  command.velocity_feedforward = std::nan("");
   command.input_velocity = 0.0;
   EXPECT_TRUE(OdriveFields::is_zero(command));
   command.input_velocity = 0.5;
   EXPECT_FALSE(OdriveFields::is_zero(command));
   command.input_velocity = std::nan("");
-  EXPECT_FALSE(OdriveFields::is_zero(command));
-  command.input_velocity = 0.0;
-  command.input_position = 1.0;
-  EXPECT_FALSE(OdriveFields::is_zero(command));
-  command.estop = true;
-  EXPECT_TRUE(OdriveFields::is_zero(command));
+  EXPECT_FALSE(OdriveFields::is_zero(command));  // no velocity at all is no zero
 }
 
 }  // namespace
