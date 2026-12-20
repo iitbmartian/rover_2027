@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 from rover_biobox.settings import NODES, BoardFile, PackageFiles
+from rover_configs import ConfigFiles
 
 pytestmark = pytest.mark.unit
 
@@ -15,25 +16,39 @@ def test_names_yaml_names_exactly_the_six_nodes():
 
 
 FILES = {
-    "biobox_driver": "config/boxes/biobox_driver.yaml",
-    "box_supervisor": "config/boxes/box_supervisor.yaml",
-    "assay_supervisor": "config/assay/assay_supervisor.yaml",
-    "assay_model": "config/assay/assay_model.yaml",
-    "panorama_supervisor": "config/panorama/panorama_supervisor.yaml",
-    "panorama_stitcher": "config/panorama/panorama_stitcher.yaml",
+    "biobox_driver": "bio/nodes/biobox_driver.yaml",
+    "box_supervisor": "bio/nodes/box_supervisor.yaml",
+    "assay_supervisor": "bio/nodes/assay_supervisor.yaml",
+    "assay_model": "bio/nodes/assay_model.yaml",
+    "panorama_supervisor": "bio/nodes/panorama_supervisor.yaml",
+    "panorama_stitcher": "bio/nodes/panorama_stitcher.yaml",
 }
 
 
-def test_each_node_reads_its_own_file():
+def test_each_node_reads_its_own_file_below_configs():
     for node, name in FILES.items():
         (path,) = PackageFiles().parameters(node)
-        assert path.endswith(name)
+        assert path == str(ConfigFiles().path(name))
     assert set(FILES) == set(NODES)
 
 
-def test_config_holds_only_the_names_and_one_folder_per_feature():
-    config = Path(PackageFiles().names_path()).parent
-    assert sorted(p.name for p in config.iterdir()) == ["assay", "boxes", "names.yaml", "panorama"]
+def test_the_names_are_read_from_configs_bio():
+    assert PackageFiles().names_path() == str(ConfigFiles().path("bio/names.yaml"))
+
+
+def test_configs_bio_holds_the_board_file_the_names_and_one_file_per_node():
+    folder = Path(ConfigFiles().path("bio/names.yaml")).parent
+    assert sorted(p.name for p in folder.iterdir()) == ["biobox.yaml", "names.yaml", "nodes"]
+    assert sorted(p.name for p in (folder / "nodes").iterdir()) == sorted(
+        f"{node}.yaml" for node in NODES
+    )
+
+
+def test_the_package_keeps_no_config_folder():
+    import rover_biobox
+
+    package_root = Path(rover_biobox.__file__).resolve().parents[1]
+    assert not (package_root / "config").exists()
 
 
 def test_every_node_has_its_parameter_file():

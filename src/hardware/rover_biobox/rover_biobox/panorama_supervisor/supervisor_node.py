@@ -34,7 +34,7 @@ class PanoramaSupervisorNode(Node):
 
     Example:
         ros2 run rover_biobox panorama_supervisor --ros-args \\
-            --params-file <share>/config/panorama/panorama_supervisor.yaml
+            --params-file configs/bio/nodes/panorama_supervisor.yaml
     """
 
     def __init__(self, **node_kwargs):

@@ -1,31 +1,30 @@
 """The files of this package, and the board file of the biobox.
 
-Every value of a node comes from its file in config/<feature>/ of this package, and every topic,
-service and action name from config/names.yaml. The board's link (ports, packet layouts, the
-Peltier timeout and the box addresses) is configs/bio/biobox.yaml, shared with the firmware tests,
-and is read as plain YAML because its block is named after the board, not a node. Used by the
-nodes, the launch file and the tests.
+Every value of a node comes from its file in configs/bio/nodes/, and every topic, service and
+action name from configs/bio/names.yaml, both found through ConfigFiles of rover_configs. The
+board's link (ports, packet layouts, the Peltier timeout and the box addresses) is
+configs/bio/biobox.yaml, shared with the firmware tests, and is read as plain YAML because its
+block is named after the board, not a node. Used by the nodes, the launch file and the tests.
 """
 
-import os
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
 import yaml
-from ament_index_python.packages import get_package_share_directory
 from rover_configs import ConfigFiles
 from rover_node_kit.launch.names_file import NamesFile
 
 PACKAGE = "rover_biobox"
 BOARD_FILE = "bio/biobox.yaml"  # below configs/
-# node name -> its parameter file below config/, one folder per feature
+NAMES_FILE = "bio/names.yaml"  # below configs/
+# node name -> its parameter files below configs/, in the order they load
 NODE_FILES = {
-    "biobox_driver": "boxes/biobox_driver.yaml",
-    "box_supervisor": "boxes/box_supervisor.yaml",
-    "assay_supervisor": "assay/assay_supervisor.yaml",
-    "assay_model": "assay/assay_model.yaml",
-    "panorama_supervisor": "panorama/panorama_supervisor.yaml",
-    "panorama_stitcher": "panorama/panorama_stitcher.yaml",
+    "biobox_driver": ("bio/nodes/biobox_driver.yaml",),
+    "box_supervisor": ("bio/nodes/box_supervisor.yaml",),
+    "assay_supervisor": ("bio/nodes/assay_supervisor.yaml",),
+    "assay_model": ("bio/nodes/assay_model.yaml",),
+    "panorama_supervisor": ("bio/nodes/panorama_supervisor.yaml",),
+    "panorama_stitcher": ("bio/nodes/panorama_stitcher.yaml",),
 }
 NODES = tuple(NODE_FILES)
 
@@ -38,22 +37,22 @@ class PackageFiles:
         node = AssayModelNode(cli_args=files.cli_args("assay_model"))
     """
 
-    def __init__(self, share=None):
-        self._share = share or get_package_share_directory(PACKAGE)
+    def __init__(self, configs=None):
+        self._configs = configs or ConfigFiles()
 
     def parameters(self, node):
         """The parameter files of a node, as strings, in the order they load."""
         if node not in NODES:
             raise KeyError(f"{node} is not a node of {PACKAGE}")
-        return [os.path.join(self._share, "config", NODE_FILES[node])]
+        return [str(self._configs.path(name)) for name in NODE_FILES[node]]
 
     def remappings(self, node, renames=()):
         """(placeholder, exact name) pairs of a node. renames: (exact, new) pairs of a machine."""
         return NamesFile.remappings(self.names_path(), node, renames)
 
     def names_path(self):
-        """config/names.yaml in the installed share."""
-        return os.path.join(self._share, "config", "names.yaml")
+        """configs/bio/names.yaml, from the installed share or the checkout."""
+        return str(self._configs.path(NAMES_FILE))
 
     def cli_args(self, node):
         """ROS arguments that start a node in this process with its files and names."""
@@ -62,7 +61,7 @@ class PackageFiles:
     @staticmethod
     def source(node):
         """Where a missing value of a node is set, for the error that names it."""
-        return f"config/{NODE_FILES[node]} of {PACKAGE}"
+        return f"configs/{NODE_FILES[node][0]}"
 
 
 @dataclass(frozen=True)

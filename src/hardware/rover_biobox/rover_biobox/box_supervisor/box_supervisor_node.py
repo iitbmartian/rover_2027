@@ -1,8 +1,8 @@
 """box_supervisor: makes one biobox the active one, and operates its LED and Peltier.
 
 SelectBox goals switch the box (BoxSwitch), dashboard requests become relay_commands (RelayKeeper).
-Both are moved on by one timer on wall time. Values: config/boxes/box_supervisor.yaml, the box
-addresses and command_timeout: configs/bio/biobox.yaml, names: config/names.yaml.
+Both are moved on by one timer on wall time. Values: configs/bio/nodes/box_supervisor.yaml, the box
+addresses and command_timeout: configs/bio/biobox.yaml, names: configs/bio/names.yaml.
 """
 
 import threading
@@ -39,7 +39,7 @@ class BoxSupervisorNode(Node):
 
     Example:
         ros2 run rover_biobox box_supervisor \
-            --ros-args --params-file <share>/config/boxes/box_supervisor.yaml
+            --ros-args --params-file configs/bio/nodes/box_supervisor.yaml
     """
 
     def __init__(self, **node_kwargs):

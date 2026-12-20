@@ -1,4 +1,4 @@
-"""draw_tube_boxes.py prints the YAML of one box's tube boxes, for config/assay/assay_model.yaml."""
+"""draw_tube_boxes.py prints the YAML of one box's tube boxes, for the assay_model.yaml."""
 
 import sys
 import textwrap

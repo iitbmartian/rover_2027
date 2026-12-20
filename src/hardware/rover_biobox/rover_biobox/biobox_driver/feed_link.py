@@ -10,7 +10,7 @@ from rover_biobox.biobox_driver.frame_reader import FrameReader, OutOfStep
 
 @dataclass(frozen=True)
 class SocketValues:
-    """How a link's socket thread runs, from config/boxes/biobox_driver.yaml."""
+    """How a link's socket thread runs, from configs/bio/nodes/biobox_driver.yaml."""
 
     retry_delay: float  # s between two connects after a drop
     poll_period: float  # s a read waits before it checks whether the link was closed

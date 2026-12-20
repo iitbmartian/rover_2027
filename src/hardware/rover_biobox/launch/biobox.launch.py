@@ -1,4 +1,5 @@
-"""Start the biobox nodes: values from config/<node>.yaml, names from config/names.yaml.
+"""Start the biobox nodes: values from configs/bio/nodes/<node>.yaml, names from
+configs/bio/names.yaml.
 
 ros2 launch rover_biobox biobox.launch.py
 ros2 launch rover_biobox biobox.launch.py nodes:=biobox_driver,box_supervisor

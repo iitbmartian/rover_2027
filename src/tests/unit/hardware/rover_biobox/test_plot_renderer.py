@@ -10,7 +10,7 @@ from rover_biobox.assay_supervisor.reading_history import ReadingHistory
 
 pytestmark = pytest.mark.unit
 
-DPI = 100  # dots per inch, as config/assay/assay_supervisor.yaml has it
+DPI = 100  # dots per inch, as configs/bio/nodes/assay_supervisor.yaml has it
 
 PNG_START = b"\x89PNG\r\n\x1a\n"
 

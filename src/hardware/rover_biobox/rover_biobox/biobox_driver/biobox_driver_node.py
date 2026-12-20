@@ -36,7 +36,7 @@ class BioboxDriverNode(Node):
     lock, and a callback of a replaced connection publishes nothing.
     Example:
         ros2 run rover_biobox biobox_driver --ros-args \
-            --params-file <share>/config/boxes/biobox_driver.yaml
+            --params-file configs/bio/nodes/biobox_driver.yaml
     """
 
     def __init__(self, **node_kwargs):

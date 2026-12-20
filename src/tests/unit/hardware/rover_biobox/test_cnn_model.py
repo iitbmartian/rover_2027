@@ -12,7 +12,7 @@ from rover_biobox.assay.cnn.cnn_model import CnnModel
 pytestmark = pytest.mark.unit
 
 FIXTURES = Path(__file__).parent / "fixtures"
-SIZE = 64  # px, cnn_input_size of config/assay/assay_model.yaml
+SIZE = 64  # px, cnn_input_size of configs/bio/nodes/assay_model.yaml
 CROP = np.full((80, 40, 3), 120, np.uint8)
 
 

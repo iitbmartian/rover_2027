@@ -14,6 +14,7 @@ import cv2
 import numpy as np
 import pytest
 import yaml
+from rover_configs import ConfigFiles
 
 pytestmark = pytest.mark.unit
 
@@ -66,7 +67,7 @@ def test_the_export_read_by_opencv_matches_torch(cnn, tmp_path):
 
 
 def test_the_export_size_is_the_one_assay_model_reads(cnn):
-    config = TOOLS.parents[1] / "config" / "assay" / "assay_model.yaml"
+    config = ConfigFiles().path("bio/nodes/assay_model.yaml")
     values = yaml.safe_load(config.read_text(encoding="utf-8"))["assay_model"]["ros__parameters"]
     assert cnn.export.input_size() == values["cnn_input_size"]
 

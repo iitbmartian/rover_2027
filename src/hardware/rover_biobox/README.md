@@ -24,7 +24,7 @@ minutes. Fit both before a Peltier request, and keep the 12 V switch in reach. `
 | `panorama_stitcher` | `StitchPanorama` action: feature matching, then the known pan angles, then a crop to 1:3 |
 
 Topic names stay the same when the box changes. Every name is in [contract.yaml](contract.yaml) and
-[config/names.yaml](config/names.yaml).
+[configs/bio/names.yaml](configs/bio/names.yaml).
 
 ## Where things are
 
@@ -85,18 +85,18 @@ ros2 action send_goal --feedback /biobox/take_panorama rover_msgs/action/TakePan
 
 ## Settings
 
-Each node reads its file in `config/boxes/`, `config/assay/` or `config/panorama/`, and a missing value stops the node
+Each node reads its file in [`configs/bio/nodes/`](../../../configs/bio/nodes/), and a missing value stops the node
 and names it. The ports, packet layouts,
 Peltier timeout and `box_addresses` come from [configs/bio/biobox.yaml](../../../configs/bio/biobox.yaml). The
 firmware tests compare that file with `settings.h`. These values are placeholders until someone measures them:
 
 | Value | File | How to set it |
 |---|---|---|
-| `tube_boxes.box<N>.<tube>` | `config/assay/assay_model.yaml` | `python3 tools/draw_tube_boxes.py <frame.jpg> --box N` prints the block |
-| `model.<tube>.weights`, `model.<tube>.unit` | `config/assay/assay_model.yaml` | export trained weights with `tools/cnn/export_onnx.py` |
-| `max_on_time` | `config/boxes/box_supervisor.yaml` | after a bench test of the Peltier with its heatsink |
-| `frame_count`, `frame_period`, `angles_deg` | `config/panorama/panorama_supervisor.yaml` | once the panorama camera and its mount are fitted |
-| `hfov_deg` | `config/panorama/panorama_stitcher.yaml` | from the panorama camera's lens |
+| `tube_boxes.box<N>.<tube>` | `configs/bio/nodes/assay_model.yaml` | `python3 tools/draw_tube_boxes.py <frame.jpg> --box N` prints the block |
+| `model.<tube>.weights`, `model.<tube>.unit` | `configs/bio/nodes/assay_model.yaml` | export trained weights with `tools/cnn/export_onnx.py` |
+| `max_on_time` | `configs/bio/nodes/box_supervisor.yaml` | after a bench test of the Peltier with its heatsink |
+| `frame_count`, `frame_period`, `angles_deg` | `configs/bio/nodes/panorama_supervisor.yaml` | once the panorama camera and its mount are fitted |
+| `hfov_deg` | `configs/bio/nodes/panorama_stitcher.yaml` | from the panorama camera's lens |
 
 Every tube uses the same CNN, defined in `tools/cnn/concentration_cnn.py`: 62 977 parameters, a square RGB input of
 `cnn_input_size` (64) px. Its normalisation is inside the exported graph.

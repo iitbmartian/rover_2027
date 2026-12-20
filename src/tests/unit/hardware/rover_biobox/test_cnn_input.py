@@ -6,7 +6,7 @@ from rover_biobox.assay.cnn.cnn_input import CnnInput
 
 pytestmark = pytest.mark.unit
 
-SIZE = 64  # px, cnn_input_size of config/assay/assay_model.yaml
+SIZE = 64  # px, cnn_input_size of configs/bio/nodes/assay_model.yaml
 
 
 def test_a_crop_becomes_one_rgb_image_of_the_network_size():

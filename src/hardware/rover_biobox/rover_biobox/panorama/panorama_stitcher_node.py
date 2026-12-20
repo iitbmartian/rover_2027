@@ -51,7 +51,7 @@ class PanoramaStitcherNode(Node):
 
     Example:
         ros2 run rover_biobox panorama_stitcher --ros-args \\
-            --params-file <share>/config/panorama/panorama_stitcher.yaml
+            --params-file configs/bio/nodes/panorama_stitcher.yaml
     """
 
     def __init__(self, **node_kwargs):

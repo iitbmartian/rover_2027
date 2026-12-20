@@ -18,7 +18,7 @@ class CnnInput:
         blob = CnnInput(64).prepare(crop)  # float32, 1 x 3 x 64 x 64, RGB in 0..1
     """
 
-    size: int  # px, cnn_input_size of config/assay/assay_model.yaml
+    size: int  # px, cnn_input_size of configs/bio/nodes/assay_model.yaml
 
     def prepare(self, crop: np.ndarray) -> np.ndarray:
         """A BGR or grey crop as one RGB image of size x size, scaled to 0..1, in NCHW order."""

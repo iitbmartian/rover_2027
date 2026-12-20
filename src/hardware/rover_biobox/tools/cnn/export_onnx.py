@@ -16,11 +16,11 @@ from concentration_cnn import ConcentrationCnn, Normalised
 
 OPSET = 13
 # the file whose cnn_input_size assay_model reads: the export uses the same size
-CONFIG = Path(__file__).resolve().parents[2] / "config" / "assay" / "assay_model.yaml"
+CONFIG = Path(__file__).resolve().parents[5] / "configs" / "bio" / "nodes" / "assay_model.yaml"
 
 
 def input_size():
-    """Square crop size in px, cnn_input_size of config/assay/assay_model.yaml."""
+    """Square crop size in px, cnn_input_size of configs/bio/nodes/assay_model.yaml."""
     values = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
     return int(values["assay_model"]["ros__parameters"]["cnn_input_size"])
 

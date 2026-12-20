@@ -3,7 +3,7 @@
 On an AssayRun goal it takes the newest feed frame every sample_period, asks assay_model for the
 concentration of each tube, publishes the readings and stores them with the frame in a new run
 folder. A cancel ends the run: the plot is drawn, saved and returned. Values come from
-config/assay/assay_supervisor.yaml, names from config/names.yaml.
+configs/bio/nodes/assay_supervisor.yaml, names from configs/bio/names.yaml.
 """
 
 import math
@@ -71,7 +71,7 @@ class AssaySupervisorNode(Node):
 
     Example:
         ros2 run rover_biobox assay_supervisor --ros-args \
-            --params-file <share>/config/assay/assay_supervisor.yaml
+            --params-file configs/bio/nodes/assay_supervisor.yaml
     """
 
     def __init__(self, **node_kwargs):
