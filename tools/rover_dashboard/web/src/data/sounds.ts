@@ -7,7 +7,6 @@ export interface SoundBook {
   link_lost_after: number;
   asked_for: number;
   page_alive: number;
-  battery_low: number;
   sounds: Record<string, { tones: [number, number][]; again?: number }>; // the most important first
 }
 export const book = parse(soundsText) as SoundBook;
@@ -18,7 +17,7 @@ export interface Heard {
   brake?: boolean;
   boards: [string, boolean][]; // true: lost
   healthBad?: boolean;
-  volts?: number; // of the battery
+  batteryLow?: boolean;
   processes: [string, boolean][]; // true: up
   failure: string; // the last failed start or stop
   stopping: boolean; // a person stops something now
@@ -87,7 +86,7 @@ export class SoundWatch {
     }
   }
 
-  private levels({ brake, healthBad, volts, bench }: Heard, now: number, names: Set<string>) {
+  private levels({ brake, healthBad, batteryLow, bench }: Heard, now: number, names: Set<string>) {
     if (brake !== undefined) {
       if (this.brake !== undefined && this.brake !== brake) names.add(brake ? "brake_on" : "brake_off");
       this.brake = brake;
@@ -96,7 +95,7 @@ export class SoundWatch {
       if (healthBad && this.healthBad === false) names.add("health_bad");
       this.healthBad = healthBad;
     }
-    if (volts !== undefined && volts < this.book.battery_low && this.due("battery_low", now)) names.add("battery_low");
+    if (batteryLow && this.due("battery_low", now)) names.add("battery_low");
     if (bench.some((board) => !this.bench.includes(board))) names.add("bench_start");
     else if (this.bench.length && !bench.length) names.add("bench_stop");
     this.bench = bench;

@@ -366,7 +366,7 @@ function frame() {
       : "The rover stops itself when the link drops. When it returns, release the brake, then drive.");
   }
   const charge = batteryWords(store);
-  battery.root.hidden = !charge; // nothing to say without a power box
+  battery.root.hidden = !charge; // nothing to say before the first word of a power box
   if (charge) {
     text(battery.value, charge.words);
     battery.value.className = charge.level;

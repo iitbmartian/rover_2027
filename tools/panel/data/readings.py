@@ -50,7 +50,9 @@ class Readings:
         0.3
     """
 
-    def __init__(self, clock, wheel_radius=0.15, times=None):
+    def __init__(self, clock, wheel_radius=0.15, times=None, battery=None):
+        """battery: a BatteryJudge; without one no voltage is low."""
+        self._judge = battery
         self._clock, self._radius = clock, wheel_radius
         self._times = times or ReadingTimes()
         self._lock = threading.Lock()
@@ -72,6 +74,9 @@ class Readings:
     def battery(self, volts, amps):
         now = self._clock()
         with self._lock:
+            if not math.isfinite(volts):  # the box has no reading: the old voltage ages
+                self._heard_at = now
+                return
             self._volts.add(now, volts)
             self._amps.add(now, amps)
             self._heard = self._heard_at = now
@@ -127,10 +132,12 @@ class Readings:
                     volts_trace=self._trace(self._volts, now),
                     amps_trace=self._trace(self._amps, now),
                 )
+            volts = self._volts.last() or 0.0
             return BatteryView(
                 True,
-                self._volts.last() or 0.0,
+                volts,
                 self._amps.last() or 0.0,
+                self._judge.judge(volts) if self._judge else "ok",
                 self._trace(self._volts, now),
                 self._trace(self._amps, now),
             )
