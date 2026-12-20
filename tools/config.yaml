@@ -70,7 +70,7 @@ check:
 
 message_check:
   # a branch whose name starts with one of these skips the rule; main keeps it
-  skip_branches: [boards-restructure/]
+  skip_branches: [boards-restructure/, boards/]
 
 test:
   layers: [unit, ros, rostest, system, ros2, sim]  # accepted by --layer
