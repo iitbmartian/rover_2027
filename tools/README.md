@@ -60,6 +60,9 @@ rover can status --bus can1            # one bus
 rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_control stop fr fl --service can/can0/control
 ```
 
+`rover calibrate sensors` and `rover calibrate filter` open the wheel calibration windows. The wheels move: read the
+[steps](../src/hardware/joints/rover_joints/README.md#calibrate-a-wheel) first.
+
 ## All commands and options
 
 <!-- commands -->
@@ -127,7 +130,7 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 file. `test lint <package>` runs the hooks on that package, and the repository rules on everything.
 
 On a terminal `rover` alone opens the panel (`rover panel`): one full-screen view of the rover with the brake, battery,
-CAN buses and processes always at the top, tabs F1, F2 and F4 to F6 (F3 was the Bench, which is `rover bench` now), and the keys of each screen in the footer. F1 Overview shows the
+CAN buses and processes always at the top, tabs F1, F2 and F4 to F6, and the keys of each screen in the footer. F1 Overview shows the
 processes (Enter starts or stops one), the four wheels with their graphs, the command and the battery; F full set,
 B bench set and Ctrl+X stop all (on every screen) ask first, W A S D drive while a key repeats and the rover stops 0.3 s after the last
 repeat, 1-4 choose the steering mode, + and - the speed scale, J keys or joystick. X is the brake and R the recording on every screen,
@@ -147,6 +150,33 @@ moving sample data without a rover. The output and `rover help` use `rich` (`pyt
 
 The heart in the top bar is the verdict of the health nodes: green, yellow, red, or grey when none is heard. It is only
 shown: nothing in the panel acts on it, and only X engages the brake.
+
+## Check that it works
+
+```bash
+rover help                       # every command
+rover --dry-run build            # prints what would run, changes nothing
+rover launch                     # answers with the launch names: sim, mobility, hardware, teleop, arm, can
+rover status                     # the processes of the rover and their state
+rover can doctor                 # PASS, WARN or FAIL per check of the CAN system
+rover topics                     # ros2 topic list -t
+```
+
+## Troubleshooting
+
+| Symptom | Cause | What to do |
+|---|---|---|
+| `rover: command not found` | `~/.local/bin` is not on the `PATH` of this terminal | `source ~/.bashrc`, or run `tools/rover setup` again |
+| `build first: rover build` | `rover sim` needs an installed workspace | `rover build` |
+| `install ROS 2 <distro> first: ...` | ROS 2 is not installed on this computer | install it, or on Windows use `tools\rover.cmd` |
+| `unknown package: <name>` | no such package in the workspace | `colcon list --names-only` |
+| `unknown board: <b> (known: ...)` or `unknown bus: ...` | the name is not in `configs/can` | use one the message lists |
+| `rover can` names a bus and exits non-zero | that bus has no manager running, the others were reached | `rover can status`, then `rover can start` |
+| `rover bench: ...` | a word the Bench cannot send, or no bench node | see [rover_bench](../src/hardware/rover_bench/README.md#troubleshooting) |
+| `usage: rover launch <name>, names: ...` | an unknown launch name | use one of the names listed; add one in `config.yaml` under `launch` |
+| `rover panel` says Textual is missing | `~/.rover/venv` was not made | `rover setup` |
+| `PyYAML is missing` | the system or Windows Python has no PyYAML | `sudo apt-get install python3-yaml`, or `py -3 -m pip install pyyaml` |
+| a Windows command does nothing useful | the container has no terminal or window | stop with Ctrl+C, and start the simulator with `--headless` |
 
 ## CAN buses
 

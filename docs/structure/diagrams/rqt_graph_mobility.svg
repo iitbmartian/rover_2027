@@ -1,0 +1,304 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="4380" height="2160" viewBox="0 0 4380 2160"><defs><marker id="aea580c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker><marker id="a16a34a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker><marker id="adc2626" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker><marker id="a64748b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="30" y="150" width="680" height="1680" rx="16" fill="#2563eb" fill-opacity="0.045" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="11 7"/>
+<rect x="740" y="150" width="1160" height="1680" rx="16" fill="#7c3aed" fill-opacity="0.045" stroke="#7c3aed" stroke-width="2.5" stroke-dasharray="11 7"/>
+<rect x="2020" y="150" width="700" height="1680" rx="16" fill="#16a34a" fill-opacity="0.045" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="11 7"/>
+<rect x="2810" y="150" width="700" height="1680" rx="16" fill="#0d9488" fill-opacity="0.045" stroke="#0d9488" stroke-width="2.5" stroke-dasharray="11 7"/>
+<rect x="3580" y="150" width="750" height="1680" rx="16" fill="#db2777" fill-opacity="0.045" stroke="#db2777" stroke-width="2.5" stroke-dasharray="11 7"/>
+<rect x="2840" y="1390" width="660" height="345" rx="14" fill="#7c3aed" fill-opacity="0.045" stroke="#7c3aed" stroke-width="2" stroke-dasharray="9 6"/>
+<rect x="30" y="1860" width="4300" height="260" rx="16" fill="#64748b" fill-opacity="0.045" stroke="#64748b" stroke-width="2.5" stroke-dasharray="11 7"/>
+<ellipse cx="200" cy="290" rx="110.0" ry="48.0" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/>
+<rect x="105" y="389.0" width="190" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<ellipse cx="200" cy="600" rx="165.0" ry="85.0" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/>
+<rect x="415" y="459.0" width="250" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<rect x="390" y="544.0" width="301" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<rect x="442" y="629.0" width="196" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<polygon points="65,988.0 335,988.0 365,1040 335,1092.0 65,1092.0 35,1040" fill="#ffffff" stroke="#dc2626" stroke-width="3"/>
+<ellipse cx="200" cy="1180" rx="120.0" ry="48.0" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/>
+<rect x="453" y="1149.0" width="173" height="62" fill="#fef3c7" stroke="#dc2626" stroke-width="2.5"/>
+<rect x="75" y="1374.0" width="250" height="92" rx="14" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2.5"/>
+<rect x="415" y="1389.0" width="250" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<ellipse cx="920" cy="400" rx="150.0" ry="55.0" fill="#ede9fe" stroke="#7c3aed" stroke-width="3"/>
+<rect x="1165" y="369.0" width="250" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<ellipse cx="1710" cy="400" rx="170.0" ry="62.0" fill="#ede9fe" stroke="#7c3aed" stroke-width="3"/>
+<polygon points="1135,198.0 1445,198.0 1475,250 1445,302.0 1135,302.0 1105,250" fill="#ffffff" stroke="#ea580c" stroke-width="3"/>
+<rect x="1163" y="499.0" width="254" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<rect x="1157" y="579.0" width="266" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<rect x="1169" y="659.0" width="243" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<rect x="1144" y="739.0" width="292" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<rect x="1554" y="549.0" width="312" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<ellipse cx="1710" cy="790" rx="150.0" ry="55.0" fill="#ede9fe" stroke="#7c3aed" stroke-width="3"/>
+<rect x="1181" y="819.0" width="217" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<rect x="1122" y="899.0" width="336" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<rect x="1119" y="979.0" width="342" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<rect x="1583" y="949.0" width="254" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<ellipse cx="1710" cy="1250" rx="170.0" ry="55.0" fill="#ede9fe" stroke="#7c3aed" stroke-width="3"/>
+<rect x="1163" y="1219.0" width="254" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<ellipse cx="2370" cy="640" rx="220.0" ry="95.0" fill="#dcfce7" stroke="#16a34a" stroke-width="3"/>
+<rect x="2051" y="849.0" width="278" height="62" fill="#fef3c7" stroke="#16a34a" stroke-width="2.5"/>
+<rect x="2399" y="849.0" width="292" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<ellipse cx="2370" cy="1050" rx="180.0" ry="50.0" fill="#dcfce7" stroke="#16a34a" stroke-width="3"/>
+<rect x="2098" y="1179.0" width="184" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<rect x="2453" y="1179.0" width="184" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<rect x="2830" y="454.0" width="301" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<rect x="3217" y="529.0" width="267" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<ellipse cx="3008" cy="678" rx="165.0" ry="55.0" fill="#ccfbf1" stroke="#0d9488" stroke-width="2.5"/>
+<ellipse cx="2994" cy="664" rx="165.0" ry="55.0" fill="#ccfbf1" stroke="#0d9488" stroke-width="2.5"/>
+<ellipse cx="2980" cy="650" rx="165.0" ry="55.0" fill="#ccfbf1" stroke="#0d9488" stroke-width="3"/>
+<rect x="2847" y="799.0" width="267" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<ellipse cx="3008" cy="1018" rx="150.0" ry="55.0" fill="#ccfbf1" stroke="#0d9488" stroke-width="2.5"/>
+<ellipse cx="2994" cy="1004" rx="150.0" ry="55.0" fill="#ccfbf1" stroke="#0d9488" stroke-width="2.5"/>
+<ellipse cx="2980" cy="990" rx="150.0" ry="55.0" fill="#ccfbf1" stroke="#0d9488" stroke-width="3"/>
+<rect x="2855" y="1109.0" width="250" height="62" fill="#fef3c7" stroke="#16a34a" stroke-width="2.5"/>
+<rect x="2859" y="1194.0" width="242" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<rect x="2851" y="1429.0" width="278" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<ellipse cx="3330" cy="1460" rx="120.0" ry="50.0" fill="#ccfbf1" stroke="#0d9488" stroke-width="3"/>
+<polygon points="2900,1558.0 3080,1558.0 3110,1610 3080,1662.0 2900,1662.0 2870,1610" fill="#ffffff" stroke="#ea580c" stroke-width="3"/>
+<polygon points="3190,1568.0 3390,1568.0 3420,1620 3390,1672.0 3190,1672.0 3160,1620" fill="#ffffff" stroke="#ea580c" stroke-width="3"/>
+<rect x="3600" y="899.0" width="200" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<rect x="3600" y="999.0" width="200" height="62" fill="#fef3c7" stroke="#16a34a" stroke-width="2.5"/>
+<ellipse cx="4150" cy="980" rx="150.0" ry="55.0" fill="#fce7f3" stroke="#db2777" stroke-width="3"/>
+<rect x="3985" y="724.0" width="330" height="92" rx="14" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2.5"/>
+<rect x="3575" y="1109.0" width="250" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<rect x="3550" y="1229.0" width="300" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<ellipse cx="4150" cy="1260" rx="150.0" ry="55.0" fill="#fce7f3" stroke="#db2777" stroke-width="3"/>
+<rect x="3580" y="1349.0" width="240" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<ellipse cx="4150" cy="1560" rx="150.0" ry="55.0" fill="#fce7f3" stroke="#db2777" stroke-width="3"/>
+<rect x="3545" y="1609.0" width="270" height="62" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>
+<rect x="2150" y="1944.0" width="300" height="92" rx="14" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2.5"/>
+<rect x="350" y="1944.0" width="1100" height="92" rx="14" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2.5"/>
+<rect x="2520" y="1944.0" width="360" height="92" rx="14" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2.5"/>
+<path d="M2900,62 L2970,62" fill="none" stroke="#ea580c" stroke-width="4" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M3114,62 L3184,62" fill="none" stroke="#16a34a" stroke-width="4" stroke-linejoin="round" marker-end="url(#a16a34a)"/>
+<path d="M3374,62 L3444,62" fill="none" stroke="#dc2626" stroke-width="4" stroke-linejoin="round" marker-end="url(#adc2626)"/>
+<path d="M3565,62 L3635,62" fill="none" stroke="#64748b" stroke-width="4" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M200,338 L200,389" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" marker-end="url(#a64748b)"/>
+<path d="M200,451 L200,515" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" marker-end="url(#a64748b)"/>
+<path d="M343,558 L420,490 L415,490" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M363,588 L420,575 L390,575" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M357,626 L420,660 L442,660" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M123,675 L123,988" fill="none" stroke="#dc2626" stroke-width="3" stroke-linejoin="round" marker-end="url(#adc2626)"/>
+<path d="M200,1092 L200,1132" fill="none" stroke="#dc2626" stroke-width="3" stroke-linejoin="round" marker-end="url(#adc2626)"/>
+<path d="M320,1180 L453,1180" fill="none" stroke="#dc2626" stroke-width="3" stroke-linejoin="round" marker-end="url(#adc2626)"/>
+<path d="M325,1420 L415,1420" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M665,490 L715,490 L715,380 L770,380" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M665,1420 L730,1420 L730,440 L793,429" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M1070,400 L1165,400" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M1415,400 L1540,400" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M302,533 L320,530 L320,250 L1105,250" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M1475,250 L1710,250 L1710,338" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M1605,449 L1417,530" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M1592,445 L1423,610" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M1580,440 L1411,690" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M1569,435 L1436,770" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M1710,462 L1710,549" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M1710,611 L1710,735" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M1417,520 L1510,520 L1510,745 L1580,762" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M1565,804 L1436,782" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M1561,798 L1399,850" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M1560,790 L1520,800 L1458,920" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M1561,783 L1530,815 L1530,1010 L1461,1010" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M1710,845 L1710,949" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M1540,1250 L1417,1250" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#a16a34a)"/>
+<path d="M1163,530 L1100,530 L1100,900 L335,900 L335,649" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M1157,610 L1080,610 L1080,860 L295,860 L295,670" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M1169,690 L1060,690 L1060,820 L243,820 L243,682" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M2288,728 L2190,849" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#a16a34a)"/>
+<path d="M2459,727 L2545,849" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M2190,911 L2207,1029" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#a16a34a)"/>
+<path d="M2267,1091 L2220,1179" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#a16a34a)"/>
+<path d="M2473,1091 L2515,1179" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#a16a34a)"/>
+<path d="M1710,1305 L1710,1390 L2190,1390 L2190,1241" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#a16a34a)"/>
+<path d="M1837,980 L1990,980 L1990,675 L2151,648" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M2051,880 L1930,880" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#a16a34a)"/>
+<path d="M1930,880 L1930,410 L1876,413" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#a16a34a)"/>
+<path d="M1930,800 L1859,798" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#a16a34a)"/>
+<path d="M1930,1250 L1878,1258" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#a16a34a)"/>
+<circle cx="1930" cy="800" r="6" fill="#16a34a"/>
+<circle cx="1930" cy="880" r="6" fill="#16a34a"/>
+<circle cx="1930" cy="1250" r="6" fill="#16a34a"/>
+<path d="M2577,608 L2800,608 L2800,485 L2830,485" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M2980,516 L2980,595" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M3217,560 L3175,560 L3139,636" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M2980,705 L2980,799" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M2980,861 L2980,935" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M2980,1045 L2980,1109" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#a16a34a)"/>
+<path d="M3126,676 L3230,700 L3230,1385 L3060,1385 L3060,1429" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M3129,1460 L3210,1460" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M3330,1410 L3350,591" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M3110,1610 L3253,1498" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M3290,1568 L3351,1509" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M2855,1140 L2785,1140 L2785,700 L2539,701" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#a16a34a)"/>
+<path d="M2859,1245 L2760,1245 L2760,680 L2569,680" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M3119,969 L3300,930 L3600,930" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M3600,1030 L3300,1030 L3119,1011" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#a16a34a)"/>
+<path d="M3800,915 L4005,966" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M4005,994 L3800,1015" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#a16a34a)"/>
+<path d="M4150,816 L4150,925" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#a16a34a)" marker-start="url(#a16a34a)"/>
+<path d="M4020,1008 L3825,1140" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M4035,1015 L3850,1248" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M4150,1205 L4150,1035" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M4005,1246 L3850,1272" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)" marker-start="url(#a64748b)"/>
+<path d="M4020,1288 L3820,1380" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M4002,1570 L3815,1640" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M3076,1032 L3086,1100 L3420,1100 L3420,1260 L3550,1260" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M3800,945 L3830,945 L3830,1580 L4009,1579" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M3800,1045 L3855,1045 L3855,1600 L4020,1588" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M3820,1380 L3900,1380 L3900,1560 L4000,1560" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M3101,1225 L3540,1225 L3540,1545 L4002,1550" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<path d="M320,1180 L453,1180" fill="none" stroke="#dc2626" stroke-width="3" stroke-linejoin="round" marker-end="url(#adc2626)"/>
+<path d="M540,1211 L540,1325 L3470,1325" fill="none" stroke="#dc2626" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="540" cy="1325" r="6" fill="#dc2626"/>
+<path d="M920,1325 L920,455" fill="none" stroke="#dc2626" stroke-width="3" stroke-linejoin="round" marker-end="url(#adc2626)"/>
+<path d="M1960,1325 L1960,350 L1876,387" fill="none" stroke="#dc2626" stroke-width="3" stroke-linejoin="round" marker-end="url(#adc2626)"/>
+<path d="M1960,770 L1855,776" fill="none" stroke="#dc2626" stroke-width="3" stroke-linejoin="round" marker-end="url(#adc2626)"/>
+<path d="M1960,600 L2171,600" fill="none" stroke="#dc2626" stroke-width="3" stroke-linejoin="round" marker-end="url(#adc2626)"/>
+<path d="M2735,1325 L2735,650 L2815,650" fill="none" stroke="#dc2626" stroke-width="3" stroke-linejoin="round" marker-end="url(#adc2626)"/>
+<path d="M3470,1325 L3470,1460 L3450,1460" fill="none" stroke="#dc2626" stroke-width="3" stroke-linejoin="round" marker-end="url(#adc2626)"/>
+<circle cx="920" cy="1325" r="6" fill="#dc2626"/>
+<circle cx="1960" cy="1325" r="6" fill="#dc2626"/>
+<circle cx="2735" cy="1325" r="6" fill="#dc2626"/>
+<circle cx="1960" cy="770" r="6" fill="#dc2626"/>
+<circle cx="1960" cy="600" r="6" fill="#dc2626"/>
+<path d="M540,1149 L540,745 L186,745 L186,685" fill="none" stroke="#dc2626" stroke-width="3" stroke-linejoin="round" marker-end="url(#adc2626)"/>
+<path d="M1930,1250 L1930,1990 L2150,1990" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#a16a34a)"/>
+<path d="M2270,1944 L2270,1241" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round" marker-end="url(#a16a34a)"/>
+<path d="M2765,1944 L2765,1610 L2870,1610" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" marker-end="url(#aea580c)"/>
+<path d="M2841,1011 L2812,1030 L2812,1225 L2859,1225" fill="none" stroke="#64748b" stroke-width="3" stroke-linejoin="round" stroke-dasharray="12 7" marker-end="url(#a64748b)"/>
+<text x="40" y="66" font-family="Segoe UI, Arial, sans-serif" font-size="42" font-weight="700" fill="#0f172a" text-anchor="start">Mobility on the real rover: rqt_graph of the drive stack (arm left out)</text>
+<text x="40" y="104" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" fill="#475569" text-anchor="start">ellipse: node    rectangle: topic and its message type    hexagon: service or action    grey box: outside mobility</text>
+<text x="2984" y="70" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="400" fill="#0f172a" text-anchor="start">command</text>
+<text x="3198" y="70" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="400" fill="#0f172a" text-anchor="start">measurement</text>
+<text x="3458" y="70" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="400" fill="#0f172a" text-anchor="start">brake</text>
+<text x="3649" y="70" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="400" fill="#0f172a" text-anchor="start">status, settings</text>
+<text x="2900" y="104" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" fill="#475569" text-anchor="start">stacked ellipse and hw/&lt;w&gt;/...: one per wheel board, x4 = fr, fl, br, bl</text>
+<text x="52" y="186" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="700" fill="#2563eb" text-anchor="start">Operator and navigation</text>
+<text x="52" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="400" fill="#475569" text-anchor="start">rover_joy, rover_teleop, rover_nav2</text>
+<text x="762" y="186" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="700" fill="#7c3aed" text-anchor="start">src/controls/mobility</text>
+<text x="762" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="400" fill="#475569" text-anchor="start">rover_drive_control, twist_mux</text>
+<text x="2042" y="186" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="700" fill="#16a34a" text-anchor="start">src/hardware/joints</text>
+<text x="2042" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="400" fill="#475569" text-anchor="start">rover_joints, robot_state_publisher</text>
+<text x="2832" y="186" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="700" fill="#0d9488" text-anchor="start">src/hardware/can/rover_can_boards</text>
+<text x="2832" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="400" fill="#475569" text-anchor="start">x4: fr fl br bl, and src/hardware/rover_bench</text>
+<text x="3602" y="186" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="700" fill="#db2777" text-anchor="start">src/hardware/can/rover_can_bus</text>
+<text x="3602" y="214" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="400" fill="#475569" text-anchor="start">drive bus can0 (the arm is on can1)</text>
+<text x="200" y="283" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#0f172a" text-anchor="middle">/joy_node</text>
+<text x="200" y="312" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="400" fill="#475569" text-anchor="middle">rover_joy</text>
+<text x="200" y="414" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">joy</text>
+<text x="200" y="440" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">sensor_msgs/Joy</text>
+<text x="200" y="577" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="700" fill="#0f172a" text-anchor="middle">/teleop_joy</text>
+<text x="200" y="608" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="400" fill="#475569" text-anchor="middle">or teleop_rover_gui</text>
+<text x="200" y="638" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="400" fill="#475569" text-anchor="middle">or teleop_rover</text>
+<text x="540" y="484" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">cmd_vel_teleop</text>
+<text x="540" y="510" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">geometry_msgs/TwistStamped</text>
+<text x="540" y="569" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">mobility/steer_rate_cmd</text>
+<text x="540" y="595" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">std_msgs/Float64</text>
+<text x="540" y="654" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">teleop/context</text>
+<text x="540" y="680" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">std_msgs/String</text>
+<text x="200" y="1034" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">safety/brake_request</text>
+<text x="200" y="1060" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#475569" text-anchor="middle">std_srvs/SetBool</text>
+<text x="200" y="1173" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#0f172a" text-anchor="middle">/brake</text>
+<text x="200" y="1202" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="400" fill="#475569" text-anchor="middle">rover_teleop</text>
+<text x="540" y="1174" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">safety/brake</text>
+<text x="540" y="1200" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">std_msgs/Bool</text>
+<text x="200" y="1414" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">rover_nav2</text>
+<text x="200" y="1440" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#475569" text-anchor="middle">navigation</text>
+<text x="540" y="1414" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">cmd_vel_nav</text>
+<text x="540" y="1440" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">geometry_msgs/TwistStamped</text>
+<text x="920" y="393" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="700" fill="#0f172a" text-anchor="middle">/twist_mux</text>
+<text x="920" y="423" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="400" fill="#475569" text-anchor="middle">highest live source wins</text>
+<text x="1290" y="394" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">cmd_vel</text>
+<text x="1290" y="420" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">geometry_msgs/TwistStamped</text>
+<text x="1710" y="393" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#0f172a" text-anchor="middle">/swerve_kinematics</text>
+<text x="1710" y="422" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="400" fill="#475569" text-anchor="middle">body motion to 4 angles, 4 speeds</text>
+<text x="1290" y="244" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">mobility/set_steer_mode</text>
+<text x="1290" y="270" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#475569" text-anchor="middle">rover_msgs/SetSteerMode</text>
+<text x="1290" y="524" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">mobility/steer_mode</text>
+<text x="1290" y="550" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">std_msgs/String</text>
+<text x="1290" y="604" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">mobility/steer_modes</text>
+<text x="1290" y="630" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">rover_msgs/SteerModes</text>
+<text x="1290" y="684" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">mobility/steer_aim</text>
+<text x="1290" y="710" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">std_msgs/Float64</text>
+<text x="1290" y="764" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">mobility/diagnostics</text>
+<text x="1290" y="790" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">diagnostic_msgs/DiagnosticArray</text>
+<text x="1710" y="574" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">mobility/wheel_setpoints</text>
+<text x="1710" y="600" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">sensor_msgs/JointState</text>
+<text x="1710" y="783" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="700" fill="#0f172a" text-anchor="middle">/wheel_controller</text>
+<text x="1710" y="813" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="400" fill="#475569" text-anchor="middle">8 PID loops</text>
+<text x="1290" y="844" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">mobility/state</text>
+<text x="1290" y="870" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">rover_msgs/DriveStatus</text>
+<text x="1290" y="924" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">mobility/controller_config</text>
+<text x="1290" y="950" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">std_msgs/String</text>
+<text x="1290" y="1004" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">mobility/controller_enable</text>
+<text x="1290" y="1030" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">std_msgs/Bool, only with remote: true</text>
+<text x="1710" y="974" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">mobility/effort_cmd</text>
+<text x="1710" y="1000" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">sensor_msgs/JointState</text>
+<text x="1710" y="1243" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#0f172a" text-anchor="middle">/wheel_odometry</text>
+<text x="1710" y="1272" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="400" fill="#475569" text-anchor="middle">wheel speeds to body pose</text>
+<text x="1290" y="1244" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">mobility/wheel_odom</text>
+<text x="1290" y="1270" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">nav_msgs/Odometry</text>
+<text x="2370" y="617" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="700" fill="#0f172a" text-anchor="middle">/wheel_joints</text>
+<text x="2370" y="648" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="400" fill="#475569" text-anchor="middle">raw board data to angles, speeds</text>
+<text x="2370" y="678" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="400" fill="#475569" text-anchor="middle">efforts to duties</text>
+<text x="2190" y="874" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">mobility/joint_states</text>
+<text x="2190" y="900" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">sensor_msgs/JointState</text>
+<text x="2545" y="874" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">mobility/joint_health</text>
+<text x="2545" y="900" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">diagnostic_msgs/DiagnosticArray</text>
+<text x="2370" y="1043" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#0f172a" text-anchor="middle">/robot_state_publisher</text>
+<text x="2370" y="1072" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="400" fill="#475569" text-anchor="middle">rover_description</text>
+<text x="2190" y="1204" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">tf</text>
+<text x="2190" y="1230" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">tf2_msgs/TFMessage</text>
+<text x="2545" y="1204" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">tf_static</text>
+<text x="2545" y="1230" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">tf2_msgs/TFMessage</text>
+<text x="3160" y="300" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#0f766e" text-anchor="middle">&lt;w&gt; is fr, fl, br or bl</text>
+<text x="2980" y="479" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">hw/&lt;w&gt;/controls_command</text>
+<text x="2980" y="505" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">rover_msgs/Stm32BoardCommand</text>
+<text x="3350" y="554" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">hw/&lt;w&gt;/bench_command</text>
+<text x="3350" y="580" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">rover_msgs/Stm32BoardCommand</text>
+<text x="2980" y="643" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#0f172a" text-anchor="middle">/&lt;w&gt;_command_mux</text>
+<text x="2980" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="400" fill="#475569" text-anchor="middle">1 brake, 2 Bench, 3 controls</text>
+<text x="2980" y="824" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">hw/&lt;w&gt;/command</text>
+<text x="2980" y="850" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">rover_msgs/Stm32BoardCommand</text>
+<text x="2980" y="983" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#0f172a" text-anchor="middle">/&lt;w&gt;_board</text>
+<text x="2980" y="1012" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="400" fill="#475569" text-anchor="middle">stm32_board_node</text>
+<text x="2980" y="1134" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">hw/&lt;w&gt;/state</text>
+<text x="2980" y="1160" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">rover_msgs/Stm32BoardState</text>
+<text x="2980" y="1219" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">hw/&lt;w&gt;/health</text>
+<text x="2980" y="1245" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">rover_msgs/BoardHeartbeat</text>
+<text x="3488" y="1722" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#7c3aed" text-anchor="end">src/hardware/rover_bench</text>
+<text x="2990" y="1454" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">hw/&lt;w&gt;/command_source</text>
+<text x="2990" y="1480" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">std_msgs/String</text>
+<text x="3330" y="1453" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="700" fill="#0f172a" text-anchor="middle">/bench</text>
+<text x="3330" y="1483" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="400" fill="#475569" text-anchor="middle">one board by hand</text>
+<text x="2990" y="1604" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">bench/run</text>
+<text x="2990" y="1630" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#475569" text-anchor="middle">action BenchRun</text>
+<text x="3290" y="1614" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">bench/stop_all</text>
+<text x="3290" y="1640" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#475569" text-anchor="middle">std_srvs/Trigger</text>
+<text x="3700" y="924" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">can/can0/tx</text>
+<text x="3700" y="950" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">rover_msgs/CanFrame</text>
+<text x="3700" y="1024" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">can/can0/rx</text>
+<text x="3700" y="1050" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">rover_msgs/CanFrame</text>
+<text x="4150" y="973" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#0f172a" text-anchor="middle">/can_bus_can0</text>
+<text x="4150" y="1002" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="400" fill="#475569" text-anchor="middle">SocketCAN driver</text>
+<text x="4150" y="764" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">can0</text>
+<text x="4150" y="790" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#475569" text-anchor="middle">500 kbit/s, STM32 wheel boards</text>
+<text x="3700" y="1134" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">can/can0/bus_stats</text>
+<text x="3700" y="1160" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">rover_msgs/CanBusStats</text>
+<text x="3700" y="1254" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">diagnostics</text>
+<text x="3700" y="1280" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">diagnostic_msgs/DiagnosticArray</text>
+<text x="4150" y="1253" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#0f172a" text-anchor="middle">/can_manager_can0</text>
+<text x="4150" y="1282" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="400" fill="#475569" text-anchor="middle">start, stop, health</text>
+<text x="3700" y="1374" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">can/can0/health</text>
+<text x="3700" y="1400" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">rover_msgs/CanHealth</text>
+<text x="4150" y="1553" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#0f172a" text-anchor="middle">/can_supervisor</text>
+<text x="4150" y="1582" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="400" fill="#475569" text-anchor="middle">lifecycle of the drivers</text>
+<text x="3680" y="1634" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">can/status</text>
+<text x="3680" y="1660" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">diagnostic_msgs/DiagnosticArray</text>
+<text x="52" y="1896" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="700" fill="#64748b" text-anchor="start">Outside mobility (read or write these topics)</text>
+<text x="2300" y="1984" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">rover_ekf</text>
+<text x="2300" y="2010" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#475569" text-anchor="middle">robot_localization</text>
+<text x="900" y="1984" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">rover_dashboard and panel</text>
+<text x="900" y="2010" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#475569" text-anchor="middle">read mobility/state, joint_health, wheel_odom, joint_states; call safety/brake_request</text>
+<text x="2700" y="1984" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a" text-anchor="middle">rover calibrate</text>
+<text x="2700" y="2010" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#475569" text-anchor="middle">rover_joints calibration session</text>
+</svg>

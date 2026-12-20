@@ -117,16 +117,16 @@ rover stack start input=none     # on the Pi; input=joy when the gamepad is on t
 rover stack start boards         # or loops: a part of the stack, for a test of one board (section 7)
 rover stack start health         # battery, power box and computer readings alone; every start includes them
 rover stack joy                  # on the operator computer: the F310 with the settings of the real rover
-rover stack status               # also: watch, brake, log, record [name], unrecord, stop
+rover stack status               # also: watch, log, record [name], unrecord, stop
 ```
 
-`rover stack` runs `bash tools/pi/rover.sh <action>` of this checkout, which does the same without the CLI.
+`rover stack` runs `bash tools/pi/rover.sh <action>` of this checkout, which does the same without the CLI and also has
+`brake` (engages it) and `restart-can`.
 
 Or one terminal each:
 
 ```bash
-rover launch can
-rover launch hardware boards:=fr,fl,br,bl
+rover launch hardware boards:=fr,fl,br,bl    # the buses of those boards, the board nodes, the Bench, wheel_joints
 rover launch teleop input:=joy       # the brake and the joystick; input:=none is the brake alone
 rover launch mobility
 rover ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}"   # it starts released
@@ -139,6 +139,19 @@ candump can0,029:7FF,049:7FF,069:7FF,089:7FF                          # drive, s
 
 A wheel whose board is not healthy gets zero; the other wheels still drive.
 
+Check that the stack works:
+
+```bash
+rover can doctor                                              # PASS, WARN or FAIL per check, with a fix
+ros2 topic echo hw/fr/health --once                           # ready, or the reason
+ros2 topic hz mobility/joint_states                           # present only while all four steering joints are fine
+ros2 topic echo mobility/joint_health --once --field status   # top row `joint_states`, a row and a reason per joint
+ros2 topic echo mobility/state --once                         # `running`, or the reason the drive stands still
+```
+
+The reasons and what to do about each are in [rover_joints](../../src/hardware/joints/rover_joints/README.md#troubleshooting)
+and [rover_drive_control](../../src/controls/mobility/rover_drive_control/README.md#troubleshooting).
+
 ## 6. Drive
 
 ```bash
@@ -147,7 +160,7 @@ rover ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}
 ```
 
 Logitech F310 (switch on X): **Start** brake and release, left stick drive and steer, **Back** next steering mode,
-**RB** and **LB** speed up and down. The other controls move the arm.
+**RB** and **LB** unused. The other controls move the arm ([rover_teleop](../../src/controls/teleop/rover_teleop/README.md#controls)).
 
 Keyboard window, with the stack started by `rover stack start input=none` so only one input drives:
 
@@ -216,7 +229,9 @@ with `bash ~/rover_2027/tools/pi/rover.sh stop`.
 | `none is being sent to it` | the board node (`<w>_board`) is not running, or its `accept_commands` is false |
 | `config_hash ..., the launch has ...` | set `CONFIG_HASH` and reflash |
 | all motor frames zero | brake on, or that board unhealthy or not ready |
-| steering angle unknown or wrong | AS5600 magnet or wiring; steering zero |
+| steering angle unknown or wrong | AS5600 magnet or wiring; steering zero; `mobility/joint_health` says `magnet_missing`, `sensors_disagree` or `not_calibrated` |
+| `mobility/state` says `no_joint_states` | a steering joint is not usable: `mobility/joint_health` names it and its reason |
+| a run of `rover bench` is `refused` | the result names the reason: brake, no mux listening, a value out of range ([rover_bench](../../src/hardware/rover_bench/README.md#troubleshooting)) |
 | a launch ignores Ctrl+C when started in the background | `bash ~/rover_2027/tools/pi/rover.sh stop` |
 | Pi over 80 C or under-voltage | add cooling, use a 5 V 5 A supply |
 | Pi unreachable over SSH | `hostname -I` on the Pi; put both on the same network |

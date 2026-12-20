@@ -6,7 +6,6 @@
 |---|---|---|---|
 | `/cmd_vel` | `geometry_msgs/TwistStamped` | in | you, teleop, or a nav stack |
 | `/mobility/steer_mode` | `std_msgs/String` | in | `ackermann`, `crab`, `spot` or `explicit` |
-| `/joint_states` | `sensor_msgs/JointState` | out | `joint_state_broadcaster` |
 | `/odom` | `nav_msgs/Odometry` | out | Gazebo, bridged. Ground truth |
 | `/tf`, `/tf_static` | | out | `robot_state_publisher` |
 | `/steer_pid_controller/commands` | `std_msgs/Float64MultiArray` | in | four steering torques, N m |
@@ -33,8 +32,8 @@ Onboard sensors, all bridged from Gazebo:
 
 `/odom` is ground truth taken from the simulator, not wheel odometry. Treat it as the
 thing you check your estimator against, not as an input to it. Real wheel odometry can
-be integrated from `/joint_states`, which carries all eight driven joints plus the four
-rocker joints.
+be integrated from `/gz/joint_states`, which carries all eight driven joints plus the four
+rocker joints (`wheel_odometry` reads `/mobility/joint_states`).
 
 ## Driving it from your own code
 
@@ -132,7 +131,7 @@ claimed by `rocker_coupling_controller` (C++, `RockerHoldController`). Do not
 spawn a second controller against them.
 
 **The suspension has one degree of freedom, not four.** If you are reading
-`/joint_states` to work out ride height, the four rocker angles are not independent;
+`/gz/joint_states` to work out ride height, the four rocker angles are not independent;
 three of them are fixed multiples of `FLS_joint`.
 
 **Mass is as exported.** 63.9 kg of chassis and 9.87 kg per wheel, about 107 kg all in.

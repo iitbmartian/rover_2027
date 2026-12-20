@@ -49,10 +49,20 @@ it may stay unset (`rx_cpus`, `tx_cpus`, `start_boards`, a board's `tx_depth`).
 
 ## Mobility and safety
 
-`mobility/` and `safety/` hold the tuned settings of the drive stack and the brake as ROS parameter files (layout in
+`mobility/` holds the tuned settings of the drive stack as ROS parameter files (layout in
 [mobility/README.md](mobility/README.md)). They are not CAN data: `ConfigLoader` and `configs_check` ignore them, and
-`ConfigFiles` finds a file by its path, from the installed share or from this checkout. `mobility/names.yaml`, `mobility/mux.yaml` and `mobility/nodes/*.yaml` are here; the other files arrive from
-their packages step by step ([plan](../docs/plans/2026-12-09-mobility-structure.md)).
+`ConfigFiles` finds a file by its path, from the installed share or from this checkout. The brake's file,
+`brake.yaml`, is `config/brake.yaml` of `rover_teleop`, see [safety/README.md](safety/README.md).
+
+## Joints
+
+`joints/mobility/` holds the wheel hardware of the real rover that `wheel_joints` reads: the motor map, signs, counts and
+timeouts in `wheels.yaml`, and the calibration the two calibration windows write ([joints/mobility/README.md](joints/mobility/README.md)).
+
+## Stack
+
+`stack/` holds the computers of the rover and the processes each runs, for `rover up`, `rover status` and `rover panel`
+(`computers.yaml`, `processes.yaml`; read by `tools/stack`).
 
 ## Arm
 

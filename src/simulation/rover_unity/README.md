@@ -37,10 +37,32 @@ ros2 launch rover_bringup mobility.launch.py parameters:=unity  # the controls
 ```
 
 The endpoint listens on `127.0.0.1:10000`. Use `ros_ip:=` to bind another address. Unity's ROS settings must point at the
-same address. `rover up --sim unity` starts the same three.
+same address. `rover up --sim unity` starts the same parts by their process names.
 
 `sim.launch.py sim:=unity` takes `ros_ip`, `port`, `unity_control`, `lockstep` and `link`. The controls take the file of the
 mode: [rover_bringup](../../bringup/rover_bringup/README.md#unity) lists the commands of each mode.
+
+### Check that it works
+
+```bash
+ros2 node list | grep -E 'unity_endpoint|unity_adapter|robot_state_publisher'   # the three run
+ros2 topic hz unity/joint_states                                # Unity's joints, once Unity plays
+ros2 topic hz mobility/joint_states                             # the adapter's answer to the controls
+ros2 topic echo mobility/joint_health --once --field status     # top row `joint_states`, then one row per joint
+ros2 topic echo mobility/state --once                           # the drive state and its reason
+```
+
+### Troubleshooting
+
+| Symptom | Cause | What to do |
+|---|---|---|
+| the launch stops with `<ip>:<port> is taken` | another endpoint holds the port | stop it, or give `port:=` |
+| Unity cannot connect | the address differs from the ROS settings in Unity | `ros_ip:=` and the port of Unity's ROS settings must be the same |
+| `unity/joint_states` is silent | Unity has not started (press Play), or it points at another address | check the endpoint log for a connection |
+| `mobility/joint_states` stops when Unity pauses | a joint silent for `source_timeout` (0.15 s) is left out, and after `link_timeout` (0.15 s) Unity counts as not connected | `mobility/state` says `no_joint_states`; press Play again |
+| the rover does not move, `effort` mode | efforts go to `unity/effort_cmd` only in `effort` mode | check `unity_control:=effort` and `ros2 topic hz unity/effort_cmd` |
+| the steering oscillates in `effort` mode | the editor handles ROS messages once per frame, about 10 per second | use `setpoint` mode, or a headless run |
+| `lockstep:=true` is refused | it is for `unity_control:=effort` only, and `link:=` needs it | `link:=` without `lockstep:=true` is refused as well |
 
 ## Modes
 
@@ -81,7 +103,7 @@ with the rover's CAN link (rate, delay, jitter, losses) put back in between. Pre
 ## Brake
 
 `safety/brake` holds the wheels still on every target when it is engaged, and starts released: engage and release it as in
-[rover_drive_control](../../controls/mobility/rover_drive_control/README.md#brake). In `setpoint` mode `wheel_controller` keeps its
+[rover_teleop](../../controls/teleop/rover_teleop/README.md#the-brake). In `setpoint` mode `wheel_controller` keeps its
 safety states: while it brakes it keeps `controller_enable` true, and `swerve_kinematics` sends zero speed
 and the steering where it is, so the loops in Unity hold the wheels. With feedback lost from any wheel the enable goes false and Unity
 cuts the effort. In `twist` mode Unity listens to `safety/brake`

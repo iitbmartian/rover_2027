@@ -1,7 +1,15 @@
 # How mobility is built
 
-Which package does what in the drive stack, what is inside each one, which topics connect them and how the launch files
-start them. The arm in the same shape is [arm.md](arm.md).
+Which package does what in the drive stack, which topics connect them and how the launch files start them. What is
+inside each package, the simulators and where each value lives: [mobility-layers.md](mobility-layers.md). The arm in the
+same shape is [arm.md](arm.md).
+
+## The node graph
+
+<p align="center"><img src="diagrams/rqt_graph_mobility.svg" alt="The nodes and topics of the drive stack on the real rover, as rqt_graph draws them"></p>
+
+The graph shows the nodes of the drive on the real rover and the topics between them, as `rqt_graph` draws a running
+system (`rover graph` opens the live one). The sections below explain each part of it.
 
 ## The idea in one picture
 
@@ -115,116 +123,3 @@ Every command passes these checks on its way to a wheel.
 The shoulder and the elbow run on ODrives, which have no such firmware. The CAN driver on the Raspberry Pi sends them
 speed 0 after `command_timeout` (0.2 s, `configs/can/driver.yaml`). When the Pi itself stops, only the watchdog of the
 ODrive can stop the axis. Whether it is on is unknown: a person checks it on both ODrives.
-
-## Layer 1: controls, `src/controls/mobility`
-
-```text
-rover_drive_control/        the three nodes
-  steering/                 swerve_kinematics: modes, command timeout, brake gate, mode switch
-  loops/                    wheel_controller: the loops, drive state, what to do without joint_states
-  pid/                      the PID itself and its gains
-  odometry/                 wheel_odometry: body speed from the wheels, summed to a pose
-  outputs/                  builds the effort, state and diagnostics messages
-  settings.py               which config files each node loads
-
-rover_drive_kinematics/     maths only, no ROS
-  geometry/                 wheel positions and radius
-  swerve/                   body motion to wheel angles and speeds, per mode
-  forward/                  wheel angles and speeds back to body motion
-  angles/                   angle wrapping and the shortest turn
-
-rover_drive_joints/         the language both sides speak, no node
-  joint_names.py            the eight names and their order
-  messages/                 reads and writes JointState
-  health/                   the publishing rule, the fixed reasons, the joint_health message
-
-rover_drive_adapter_kit/    what every joint-side node shares, no node
-  command/                  EffortIntake: timeout, deadband, largest duty
-  feedback/                 FeedbackNode: publishes joint_states and joint_health by the same rule
-  simulator/                SimulatorAdapter: reads a simulator's joints
-  adapter_node.py           both halves in one base class
-```
-
-| Node | Reads | Publishes |
-|---|---|---|
-| `swerve_kinematics` | `cmd_vel`, `mobility/joint_states` (start angles), `safety/brake` | `mobility/wheel_setpoints`, `mobility/steer_mode` |
-| `wheel_controller` | `mobility/wheel_setpoints`, `mobility/joint_states`, `safety/brake` | `mobility/effort_cmd`, `mobility/state`, `mobility/diagnostics` |
-| `wheel_odometry` | `mobility/joint_states` | `mobility/wheel_odom`, and `odom` to `base_footprint` when the parameters file says so |
-
-The wheel joints of the robot model are named like the drive's joints, so `robot_state_publisher` reads
-`mobility/joint_states` with no node in between.
-
-## Layer 2: joints, `src/hardware/joints/rover_joints`
-
-```text
-rover_joints/
-  common/                   for every subsystem, nothing about wheels
-    count_unwrap.py         a counter that wraps, made continuous
-    board_clock.py          the board's short clock, turned into ROS time
-    data_age.py             how old the newest sample is
-    board_gate.py           is this board ready to be used
-    send_pacer.py           when to send a command
-  wheels/                   the node wheel_joints
-    wheel_joints_node.py    topics in and out
-    wheel_track.py          one wheel: raw values to angle and speed
-    wheel_map.py            which board motor steers and which drives
-    steering/               Kalman filter, gear play, do the sensors agree, end stops
-    drive/                  drive counter, smoothed speed
-    parameters/             which values are live, and their checks
-  calibration/
-    samples/                records board data
-    fits/                   zero, signs, magnet error, play, gear coupling, counts per turn
-    filter/                 the steering filter's noise, scored on a replay
-    session/                runs the motors through the Bench, saves the YAML
-  window/                   the calibration windows
-    sensors/                rover calibrate sensors
-    filter/                 rover calibrate filter
-```
-
-One wheel, from raw values to a joint state:
-
-```text
-steering encoder -> unwrap -> sign -> / counts per turn -------+
-steering magnet  -> magnet correction -> zero -> sign ---------+-> Kalman filter -> steering angle and rate
-gyro             -> sign, scale -------------------------------+
-drive encoder    -> unwrap -> sign -> minus the gear coupling -> / counts per turn -> wheel angle and speed
-```
-
-## Layer 3: boards, `src/hardware/can`
-
-| Part | Job |
-|---|---|
-| `rover_can_bus` | the CAN driver, the manager and the supervisor of each bus |
-| `rover_can_boards`, node `<b>_board` | one board: frames to a message and back, heartbeat, config hash |
-| `rover_can_boards`, node `<b>_command_mux` | brake, then Bench, then controls |
-| `rover_bench` (in `src/hardware`) | `bench/run`: a person runs one board by hand |
-
-Boards publish what the STM32 sent, unchanged. Only the current is turned into amps. This layer is shared by the
-wheels and the arm, so the arm already has it.
-
-## The simulators
-
-Each adapter replaces layers 2 and 3. None of them imitates a board.
-
-| Target | Node | Takes `effort_cmd` and | Where the joint values come from |
-|---|---|---|---|
-| Gazebo | `gazebo_adapter` | runs the motor model and sends a torque to each joint | `gz/joint_states` |
-| Unity, effort mode | `unity_adapter` | sends eight duties to Unity | `unity/joint_states` |
-| Unity, setpoint and twist mode | `unity_adapter` | ignores it: Unity runs its own loops | `unity/joint_states` |
-| mock | `mock_adapter` | runs a simple motor in Python | its own motors |
-
-All of them build on `SimulatorAdapter` or `AdapterNode`, so the effort timeout and the publishing rule are the same
-code as on the rover. The simulators publish their true position on `odom`, as the ground truth.
-
-## Where each value lives
-
-| Folder | Holds | Changes when |
-|---|---|---|
-| `configs/can/` | frames, node ids, current sensors, the mux | a board or its firmware changes |
-| `configs/joints/mobility/wheels.yaml` | motor map, counts, gear ratios, duty limits, timeouts | the wheel hardware changes |
-| `configs/joints/mobility/calibration/` | zeros, signs, magnet error, play, coupling, filter noise | someone calibrates |
-| `configs/mobility/` | limits, modes and timeouts of the controls, and the gains of each target in `parameters/` | someone tunes the driving |
-| a simulator's own `config/` | the duty settings of its adapter | the simulator changes |
-
-A quick test for a new value: if it would change when you swap a motor or a sensor, it belongs in `configs/joints/`. If
-it would change when you want the rover to drive differently, it belongs in `configs/mobility/`.

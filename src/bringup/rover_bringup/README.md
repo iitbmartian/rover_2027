@@ -138,7 +138,7 @@ Unity has three modes, chosen by `unity_control` of `sim.launch.py` and the file
 Topic names are in `configs/mobility/names.yaml`, the rover's limits in `configs/mobility/limits.yaml`. See
 [targets](../../../docs/structure/targets.md) and [how mobility is built](../../../docs/structure/mobility.md).
 
-## The real rover
+## Parts of the real rover
 
 A joystick on another computer runs `teleop.launch.py input:=joy brake:=false` there, and `input:=none` on the rover, so
 the brake stays on the rover when the link drops.
@@ -153,12 +153,50 @@ ros2 launch rover_bringup hardware.launch.py boards:=fr,fl channel:=can0=vcan0  
 part alone: the controls wait for `mobility/joint_states` or the boards' health, and a board node that loses its commands
 stops its motors. The CAN interface has to be up first, see `rover_can_bus`. The arm nodes stop while the brake is
 engaged, and move while the `brake` node is down. The board nodes talk to the drivers over the topics `can/<board>/rx`
-and `tx`; they run in their own processes, outside the drivers' component container. Every other argument of the launch
-files is documented in [CAN](../../../docs/can/README.md#canlaunchpy-arguments).
+and `tx`; they run in their own processes, outside the drivers' component container. The arguments of `can.launch.py` are in the
+[rover_can_bus README](../../hardware/can/rover_can_bus/README.md#start-the-can-system).
 
 `mobility.launch.py`, `joints.launch.py` and the board launch files refuse a parameter file with a block of an old node
 (`can_adapter`, `wheel`, `wrist`, `base`, `odrive`, `shoulder_actuator`, `base_sensor` and the like) and name the nodes
 that replace it. Nodes started by hand with `ros2 run` are not checked this way.
+
+## Check that it works
+
+```bash
+ros2 node list                                           # the nodes of the parts you started, below
+ros2 topic echo can/status --once --field status         # hardware: every bus and board, `overall` first
+ros2 topic echo hw/fr/health --once                      # hardware: a board, ready or the reason
+ros2 topic hz mobility/joint_states                      # the joints answer the controls (every target)
+ros2 topic echo mobility/joint_health --once --field status   # top row `joint_states`, then one row per joint
+ros2 topic echo mobility/state --once                    # the drive state and its reason
+ros2 topic echo safety/brake --once                      # the brake node runs (teleop.launch.py)
+ros2 param get /wheel_controller feedback_timeout        # a value of the controls
+ros2 topic echo cmd_vel --once                           # twist_mux passes a command
+```
+
+| Part | Its nodes |
+|---|---|
+| `hardware.launch.py` | `can_supervisor`, `can_bus_<bus>`, `can_manager_<bus>`, `<board>_board`, `<board>_command_mux`, `bench`, `wheel_joints`, `robot_state_publisher` |
+| `mobility.launch.py` | `twist_mux`, `swerve_kinematics`, `wheel_controller`, `wheel_odometry` |
+| `teleop.launch.py` | `brake` and one input node |
+| `sim.launch.py` | `gazebo_adapter` or `unity_endpoint` and `unity_adapter`, `robot_state_publisher` |
+
+## Troubleshooting
+
+| Symptom | Cause | What to do |
+|---|---|---|
+| `boards: not a board: <name>` | a name of `boards:=` is not in `configs/can/boards.yaml` | the message lists the boards |
+| `lockstep:=true is for domain:=unity unity_control:=effort` | lockstep belongs to Unity's effort mode | use that mode, see the Unity table |
+| `link:= needs lockstep:=true` | a link is emulated only in lockstep | add `lockstep:=true` |
+| `drive_nodes: <name> is not one of ...` | a drive node that `mobility.launch.py` does not start | the message lists them |
+| a launch refuses a parameter file | it holds the block of a node that is gone | the message names the node that replaces it |
+| the rover moves on the first command and cannot be braked | no `brake` node runs | start `teleop.launch.py` (`input:=none` for no input) |
+| two brake nodes log an error every 5 s | two teleops start a brake | start the second with `brake:=false` |
+| `mobility/state` says `no_joint_states` | nothing publishes `mobility/joint_states` | `mobility/joint_health` names the joint and its reason; for the rover see [rover_joints](../../hardware/joints/rover_joints/README.md#troubleshooting) |
+| the boards are not ready | the CAN interface is down, or a board is silent | `rover can doctor`, then `hw/<board>/health` |
+| `wheel_joints` is missing from `hardware.launch.py` | `boards:=` held no wheel board | add one, or start `rover_joints` `joints.launch.py` |
+| a simulator launch stops at start | the endpoint port is taken, or `gz sim` is already running | stop the other one |
+| navigation does not come up | `ROS_LOCALHOST_ONLY=1` or a localhost discovery range | unset it |
 
 ## Test
 

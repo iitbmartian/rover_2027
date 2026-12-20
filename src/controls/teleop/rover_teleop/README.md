@@ -134,6 +134,42 @@ ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}"    #
 
 These have no value in code: the node started without `config/brake.yaml` stops and names the missing key.
 
+## Check that it works
+
+```bash
+ros2 node list | grep -E 'brake|teleop|joy'                   # the brake and one input
+ros2 topic echo safety/brake --once                            # false: released, true: engaged
+ros2 topic echo teleop/context --once                          # drive or arm
+ros2 topic hz cmd_vel_teleop                                   # while a key or stick is held
+ros2 topic echo joy --once                                     # input:=joy: the pad reaches the node
+ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}"    # engages; the answer says success
+ros2 param get /brake holdoff                                  # 0.7
+ros2 topic echo mobility/steer_modes --once                    # the modes the teleop offers
+```
+
+### Arguments
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `input` | `keyboard` | `keyboard` (window), `keyboard_terminal`, `joy` or `none` |
+| `brake` | `true` | start the brake node; `false` when one runs already |
+| `keyboard_prefix` | `gnome-terminal --wait --` | the terminal command `keyboard_terminal` runs in |
+| `params`, `late_params`, `names`, `use_sim_time` | | as every launch of `NodeSettings` |
+
+## Troubleshooting
+
+| Symptom | Cause | What to do |
+|---|---|---|
+| the rover moves and nothing brakes | no `brake` node runs | `ros2 node list | grep brake`; start `teleop.launch.py` |
+| `another node publishes the brake too: start the other teleop with brake:=false` (every 5 s) | two brake nodes | start the second teleop with `brake:=false` |
+| a release answers `success: false` and `refused: released less than holdoff after the last request` | the release came within `holdoff` (0.7 s) of the last request | wait, then release again |
+| the window shows `STOP NOT SENT` | `safety/brake_request` is not up, so the stop is sent again every tick | start the brake node |
+| the rover does not move after a release | the drive waits for a zero command | let the stick or key go once |
+| the joystick does nothing | `joy` is silent, or the pad is on another switch position | `ros2 topic echo joy`; the F310 switch on X |
+| the drive stops by itself | `joy` lost for `joy_timeout` (0.5 s), or a dead man let go: the drive slows at `stop_decel` | check the link of the pad |
+| the number keys do nothing | the arm context is active | `M` switches to the drive |
+| `a parameter ... is not set` at start | a node started by hand without its files | give `TeleopFiles("xbox").list()` or `"keyboard"` with `--params-file` |
+
 ## Not done, and why
 
 - Which way each arm axis turns is not yet checked on the arm; the inverts are here, the wrist mix and the motor

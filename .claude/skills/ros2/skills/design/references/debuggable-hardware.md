@@ -15,7 +15,7 @@ service, child loggers and a live per-board frame trace.
 | frames of one device | a live trace per device, with a direction and a throttle that are parameters | `FrameTrace` |
 
 - Each output is one class in a `report/` folder, and the node only calls them
-  ([roles in a folder](../../../code/skills/structure/references/cpp.md#roles-in-a-nodes-folder)).
+  ([roles in a folder](../../../../code/skills/structure/references/cpp.md#roles-in-a-nodes-folder)).
 - The trace, like every tuning value, is a live parameter
   ([live parameters](../../../../../../docs/structure/live-parameters.md#live-parameters)).
 - A bad or missing parameter leaves the node loaded, with the reason on diagnostics

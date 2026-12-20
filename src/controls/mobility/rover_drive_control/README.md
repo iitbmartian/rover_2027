@@ -38,7 +38,8 @@ four suspension joints are fixed in the model on every target but Gazebo, where 
 picks the values). The boards and `wheel_joints` come from `rover_bringup` `hardware.launch.py`, the simulator and its
 adapter from `sim.launch.py`, the brake and the operator input from `rover_teleop` `teleop.launch.py`
 ([the whole list](../../../bringup/rover_bringup/README.md#launch-files)). How the layers fit together, and where each value
-lives: [how mobility is built](../../../../docs/structure/mobility.md).
+lives: [how mobility is built](../../../../docs/structure/mobility.md) and
+[its layers](../../../../docs/structure/mobility-layers.md).
 
 ## Where things are
 
@@ -110,14 +111,48 @@ files are in [configs/mobility/nodes/](../../../../configs/mobility/README.md), 
 file, such as `rover_fakes/config/mock_drive.yaml`, is loaded after these. Speeds and angle limits are in
 `configs/mobility/limits.yaml`. Topic names are in `config/names.yaml` and `contract.yaml`.
 
-## Debugging
+## Check that it works
 
-| Symptom | Look at |
-|---|---|
-| no motion, `mobility/state` says `no_joint_states` | `mobility/joint_states` is silent: read `mobility/joint_health` for the joint and its reason, then the board side ([rover_joints](../../../hardware/joints/rover_joints/README.md)) |
-| the state stays `feedback_stale` after the messages came back | the drive setpoints are not at rest yet: send a zero command |
-| a wheel drives but the speed loop does nothing | its drive joint is missing from `joint_states`: the reason names it, and it runs on feed forward only |
-| a wheel turns the wrong way | the joint side: the sign and calibration of `wheel_joints` (`configs/joints/mobility`), not a gain here |
+```bash
+ros2 node list | grep -E 'twist_mux|swerve_kinematics|wheel_controller|wheel_odometry'   # the four controls
+ros2 topic echo mobility/state                                  # state, brake, steering mode, reason
+ros2 topic echo mobility/steer_mode --once                      # the mode in use
+ros2 topic hz mobility/wheel_setpoints                          # swerve_kinematics answers cmd_vel
+ros2 topic hz mobility/effort_cmd                               # wheel_controller answers the setpoints
+ros2 topic hz mobility/joint_states                             # the adapter answers the efforts
+ros2 topic echo mobility/diagnostics --once --field status      # a warning per joint that saturates or gives no speed
+ros2 topic echo mobility/wheel_odom --once                      # the pose from the wheels
+ros2 param get /wheel_controller feedback_timeout               # 0.2
+ros2 param get /swerve_kinematics command_timeout               # 0.5
+ros2 service call /mobility/set_steer_mode rover_msgs/srv/SetSteerMode "{mode: crab}"
+```
+
+## Troubleshooting
+
+`mobility/state` has the state and a `reason`. Why the joints are missing is on `mobility/joint_health`, which this
+package does not read.
+
+| State | Reason | Cause | What to do |
+|---|---|---|---|
+| `running` | empty, or `fl_drive: no speed, feed forward only` | the loops follow the setpoints; a named drive joint is missing from `joint_states` and runs on feed forward | for a named joint read `mobility/joint_health` |
+| `feedback_stale` | `no_joint_states` | no `mobility/joint_states` for `feedback_timeout` (0.2 s): every effort is zero | `mobility/joint_health` names the joint and its reason; for the rover see [rover_joints](../../../hardware/joints/rover_joints/README.md#troubleshooting) |
+| `feedback_stale` | `joint_states are back, waiting for the command to be at rest` | the messages came back, and the setpoints have not been below `rest_speed` yet | send a zero command, or let the stick go |
+| `setpoints_stale` | `no fresh setpoints` | `swerve_kinematics` never sent setpoints, or died with `stale_brake: false` | `ros2 node list`; start `mobility.launch.py` |
+| `braking_stale` | `setpoints stopped arriving, wheels held still` | the same, with `stale_brake: true` | the same |
+| `brake_cut` | `brake engaged, effort cut` | `safety/brake` is true and `brake_hold` is false or `joint_states` are missing | release the brake |
+| `braking` | `brake engaged, wheels held still` | `safety/brake` is true | release it ([rover_teleop](../../teleop/rover_teleop/README.md#the-brake)) |
+| `init` | `not judged yet` | the node has just started | wait |
+
+| Symptom | Cause | What to do |
+|---|---|---|
+| the rover does not move after a brake release | the drive waits for a zero command | send zero once; a zero in the first `release_settle` (0.2 s) does not count |
+| `cmd_vel` does nothing | `twist_mux` has no source: it listens to `cmd_vel_teleop` and `cmd_vel_nav` | `ros2 topic echo cmd_vel`; check the teleop; priorities are in `configs/mobility/mux.yaml` |
+| a command stops after 0.5 s | `command_timeout` counts a silent `cmd_vel` as zero, and `mobility/diagnostics` warns on `mobility/cmd_vel` | publish at 10 Hz or more |
+| a wheel drives but the speed loop does nothing | its drive joint is missing from `joint_states`: the reason names it | read `mobility/joint_health` |
+| a wheel turns the wrong way | the joint side: the sign and calibration of `wheel_joints` (`configs/joints/mobility`), not a gain here | `rover calibrate sensors` |
+| the steering hunts or buzzes at standstill | the gains of the target (`configs/mobility/parameters/`) | [recalculate them](../../../../configs/mobility/parameters/README.md#recalculate-then-check-on-the-rover) |
+| `set_steer_mode` answers `success: false` | the name is not on `mobility/steer_modes` | use one it lists |
+| the launch refuses `drive_nodes:` | a name that the launch does not start | the message lists the nodes |
 
 ## Test
 

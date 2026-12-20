@@ -49,8 +49,32 @@ The mock stack starts the brake released, so the rover moves on the first comman
 | its settings: noise, encoder counts, shaping | `config/mock_drive.yaml` |
 | the launch files | `launch/` |
 
+`fake_power_box` is the third fake: the power box's WebSocket server, for `power_box_bridge` of
+[rover_health](../../../hardware/rover_health/README.md) (`ros2 run rover_fakes fake_power_box --ros-args --params-file
+<share>/config/fake_power_box.yaml`).
+
 Topics: `mobility/effort_cmd` (mock adapter) and `can/<w>/tx` (fake wheels, one per wheel: fr, fl, br, bl) in,
 `mobility/joint_states`, `mobility/joint_health` (mock adapter) and `can/<w>/rx` (fake wheels) out, with types and QoS in [`contract.yaml`](contract.yaml).
+
+### Check that it works
+
+```bash
+ros2 node list | grep -E 'mock_adapter|wheel_controller|brake'   # mock.launch.py: the adapter, the controls, the brake
+ros2 topic hz mobility/joint_states                              # the adapter's feedback, the same topic as every target
+ros2 topic echo mobility/joint_health --once --field status      # top row `joint_states`, one row per joint
+ros2 topic echo mobility/state --once                            # `running` with a command, else the reason
+ros2 node list | grep -E 'fr_board|wheel_joints|fake_wheels'     # bench.launch.py: boards, joints and the fakes
+ros2 topic echo hw/fr/health --once                              # bench.launch.py: the fake board reports ready
+```
+
+### Troubleshooting
+
+| Symptom | Cause | What to do |
+|---|---|---|
+| `mobility/state` says `no_joint_states` | `mock_adapter` is not running | `fakes.launch.py` alone starts it; `mock.launch.py` starts it with the controls |
+| `bench.launch.py`: `hw/fr/health` is not ready | the fake board has not answered the heartbeat yet, or `fake_wheels` is down | `ros2 node list`; the board nodes ask again every `heartbeat.period` |
+| a second teleop fights the brake | two `brake` nodes on one network | start the other with `brake:=false` |
+| the launch refuses a parameter file | it holds a block of a node that is gone | the message names the node that replaces it |
 
 ## Test
 

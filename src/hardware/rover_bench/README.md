@@ -41,6 +41,37 @@ ros2 service call bench/stop_all std_srvs/srv/Trigger
 - Names, forms and boxes come from `configs/bench/boards.yaml`, through the parameter file of `rover_configs`
   (`bench_parameters.py`). `rover bench` reads the same file.
 
+## Check that it works
+
+```bash
+ros2 node list | grep -E 'bench|_command_mux'                 # bench, and one mux per board
+ros2 action list -t                                           # /bench/run [rover_msgs/action/BenchRun]
+ros2 topic echo hw/fr/command_source                          # `none`, then `bench` during a run, then `controls`
+ros2 topic echo hw/fr/bench_command                           # the run's values every tick_period, then zeros
+ros2 topic hz hw/fr/bench_command                             # 50 Hz during a run
+ros2 param get /bench tick_period                             # 0.02
+```
+
+A run ends with `outcome` `finished`, `stopped` (with the reason) or `refused` (with the reason) in the result.
+
+## Troubleshooting
+
+| Symptom | Cause | What to do |
+|---|---|---|
+| `refused`: `the brake is engaged` | `safety/brake` is true | release it ([rover_teleop](../../controls/teleop/rover_teleop/README.md#the-brake)) |
+| `refused`: `no command mux of <board> listens: is its board node running?` | the node `<board>_command_mux` is down | `ros2 launch rover_can_boards boards.launch.py boards:=<board>`; `ros2 topic echo` does not count |
+| `refused`: `the bench is restarting` | a restart parameter changed | retry after `restart_delay` (0.5 s) |
+| `refused`: `no board <name>: the boards are ...` | the name is not in `configs/bench/boards.yaml` | use one the message lists |
+| `refused`: `<board> has no <box>: it has ...` | a value the board has no motor for | send only the boxes the message lists |
+| `refused`: `motor1 is a duty, -1 to 1`, `servo is a position, 0 to 1` | a value out of range | change the value |
+| `refused`: `every value is 0: nothing to run` or `the time must be above 0 s` | the run would do nothing | give a duty and seconds above 0 |
+| `refused`: `servo is not given: the board moves it with every command` | the gripper's servo box is empty | give `servo` |
+| `stopped`: `a newer run of <board>` | another goal for the same board | one run per board at a time |
+| `stopped`: `cancelled` | Ctrl+C or a cancel | none |
+| the board does not move, the run is `finished` | the board is not ready, and its node refuses every non-zero command | `ros2 topic echo hw/<board>/health`: the reason is there |
+| the run ends early without a cancel | the mux stopped listening, or `hw/<board>/command_source` stopped saying `bench` for `bench_hold` | the warning of the node names which; `ros2 topic echo hw/<board>/command_source` |
+| an ODrive axis does not turn | it is not in closed loop yet | `ros2 topic echo hw/<board>/state`: `axis_state` 8 is closed loop; the Bench asks for it first |
+
 ## Live parameters
 
 Every value is a parameter of the node `bench` and can change while it runs. A new value is checked first; a wrong one is
@@ -68,6 +99,7 @@ ros2 param set /bench run_action bench/go   # ends every run, then rebuilds
 | runs, zeros after a run, no ROS | `include/rover_bench/runs/run_schedule.hpp`, `src/runs/run_schedule_logic.cpp` |
 | the boxes of a board, no ROS | `include/rover_bench/forms/board_form.hpp`, `src/forms/board_form_logic.cpp` |
 | values into a command message, ODrive start | `include/rover_bench/commands/command_maker.hpp` |
+| the check that the mux still lists the run | `include/rover_bench/runs/mux_watch.hpp`, `src/runs/mux_watch_logic.cpp` |
 | launch | `launch/bench.launch.py` |
 | topics, service, action | `contract.yaml` |
 

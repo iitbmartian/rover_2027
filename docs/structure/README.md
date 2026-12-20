@@ -10,7 +10,8 @@ Read these before writing a package, node, launch file or config file.
 | Where does a value live, how is it declared, checked and overridden? | [parameters.md](parameters.md) |
 | How does a node take parameter changes while it runs, and what stays out of a hardware package? | [live-parameters.md](live-parameters.md) |
 | What differs between mock, Gazebo, Unity and the real rover? | [targets.md](targets.md) |
-| How is mobility built: controls, joints, boards, and where does each value live? | [mobility.md](mobility.md) |
+| How is mobility built: the node graph, the topics between controls and joints, the launch files, what stops a motor? | [mobility.md](mobility.md) |
+| What is inside each layer of mobility, how do the simulators stand in, and where does each value live? | [mobility-layers.md](mobility-layers.md) |
 | How would the arm follow the same shape? | [arm.md](arm.md) |
 
 ## Where is what
