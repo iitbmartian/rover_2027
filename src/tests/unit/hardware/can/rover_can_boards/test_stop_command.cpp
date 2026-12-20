@@ -26,9 +26,8 @@ constexpr double kNone = std::numeric_limits<double>::quiet_NaN();
 OdriveBoardCommand axis()
 {
   OdriveBoardCommand command;
-  command.estop = false;
   command.requested_state = command.control_mode = command.input_mode = -1;
-  command.input_position = command.velocity_feedforward = command.input_velocity = kNone;
+  command.input_velocity = kNone;
   return command;
 }
 
@@ -72,29 +71,21 @@ TEST(StopCommand, AnAxisInVelocityIsToldVelocityZeroAndNothingElse)
   const auto command = stop.due();
   ASSERT_TRUE(command.has_value());
   EXPECT_EQ(command->input_velocity, 0.0);
-  EXPECT_FALSE(command->estop);
   EXPECT_EQ(command->requested_state, -1);
   EXPECT_EQ(command->control_mode, -1);
   EXPECT_EQ(command->input_mode, -1);
-  EXPECT_TRUE(std::isnan(command->input_position));
   EXPECT_TRUE(OdriveFields::is_zero(*command));
 }
 
-TEST(StopCommand, APositionAModeOrAnEstopAfterTheVelocityTakesTheStopAway)
+TEST(StopCommand, AModeAfterTheVelocityTakesTheStopAway)
 {
-  OdriveBoardCommand position = axis();
-  position.input_position = 1.0;
   OdriveBoardCommand mode = axis();
   mode.control_mode = 3;
   mode.input_mode = 1;
-  OdriveBoardCommand estop = axis();
-  estop.estop = true;
-  for (const OdriveBoardCommand & command : {position, mode, estop}) {
-    StopCommand<OdriveBoardCommand> stop;
-    stop.sent(velocity(3.0));
-    stop.sent(command);
-    EXPECT_FALSE(stop.due().has_value());
-  }
+  StopCommand<OdriveBoardCommand> stop;
+  stop.sent(velocity(3.0));
+  stop.sent(mode);
+  EXPECT_FALSE(stop.due().has_value());
 }
 
 TEST(StopCommand, AModeTogetherWithAVelocityKeepsTheStopDue)
