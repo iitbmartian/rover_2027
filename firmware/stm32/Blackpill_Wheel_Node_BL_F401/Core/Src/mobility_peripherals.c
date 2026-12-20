@@ -220,7 +220,7 @@ bool i2c_sensors_ok(void){
 
 // is the switch on this side pressed? 0 = left (PB2), 1 = right (PB10)
 static uint8_t dir_blocked(uint8_t dir){
-	return HAL_GPIO_ReadPin(GPIOB, dir == 0 ? GPIO_PIN_2 : GPIO_PIN_10) == GPIO_PIN_SET;
+	return HAL_GPIO_ReadPin(GPIOB, dir == 0 ? GPIO_PIN_10 : GPIO_PIN_2) == GPIO_PIN_SET;
 }
 
 // stop both motors
@@ -260,8 +260,8 @@ static void motors_apply(int16_t drive, int16_t steer, uint8_t seq){
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin){
 	uint32_t now = HAL_GetTick();
 	uint8_t dir;
-	if (GPIO_Pin == GPIO_PIN_2) dir = 0;
-	else if (GPIO_Pin == GPIO_PIN_10) dir = 1;
+	if (GPIO_Pin == GPIO_PIN_10) dir = 0;
+	else if (GPIO_Pin == GPIO_PIN_2) dir = 1;
 	else return;
 	if (htim5.Instance == NULL || !dir_blocked(dir)) return;
 	if (now - last_edge[dir] < DEBOUNCE_TIME) return;
