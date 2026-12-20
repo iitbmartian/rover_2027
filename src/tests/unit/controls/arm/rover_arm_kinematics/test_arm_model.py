@@ -1,7 +1,9 @@
 """The arm of the URDF: the tool against a forward chain of its own, the way back, and plans."""
 
+import importlib
 import math
 import random
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -169,3 +171,45 @@ def test_a_straight_line_that_turns_the_elbow_over_is_refused(model, planner):
     tight = JointRange((-1.5708, -3.0), (1.5708, model.straight - 0.1))
     with pytest.raises(Unreachable):
         planner.plan(start, ToolMove(tuple(other), 0.05, True), tight)
+
+
+def test_the_solver_gives_nothing_for_a_target_out_of_reach(model):
+    target = model.shoulder + np.array([0.0, 2.0 * model.reach[1]])
+    assert model.solve(target, (0.1, 0.3)) is None
+
+
+def test_a_straight_line_to_the_other_side_of_the_elbow_is_refused(model, planner, monkeypatch):
+    goal = np.array((0.0, model.straight - 0.3))
+    monkeypatch.setattr(planner, "goal", lambda *_: goal)
+    with pytest.raises(Unreachable, match="bend the other way"):
+        planner.plan((0.0, model.straight + 0.5), ToolMove((0.0, 0.0), 0.05, True), LIMITS)
+
+
+def test_a_straight_line_can_start_with_the_arm_stretched(model, planner):
+    target = model.tool((0.3, model.straight + 0.6))
+    plan = planner.plan((0.2, model.straight), ToolMove(tuple(target), 0.05, True), LIMITS)
+    assert model.tool(plan.sample(plan.duration)[0]) == pytest.approx(target, abs=2e-5)
+
+
+def test_a_straight_line_without_a_solution_on_the_way_is_refused(model, planner, monkeypatch):
+    goal = np.array((0.3, model.straight + 0.9))
+    monkeypatch.setattr(planner, "goal", lambda *_: goal)
+    monkeypatch.setattr(model, "solve", lambda *_: None)
+    with pytest.raises(Unreachable, match="leaves the reach"):
+        planner.plan((0.1, model.straight + 0.5), ToolMove((0.0, 0.0), 0.05, True), LIMITS)
+
+
+def test_a_straight_line_that_crosses_a_limit_is_refused(model, planner, monkeypatch):
+    goal = np.array((0.3, model.straight + 0.9))
+    monkeypatch.setattr(planner, "goal", lambda *_: goal)
+    limits = JointRange((-1.5708, -3.0), (0.2, 3.0))
+    with pytest.raises(Unreachable, match="crosses a joint limit"):
+        planner.plan((0.1, model.straight + 0.5), ToolMove((0.0, 0.0), 0.05, True), limits)
+
+
+def test_a_computer_without_placo_is_told_how_to_install_it(monkeypatch):
+    name = "rover_arm_kinematics.model.arm_model"
+    monkeypatch.setitem(sys.modules, "placo", None)
+    monkeypatch.delitem(sys.modules, name)
+    with pytest.raises(ModuleNotFoundError, match="pip install placo"):
+        importlib.import_module(name)
