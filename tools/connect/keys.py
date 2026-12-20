@@ -37,6 +37,17 @@ class Keys:
             == 0
         )
 
+    def leave_name(self, target, name) -> int:
+        """Tell the computer which one it is, so that `rover up` works in a shell on it. A name it
+        already has stays."""
+        script = (
+            'f="$HOME/.config/rover/computers.yaml"; '
+            '{ [ -f "$f" ] && grep -q "^this:" "$f"; } || '
+            f'{{ mkdir -p "${{f%/*}}" && echo "this: {name}" >> "$f"; }}'
+        )
+        words = ["ssh", "-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5"]
+        return self._run([*words, "-i", self.path, target, script])
+
     def install(self, target) -> int:
         """Asks for the password of the computer once, when the key is not there yet."""
         if self.accepted(target):

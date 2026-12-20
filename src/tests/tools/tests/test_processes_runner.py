@@ -203,3 +203,61 @@ def test_a_dry_run_prints_the_launch_and_starts_nothing(tmp_path):
     assert rig.world.started == [] and not rig.state.root.exists()
     assert rig.runner.down(["boards"]) == 0
     assert "stop boards" in rig.shell.shown[-1] and rig.world.signals == []
+
+
+def up_for_drive(rig):
+    below = ["can", "boards", "loops"]
+    assert rig.runner.up([*below, "drive"], needed=below) == 0
+
+
+def test_what_only_ran_for_a_process_stops_after_it(rig):
+    up_for_drive(rig)
+    assert rig.runner.down(["drive"]) == 0  # loops shares its launch and nobody asked for it
+    assert rig.runner.down_unneeded(["can", "boards", "loops"], ["drive"]) == 0
+    assert rig.world.nodes == []
+
+
+def test_a_process_asked_for_later_stays(rig):
+    up_for_drive(rig)
+    rig.runner.up(["boards"])  # already up: from now on a person wants it
+    rig.runner.down(["drive"])
+    rig.runner.down_unneeded(["can", "boards", "loops"], ["drive"])
+    assert "fr_board" in rig.world.nodes and "can_supervisor" in rig.world.nodes
+    assert "wheel_controller" not in rig.world.nodes
+
+
+def test_what_another_running_process_needs_stays(rig):
+    up_for_drive(rig)
+    rig.runner.up(["arm"])
+    rig.runner.down(["drive"])
+    rig.runner.down_unneeded(["can", "boards", "loops"], ["drive"])
+    assert "fr_board" in rig.world.nodes and "can_supervisor" in rig.world.nodes
+
+
+def test_other_arguments_for_a_running_process_are_refused_with_the_reason(rig):
+    rig.runner.up(["can"], {"can": ("rate:=5",)})
+    assert rig.runner.up(["can"], {"can": ("rate:=5",)}) == 0
+    assert rig.runner.up(["can"], {"can": ("rate:=9",)}) == 1
+    title, lines, fix, _ = rig.out.errors[0]
+    assert "already runs without rate:=9" in title and "rate:=5" in lines[0]
+    assert "rover down can" in fix and len(rig.world.started) == 1
+
+
+def test_a_pid_of_before_a_reboot_is_not_believed(rig):
+    from stack.state import Pids
+
+    rig.runner.up(["can"])
+    assert Pids(rig.state, rig.world).alive("can")
+    assert not Pids(rig.state, rig.world, boot=lambda: "another").alive("can")
+
+
+def test_clear_forgets_programs_that_ended(rig):
+    class Nothing:
+        def end(self, wait):
+            return []
+
+    rig.runner.up(["can"])
+    rig.parts.leftovers = Nothing()
+    rig.world.pids.clear()
+    rig.runner.clear()
+    assert not rig.state.pid_file("can").exists()

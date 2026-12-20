@@ -85,6 +85,8 @@ class ConnectSetup:
                 f"{name}: the key was not installed", fix=f"rover connect --setup {name}"
             )
             return 1
+        if self._keys.leave_name(computer.target, name):
+            self._out.line(f"{name}: does not keep its name; on it, use --computer {name}")
         self._out.line(
             f"{name}: ready. rover connect {name}, or ssh {self._profiles.ssh.alias(name)}"
         )

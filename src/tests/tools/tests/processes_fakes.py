@@ -63,6 +63,9 @@ class World:
     def alive(self, pid):
         return pid in self.pids
 
+    def group_alive(self, pid):
+        return pid in self.pids
+
     def send(self, pid, number):
         self.signals.append((pid, number))
         if number == self.INTERRUPT and self.ignore_interrupt:

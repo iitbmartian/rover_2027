@@ -1,5 +1,5 @@
 # The processes of the rover, bottom first. `rover up <process>` starts the process and the processes it needs;
-# `rover down <process>` stops that process only. Read by tools/stack/processes.py; the code holds no list.
+# `rover down <process>` stops it and what only ran for it. Read by tools/stack/processes.py; the code holds no list.
 #
 # Each process has:
 #   needs        processes that must be up before it starts
