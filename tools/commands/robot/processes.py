@@ -120,12 +120,13 @@ class ProcessArguments:
         return [word for word in (text or "").split(",") if word]
 
     @staticmethod
-    def split(words, only=None):
-        """(process names, {process: launch arguments}) of words like boards wheels=fr. Those
-        named get each argument; under "*" it replaces the same argument of every other launch,
+    def split(words, members, only=None):
+        """(process names, {process: launch arguments}) of words like boards wheels=fr.
+        members(names) puts the processes of a system in its place. Those named get each
+        argument; under "*" it replaces the same argument of every other launch,
         as gui=false does for the simulator that a process needs. only: "a,b", the processes a
         person named when the words come from another computer."""
-        names = [w for w in words if "=" not in w]
+        names = members([w for w in words if "=" not in w])
         pairs = [w.split("=", 1) for w in words if "=" in w]
         given = [f"{k.removesuffix(':')}:={v}" for k, v in pairs]  # name:=value is the same
         if not given:
@@ -158,10 +159,11 @@ class UpProcesses:
         ProcessArguments.add(parser)
         ProcessArguments.between_computers(parser, "--needed", "--for")
         args = parser.parse_intermixed_args(words)  # name=value may follow an option
-        names, extra = ProcessArguments.split(args.processes, getattr(args, "for"))
         built = ProcessSession(self._context, args.sim, args.computer, args.plain)
         if built.session is None:
             return built.fail()
+        members = built.processes.members
+        names, extra = ProcessArguments.split(args.processes, members, getattr(args, "for"))
         if args.plan:
             return built.session.plan(names)
         needed = ProcessArguments.listed(args.needed)
@@ -190,7 +192,8 @@ class DownCommand(Command):
         if built.session is None:
             return built.fail()
         gone = None if args.gone is None else ProcessArguments.listed(args.gone)
-        return built.session.down(args.processes, args.here, args.alone, gone, args.clear)
+        names = built.processes.members(args.processes)
+        return built.session.down(names, args.here, args.alone, gone, args.clear)
 
 
 class RestartCommand(Command):
@@ -211,7 +214,7 @@ class RestartCommand(Command):
         built = ProcessSession(self._context, args.sim, args.computer, args.plain)
         if built.session is None:
             return built.fail()
-        return built.session.restart(args.processes, args.here)
+        return built.session.restart(built.processes.members(args.processes), args.here)
 
 
 class StatusCommand(Command):
@@ -271,23 +274,28 @@ class LogsCommand(Command):
 
     def _show(self, built, args) -> int:
         session, out = built.session, built.out
+        members = built.processes.members([args.process])
+        if len(members) > 1:
+            out.error(f"{args.process} is {' and '.join(members)}", fix=f"rover logs {members[0]}")
+            return 1
+        (process,) = members
         try:
-            built.processes.get(args.process)
+            built.processes.get(process)
         except ProcessesError as error:
             out.error(str(error))
             return 1
         try:
-            code = session.logs_elsewhere(args.process, args.follow, args.here)
+            code = session.logs_elsewhere(process, args.follow, args.here)
         except ComputersError as error:
             out.error(str(error))
             return 1
         if code is not None:
             return code
-        log = session.log_file(args.process)
+        log = session.log_file(process)
         if not log.exists() and not self._context.shell.dry_run:
             out.error(
-                f"no log of {args.process} on this computer",
-                fix=f"rover up {args.process}, or look on the computer that runs it",
+                f"no log of {process} on this computer",
+                fix=f"rover up {process}, or look on the computer that runs it",
             )
             return 1
         words = ["tail", "-n", "40", *(["-f"] if args.follow else []), str(log)]
