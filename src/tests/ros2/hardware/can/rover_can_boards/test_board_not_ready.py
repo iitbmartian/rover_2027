@@ -180,9 +180,11 @@ def test_an_axis_without_a_heartbeat_gets_no_velocity_and_no_state(ros, tmp_path
     with ros.running(side), node:
         wait_for(side.up, 10.0, "the node")
         assert not side.messages(f"hw/{board}/health")[-1].ready
+        # the topic keeps only the newest command: the second goes after the first is refused
         side.command.publish(velocity(5.0))
+        wait_for(lambda: int(side.dump_value("commands_refused")) >= 1, 5.0, "the velocity refused")
         side.command.publish(velocity(state=8))  # a state alone is not a zero command either
-        wait_for(lambda: int(side.dump_value("commands_refused")) >= 2, 5.0, "both refused")
+        wait_for(lambda: int(side.dump_value("commands_refused")) >= 2, 5.0, "the state refused")
         settle(QUIET)
         assert side.frames(13) == [] and side.frames(7) == []  # nothing was sent before: no stop
         assert NO_REPLY in side.dump_value("tx")

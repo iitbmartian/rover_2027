@@ -56,6 +56,8 @@ FrameRule wheel_motors()
     field("sequence", 4, Type::kUint8)};
   rule.fields[0].full = 1000.0;
   rule.fields[1].full = 1000.0;
+  rule.fields[0].unit = "duty";
+  rule.fields[1].unit = "duty";
   rule.fields[2].counter = std::make_pair(1, 255);
   rule.safe = {0, 0, 0, 0, 0};
   return rule;
@@ -72,8 +74,10 @@ FrameRule gripper_motors()
   rule.fields = {field("motor1.duty", 2, Type::kInt16), field("sequence", 4, Type::kUint8),
     field("servo", 5, Type::kUint8)};
   rule.fields[0].full = 1000.0;
+  rule.fields[0].unit = "duty";
   rule.fields[1].counter = std::make_pair(1, 255);
   rule.fields[2].full = 255.0;
+  rule.fields[2].unit = "servo";
   rule.safe = {0, 0, 0, 0, 0, 0};
   return rule;
 }
@@ -112,6 +116,18 @@ TEST(FrameEncoder, FullGivesTheRawValueRoundedToTheNearest)
   const Encoding negative = encoder.encode(lookup({{"motor2.duty", -0.25}, {"motor1.duty", 0.0}}));
   EXPECT_EQ(first_bytes(negative.frames[0])[0], 0x06);
   EXPECT_EQ(first_bytes(negative.frames[0])[1], 0xff);
+}
+
+TEST(FrameEncoder, EveryDutyAtZeroGivesTheSafeFrameButAServoAtZeroIsACommand)
+{
+  FrameEncoder wheel({wheel_motors()});
+  const Encoding stop = wheel.encode(lookup({{"motor2.duty", 0.0}, {"motor1.duty", 0.0}}));
+  ASSERT_EQ(stop.frames.size(), 1u);
+  EXPECT_EQ(first_bytes(stop.frames[0]), (std::vector<uint8_t>{0, 0, 0, 0, 0}));  // sequence 0
+  FrameEncoder gripper({gripper_motors()});
+  const Encoding held = gripper.encode(lookup({{"motor1.duty", 0.0}, {"servo", 0.0}}));
+  ASSERT_EQ(held.frames.size(), 1u);
+  EXPECT_EQ(held.frames[0].data[4], 1);  // a numbered frame: the servo goes to its position 0
 }
 
 TEST(FrameEncoder, BytesThatNoFieldClaimsGoOutAsZero)

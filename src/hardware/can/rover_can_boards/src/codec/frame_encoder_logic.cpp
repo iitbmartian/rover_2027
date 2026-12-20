@@ -41,14 +41,17 @@ bool write_field(codec::Data & data, const FieldRule & item, double raw, bool ma
   return true;
 }
 
-// How many command values a frame reads, and how many of them are set and other than 0.
+// How many command values a frame reads, how many of them are set, how many are other than 0, and
+// how many of the set ones are duties.
 struct Reading
 {
   std::size_t read = 0;
   std::size_t set = 0;
   std::size_t moving = 0;
+  std::size_t duties = 0;
 
-  bool only_zeros() const {return set < read && moving == 0;}
+  // A stop: nothing moves, and either a value is missing (a servo) or every value is a duty.
+  bool only_zeros() const {return moving == 0 && (set < read || (set == duties && set > 0));}
 };
 
 Reading reading_of(const FrameRule & rule, const FrameEncoder::Lookup & value)
@@ -62,6 +65,7 @@ Reading reading_of(const FrameRule & rule, const FrameEncoder::Lookup & value)
     ++found.read;
     found.set += number ? 1 : 0;
     found.moving += number && *number != 0.0 ? 1 : 0;
+    found.duties += number && item.unit == "duty" ? 1 : 0;
   }
   return found;
 }

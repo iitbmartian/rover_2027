@@ -99,7 +99,8 @@ Each value is set in a file, never in the code; a missing one stops the node and
 can change while the node runs (`ros2 param set /fr_board <name> <value>`), as the next section says. A frame
 goes out when every command field it reads is set; a frame with only some set refuses the whole
 command (counted and named in the diagnostics), and a value that does not fit its field is refused,
-never wrapped.
+never wrapped. A frame whose values are all duties, all set and all 0, goes out as the safe frame of
+`configs/can`, the stop of the board.
 
 ## Live parameters
 
@@ -146,6 +147,18 @@ missing rule) is logged, the old parts keep running, and commands still wait for
     ros2 param set /fr_command_mux bench_hold 1.0                # at once
     ros2 param set /fr_command_mux bench_hold 0.0                # refused: bench_hold: 0.000000 is not in 0.100000 to 10.000000
     ros2 param set /fr_command_mux controls_topic hw/fr/other    # stop, rebuild, then wait for a zero command
+
+## Check that it works
+
+```bash
+ros2 node list | grep -E 'fr_board|fr_command_mux'      # the board node and its mux
+ros2 topic echo hw/fr/health --once                      # ready true, or the reason
+ros2 topic hz hw/fr/state                                # the board's state, once per cycle of its frames
+ros2 topic echo hw/fr/command_source --once              # brake, bench, controls or none
+ros2 topic echo hw/fr/command --once                     # what the mux passed on
+ros2 topic echo diagnostics --field status               # `fr_board: fr` with heartbeat.*, rx.*, tx.*
+ros2 param get /fr_command_mux bench_hold                # 0.5
+```
 
 ## Debugging
 

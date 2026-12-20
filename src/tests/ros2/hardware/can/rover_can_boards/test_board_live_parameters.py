@@ -188,6 +188,8 @@ def test_a_live_value_acts_at_once_and_starts_no_restart(ros, tmp_path):
         def reports():
             return len(side.messages("hw/fr/health"))
 
+        # each reply of the board is a report too: a slow request keeps those few
+        assert side.set(heartbeat__period=0.5).successful
         before = reports()
         settle(1.2)
         slow = reports() - before
