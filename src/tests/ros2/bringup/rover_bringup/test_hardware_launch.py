@@ -1,7 +1,7 @@
-"""hardware.launch.py: boards:=fr starts the bus of fr, its board node, its command mux and the Bench
-only, an unknown board stops the launch with the known ones, and the overrides reach the board nodes.
-The bus is vcan0, or an interface that does not exist where there is none (the driver then stays
-unconfigured)."""
+"""hardware.launch.py: boards:=fr starts the bus of fr, its board node, its command mux and the
+Bench only, an unknown board stops the launch with the known ones, and the overrides reach the
+board nodes. The bus is vcan0, or an interface that does not exist where there is none (the driver
+then stays unconfigured)."""
 
 import pytest
 import yaml
