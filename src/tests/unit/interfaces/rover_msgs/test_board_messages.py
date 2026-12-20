@@ -62,6 +62,9 @@ def test_odrive_axis_state():
         ("axis_error", "int64"),
         ("axis_state", "int32"),
         ("procedure_result", "int32"),
+        ("position_estimate", "double"),
+        ("velocity_estimate", "double"),
+        ("estimate_stamp", TIME),
     ]
 
 
@@ -71,7 +74,22 @@ def test_odrive_axis_command():
         ("control_mode", "int32"),
         ("input_mode", "int32"),
         ("input_velocity", "double"),
+        ("input_position", "double"),
+        ("velocity_feedforward", "double"),
+        ("pos_gain", "double"),
+        ("vel_gain", "double"),
+        ("vel_integrator_gain", "double"),
+        ("velocity_limit", "double"),
+        ("current_limit", "double"),
+        ("clear_errors", "boolean"),
     ]
+
+
+def test_an_odrive_command_left_alone_sets_no_gain_limit_or_error():
+    command = OdriveBoardCommand()
+    gains = (command.pos_gain, command.vel_gain, command.vel_integrator_gain)
+    assert (*gains, command.velocity_limit, command.current_limit) == (-1.0,) * 5
+    assert not command.clear_errors
 
 
 def test_board_heartbeat():

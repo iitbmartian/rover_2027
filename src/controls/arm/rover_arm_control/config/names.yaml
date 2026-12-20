@@ -1,5 +1,5 @@
 # The exact topic and service name behind each placeholder of a node. arm_nodes.launch.py remaps
-# them. The brake is named by rover_node_kit (safety/brake). Every name on the right is listed in
+# them. ROS does not rename actions: arm/move and arm/run_joint keep their names. The brake is named by rover_node_kit (safety/brake). Every name on the right is listed in
 # configs/arm/names.yaml, which may rename it for one machine.
 
 arm_mode:
@@ -11,10 +11,17 @@ arm_joint_control:
   jog: arm/jog
   mode_in_use: arm/mode
   motor_command: arm/motor_command
+  joint_cmd: arm/joint_cmd
+  joint_targets: arm/joint_targets
+  joint_states: arm/joint_states
+  joint_health: arm/joint_health
 
 arm_ik:
   jog: arm/jog
   mode_in_use: arm/mode
+  joint_targets: arm/joint_targets
+  joint_states: arm/joint_states
+  joint_health: arm/joint_health
 
 arm_boards:
   motor_command: arm/motor_command
@@ -23,12 +30,6 @@ arm_boards:
   wrist_command: hw/wrist/command
   base_command: hw/base/command
   gripper_command: hw/gripper/command
-  shoulder_command: hw/shoulder/command
-  elbow_command: hw/elbow/command
   wrist_health: hw/wrist/health
   base_health: hw/base/health
   gripper_health: hw/gripper/health
-  shoulder_health: hw/shoulder/health
-  elbow_health: hw/elbow/health
-  shoulder_state: hw/shoulder/state
-  elbow_state: hw/elbow/state

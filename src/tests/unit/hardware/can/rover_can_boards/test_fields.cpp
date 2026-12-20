@@ -162,12 +162,14 @@ TEST(Stm32ServoFields, ASetServoPositionIsNoStopAndBelowZeroIsNone)
   EXPECT_FALSE(Stm32ServoFields::command_value(command, "motor2.duty").has_value());
 }
 
-TEST(OdriveFields, ABlankStateHasMinusOneIntegers)
+TEST(OdriveFields, ABlankStateHasMinusOneIntegersAndNanFloats)
 {
   const auto state = OdriveFields::blank_state();
   EXPECT_EQ(state.axis_error, -1);
   EXPECT_EQ(state.axis_state, -1);
   EXPECT_EQ(state.procedure_result, -1);
+  EXPECT_TRUE(std::isnan(state.position_estimate));
+  EXPECT_TRUE(std::isnan(state.velocity_estimate));
 }
 
 TEST(OdriveFields, EveryStateFieldCanBeSetByName)
@@ -179,7 +181,20 @@ TEST(OdriveFields, EveryStateFieldCanBeSetByName)
   EXPECT_EQ(state.axis_error, 8);
   EXPECT_EQ(state.axis_state, 8);
   EXPECT_EQ(state.procedure_result, 8);
-  EXPECT_EQ(OdriveFields::state_names().size(), 3u);
+  EXPECT_EQ(state.position_estimate, 8.0);
+  EXPECT_EQ(state.velocity_estimate, 8.0);
+  EXPECT_EQ(OdriveFields::state_names().size(), 5u);
+}
+
+TEST(OdriveFields, OnlyAnEstimateMovesTheStampOfTheEstimates)
+{
+  auto state = OdriveFields::blank_state();
+  builtin_interfaces::msg::Time stamp;
+  stamp.sec = 5;
+  OdriveFields::set_state(state, "axis_state", 8.0, stamp);
+  EXPECT_EQ(state.estimate_stamp.sec, 0);
+  OdriveFields::set_state(state, "position_estimate", 1.0, stamp);
+  EXPECT_EQ(state.estimate_stamp.sec, 5);
 }
 
 TEST(OdriveFields, ALabelCarriesTheBoardAndTheStamp)
@@ -196,7 +211,7 @@ TEST(OdriveFields, AnUnknownStateNameIsRefused)
 {
   auto state = OdriveFields::blank_state();
   EXPECT_FALSE(OdriveFields::set_state(state, "axis_status", 1.0, {}));
-  EXPECT_FALSE(OdriveFields::set_state(state, "position_estimate", 1.0, {}));
+  EXPECT_FALSE(OdriveFields::set_state(state, "torque_estimate", 1.0, {}));
 }
 
 TEST(OdriveFields, EveryCommandFieldIsReadByNameAndNotSetIsEmpty)
@@ -215,7 +230,39 @@ TEST(OdriveFields, EveryCommandFieldIsReadByNameAndNotSetIsEmpty)
   EXPECT_FALSE(OdriveFields::command_value(command, "requested_state").has_value());
   EXPECT_FALSE(OdriveFields::command_value(command, "input_velocity").has_value());
   EXPECT_FALSE(OdriveFields::command_value(command, "estop").has_value());
-  EXPECT_EQ(OdriveFields::command_names().size(), 4u);
+  EXPECT_EQ(OdriveFields::command_names().size(), 12u);
+}
+
+TEST(OdriveFields, APositionCountsOnlyWithoutAVelocity)
+{
+  OdriveFields::Command command;  // velocity and position are 0 by default
+  EXPECT_FALSE(OdriveFields::has_position(command));
+  EXPECT_FALSE(OdriveFields::command_value(command, "input_position").has_value());
+  EXPECT_FALSE(OdriveFields::command_value(command, "velocity_feedforward").has_value());
+  command.input_velocity = std::nan("");
+  command.input_position = 1.5;
+  command.velocity_feedforward = 0.5;
+  EXPECT_EQ(OdriveFields::command_value(command, "input_position"), 1.5);
+  EXPECT_EQ(OdriveFields::command_value(command, "velocity_feedforward"), 0.5);
+  command.input_position = std::nan("");
+  EXPECT_FALSE(OdriveFields::command_value(command, "velocity_feedforward").has_value());
+}
+
+TEST(OdriveFields, GainsLimitsAndTheErrorFlagAreEmptyUntilSet)
+{
+  OdriveFields::Command command;
+  for (const char * name :
+    {"pos_gain", "vel_gain", "vel_integrator_gain", "velocity_limit", "current_limit",
+      "clear_errors"})
+  {
+    EXPECT_FALSE(OdriveFields::command_value(command, name).has_value()) << name;
+  }
+  command.pos_gain = 0.0;
+  command.current_limit = 6.0;
+  command.clear_errors = true;
+  EXPECT_EQ(OdriveFields::command_value(command, "pos_gain"), 0.0);
+  EXPECT_EQ(OdriveFields::command_value(command, "current_limit"), 6.0);
+  EXPECT_EQ(OdriveFields::command_value(command, "clear_errors"), 1.0);
 }
 
 TEST(Stm32Fields, AZeroCommandSetsNoDutyOtherThanZero)

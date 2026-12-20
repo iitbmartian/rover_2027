@@ -1,0 +1,70 @@
+# The shoulder and the elbow of the real arm, read by the node arm_joints of rover_joints (the only node that takes
+# it). Which board turns which joint, the gears, signs and limits, the gains of the ODrives, and the times. A live
+# value applies at once, the others rebuild the node (ArmJointsTable says which). The boards are in configs/can/, the
+# zeros in calibration/zero.yaml, the stored settings of the ODrives in odrive/, the arm controls in configs/arm/.
+arm_joints:
+  ros__parameters:
+    update_rate: 50.0          # Hz of the commands to the ODrives; each one feeds the watchdog of its axis
+    health_period: 0.2         # s between two arm/joint_health when nothing changes
+    command_timeout: 0.5       # s, an older arm/joint_cmd counts as let go
+    hold_time: 3.0             # s the motor holds a joint after its last motion, then the ODrive goes idle and the mechanical brake holds it
+    estimate_timeout: 0.35     # s without a new position: the joint stops. The ODrives send one every 0.1 s (encoder_msg_rate_ms)
+    health_timeout: 2.0        # s, an older hw/<b>/health counts as none
+    restart_gap: 0.5           # s without a position after which the ODrive counts as restarted: a motor encoder has lost its zero then
+    following_error: 0.105     # rad (6 deg) a joint may be from its target in position control, and at its start
+    following_time: 0.2        # s the error may last before the joint stops
+    limit_slowdown: 0.5        # s: near a limit the stick's speed is at most the distance left divided by this
+    restart_delay: 0.5         # s from the first change of a restart parameter to the rebuild; changes inside it share it
+    topics:                    # {b} is the board; the board nodes' topics of configs/can/boards.yaml
+      command: hw/{b}/controls_command   # an input of the board node's command mux
+      state: hw/{b}/state
+      health: hw/{b}/health
+
+    joints:
+      shoulder:
+        joint: shoulder_pitch_joint      # its name in the URDF of mrt_arm_description
+        board: shoulder
+        gear_ratio: 100.0      # motor turns per joint turn
+        encoder: motor         # motor: the ODrive controls with its onboard encoder, in motor turns. joint: with an
+                               # encoder on the joint, in joint turns: the gains and velocity_limit below are then
+                               # in joint turns too (docs/hardware/boards.md)
+        sign: 1.0              # -1.0 when a positive motor command lowers the angle of the URDF. NOT VERIFIED
+        lower: -1.5708         # rad, as the URDF
+        upper: 1.5708
+        max_velocity: 0.6      # rad/s at the joint, 0: none. velocity_limit is 0.63 rad/s here
+        # as stored in odrive/shoulder.json; sent to the ODrive's memory at every start of the axis and on a change
+        pos_gain: 20.0         # (turn/s)/turn
+        vel_gain: 0.1666666716337204         # Nm/(turn/s)
+        vel_integrator_gain: 0.3333333432674408   # Nm/turn
+        velocity_limit: 10.0   # motor turn/s
+        current_limit: 6.0     # A, current_soft_max
+      elbow:
+        joint: elbow_pitch_joint
+        board: elbow
+        gear_ratio: 50.0
+        encoder: motor
+        sign: 1.0              # NOT VERIFIED
+        # MEASURE: the limits of the URDF may be wrong. With both links vertical the elbow stands at -1.766 rad,
+        # 0.23 rad from the lower limit
+        lower: -2.0
+        upper: 2.0
+        max_velocity: 1.2      # velocity_limit is 1.26 rad/s here
+        # as stored in odrive/elbow.json
+        pos_gain: 20.0
+        vel_gain: 0.15000000596046448
+        vel_integrator_gain: 0.5
+        velocity_limit: 10.0
+        current_limit: 6.0
+
+    odrive:                    # CANSimple numbers, and the times of a start. The Bench reads them too, at its start
+      closed_loop_state: 8
+      idle_state: 1
+      velocity_mode: 2
+      position_mode: 3
+      passthrough_input: 1     # of velocity control: arm_joint_control makes the ramps
+      position_input: 3        # POS_FILTER: the ODrive smooths the steps between two targets (input_filter_bandwidth)
+      start_step: 0.1          # s between the messages of a start
+      start_retry_period: 0.5  # s between two requests for the same state
+      start_timeout: 4.0       # s until a start has failed
+      mode_resend_period: 1.0  # s between two times the Bench sends the control mode, arm_joints sends it once
+      status_timeout: 0.5      # s, the Bench does not use an older axis state

@@ -11,7 +11,8 @@ firmware must do, and the checks on a real board: [board-firmware](board-firmwar
 |---|---|
 | board node `<board>_board` (`rover_can_boards`) | decoding and encoding the frames of its board with the protocol's own scaling, the heartbeat and its verdict, the safe frame at a restart. No signs, limits, pacing or joint names |
 | `wheel_joints` (`rover_joints`) | the mobility physics and safety of the wheels: deadband, maximum duty, start and stop effort, send pacing, the effort timeout, the health gate, which motor steers and which drives, the sign of each duty |
-| `arm_boards` (`rover_arm_control`) | the arm's: which board motor each arm motor drives and its sign, the zero lock, the command age, the ODrive start sequence, turns from gear ratio and offset, limits |
+| `arm_joints` (`rover_joints`) | the shoulder's and the elbow's: gear ratio, sign, zero, angle limits, gains, the start and the stop of the ODrive |
+| `arm_boards` (`rover_arm_control`) | those of the other arm motors: which board motor each drives and its sign, the zero lock, the command age |
 | `configs/can/boards.yaml` | board facts only: bus, node id, class, frame layouts with their decode and encode rules, the firmware's own calibration. It is the only place for each board's topic names (`defaults.topics`) |
 
 A control package sends each board's duties already signed and scaled in a `Stm32BoardCommand` (`motor1`, `motor2`),
@@ -29,7 +30,7 @@ classes, `odrive_axis_node` for `odrive`. The topics are `hw/<board>/state`, `co
 |---|---|---|---|---|
 | `stm32` | `fr` 1, `fl` 2, `br` 3, `bl` 4 on `can0`; `wrist` 9, `base` 5 on `can1` | STM32 Black Pill (`stm32f401ccu`, 8 MHz for the wheels; chip and crystal of the wrist and base to be confirmed) | `Stm32BoardState`, `Stm32BoardCommand` | the firmware of each board under `firmware/stm32` |
 | `stm32_servo` | `gripper` 10 on `can1` | STM32 Black Pill, chip and crystal to be confirmed | `Stm32ServoBoardState`, `Stm32ServoBoardCommand` | the gripper firmware |
-| `odrive` | `shoulder` 6, `elbow` 7 on `can1` | ODrive, CANSimple | `OdriveBoardState`, `OdriveBoardCommand` | the ODrive's own protocol |
+| `odrive` | `shoulder` 6, `elbow` 7 on `can1` | ODrive S1, CANSimple | `OdriveBoardState`, `OdriveBoardCommand` | the ODrive's own protocol |
 
 ## Peripherals and motors
 
@@ -39,7 +40,7 @@ classes, `odrive_axis_node` for `odrive`. The topics are `hw/<board>/state`, `co
 | wrist | two quadrature counters, two current sensors | two motors, PWM and direction each (`motor1` is `wrist_l`, `motor2` is `wrist_r`) |
 | base | two counters, one current sensor, two limit switches | one motor (`motor1`); `motor2` is a spare encoder input |
 | gripper | one quadrature counter, one current sensor | one motor (`motor1`) and a servo, whose position goes with every `motors` frame |
-| ODrive | the ODrive's encoder | one motor, closed loop |
+| ODrive | the onboard encoder of the S1, on the motor; a brake resistor each, 24 V supply | one HT100 gimbal motor, closed loop, with a mechanical brake |
 
 The sensor parts without a source and the motor models are listed in [hardware](README.md). The motor numbers of the
 wheels are in [motors](motors.md).
@@ -57,7 +58,8 @@ the board.
 | `stm32` | `heartbeat` (2), `heartbeat_reply` (6) | out, in | 2: two numbers; 8: their sum, state bits, protocol version, config hash, last sequence, overflows |
 | `stm32_servo` | `motors` (9) | out, every 10 ms | 6: as `stm32`, with the servo position in byte 5 (0: 1000 us, 255: 2000 us); the safe frame has sequence 0 and leaves the servo where it is |
 | odrive | `heartbeat` (1) | in, about 10 Hz | 6: `axis_error`, `axis_state`, `procedure_result` |
-| odrive | `axis_state` (7), `controller_mode` (11), `input_vel` (13) | out | CANSimple, velocity control only; zero velocity is the safe frame, sent only after a velocity was used |
+| odrive | `encoder_estimates` (9) | in, every 100 ms as the ODrives are set | 8: position in turns, velocity in turns/s, of the encoder |
+| odrive | `axis_state` (7), `controller_mode` (11), `input_pos` (12), `input_vel` (13), `limits` (15), `clear_errors` (24), `pos_gain` (26), `vel_gains` (27) | out | CANSimple. Zero velocity is the safe frame, sent only after a velocity was used. A position never turns into a safe frame: `arm_joints` and the watchdog stop the axis |
 
 
 Each command frame carries a `kind` (command, event or stop) that the driver uses for its queue order, and the heartbeat
@@ -104,11 +106,13 @@ A board of a known class is an entry under `boards:` of `configs/can/boards.yaml
 `hardware.launch.py boards:=<board>`. Its arm motors go into `configs/arm/boards.yaml`, its wheel settings into
 `configs/joints/mobility/wheels.yaml`. A new STM32 class is a class there with its frames and `messages: stm32`, plus
 a control node that sends `Stm32BoardCommand`; the board node needs no change. A new ODrive board is a board of class
-`odrive` plus its axis in `configs/arm/boards.yaml`. `configs_check` and `ConsistencyCheck` refuse a field that is no
+`odrive` plus its joint in `configs/joints/arm/arm.yaml`, which has the shoulder and the elbow only: a third joint is also
+a name in `JOINTS` of `arm_parameters.py`. `configs_check` and `ConsistencyCheck` refuse a field that is no
 message field, two fields on one byte or a missing unit.
 
 ## Not confirmed
 
 - The link base node id: 8 in `boards.yaml`, 9 in its firmware.
-- The arm motor map and signs of the wrist and base (`motors:` in `configs/arm/boards.yaml`), the ODrive zero offsets and limits.
-- The chip and crystal of the wrist, base and ODrive boards. The four wheel boards read `stm32f401ccu` and 8 MHz from the firmware configuration; the other boards' bit timing assumes 16 MHz.
+- The arm motor map and signs of the wrist and base (`motors:` in `configs/arm/boards.yaml`), the signs of the shoulder and the elbow, and the angle limits of the elbow.
+- The node id inside the elbow ODrive. The code uses 7; the ODrive had 5 when its settings were saved, the id of the base board.
+- The chip and crystal of the wrist and base boards. The four wheel boards read `stm32f401ccu` and 8 MHz from the firmware configuration; the other boards' bit timing assumes 16 MHz.

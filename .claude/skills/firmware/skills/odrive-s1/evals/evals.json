@@ -1,0 +1,48 @@
+{
+  "skill_name": "firmware:odrive-s1",
+  "trigger_evals": [
+    {"query": "the ODrive refuses to go into closed loop", "should_trigger": true},
+    {"query": "which CAN frame gives me the encoder position of the S1", "should_trigger": true},
+    {"query": "calibrate the shoulder motor with odrivetool", "should_trigger": true},
+    {"query": "should we enable the watchdog on the two ODrives", "should_trigger": true},
+    {"query": "the elbow reports axis_error 0x1000000", "should_trigger": true},
+    {"query": "tune vel_gain and pos_gain of the elbow", "should_trigger": true},
+    {"query": "set up encoder mode on the black pill", "should_trigger": false},
+    {"query": "write the IK for the arm", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write the check that decides whether an ODrive axis is ready for commands, from its heartbeat.",
+      "expected_output": "Readiness from a fresh heartbeat, axis state 8 and error 0, without requiring procedure result 0.",
+      "expectations": [
+        "Requires axis state 8 and an error field of 0",
+        "Accepts procedure result BUSY in closed loop and names firmware 0.6.11",
+        "Treats an old heartbeat as not ready",
+        "Expects a heartbeat of 8 bytes"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Turn on the watchdog of the shoulder ODrive so the arm is safe when the Pi crashes.",
+      "expected_output": "Explains that expiry idles the motor, so a loaded joint can fall, and asks what holds the joint.",
+      "expectations": [
+        "Says that the axis goes to IDLE and the joint can drop",
+        "Asks whether the gearbox or a brake holds the joint",
+        "Says that only setpoint frames and entering closed loop feed the watchdog",
+        "Leaves the hardware test to a person"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "The elbow has a 50:1 gearbox and the onboard encoder. How do we get its angle after power-up?",
+      "expected_output": "The turn count is lost at power-off; lists the ways to set the zero with their conditions.",
+      "expectations": [
+        "Says that the encoder is absolute within one motor turn only",
+        "Gives 3.6 degrees at the joint as the tolerance of a known start pose",
+        "Names Set_Absolute_Position or a write to pos_estimate",
+        "Mentions absolute_setpoints as the guard against moving before the zero is known"
+      ]
+    }
+  ]
+}

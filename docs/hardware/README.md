@@ -42,7 +42,7 @@ board with either chip needs an external CAN controller to join the bus.
 | Raspberry Pi 5 | MCP2515 on SPI | unknown, read it off the chip's board | [configs/can](../../configs/README.md) |
 | wheel boards | MCP2515 | the firmware assumes 8 MHz | [boards](boards.md) |
 | wrist, link base | MCP2515 | the firmware's bit timing assumes 16 MHz | [boards](boards.md) |
-| shoulder and elbow ODrives | unknown | unknown | |
+| shoulder and elbow ODrives | built into the ODrive S1 | none to set | [odrive-s1](../../.claude/skills/firmware/skills/odrive-s1/SKILL.md) |
 
 CAN transceivers and bus termination: unknown.
 
@@ -86,7 +86,7 @@ earlier rover model.
 | Motor drivers | SmartElex 30D: PWM only, 20 to 30 A continuous, about 60 A peak, brakes at zero duty | electronics (2026-12-08) |
 | Wrist, two motors | PWM and direction; models unknown | [configs](../../configs/README.md) |
 | Link base, two motors | PWM and direction; models unknown | [configs](../../configs/README.md) |
-| Shoulder and elbow, ODrive each | gear ratios 100 and 50; ODrive and motor models unknown | [configs](../../configs/README.md) |
+| Shoulder and elbow | an ODrive S1 and an HT100 pancake gimbal motor each, gear ratios 100 and 50, a mechanical brake each that holds the arm, a brake resistor each, 24 V | arm team (2026-12-20), [configs](../../configs/joints/arm/README.md) |
 | Biobox actuators | unknown | |
 
 The motor constants in [rover_motors.yaml](../../src/description/rover_description/config/rover_motors.yaml) are

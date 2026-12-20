@@ -43,6 +43,9 @@ ON_THE_BUS = re.compile(r"\b(require_bus|vcan0|firmware_boards)\b")
 MOST_JOBS = 3  # suites at once: each starts several nodes, and a starved node fails its test
 FIRST_DOMAIN = 40
 NO_TESTS = 5  # pytest exit code when nothing matched the marker
+# placo comes from pip with a numpy that the scipy and matplotlib of Ubuntu cannot load: only the
+# suites that need it get the folder ROVER_PLACO_PATH names
+PLACO_SUITES = ("rover_arm_control", "rover_arm_kinematics")
 STAGES = {
     "unit": ("unit", ["unit"]),
     "ros": ("ros2", ["ros"]),
@@ -169,6 +172,15 @@ def coverage_env():
     }
 
 
+def suite_env(name, env):
+    """The environment of one suite: with placo ahead of the system's packages where it needs it."""
+    placo = os.environ.get("ROVER_PLACO_PATH")
+    if not placo or name not in PLACO_SUITES:
+        return env
+    path = env.get("PYTHONPATH", "")
+    return {**env, "PYTHONPATH": placo + (os.pathsep + path if path else "")}
+
+
 def execute(cmd, suite, env, whole):
     """The exit code. whole: print the output in one piece at the end, for suites side by side."""
     if not whole:
@@ -261,11 +273,12 @@ def side_by_side(chosen, run, jobs):
 
 def run_ros_suite(name, suite, env, domain):
     """The row and retries of one suite that runs beside others."""
-    env = {**env, "ROS_DOMAIN_ID": str(domain), "ROS_LOCALHOST_ONLY": "1"}
+    env = {**suite_env(name, env), "ROS_DOMAIN_ID": str(domain), "ROS_LOCALHOST_ONLY": "1"}
     return summed(name, suite, ["ros"], [run_pytest(suite, suite, "ros", f"{name}-ros", env, True)])
 
 
 def run_package(name, suite, markers, a, env, graphs):
+    env = suite_env(name, env)
     results = [r for m in markers for r in run_marker(name, suite, m, a, env, graphs)]
     return summed(name, suite, markers, results)
 

@@ -17,6 +17,7 @@ setup(
     zip_safe=True,
     entry_points={
         "console_scripts": [
+            "arm_joints = rover_joints.arm.arm_joints_node:main",
             "wheel_joints = rover_joints.wheels.wheel_joints_node:main",
             "calibrate_sensors = rover_joints.window.sensors.main:main",
             "calibrate_filter = rover_joints.window.filter.main:main",

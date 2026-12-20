@@ -1,1 +1,1 @@
-"""IK mode: a node that warns while IK is unmapped."""
+"""IK mode: the tool of the arm to a position, with the shoulder and the elbow."""

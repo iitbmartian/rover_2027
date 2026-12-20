@@ -48,6 +48,9 @@ public:
 
   // True for a command that moves nothing: the duty is set and 0, and no servo position is set.
   static bool is_zero(const Command & command);
+
+  // A board of this class has no rest of its own: its stop is the zero duty.
+  static bool is_rest(const Command & /*command*/) {return false;}
 };
 
 }  // namespace rover_can_boards

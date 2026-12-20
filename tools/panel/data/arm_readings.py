@@ -8,7 +8,8 @@ import yaml
 from .series import Series
 from .snapshot import ArmMotorView, ArmView, Trace
 
-AXES = {"shoulder": "shoulder", "elbow": "elbow"}  # ODrive board: its name in arm/motor_command
+# ODrive board: its name in arm/joint_cmd
+AXES = {"shoulder": "shoulder_pitch_joint", "elbow": "elbow_pitch_joint"}
 MOTORS = {"base": ("M1",), "wrist": ("M1", "M2"), "gripper": ("M1",)}  # STM32 board: its motors
 BOARDS = (*AXES, *MOTORS)
 AXIS_STATES = {1: "idle", 8: "closed loop"}  # of ODrive CANSimple
@@ -94,7 +95,7 @@ class ArmReadings:
             self._axes[name] = f"error 0x{error:x}" if error > 0 else words
 
     def command(self, values):
-        """{name in arm/motor_command: value}: a duty, or the joint speed of an axis."""
+        """{name in arm/motor_command: duty} or {name in arm/joint_cmd: speed of the joint}."""
         now = self._clock()
         with self._lock:
             for board, name in AXES.items():

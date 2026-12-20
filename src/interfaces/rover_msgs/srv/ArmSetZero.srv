@@ -1,0 +1,8 @@
+# Tells arm_joints the angle a joint stands at now, so that its encoder turns become a joint angle. Served as
+# arm/set_zero by arm_joints of rover_joints. Refused while the joint moves or is not heard. The zero is lost when
+# the ODrive restarts, unless its encoder keeps its place (calibration/zero.yaml).
+string joint           # shoulder or elbow; empty: both
+float64[<=1] angle     # rad, in the convention of the URDF; empty: the pose of configs/joints/arm/calibration/zero.yaml
+---
+bool success           # true: every joint named has its zero now
+string message         # what was set, or the reason for a refusal

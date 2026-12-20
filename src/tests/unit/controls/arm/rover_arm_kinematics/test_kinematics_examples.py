@@ -5,10 +5,11 @@ import doctest
 import pytest
 from rover_arm_kinematics.joints import arm_axes
 from rover_arm_kinematics.mixing import motor_split, wrist_mix
+from rover_arm_kinematics.path import arm_planner
 
 pytestmark = pytest.mark.unit
 
-MODULES = [arm_axes, motor_split, wrist_mix]
+MODULES = [arm_axes, motor_split, wrist_mix, arm_planner]
 
 
 @pytest.mark.parametrize("module", MODULES, ids=lambda m: m.__name__)

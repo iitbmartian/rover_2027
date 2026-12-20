@@ -20,6 +20,8 @@
   <exec_depend>rover_can_bus</exec_depend>
   <exec_depend>rover_can_boards</exec_depend>
   <exec_depend>rover_joints</exec_depend>
+  <exec_depend>rover_arm_control</exec_depend>
+  <exec_depend>rover_teleop</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>rover_bringup</exec_depend>

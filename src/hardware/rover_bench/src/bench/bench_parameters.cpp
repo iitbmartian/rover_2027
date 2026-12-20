@@ -11,7 +11,7 @@ namespace
 {
 
 constexpr const char * kFile = "bench/boards.yaml";
-constexpr const char * kArmFile = "arm/boards.yaml";
+constexpr const char * kArmFile = "joints/arm/arm.yaml";
 
 // FlatParameters over ROS parameters, each declared type-only and refused when not set.
 class RosParameters : public FlatParameters

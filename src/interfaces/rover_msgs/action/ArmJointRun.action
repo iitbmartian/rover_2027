@@ -1,0 +1,14 @@
+# Runs one arm joint by itself for a time, to test it or tune its gains. Served by arm_joint_control of
+# rover_arm_control as arm/run_joint, in the arm mode joint. The stick, the brake, a mode change, a joint fault and a
+# cancel end it. With a speed the joint turns at that speed; with an angle it goes there and holds.
+string joint              # shoulder or elbow
+float64 speed             # rad/s; with an angle: the largest speed on the way, 0: run.speed of configs/arm/nodes/joint.yaml
+float64[<=1] angle        # rad, in the convention of the URDF, needs the zero of the joint; empty: turn at speed
+float64 seconds           # s the run lasts, above 0, at most run.time_limit
+---
+bool success              # true: the run lasted its whole time
+string message            # the reason when not
+---
+float64 remaining         # s left
+float64 position          # rad, NaN without a zero
+float64 velocity          # rad/s

@@ -144,8 +144,15 @@ export class MockSource implements DataSource {
     for (const [topic, board, ready] of [[t.shoulder, "shoulder", true], [t.elbow, "elbow", false]] as const) {
       this.emit(topic, { board, axis_error: 0, axis_state: ready ? 8 : 1 });
     }
-    this.emit(t.arm_state, { mode: "joint", brake: this.brake, ready_boards: ["wrist", "base", "shoulder"], waiting: ["elbow: axis state 1"] });
-    this.emit(t.arm_command, { name: ["shoulder", "elbow", "wrist_l", "wrist_r", "base_1", "base_2"], position: [], velocity: [0.03, 0, 0.2, -0.2, 0, 0] });
+    this.emit(t.arm_state, { mode: "joint", brake: this.brake, ready_boards: ["wrist", "base"], waiting: ["gripper: no health yet"] });
+    this.emit(t.arm_command, { name: ["wrist_l", "wrist_r", "base_1", "base_2"], position: [], velocity: [0.2, -0.2, 0, 0] });
+    this.emit(t.arm_joint_command, { name: ["shoulder_pitch_joint", "elbow_pitch_joint"], position: [NaN, NaN], velocity: [0.03, 0] });
+    const row = (name: string, level: number, values: Record<string, string>) =>
+      ({ level, name, message: "", values: Object.entries(values).map(([key, value]) => ({ key, value })) });
+    this.emit(t.arm_joint_health, { status: [
+      row("shoulder_pitch_joint", 0, { mode: "velocity", reason: "", zero: "true", position: "0.31" }),
+      row("elbow_pitch_joint", 1, { mode: "rest", reason: "no zero", zero: "false", position: "nan" }),
+    ] });
     const motor = (count: number, current: number) => ({
       current, limit1: 0, limit2: -1, board_time: 0, board_time_range: 64,
       encoder: { count, range: 65536 }, magnetic_encoder: { count: NaN, range: 4096 }, imu: { gyro_rate: NaN },

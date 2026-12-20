@@ -4,22 +4,18 @@ from rover_node_kit.node.live_changes import LIVE, RESTART, Checks, ParameterTab
 
 PAIR_MOTORS = ("wrist_l", "wrist_r", "base_1", "base_2", "gripper")  # duty motors, -1 to 1
 SERVOS = ("gripper_servo",)  # positions, 0 to 1 of the range
-AXES = ("shoulder", "elbow")  # ODrive axes, rad/s at the joint
 BOARD_MOTORS = ("motor1", "motor2")
-ODRIVE_NUMBERS = ("closed_loop_state", "velocity_mode", "passthrough_input")
 
 
 class ArmParameterTable:
     """The kind and the check of every parameter of arm_boards. Holds no state.
 
-    Live, applied at once: lock.*, the axis limit (max_velocity),
-    timing.* and restart_delay. Restart, rebuilt restart_delay after the first change: the motor
-    map and its signs (motors.*), the servos (servos.*), the axis boards, gear ratios, offsets and
-    inverts, and odrive.*.
+    Live, applied at once: lock.*, timing.* and restart_delay. Restart, rebuilt restart_delay after
+    the first change: the motor map and its signs (motors.*) and the servos (servos.*).
 
     Example:
         table = ArmParameterTable.build()
-        table.refusal({"axes.elbow.max_velocity": -1.0}, current)  # below zero: refused
+        table.refusal({"timing.health_timeout": -1.0}, current)  # below zero: refused
     """
 
     @staticmethod
@@ -35,33 +31,13 @@ class ArmParameterTable:
             prefix = f"servos.{servo}"
             rows[f"{prefix}.board"] = (RESTART, ArmParameterTable._name(f"{prefix}.board"))
             rows[f"{prefix}.invert"] = (RESTART, Checks.flag(f"{prefix}.invert"))
-        for axis in AXES:
-            prefix = f"axes.{axis}"
-            rows[f"{prefix}.board"] = (RESTART, ArmParameterTable._name(f"{prefix}.board"))
-            rows[f"{prefix}.gear_ratio"] = (
-                RESTART,
-                Checks.number(f"{prefix}.gear_ratio", above=0.0),
-            )
-            rows[f"{prefix}.zero_offset_turns"] = (
-                RESTART,
-                Checks.number(f"{prefix}.zero_offset_turns"),
-            )
-            rows[f"{prefix}.invert"] = (RESTART, Checks.flag(f"{prefix}.invert"))
-            rows[f"{prefix}.max_velocity"] = (
-                LIVE,
-                Checks.number(f"{prefix}.max_velocity", at_least=0.0),
-            )
-        for key in (*ODRIVE_NUMBERS, "success_result"):
-            rows[f"odrive.{key}"] = (RESTART, Checks.whole(f"odrive.{key}", 0, 255))
         rows["lock.require_zero_after_stop"] = (
             LIVE,
             Checks.flag("lock.require_zero_after_stop"),
         )
         rows["lock.max_command_age"] = (LIVE, Checks.number("lock.max_command_age", at_least=0.0))
-        for key in ("status_timeout", "start_retry_period", "health_timeout"):
+        for key in ("status_period", "health_timeout"):
             rows[f"timing.{key}"] = (LIVE, Checks.number(f"timing.{key}", above=0.0))
-        for key in ("mode_resend_period", "unheard_warning"):
-            rows[f"timing.{key}"] = (LIVE, Checks.number(f"timing.{key}", at_least=0.0))
         return ParameterTable(rows, ArmParameterTable.problem)
 
     @staticmethod

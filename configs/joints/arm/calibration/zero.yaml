@@ -1,0 +1,20 @@
+# The zero of each arm joint, read by arm_joints after arm.yaml.
+#
+# With the encoder on the motor (encoder: motor) the zero is lost whenever the ODrive restarts: put the arm in the
+# pose below and call
+#   ros2 service call /arm/set_zero rover_msgs/srv/ArmSetZero "{}"
+# With an encoder on the joint that keeps its place, set encoder: joint in arm.yaml, kept: true here, and turns to
+# the position_estimate of hw/<b>/state while the joint stands at 0 rad. The zero then needs no service call.
+arm_joints:
+  ros__parameters:
+    joints:
+      shoulder:
+        zero:
+          pose: 0.0            # rad at which the joint stands when arm/set_zero names no angle: upper arm straight up
+          kept: false
+          turns: 0.0           # encoder turns at 0 rad, used with kept: true
+      elbow:
+        zero:
+          pose: -1.7657        # forearm in line with the upper arm, straight up (URDF: -101.17 deg)
+          kept: false
+          turns: 0.0

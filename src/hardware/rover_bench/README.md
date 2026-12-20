@@ -35,7 +35,7 @@ ros2 service call bench/stop_all std_srvs/srv/Trigger
   loop gets a command that sets nothing between its start requests, so the mux's hold never lapses.
 - Each board gets the message of its class: `Stm32BoardCommand` (wheels, wrist, link base), `Stm32ServoBoardCommand`
   (gripper) or `OdriveBoardCommand` (shoulder, elbow).
-- An ODrive axis is first asked into closed loop at zero speed, with the numbers of `configs/arm/boards.yaml`.
+- An ODrive axis is first asked into closed loop at zero speed, with the numbers of `configs/joints/arm/arm.yaml`.
   Its `hw/<board>/state` says when it is there. After a run it stays there.
 - The feedback gives the seconds left and who drives the board, from the mux's `hw/<board>/command_source`.
 - Names, forms and boxes come from `configs/bench/boards.yaml`, through the parameter file of `rover_configs`

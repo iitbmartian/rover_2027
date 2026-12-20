@@ -16,6 +16,7 @@ hardware.launch.py              the hardware of the real rover
   joints.launch.py domain:=hardware        only when a wheel board is among the boards
     rover_description description.launch.py   robot_state_publisher
     rover_joints      joints.launch.py        wheel_joints
+  rover_joints      arm_joints.launch.py   arm_joints and the model of the arm, only with the shoulder or the elbow
 mobility.launch.py              the controls, the same four nodes on every target
   twist_mux, swerve_kinematics, wheel_controller, wheel_odometry
 sim.launch.py sim:=gazebo       the Gazebo simulator
@@ -148,7 +149,7 @@ ros2 launch rover_bringup hardware.launch.py boards:=fr,fl channel:=can0=vcan0  
 ```
 
 `boards:=` picks some boards and starts the buses they sit on; the other arguments pass on to the launches it includes.
-`wheel_joints` and `arm_boards` command the boards over `hw/<board>/controls_command`, which the mux passes on as
+`wheel_joints`, `arm_joints` and `arm_boards` command the boards over `hw/<board>/controls_command`, which the mux passes on as
 `hw/<board>/command` unless the Bench holds the board, and read `hw/<board>/state` and `hw/<board>/health`. Restart any
 part alone: the controls wait for `mobility/joint_states` or the boards' health, and a board node that loses its commands
 stops its motors. The CAN interface has to be up first, see `rover_can_bus`. The arm nodes stop while the brake is

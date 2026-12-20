@@ -95,7 +95,9 @@ private:
 
   void answer(MuxAnswer found, const Command & command)
   {
-    if (found == MuxAnswer::kForward) {
+    // an axis may always go to rest on its mechanical brake, also while the brake is engaged
+    const bool rest = found == MuxAnswer::kStop && Fields::is_rest(command);
+    if (found == MuxAnswer::kForward || rest) {
       command_->publish(command);
       stop_.sent(command);
     } else if (found == MuxAnswer::kStop) {

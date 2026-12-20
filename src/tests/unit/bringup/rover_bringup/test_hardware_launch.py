@@ -85,6 +85,17 @@ def test_the_arm_boards_alone_start_no_wheel_joints(launch):
     assert joints(launch, ["wrist", "base"]) is None
 
 
+@pytest.mark.parametrize(
+    "boards, starts", (([], True), (["elbow"], True), (["shoulder", "fr"], True), (["fr"], False))
+)
+def test_the_arm_joints_run_with_the_shoulder_or_the_elbow(launch, boards, starts):
+    values = {"joints_params": "/a.yaml", "names": ""}
+    found = launch.HardwareLaunch._arm_joints(boards, values.__getitem__)
+    assert bool(found) is starts
+    if starts:
+        assert dict(found[0].launch_arguments)["params"] == "/a.yaml"
+
+
 def test_an_unknown_board_is_refused_with_the_known_ones(launch):
     with pytest.raises(RuntimeError, match="fl, fr, wrist"):
         launch.HardwareLaunch().buses_of(["nope"], FakeFiles())

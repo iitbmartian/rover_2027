@@ -60,9 +60,30 @@ can_bus_can1:
           length: 2
       odrive:
         tx:
+        - clear_errors
+        - pos_gain
+        - vel_gains
+        - limits
         - axis_state
         - controller_mode
+        - input_pos
         - input_vel
+        clear_errors:
+          type: 24
+          kind: event
+          length: 8
+        pos_gain:
+          type: 26
+          kind: event
+          length: 4
+        vel_gains:
+          type: 27
+          kind: event
+          length: 8
+        limits:
+          type: 15
+          kind: event
+          length: 8
         axis_state:
           type: 7
           kind: event
@@ -73,6 +94,10 @@ can_bus_can1:
           length: 8
           cancels:
           - input_vel
+        input_pos:
+          type: 12
+          kind: command
+          length: 8
         input_vel:
           type: 13
           kind: command

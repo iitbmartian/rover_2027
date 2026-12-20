@@ -21,7 +21,7 @@ def running(ros):
     rig = ArmBoardsRig()
     nodes = (joint_control(), arm_boards(restart_delay=DELAY))
     try:
-        with ros.running(rig.probe, *nodes):
+        with ros.running(rig.probe, rig.arm, *nodes):
             rig.mode("joint")
             settle(1.0)
             unlock(rig)
@@ -93,7 +93,7 @@ def test_a_brake_stays_engaged_through_a_restart(running):
     wait_for(lambda: (duty(rig) or 0.0) > 0.2, 10.0, "the motion")
     rig.brake(True)
     wait_for(lambda: duty(rig) == 0.0, 10.0, "the stop")
-    assert not change(node, axes__shoulder__gear_ratio=80.0)
+    assert not change(node, servos__gripper_servo__invert=True)
     wait_for(lambda: node._restart.count == 1, 10.0, "the restart")
     settle(1.0)
     assert node.brake and duty(rig) == 0.0
@@ -113,11 +113,10 @@ def test_a_brake_stays_engaged_through_a_restart(running):
 @pytest.mark.parametrize(
     "values",
     [
-        {"timing__status_timeout": math.nan},
+        {"timing__status_period": math.nan},
         {"timing__health_timeout": -1.0},
         {"lock__max_command_age": -0.1},
-        {"axes__elbow__max_velocity": -1.0},
-        {"axes__shoulder__gear_ratio": 0.0},
+        {"motors__wrist_l__sign": 0.5},
         {"motors__wrist_l__motor": "motor3"},
         {"restart_delay": 0.0},
         {"no_such_parameter": 1.0},
@@ -144,7 +143,7 @@ def test_a_change_is_refused_whole_when_one_value_of_it_is_bad(running):
     result = node.set_parameters_atomically(
         [
             Parameter("lock.max_command_age", value=0.3),
-            Parameter("timing.status_timeout", value=-1.0),
+            Parameter("timing.status_period", value=-1.0),
         ]
     )
     assert not result.successful

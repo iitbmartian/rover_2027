@@ -1,4 +1,4 @@
-"""The arm axis values to the values of the seven arm motors. No ROS."""
+"""The arm axis values to the values of the arm motors. No ROS."""
 
 import math
 from dataclasses import dataclass

@@ -68,7 +68,7 @@ classes:
     messages: odrive
     heartbeat: {reply: heartbeat, timeout: 0.5}   # sent unasked: every heartbeat of the right length counts;
                                                   # an older one does not make an axis ready
-    node: {tx_depth: 4, accept_commands: true}   # arm_boards of rover_arm_control sends the axis commands; closed loop and control mode of an axis go out together; the driver's too
+    node: {tx_depth: 4, accept_commands: true}   # arm_joints of rover_joints sends the axis commands; closed loop and control mode of an axis go out together; the driver's too
     frames:
       heartbeat:
         direction: rx
@@ -79,6 +79,45 @@ classes:
           axis_error: {offset: 0, type: uint32, unit: bits}
           axis_state: {offset: 4, type: uint8, unit: state}
           procedure_result: {offset: 5, type: uint8, unit: state}
+      encoder_estimates:
+        direction: rx
+        type: 9
+        length: 8
+        # no period: a frame with the period of the heartbeat would wait for it. The ODrive sends it every
+        # encoder_msg_rate_ms (100 ms in configs/joints/arm/odrive)
+        fields:
+          position_estimate: {offset: 0, type: float32, unit: turn}
+          velocity_estimate: {offset: 4, type: float32, unit: turn/s}
+      clear_errors:
+        direction: tx
+        type: 24
+        length: 8
+        kind: event
+        send_when: clear_errors       # byte 0 is 0: the LED does not blink
+        fields: {}
+      pos_gain:
+        direction: tx
+        type: 26
+        length: 4
+        kind: event
+        fields:
+          pos_gain: {offset: 0, type: float32, unit: (turn/s)/turn}
+      vel_gains:
+        direction: tx
+        type: 27
+        length: 8
+        kind: event
+        fields:
+          vel_gain: {offset: 0, type: float32, unit: Nm/(turn/s)}
+          vel_integrator_gain: {offset: 4, type: float32, unit: Nm/turn}
+      limits:
+        direction: tx
+        type: 15
+        length: 8
+        kind: event
+        fields:
+          velocity_limit: {offset: 0, type: float32, unit: turn/s}
+          current_limit: {offset: 4, type: float32, unit: A}
       axis_state:
         direction: tx
         type: 7
@@ -95,6 +134,16 @@ classes:
         fields:
           control_mode: {offset: 0, type: uint32, unit: state}
           input_mode: {offset: 4, type: uint32, unit: state}
+      input_pos:
+        direction: tx
+        type: 12
+        length: 8
+        kind: command
+        # no safe bytes: a position is no stop. The axis holds the last one until its watchdog ends it
+        # bytes 6 and 7, the torque feed forward, stay 0
+        fields:
+          input_position: {offset: 0, type: float32, unit: turn}
+          velocity_feedforward: {offset: 4, type: int16, scale: 0.001, unit: turn/s}
       input_vel:
         direction: tx
         type: 13

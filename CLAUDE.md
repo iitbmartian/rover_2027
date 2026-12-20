@@ -120,6 +120,7 @@ trust the folder, so the categories load. Each category README summarises its sk
 | | [`firmware:esp32-change`](.claude/skills/firmware/skills/esp32-change/SKILL.md) | changing code under `firmware/esp32` |
 | | [`firmware:stm32`](.claude/skills/firmware/skills/stm32/SKILL.md) | STM32 chip and HAL questions |
 | | [`firmware:esp32`](.claude/skills/firmware/skills/esp32/SKILL.md) | ESP32 chip and Arduino core questions |
+| | [`firmware:odrive-s1`](.claude/skills/firmware/skills/odrive-s1/SKILL.md) | an ODrive S1 is wired, configured, commanded or faulty |
 | [sim](.claude/skills/sim/README.md) | [`sim:unity`](.claude/skills/sim/skills/unity/SKILL.md) | working on the Unity project |
 | [field](.claude/skills/field/README.md) | [`field:session`](.claude/skills/field/skills/session/SKILL.md) | before and after a bench or field test |
 | [git](.claude/skills/git/README.md) | [`git:commit`](.claude/skills/git/skills/commit/SKILL.md) | committing or wording a commit |

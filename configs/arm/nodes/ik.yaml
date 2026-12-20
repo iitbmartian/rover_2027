@@ -1,0 +1,31 @@
+# arm_ik: plans and times the moves of arm/move, which takes the tool to a position with the shoulder and the elbow.
+# Every value but update_rate changes while the node runs and counts from the next move. The shape of the arm comes
+# from the URDF of mrt_arm_description, the joint limits from configs/joints/arm/arm.yaml through arm_joints.
+arm_ik:
+  ros__parameters:
+    update_rate: 50.0           # Hz of arm/joint_targets
+    state_timeout: 0.5          # s, older arm/joint_states and arm/joint_health count as none
+    wrist_pitch: 0.0            # rad at which the wrist stands during a move: no board measures it. It moves the tool
+    start_margin: 0.052         # rad (3 deg) a joint may stand outside its limits when a move begins
+    joint_speeds:               # rad/s, below velocity_limit of configs/joints/arm/arm.yaml (shoulder 0.63, elbow 1.26)
+      shoulder: 0.262           # 15 deg/s
+      elbow: 0.524              # 30 deg/s
+    joint_accelerations:        # rad/s^2
+      shoulder: 0.524           # 30 deg/s^2
+      elbow: 1.047              # 60 deg/s^2
+    tool:
+      speed: 0.05               # m/s, when the goal gives none
+      top_speed: 0.25           # m/s, a faster goal is cut to it
+      acceleration: 0.2         # m/s^2
+    motion:                     # the same keys as in joint.yaml
+      unlock: 0.1               # s of zero commands that unlock the joints before they start
+      engage_timeout: 5.0       # s for both joints to reach closed loop, above start_timeout of configs/joints/arm/arm.yaml
+      stop: 0.5                 # s a cancelled move takes to come to rest on its path
+      settle_timeout: 1.5       # s for the joints to arrive after the end of the path
+      goal_tolerance: 0.01      # rad from the goal that still counts as there
+    solver:
+      tolerance: 0.00001        # m between the tool and its target
+      iterations: 60            # most steps of one solution
+      straight_margin: 0.035    # rad (2 deg) around the stretched arm where the elbow has no side
+      waypoint_spacing: 0.002   # m between two solutions on a straight line
+      largest_step: 0.262       # rad a joint may turn between two of them, more: the line leaves the reach of the arm

@@ -7,17 +7,16 @@ names:
   arm/set_mode: arm/set_mode
   arm/motor_command: arm/motor_command
   arm/state: arm/state
+  # the shoulder and the elbow: arm_ik -> arm_joint_control -> arm_joints of rover_joints, and back
+  arm/joint_targets: arm/joint_targets
+  arm/joint_cmd: arm/joint_cmd
+  arm/joint_states: arm/joint_states
+  arm/joint_health: arm/joint_health
   safety/brake: safety/brake
   # each board node's command mux owns hw/<board>/command; the arm controls are one of its inputs
   hw/wrist/command: hw/wrist/controls_command
   hw/base/command: hw/base/controls_command
   hw/gripper/command: hw/gripper/controls_command
-  hw/shoulder/command: hw/shoulder/controls_command
-  hw/elbow/command: hw/elbow/controls_command
   hw/wrist/health: hw/wrist/health
   hw/base/health: hw/base/health
   hw/gripper/health: hw/gripper/health
-  hw/shoulder/health: hw/shoulder/health
-  hw/elbow/health: hw/elbow/health
-  hw/shoulder/state: hw/shoulder/state
-  hw/elbow/state: hw/elbow/state

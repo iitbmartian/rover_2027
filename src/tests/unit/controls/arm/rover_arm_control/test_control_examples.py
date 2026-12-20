@@ -3,9 +3,10 @@
 import doctest
 
 import pytest
-from rover_arm_control.boards import board_outputs, command_lock, odrive_axis
+from rover_arm_control.boards import board_outputs, command_lock
 from rover_arm_control.joint import joint_command, neutral_gate
 from rover_arm_control.mode import arm_mode_switch
+from rover_arm_control.motion import motion_run
 
 pytestmark = pytest.mark.unit
 
@@ -15,7 +16,7 @@ MODULES = [
     arm_mode_switch,
     board_outputs,
     command_lock,
-    odrive_axis,
+    motion_run,
 ]
 
 

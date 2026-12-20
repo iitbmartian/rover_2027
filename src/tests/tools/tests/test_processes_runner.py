@@ -177,12 +177,12 @@ def test_processes_that_share_a_launch_do_not_stop_alone(rig):
 def test_a_process_above_waits_when_the_one_below_goes_down(rig):
     from stack.graph import Classifier
 
-    rig.runner.up(["can", "boards", "arm"])
-    rig.runner.down(["boards"])
+    rig.runner.up(["can", "boards", "arm_joints", "arm"])
+    rig.runner.down(["arm_joints"])
     rig.world.nodes += ["arm_mode", "arm_joint_control", "arm_ik", "arm_boards"]
     states = Classifier(rig.processes).all(rig.world.snapshot())
-    assert states["arm"].state == "waiting" and states["arm"].waits_for == ("boards",)
-    assert states["boards"].state == "down"
+    assert states["arm"].state == "waiting" and states["arm"].waits_for == ("arm_joints",)
+    assert states["arm_joints"].state == "down"
 
 
 def test_a_partly_up_process_shows_its_missing_node(rig):
@@ -228,7 +228,7 @@ def test_a_process_asked_for_later_stays(rig):
 
 def test_what_another_running_process_needs_stays(rig):
     up_for_drive(rig)
-    rig.runner.up(["arm"])
+    rig.runner.up(["bench"])
     rig.runner.down(["drive"])
     rig.runner.down_unneeded(["can", "boards", "loops"], ["drive"])
     assert "fr_board" in rig.world.nodes and "can_supervisor" in rig.world.nodes

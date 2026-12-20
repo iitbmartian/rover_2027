@@ -41,8 +41,9 @@ public:
   std::optional<Command> due() const;
 };
 
-// An ODrive axis: velocity 0, due only while a velocity is the last thing the axis was told. After
-// a mode change it would act on the axis, so nothing is due then. The same rule
+// An ODrive axis: velocity 0, due only while a velocity or a position is the last thing the axis
+// was told; after a position the velocity control mode goes out with it. After a mode change alone
+// or a request for the idle state it would act on the axis, so nothing is due then. The same rule
 // as at_start and cancels of input_vel in configs/can/boards.yaml.
 template<>
 class StopCommand<rover_msgs::msg::OdriveBoardCommand>
@@ -54,7 +55,9 @@ public:
   std::optional<Command> due() const;
 
 private:
-  bool velocity_used_ = false;
+  enum class Used {kNothing, kVelocity, kPosition};
+
+  Used used_ = Used::kNothing;
 };
 
 }  // namespace rover_can_boards

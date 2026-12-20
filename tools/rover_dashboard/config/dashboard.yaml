@@ -13,7 +13,9 @@ topics:                      # relative ROS names
   elbow: hw/elbow/state
   wrist: hw/wrist/state         # STM32 board
   base: hw/base/state
-  arm_command: arm/motor_command   # the six arm motors
+  arm_command: arm/motor_command   # the duty motors of the arm: wrist, base, gripper
+  arm_joint_command: arm/joint_cmd     # the shoulder and the elbow: rad/s, and rad in position control
+  arm_joint_health: arm/joint_health   # one row for the shoulder and one for the elbow: mode, reason, angle
   arm_state: arm/state          # latched: which boards take commands, and why the others wait
   health_computers: health/computers  # and on the computers
   health_mobility: mobility/joint_health   # are the joint states of the drive published, and if not why, while the drive stack runs

@@ -24,13 +24,14 @@ some of these launch files, and a person starts the others beside them. A planne
 |---|---|---|---|
 | `rover_msgs` | interfaces | none | [README](../../src/interfaces/rover_msgs/README.md) |
 | `rover_description` | description | `description.launch.py` | [README](../../src/description/rover_description/README.md) |
+| `mrt_arm_description` | description | `arm_description.launch.py`: the model of the arm, included by `arm_joints.launch.py` | [README](../../src/description/mrt_arm_description/README.md) |
 | `rover_node_kit` | common | none, a library | [README](../../src/common/rover_node_kit/README.md) |
 | `rover_configs` | config | none, a library | [README](../../src/config/rover_configs/README.md) |
 | `rover_can_bus` | hardware/can | `can.launch.py`: drivers, managers and `can_supervisor` of every bus | [README](../../src/hardware/can/rover_can_bus/README.md) |
 | `rover_can_boards` | hardware/can | `boards.launch.py`: one board node per board | [README](../../src/hardware/can/rover_can_boards/README.md) |
 | `rover_bench` | hardware | `bench.launch.py`: the Bench, the action server `bench/run` that runs one board by hand, real rover only | [README](../../src/hardware/rover_bench/README.md) |
 | `rover_health` | hardware | `health.launch.py`: the readers, the managers and the summary | [README](../../src/hardware/rover_health/README.md) |
-| `rover_joints` | hardware/joints | `joints.launch.py`: `wheel_joints`, included by `hardware.launch.py`; `rover calibrate sensors` and `rover calibrate filter` open the calibration windows | [README](../../src/hardware/joints/rover_joints/README.md) |
+| `rover_joints` | hardware/joints | `joints.launch.py`: `wheel_joints`, and `arm_joints.launch.py`: `arm_joints`, both included by `hardware.launch.py`; `rover calibrate sensors` and `rover calibrate filter` open the calibration windows | [README](../../src/hardware/joints/rover_joints/README.md) |
 | `rover_joy` | hardware/input | `joy.launch.py` | [README](../../src/hardware/input/rover_joy/README.md) |
 | `cameras`, `comms` | hardware | planned | [cameras](../../src/hardware/cameras/README.md), [comms](../../src/hardware/comms/README.md) |
 | `rover_drive_control` | controls/mobility | none: `rover_bringup` `mobility.launch.py` starts its nodes | [README](../../src/controls/mobility/rover_drive_control/README.md), [how mobility is built](mobility.md) |
@@ -38,7 +39,7 @@ some of these launch files, and a person starts the others beside them. A planne
 | `rover_drive_joints` | controls/mobility | none, a library | [README](../../src/controls/mobility/rover_drive_joints/README.md) |
 | `rover_drive_adapter_kit` | controls/mobility | none, a library; each simulator launches its adapter | [README](../../src/controls/mobility/rover_drive_adapter_kit/README.md) |
 | `rover_teleop` | controls/teleop | `teleop.launch.py`: the brake and one input (`input:=keyboard`, `keyboard_terminal`, `joy`, `none`) | [README](../../src/controls/teleop/rover_teleop/README.md) |
-| `rover_arm_control` | controls/arm | `arm_nodes.launch.py` | [README](../../src/controls/arm/rover_arm_control/README.md) |
+| `rover_arm_control` | controls/arm | `arm_nodes.launch.py` | [README](../../src/controls/arm/rover_arm_control/README.md), [how the arm is built](arm.md) |
 | `rover_arm_kinematics` | controls/arm | none, a library | [README](../../src/controls/arm/rover_arm_kinematics/README.md) |
 | `bio` | controls | planned | [bio](../../src/controls/bio/README.md) |
 | `rover_ekf` | autonomy | `ekf.launch.py`, `gps_fusion.launch.py` | [README](../../src/autonomy/rover_ekf/README.md) |
@@ -50,7 +51,7 @@ some of these launch files, and a person starts the others beside them. A planne
 | `rover_unity` | simulation | `adapter.launch.py`, `endpoint.launch.py` | [README](../../src/simulation/rover_unity/README.md) |
 | `rover_motor_model` | simulation | none, a library | [README](../../src/simulation/rover_motor_model/README.md) |
 | `rover_bringup` | bringup | `hardware.launch.py` (buses and board nodes), `joints.launch.py` (the model and the joints of one target), `mobility.launch.py` (the controls), `health.launch.py`, `sim.launch.py` (a simulator and its joints) | [README](../../src/bringup/rover_bringup/README.md) |
-| `rover_fakes` | tests/support | `mock.launch.py`, `bench.launch.py`, `fakes.launch.py` | [README](../../src/tests/support/rover_fakes/README.md) |
+| `rover_fakes` | tests/support | `mock.launch.py`, `bench.launch.py`, `arm.launch.py`, `fakes.launch.py` | [README](../../src/tests/support/rover_fakes/README.md) |
 | `rover_test_utils` | tests/support | none, a library | [README](../../src/tests/support/rover_test_utils/README.md) |
 | `rover_tests` | tests/support | none, installs the simulator checks | [README](../../src/tests/support/rover_tests/README.md) |
 

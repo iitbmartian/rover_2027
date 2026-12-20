@@ -258,7 +258,7 @@ def test_a_duty_command_gives_the_motors_frame_of_the_examples(ros, tmp_path, ex
 def odrive_message(**values):
     message = OdriveBoardCommand()
     message.requested_state = message.control_mode = message.input_mode = -1
-    message.input_velocity = float("nan")
+    message.input_velocity = message.input_position = float("nan")
     for name, value in values.items():
         setattr(message, name, value)
     return message
@@ -287,13 +287,43 @@ ODRIVE = [
         [],
     ),
     ("nothing set sends nothing", {}, []),
+    (
+        "a position with its feed forward",
+        {"input_position": 100.0, "velocity_feedforward": -1.5},
+        [(12, "0000c84224fa0000")],
+    ),
+    ("a feed forward alone sends nothing", {"velocity_feedforward": 2.0}, []),
+    (
+        "a velocity goes before a position left at 0",
+        {"input_velocity": 100.0, "input_position": 0.0},
+        [(13, "0000c84200000000")],
+    ),
+    (
+        "a feed forward past its int16 is refused",
+        {"input_position": 1.0, "velocity_feedforward": 40.0},
+        [],
+    ),
+    ("position gain", {"pos_gain": 20.0}, [(26, "0000a041")]),
+    (
+        "velocity gains",
+        {"vel_gain": 0.15, "vel_integrator_gain": 0.5},
+        [(27, "9a99193e0000003f")],
+    ),
+    ("one velocity gain alone is refused", {"vel_gain": 0.15}, []),
+    ("limits", {"velocity_limit": 10.0, "current_limit": 6.0}, [(15, "000020410000c040")]),
+    ("clear errors", {"clear_errors": True}, [(24, "0000000000000000")]),
+    (
+        "errors and gains go out before the closed loop",
+        {"clear_errors": True, "pos_gain": 20.0, "requested_state": 8},
+        [(24, "0000000000000000"), (26, "0000a041"), (7, "08000000")],
+    ),
 ]
 
 
 @pytest.mark.parametrize("board", ("shoulder", "elbow"))
 @pytest.mark.limit(120)
 def test_an_odrive_command_gives_its_canSimple_frames_in_order(ros, tmp_path, board):
-    types = {7, 11, 13}
+    types = {7, 11, 12, 13, 15, 24, 26, 27}
     side, node = started(board, tmp_path, answers=True, accept_commands=True)
     problems = []
     with ros.running(side), node:

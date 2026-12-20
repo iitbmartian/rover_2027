@@ -85,8 +85,14 @@ can_supervisor:
         heartbeat: heartbeat
         frames:
         - heartbeat
+        - encoder_estimates
+        - clear_errors
+        - pos_gain
+        - vel_gains
+        - limits
         - axis_state
         - controller_mode
+        - input_pos
         - input_vel
         frame:
           heartbeat:
@@ -110,6 +116,65 @@ can_supervisor:
             field.procedure_result.type: uint8
             field.procedure_result.scale: 1.0
             field.procedure_result.unit: state
+          encoder_estimates:
+            direction: rx
+            type: 9
+            length: 8
+            fields:
+            - position_estimate
+            - velocity_estimate
+            field.position_estimate.offset: 0
+            field.position_estimate.type: float32
+            field.position_estimate.scale: 1.0
+            field.position_estimate.unit: turn
+            field.velocity_estimate.offset: 4
+            field.velocity_estimate.type: float32
+            field.velocity_estimate.scale: 1.0
+            field.velocity_estimate.unit: turn/s
+          clear_errors:
+            direction: tx
+            type: 24
+            length: 8
+          pos_gain:
+            direction: tx
+            type: 26
+            length: 4
+            fields:
+            - pos_gain
+            field.pos_gain.offset: 0
+            field.pos_gain.type: float32
+            field.pos_gain.scale: 1.0
+            field.pos_gain.unit: (turn/s)/turn
+          vel_gains:
+            direction: tx
+            type: 27
+            length: 8
+            fields:
+            - vel_gain
+            - vel_integrator_gain
+            field.vel_gain.offset: 0
+            field.vel_gain.type: float32
+            field.vel_gain.scale: 1.0
+            field.vel_gain.unit: Nm/(turn/s)
+            field.vel_integrator_gain.offset: 4
+            field.vel_integrator_gain.type: float32
+            field.vel_integrator_gain.scale: 1.0
+            field.vel_integrator_gain.unit: Nm/turn
+          limits:
+            direction: tx
+            type: 15
+            length: 8
+            fields:
+            - velocity_limit
+            - current_limit
+            field.velocity_limit.offset: 0
+            field.velocity_limit.type: float32
+            field.velocity_limit.scale: 1.0
+            field.velocity_limit.unit: turn/s
+            field.current_limit.offset: 4
+            field.current_limit.type: float32
+            field.current_limit.scale: 1.0
+            field.current_limit.unit: A
           axis_state:
             direction: tx
             type: 7
@@ -135,6 +200,21 @@ can_supervisor:
             field.input_mode.type: uint32
             field.input_mode.scale: 1.0
             field.input_mode.unit: state
+          input_pos:
+            direction: tx
+            type: 12
+            length: 8
+            fields:
+            - input_position
+            - velocity_feedforward
+            field.input_position.offset: 0
+            field.input_position.type: float32
+            field.input_position.scale: 1.0
+            field.input_position.unit: turn
+            field.velocity_feedforward.offset: 4
+            field.velocity_feedforward.type: int16
+            field.velocity_feedforward.scale: 0.001
+            field.velocity_feedforward.unit: turn/s
           input_vel:
             direction: tx
             type: 13

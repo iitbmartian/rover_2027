@@ -169,6 +169,43 @@ def test_an_axis_gets_the_zero_velocity_only_after_a_velocity(ros, tmp_path):
         assert node.alive(), node.output()
 
 
+def position(value):
+    """An axis command that sets the position alone."""
+    return OdriveBoardCommand(input_velocity=math.nan, input_position=value)
+
+
+def rest():
+    """The request for the idle state, where the mechanical brake of the axis holds."""
+    return OdriveBoardCommand(requested_state=1, input_velocity=math.nan, input_position=math.nan)
+
+
+@pytest.mark.limit(60)
+def test_the_brake_stops_an_axis_in_position_and_lets_it_go_to_rest(ros, tmp_path):
+    side = MuxSide("shoulder")
+
+    def out():
+        return side.messages("hw/shoulder/command")
+
+    with ros.running(side), NodeProcess(mux_argv(tmp_path, "shoulder")) as node:
+        wait_for(side.ready, 10.0, "the mux")
+        side.controls.publish(position(3.0))
+        wait_for(lambda: len(out()) == 1, 5.0, "the position")
+        side.brake(True)
+        wait_for(lambda: len(out()) == 2, 5.0, "the stop at the brake")
+        stop = out()[-1]
+        assert (stop.control_mode, stop.input_mode, stop.input_velocity) == (2, 1, 0.0)
+        side.controls.publish(position(4.0))
+        wait_for(lambda: len(out()) == 3, 5.0, "the stop again")
+        assert out()[-1].input_velocity == 0.0
+        side.controls.publish(rest())
+        wait_for(lambda: len(out()) == 4, 5.0, "the request for rest")
+        assert out()[-1].requested_state == 1
+        side.controls.publish(position(4.0))  # at rest there is nothing to stop
+        settle(0.2)
+        assert len(out()) == 4
+        assert node.alive(), node.output()
+
+
 @pytest.mark.limit(60)
 def test_a_new_hold_acts_at_once_and_a_wrong_one_is_refused(ros, tmp_path):
     side = MuxSide()

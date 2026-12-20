@@ -87,6 +87,7 @@ void expect_sets_nothing(const OdriveBoardCommand & command)
   EXPECT_EQ(command.control_mode, -1);
   EXPECT_EQ(command.input_mode, -1);
   EXPECT_TRUE(std::isnan(command.input_velocity));
+  EXPECT_TRUE(std::isnan(command.input_position));
 }
 
 TEST(CommandMaker, BetweenTwoRequestsACommandThatSetsNothingKeepsTheHold)

@@ -1,6 +1,6 @@
 # rover_joints
 
-The joints of the real rover's wheels: it turns what the four wheel boards report (counts, magnet angle, gyro, limit
+The joints of the real rover: the wheels, and the shoulder and elbow of the arm. For the wheels it turns what the four wheel boards report (counts, magnet angle, gyro, limit
 switches) into the eight joints `fl_steer` to `br_drive`, and turns the efforts of the drive into duties for the boards.
 It also holds the two calibration windows. It sits in `hardware/joints`, below `rover_drive_control` and above
 `rover_can_boards`. The drive stack sees no board. A simulator takes the place of this package with its own adapter
@@ -9,11 +9,13 @@ It also holds the two calibration windows. It sits in `hardware/joints`, below `
 | Node or command | Does |
 |---|---|
 | `wheel_joints` | efforts in, duties out; board states in, `mobility/joint_states` and `mobility/joint_health` out |
+| `arm_joints` | the same for the shoulder and the elbow of the arm, see [the arm](#the-arm) |
 | `calibrate_sensors` | the sensor window, started by `rover calibrate sensors` |
 | `calibrate_filter` | the filter window, started by `rover calibrate filter` |
 
 Topics, types and QoS are in [`contract.yaml`](contract.yaml). All values are in
-[`configs/joints/mobility`](../../../../configs/joints/mobility/README.md).
+[`configs/joints/mobility`](../../../../configs/joints/mobility/README.md) and
+[`configs/joints/arm`](../../../../configs/joints/arm/README.md).
 
 ## Run
 
@@ -109,6 +111,65 @@ so. It does not stop the wheel, move it back or latch.
 **This depends on each switch being wired to its own direction.** Check it once with the wheels lifted: press each switch
 by hand while a small steering effort runs, and see the duty cut in `joint_health` on the matching side. If a wheel is
 wired the other way, set `limit_guard: false` for it until it is rewired.
+
+## The arm
+
+`arm_joints` is for the two ODrive joints of the arm what `wheel_joints` is for the wheels: joint commands in, joint
+states out, and no ODrive turns above it.
+
+| Topic or service | Does |
+|---|---|
+| `arm/joint_cmd` in | per joint a speed in rad/s, and an angle in rad. A NaN angle: the joint turns at the speed. An angle: it goes there, the speed is the feed forward |
+| `arm/joint_states` out | angles and speeds by the names of the URDF, for every joint that has its zero and fresh data |
+| `arm/joint_health` out | per joint `mode`, `reason`, `zero`, `position`, `velocity`, `lower`, `upper`, `turns`, `axis_state`, `axis_error` |
+| `arm/set_zero` | tells a joint the angle it stands at now |
+
+```bash
+ros2 launch rover_bringup hardware.launch.py boards:=shoulder,elbow   # with the bus and the boards
+ros2 launch rover_joints arm_joints.launch.py                         # arm_joints and the model alone
+ros2 topic echo arm/joint_health --once --field status
+```
+
+**Set the zero.** The encoder sits on the motor and forgets its place when the ODrive loses power. After each start of
+an ODrive or of `arm_joints`, put both links straight up and call the service. Another angle can be given instead.
+
+```bash
+ros2 service call /arm/set_zero rover_msgs/srv/ArmSetZero "{}"
+ros2 service call /arm/set_zero rover_msgs/srv/ArmSetZero "{joint: elbow, angle: [-1.2]}"
+```
+
+Without a zero a joint has no angle, **no angle limits**, and takes speeds only.
+
+**What a joint does.** A command that is not zero starts the axis: gains and control mode first, then closed loop. After the last motion the
+motor holds the joint for `hold_time` (3 s), then the ODrive goes idle and the mechanical brake holds it. Each command
+feeds the watchdog of the ODrive, so the joint also stops when this computer dies.
+
+| `mode` | Meaning |
+|---|---|
+| `rest` | idle, the mechanical brake holds |
+| `starting` | on its way to closed loop |
+| `velocity`, `position` | closed loop, by speed or by angle |
+| `fault` | stopped for the `reason`. A zero command unlocks it: let go of the stick, or send a new goal |
+
+| `reason` | What to do |
+|---|---|
+| `no zero` | set the zero |
+| `the ODrive was silent, set the zero again` | no data for `restart_gap`: the ODrive may have restarted. Set the zero |
+| `no new position of board ...` | `ros2 topic hz hw/<b>/state`, then the board node and the bus |
+| `left closed loop ...`, `did not enter closed loop ...` | the ODrive's error is in the text: [error codes](../../../../.claude/skills/firmware/skills/odrive-s1/SKILL.md) |
+| `the axis is not heard any more` | `hw/<b>/health` and the cable |
+| `not following, ... rad from its target` | the joint was more than `following_error` behind for `following_time`: a blocked joint, low gains, or a wrong `sign` |
+| `the position is ... rad from the joint` | the first angle of a motion has to be where the joint stands |
+
+| Symptom | Where |
+|---|---|
+| a joint turns the wrong way | `joints.<joint>.sign` in `arm.yaml` |
+| a joint stops too early or too late | `joints.<joint>.lower` and `upper` |
+| a joint shakes or sags | the gains, [how](../../../../configs/joints/arm/README.md#tune-the-gains) |
+
+**An encoder on the joint.** When one is fitted and set up on the ODrive: set `joints.<joint>.encoder: joint`, give the
+gains and `velocity_limit` in joint turns, and, if the encoder keeps its place without power, `zero.kept: true` with
+`zero.turns`. No code changes.
 
 ## Calibrate a wheel
 
@@ -278,6 +339,8 @@ known magnet error).
 |---|---|
 | clocks, unwrap, rates and gates shared by the wheel code | `common/` |
 | the node, one wheel's estimation, the board links | `wheels/` |
+| the arm: the node, one joint's rules, its zero, the topics, the health | `arm/` (`arm_joints_node.py`, `arm_joint.py`, `joint_zero.py`, `arm_links.py`, `arm_health.py`) |
+| the start and the stop of an ODrive axis, its gains | `arm/odrive/` |
 | the drive speed | `wheels/drive/` |
 | the steering filter, play, agreement check, continuous angle, end stops | `wheels/steering/` |
 | live parameters and their checks | `wheels/parameters/` |

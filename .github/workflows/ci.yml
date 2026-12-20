@@ -129,6 +129,14 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           tools/rover setup --ci
+      # the IK solver of the arm: pip only, in its own venv (src/tests/tools/run/run_layer.py)
+      - name: Install placo
+        run: |
+          python3 -m venv /opt/placo
+          /opt/placo/bin/pip install placo==0.9.25
+          site=$(echo /opt/placo/lib/python3*/site-packages)
+          # placo itself is under cmeel.prefix, which only a .pth file adds: PYTHONPATH reads none
+          echo "ROVER_PLACO_PATH=$site/cmeel.prefix/lib/$(basename "$(dirname "$site")")/site-packages:$site" >> "$GITHUB_ENV"
       - name: Create the virtual CAN bus
         run: |
           apt-get install -y iproute2 kmod
@@ -213,6 +221,14 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           tools/rover setup --ci
+      # the IK solver of the arm: pip only, in its own venv (src/tests/tools/run/run_layer.py)
+      - name: Install placo
+        run: |
+          python3 -m venv /opt/placo
+          /opt/placo/bin/pip install placo==0.9.25
+          site=$(echo /opt/placo/lib/python3*/site-packages)
+          # placo itself is under cmeel.prefix, which only a .pth file adds: PYTHONPATH reads none
+          echo "ROVER_PLACO_PATH=$site/cmeel.prefix/lib/$(basename "$(dirname "$site")")/site-packages:$site" >> "$GITHUB_ENV"
       - name: Create the virtual CAN bus
         run: |
           apt-get install -y iproute2 kmod

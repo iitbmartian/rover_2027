@@ -28,8 +28,8 @@ def process(*needs):
 def test_the_file_lists_every_process_of_the_plan():
     names = set(load_processes().names)
     assert names == {
-        "can", "boards", "bench", "joints", "brake", "loops", "drive", "arm", "teleop",
-        "localization", "nav", "camera", "health", "sim",
+        "can", "boards", "bench", "joints", "brake", "loops", "drive", "arm", "arm_joints",
+        "teleop", "localization", "nav", "camera", "health", "sim",
     }  # fmt: skip
 
 
@@ -42,7 +42,9 @@ def test_a_process_starts_after_what_it_needs():
 
 def test_the_processes_of_a_command_are_started_once_each():
     order = load_processes().start_order(["drive", "arm", "teleop"])
-    assert order == ["can", "boards", "joints", "brake", "loops", "drive", "arm", "teleop"]
+    assert order == [
+        "can", "boards", "joints", "arm_joints", "brake", "loops", "drive", "arm", "teleop",
+    ]  # fmt: skip
 
 
 def test_the_joystick_stands_beside_the_health_and_starts_alone():
