@@ -74,9 +74,11 @@ class Planner:
     """Decides the steps for the processes in start order.
 
     alive(process) tells whether a launch of rover is still running for that process.
+    words(process) gives the arguments it runs with, None when rover did not start it.
     """
 
-    def __init__(self, processes, simulator, alive):
+    def __init__(self, processes, simulator, alive, words=lambda process: None):
+        self._words = words
         self._processes = processes
         self._simulator = simulator
         self._alive = alive
@@ -86,6 +88,7 @@ class Planner:
         steps, pending = [], {}
         for name in names:
             if states[name].state in (UP, WAITING):
+                self._refuse_other_arguments(name, extra.get(name, ()), extra.get("*", ()))
                 steps.append(Skip(name, "already up, no copy started"))
                 continue
             if self._alive(name):
@@ -100,6 +103,26 @@ class Planner:
             if isinstance(step, Launching):
                 step.overrides = overrides
         return Plan(tuple(steps))
+
+    def _refuse_other_arguments(self, name, asked, everywhere):
+        """PlanError when a running process would have to start again to get these arguments."""
+        launches = self._processes.get(name).launches_for(self._simulator)
+        known = {arg.split(":=", 1)[0] for launch in launches for arg in launch.args}
+        # one that is for every launch counts only where it replaces an argument
+        wanted = [*asked, *(given for given in everywhere if given.split(":=", 1)[0] in known)]
+        if not wanted:
+            return
+        running = self._words(name)
+        other = [given for given in dict.fromkeys(wanted) if given not in (running or ())]
+        if other:
+            why = "rover did not start it, so its arguments are not known"
+            if running is not None:
+                why = f"it was started with: {' '.join(running) or 'no arguments'}"
+            raise PlanError(
+                f"{name} already runs without {', '.join(other)}",
+                [why],
+                f"rover down {name}, then start it with the new arguments",
+            )
 
     def _process(self, name, snapshot, pending, extra):
         found = []

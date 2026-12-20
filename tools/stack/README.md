@@ -8,12 +8,13 @@ you name and everything they need, each on its own computer.
 Set up the laptop once: [connect](../connect/README.md#setup).
 
 ```bash
-rover up drive              # drive, and what it needs: can, boards, loops
+rover up drive              # drive, and what it needs: can, boards, joints, brake, loops
 rover up teleop             # the joystick, on this laptop
 rover status                # every process, where it runs and its state; --watch repeats, -v lists the nodes
 rover logs boards -f        # follow a log, from the computer that runs it
 rover restart drive         # stop and start one process
-rover down drive            # stop one process
+rover down drive            # stop one process, and what only ran for it
+rover down drive --alone    # stop drive and nothing else
 rover down                  # stop everything that rover up started
 rover up drive --sim gazebo # the same on a simulator, all on this laptop; or --sim unity
 ```
@@ -52,7 +53,13 @@ each one runs is [computers.yaml](../../configs/stack/computers.yaml). To move o
 
 Every computer must have an address before anything starts. The first process that fails ends the start.
 
-`rover down <process>` stops that process alone. The processes above it keep running and show as waiting. It only stops
+A process that already runs with other launch arguments is refused, with the arguments it has.
+
+`rover down <process>` stops it, then the ones below that nobody asked for and nothing running needs. After
+`rover up drive`, `rover down drive` also stops `loops`, `boards` and `can`; if you had started `boards` by name, it
+and `can` stay. The processes above keep running and show as waiting. `rover restart` touches only the process named.
+
+`rover down` without a name also ends nodes whose launch crashed. It only stops
 what `rover up` started on that computer.
 
 ## rover up or rover stack
@@ -73,6 +80,8 @@ Use one of them at a time. The dashboard uses `rover stack`, and the panel uses 
 | `the launch ended: ... never came up` | `rover logs <process>` |
 | `also starts ..., which already run` | stop the process that owns them, then start both in one command |
 | `was not started by rover on this computer` | stop it where it was started, such as `rover stack stop` |
+| `already runs without ...` | `rover down <process>`, then start it with the new arguments |
+| `unrecognized arguments: --needed` | the other computer has older code: update its checkout |
 | `did not stop` | run the `kill` line it prints |
 | `this computer is not named` | `rover connect --setup`, or `--computer laptop` for one command |
 

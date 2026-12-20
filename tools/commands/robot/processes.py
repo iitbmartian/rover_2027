@@ -9,6 +9,7 @@ from app.header import Header
 from app.output import make_output
 from stack.computers import Computers, ComputersError
 from stack.graph import Graph
+from stack.leftovers import Leftovers
 from stack.processes import Processes, ProcessesError
 from stack.remote import Remote
 from stack.runner import Runner, RunnerParts
@@ -67,6 +68,7 @@ class ProcessSession:
             domain,
             sim,
             fields,
+            leftovers=Leftovers(context.repo),
         )
         runner = Runner(parts)
         self.session = Session(
@@ -107,15 +109,31 @@ class ProcessArguments:
         parser.add_argument("--plain", action="store_true", help="plain lines, for scripts")
 
     @staticmethod
-    def split(words):
+    def between_computers(parser, *names):
+        """Options that the leading computer gives to the others with --here; no help for them."""
+        for name in names:
+            if name == "--clear":
+                parser.add_argument(name, action="store_true", help=argparse.SUPPRESS)
+            else:
+                parser.add_argument(name, help=argparse.SUPPRESS)
+
+    @staticmethod
+    def listed(text) -> list:
+        return [word for word in (text or "").split(",") if word]
+
+    @staticmethod
+    def split(words, only=None):
         """(process names, {process: launch arguments}) of words like boards wheels=fr. Those
         named get each argument; under "*" it replaces the same argument of every other launch,
-        as gui=false does for the simulator that a process needs."""
+        as gui=false does for the simulator that a process needs. only: "a,b", the processes a
+        person named when the words come from another computer."""
         names = [w for w in words if "=" not in w]
-        given = [f"{k}:={v}" for k, v in (w.split("=", 1) for w in words if "=" in w)]
+        pairs = [w.split("=", 1) for w in words if "=" in w]
+        given = [f"{k.removesuffix(':')}:={v}" for k, v in pairs]  # name:=value is the same
         if not given:
             return names, {}
-        return names, {**{name: tuple(given) for name in names}, "*": tuple(given)}
+        named = names if only is None else ProcessArguments.listed(only)
+        return names, {**{name: tuple(given) for name in named}, "*": tuple(given)}
 
 
 class UpProcesses:
@@ -133,20 +151,22 @@ class UpProcesses:
         parser = argparse.ArgumentParser(prog="rover up", description=UpCommand.__doc__)
         parser.add_argument("processes", nargs="*", help="processes, and name=value for the launch")
         ProcessArguments.add(parser)
+        ProcessArguments.between_computers(parser, "--needed", "--for")
         args = parser.parse_intermixed_args(words)  # name=value may follow an option
-        names, extra = ProcessArguments.split(args.processes)
+        names, extra = ProcessArguments.split(args.processes, getattr(args, "for"))
         built = ProcessSession(self._context, args.sim, args.computer, args.plain)
         if built.session is None:
             return built.fail()
-        return built.session.up(names, extra, args.here)
+        needed = ProcessArguments.listed(args.needed)
+        return built.session.up(names, extra, args.here, needed)
 
 
 class DownCommand(Command):
-    """Stops the processes named, and only those. No name: every process."""
+    """Stops the processes named, and the ones that only ran for them. No name: every process."""
 
     name = "down"
     group = "Robot"
-    usage = "down [process ...] [--sim gazebo|unity] [--here]"
+    usage = "down [process ...] [--alone] [--sim gazebo|unity] [--here]"
     description = "stop processes; the processes above keep running and report it"
     summary = "stop processes; none named: every process"
     see_also = ("up", "restart", "status")
@@ -154,13 +174,16 @@ class DownCommand(Command):
 
     def arguments(self, parser):
         parser.add_argument("processes", nargs="*", help="none: every process")
+        parser.add_argument("--alone", action="store_true", help="leave what only ran for them")
         ProcessArguments.add(parser)
+        ProcessArguments.between_computers(parser, "--gone", "--clear")
 
     def run(self, args) -> int:
         built = ProcessSession(self._context, args.sim, args.computer, args.plain)
         if built.session is None:
             return built.fail()
-        return built.session.down(args.processes, args.here)
+        gone = None if args.gone is None else ProcessArguments.listed(args.gone)
+        return built.session.down(args.processes, args.here, args.alone, gone, args.clear)
 
 
 class RestartCommand(Command):
