@@ -47,12 +47,12 @@ The `rover_can_bus` package holds no bus, board, node, topic or service name and
 missing, with `parameter <name> is not set; it belongs in configs/can/<file>`. Leave a key out only where the file says
 it may stay unset (`rx_cpus`, `tx_cpus`, `start_boards`, a board's `tx_depth`).
 
-## Mobility and safety
+## Mobility
 
 `mobility/` holds the tuned settings of the drive stack as ROS parameter files (layout in
 [mobility/README.md](mobility/README.md)). They are not CAN data: `ConfigLoader` and `configs_check` ignore them, and
-`ConfigFiles` finds a file by its path, from the installed share or from this checkout. The brake's file,
-`brake.yaml`, is `config/brake.yaml` of `rover_teleop`, see [safety/README.md](safety/README.md).
+`ConfigFiles` finds a file by its path, from the installed share or from this checkout. The brake's settings
+are `config/brake.yaml` of [rover_teleop](../src/controls/teleop/rover_teleop/README.md#the-brake).
 
 ## Joints
 

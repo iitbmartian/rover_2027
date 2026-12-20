@@ -8,13 +8,13 @@ facts only and is the one place for each board's topic names; the values of the 
 arm (`arm/boards.yaml`) belong to their control packages, which read them through `ConfigFiles`.
 
 The package reads configs/ from the checkout (the source tree), and from `share/rover_configs` once installed.
-The build installs `can/`, `arm/`, `mobility/` and `safety/` from the root folder into that share folder and writes one parameter file
+The build installs `can/`, `arm/` and `mobility/` from the root folder into that share folder and writes one parameter file
 per node into `share/rover_configs/ros/`.
 
 | File | Holds |
 |---|---|
 | `rover_configs/loader.py` | `ConfigLoader`: reads configs/; a missing value stops with its key and file |
-| `rover_configs/config_files.py` | `ConfigFiles`: the path of a file of configs/ (mobility, safety), from the share or the checkout; refuses a path outside configs/ |
+| `rover_configs/config_files.py` | `ConfigFiles`: the path of a file of configs/ (mobility), from the share or the checkout; refuses a path outside configs/ |
 | `rover_configs/board_layers.py` | `BoardLayers`: merges the defaults, class and board layers of `can/boards.yaml` key by key, refuses an unknown key, fills `{board}` and `{bus}` |
 | `rover_configs/current_sensors.py` | `CurrentSensorFile`: the zero and scale of each motor's current sensor, from `can/current_sensors.yaml` |
 | `rover_configs/class_frames.py` | `ClassFrames`: the frames of a class as `FrameLayout`s; a field keeps the name of the message field it fills or reads |

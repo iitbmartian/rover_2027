@@ -21,8 +21,8 @@ def test_the_repository_passes():
     assert configs_check.ConfigsCheck(REPO).problems() == []
 
 
-@pytest.mark.parametrize("folder", ["mobility", "safety"])
-def test_the_mobility_and_safety_folders_are_ignored(tmp_path, folder):
+@pytest.mark.parametrize("folder", ["mobility"])
+def test_the_mobility_folder_is_ignored(tmp_path, folder):
     root = copy_configs(tmp_path)
     file = root / "configs" / folder / "demo.yaml"
     file.parent.mkdir(parents=True, exist_ok=True)
