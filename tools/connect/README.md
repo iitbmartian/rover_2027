@@ -10,8 +10,8 @@ rover connect                       # who answers, with its folder, branch and c
 rover connect pi                    # its shell; waits up to 120 s while it boots (--wait <seconds>)
 rover run pi -- git status          # one command there, in the folder of the repository
 rover copy pi:bags/today ./bags/    # fetch files; swap the two to send them
-rover sync -n                       # list what your checkout would change on the Pi
-rover sync pi                       # the same list, then it asks, copies and builds what changed
+rover sync -n                       # list what a sync would change on every computer
+rover sync                          # the same list, then it asks, copies and builds what changed
 rover reboot pi                     # start it again; rover shutdown pi turns it off
 ```
 
@@ -44,22 +44,46 @@ address. `rover up`, the panel and `rover sync` read the same address and folder
 
 ## What sync does
 
-`rover sync` makes the folder on the Pi equal to yours, deletions included.
+`rover sync` brings your folder and the rover computers to one version. The primary computer (`primary` in
+[computers.yaml](../../configs/stack/computers.yaml), the NUC) holds it; the copies of
+[sync.yaml](../../configs/stack/sync.yaml) (the Pi and the Jetson) take it from there.
 
-| It refuses | Then |
+```bash
+rover sync -n                 # only list what would change, on every computer
+rover sync                    # the same list, then it asks, copies and builds what changed
+rover sync pi --direct        # the NUC is broken: straight to the Pi
+```
+
+Files go as they are on your disk, committed or not. Your branches and commits stay as they are, and the rover
+computers need no git checkout. What is never copied is in `sync.yaml`.
+
+| Case | Result |
 |---|---|
-| without a yes to its list | `--yes` skips the question |
-| while rover programs run from that folder, and names them | `rover down`, or `--force` to copy anyway |
-| a folder that holds something else, or the home folder | choose another folder with `rover connect --setup pi` |
+| only one side changed a file | that side is taken, also into your folder |
+| both changed other lines of one file | the changes are joined |
+| both changed the same lines | nothing is sent, and the files are named |
+| your folder never synced, and files differ | say which side counts: `--first send` or `--first take` |
+| a file was made or changed on a rover computer by hand | it is listed, copied to `~/.rover/kept` there, then replaced |
+| a file of your folder is replaced | its old text is in `~/.rover/kept` on your laptop |
+| rover programs run from the folder there | that computer waits: `rover down`, then `rover sync` again, or `--force` |
+| a computer is off | the others get the version; the next sync brings it |
+| the copy breaks off | the old files stay: they are replaced only when all have arrived |
+| another laptop syncs at the same moment | the second waits, then joins its changes |
 
-It builds only what needs it, with `--symlink-install` and without the tests. `--all` builds everything, `--no-build`
-copies only.
+Each computer builds only what needs it, with `--symlink-install` and without the tests. `--all` builds everything,
+`--no-build` copies only. Your laptop builds nothing by itself: run `rover build` after you took a change that needs it.
 
-| You changed | On the Pi |
+| You changed | On the rover computers |
 |---|---|
 | an existing Python, YAML or launch file | restart the node, no build |
 | a new or deleted file, C++, CMake or package files | that package is built |
 | messages or C++ headers | the packages that depend on them too |
+
+The first sync of a computer builds everything there. The code is in [`code_sync/`](../code_sync/): `laptop.py` and
+`primary.py` are the two sides, `device.py` is one computer taking a version, `store.py` keeps the versions with git in
+`~/.rover`.
+
+The primary needs a key of its own for the copies, `~/.ssh/rover_ed25519`, in their `~/.ssh/authorized_keys`.
 
 ## Reboot and shut down
 
@@ -94,7 +118,8 @@ it on again.
 ## Tests
 
 ```bash
-python3 -m pytest src/tests/tools/tests/test_connect.py src/tests/tools/tests/test_computer_commands.py
+python3 -m pytest src/tests/tools/tests/test_connect.py src/tests/tools/tests/test_computer_commands.py \
+    src/tests/tools/tests/test_code_sync.py
 ```
 
 They use a temporary home folder and a stand-in for SSH, so your own `~/.ssh` stays as it is.

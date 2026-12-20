@@ -18,7 +18,7 @@
 computers:
   pi:     {number: 101, provides: [can], processes: [can, boards, joints, bench, brake, loops, drive, arm, localization, nav, health]}
   jetson: {provides: [gpu, zed], processes: []}   # no number yet
-  nuc:    {provides: [], processes: []}   # no number yet
+  nuc:    {number: 103, provides: [], processes: []}
   laptop: {provides: [joystick], processes: [teleop]}
 network:
   bands:  # first and last number. A computer has one of rover_computers or base_computers
@@ -28,6 +28,7 @@ network:
     base_computers: [151, 160]
     luckfox: [201, 210]
   gear: {rover_router: 1, base_router: 2, base_radio: 20, rover_radio: 21}   # `rover connect` says whether they answer
+primary: nuc      # laptops send their code to it, the copies of sync.yaml take theirs from it
 domain: 10        # ROS domain of the rover
 sim_domain: 42    # ROS domain of a simulator, never the rover's
 sim_computer: pi  # on a simulator the laptop stands for this computer: the health monitor is named after it
