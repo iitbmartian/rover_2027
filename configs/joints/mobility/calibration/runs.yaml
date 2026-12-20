@@ -19,8 +19,9 @@ runs:
   zero: {seconds: 1.0}
   # step drive counts per turn: the wheel is turned by hand, nothing is driven
   drive: {turns: 5}
-  # the filter window: the wheel stands still for a time, then the steering moves back and forth
+  # the filter window: the wheel stands still for a time, then the steering goes end to end and back
+  # once at each speed. The Bench takes a duty, not a speed, so a speed is a share of `duty`.
   filter:
     rest_seconds: 10.0
-    speeds: [0.3, 0.6, 1.0]   # rad/s of the steering, one back and forth each
-    duty: 0.3
+    speeds: [0.5, 0.75, 1.0]   # share of `duty` of each back and forth, 1.0 the fastest
+    duty: 0.4                  # 0 to 1: the duty of the fastest, which has to turn the steering

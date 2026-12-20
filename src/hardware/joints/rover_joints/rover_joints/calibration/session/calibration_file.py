@@ -49,9 +49,13 @@ class CalibrationFile:
 
     @staticmethod
     def _text(value):
-        """Text in quotes, so a date stays a string; the two statuses stay bare."""
+        """Text in quotes, so a date stays a string; the two statuses stay bare; 1e-05 is written
+        1.0e-05, which YAML 1.1 reads as a number."""
         if isinstance(value, str) and value not in ("verified", "unverified"):
             return f'"{value}"'
+        if isinstance(value, float):
+            text = repr(value)
+            return text.replace("e", ".0e") if "e" in text and "." not in text else text
         return value
 
     @staticmethod

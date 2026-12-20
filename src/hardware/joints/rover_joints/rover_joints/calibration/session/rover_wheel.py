@@ -73,6 +73,22 @@ class RoverWheel:
             self._collect_at_rest(self.config.numbers["steer"])
         return self._fits.fit(step, motor, turns)
 
+    def watch(self, seconds):
+        """The samples of the steering over `seconds` with no motor run, for a rest. FitError when
+        the board goes silent."""
+        number = self.config.numbers["steer"]
+        self.samples.mark(number)
+        latest = time.monotonic() + seconds
+        while time.monotonic() < latest:
+            if self.silent:
+                raise FitError(f"{self.config.wheel} went silent")
+            time.sleep(POLL)
+        return self.samples.marked(number)
+
+    def recording(self, motor="steer"):
+        """Every sample of this motor since its mark."""
+        return self.samples.marked(self.config.numbers[motor])
+
     def _collect_at_rest(self, number):
         self.samples.forget_recent(number)
         latest = time.monotonic() + REST_WAIT

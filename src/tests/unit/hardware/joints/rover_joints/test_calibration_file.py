@@ -39,3 +39,22 @@ def test_a_key_the_motor_does_not_have_is_refused(tmp_path):
     with pytest.raises(KeyError, match="magnet_zero"):
         CalibrationFile(path).write("fl", "drive", {"magnet_zero": 1})
     assert path.read_text(encoding="utf-8") == TEXT
+
+
+FILTER = SOURCE.parent / "filter.yaml"
+
+
+def test_the_filter_file_has_one_set_of_values_for_each_wheel_and_a_small_float_stays_a_number(
+    tmp_path,
+):
+    path = tmp_path / "filter.yaml"
+    path.write_text(FILTER.read_text(encoding="utf-8"), encoding="utf-8")
+    file = CalibrationFile(path, "steer_filter", per_motor=False)
+    file.write("bl", None, {"r_encoder": 1e-05, "q_rate": 9.5, "status": "verified"})
+    tree = yaml.safe_load(path.read_text(encoding="utf-8"))["wheel_joints"]["ros__parameters"]
+    assert tree["steer_filter"]["bl"]["r_encoder"] == 1e-05
+    assert tree["steer_filter"]["bl"]["q_rate"] == 9.5
+    assert tree["steer_filter"]["fl"]["q_rate"] == 10.0
+    assert file.values("bl")["status"] == "verified"
+    with pytest.raises(KeyError, match=r"steer_filter\.bl has no q_x"):
+        file.write("bl", None, {"q_x": 1.0})

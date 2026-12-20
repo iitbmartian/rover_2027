@@ -69,6 +69,20 @@ class SampleRecorder:
             "current_mean": sum(current) / len(current) if current else None,
         }
 
+    @staticmethod
+    def read(path):
+        """The Samples of a CSV that `close` wrote, for a fit made again later."""
+        with Path(path).open(newline="", encoding="utf-8") as source:
+            return [
+                Sample(
+                    **{
+                        k: (int(float(v)) if k.startswith("limit") else float(v))
+                        for k, v in row.items()
+                    }
+                )
+                for row in csv.DictReader(source)
+            ]
+
     def close(self):
         """Write both files. Returns (path of the CSV, the summary)."""
         self._folder.mkdir(parents=True, exist_ok=True)
