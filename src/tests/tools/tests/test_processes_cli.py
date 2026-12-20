@@ -72,7 +72,9 @@ def test_up_from_the_laptop_goes_to_each_computer_over_ssh(dry):
         " me@10.0.0.2 cd ~/rover && tools/rover up can boards joints brake loops drive "
         "localization nav" in ssh[0]
     )
-    assert ssh[0].endswith(" --here --plain --computer pi")
+    assert ssh[0].endswith(
+        " --here --plain --computer pi --needed=can,boards,joints,brake,loops,drive,localization"
+    )
 
 
 def test_the_far_command_starts_processes_and_not_the_dashboard(dry):
@@ -141,8 +143,34 @@ def test_down_goes_to_the_computer_of_each_process_top_first(dry):
     code, lines = dry("down", "boards", "drive", "--computer", "laptop")
     ssh = commands(lines)
     assert code == 0
-    assert len(ssh) == 1
+    assert len(ssh) == 2
     assert ssh[0].endswith("tools/rover down drive boards --here --plain --computer pi")
+    assert ssh[1].endswith(
+        "down loops brake joints can --here --plain --computer pi --gone=boards,drive"
+    )
+
+
+def test_down_alone_leaves_what_only_ran_for_it(dry):
+    ssh = commands(dry("down", "drive", "--alone", "--computer", "laptop")[1])
+    assert len(ssh) == 1 and ssh[0].endswith(" --alone")
+
+
+def test_the_second_far_command_of_down_is_understood_there(dry):
+    second = commands(dry("down", "drive", "--computer", "laptop")[1])[1]
+    assert dry(*second.split("tools/rover ")[1].split())[0] == 0
+
+
+def test_down_on_the_pi_leaves_the_laptop_with_a_note_and_no_error(dry):
+    code, lines = dry("down", "--computer", "pi")
+    text = "\n".join(lines)
+    assert code == 0 and "teleop: not looked at" in text and "no way to reach laptop" in text
+
+
+def test_arguments_reach_only_the_process_named_on_the_other_computer(dry):
+    (ssh,) = commands(dry("up", "arm", "gain=2", "--computer", "laptop")[1])
+    code, lines = dry(*ssh.split("tools/rover ")[1].split())
+    started = [line for line in commands(lines) if "gain:=2" in line]
+    assert code == 0 and len(started) == 1 and "arm_ik" in started[0]
 
 
 def test_down_without_a_name_stops_every_process_of_the_rover(dry):

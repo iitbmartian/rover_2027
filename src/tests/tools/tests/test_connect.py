@@ -1,5 +1,6 @@
 """rover connect: addresses from numbers, the SSH files, the key, waiting and the list."""
 
+import os
 import stat
 import subprocess
 from pathlib import Path
@@ -211,6 +212,15 @@ def test_a_key_that_is_not_let_in_is_a_failure(tmp_path):
     assert Keys(tmp_path, FakeRun(copy_works=False)).install("me@x") == 1
 
 
+def test_a_computer_learns_its_name_once(tmp_path):
+    home, run = tmp_path / "pi", FakeRun()
+    Keys(tmp_path, run).leave_name("me@x", "pi")
+    script, own = run.asked[-1][-1], home / ".config/rover/computers.yaml"
+    for _ in range(2):
+        subprocess.run(["sh", "-c", script], env={**os.environ, "HOME": str(home)}, check=True)
+    assert own.read_text() == "this: pi\n"
+
+
 # -- waiting -----------------------------------------------------------------------------------
 class Boot:
     """A computer that answers after some seconds, with a clock that only sleeping moves."""
@@ -252,7 +262,7 @@ def test_the_setup_asks_once_writes_the_files_and_installs_the_key(profiles, cap
     assert setup.run("pi") == 0
     assert profiles.own.read() == Own("laptop", PREFIX, {"pi": {"user": "me", "checkout": "~/r"}})
     assert "Host rover-pi 10.0.0.101" in profiles.ssh.path.read_text()
-    assert run.programs == ["ssh-keygen", "ssh", "ssh-copy-id", "ssh"]
+    assert run.programs == ["ssh-keygen", "ssh", "ssh-copy-id", "ssh", "ssh"]
     assert "pi: ready" in capsys.readouterr().out
 
 

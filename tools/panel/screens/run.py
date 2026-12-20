@@ -15,7 +15,8 @@ from .base import PanelScreen
 from .overview import ASK as SET_ASK
 
 ASK = {
-    "down": "Stop {name}?\n\nOnly {name} goes down. Those above it keep running and say so.",
+    "down": "Stop {name}?\n\n{name} goes down, and what only ran for it. Those above it keep "
+    "running and say so.",
     "restart": "Restart {name}?\n\n{name} stops and starts again.",
 }
 KEYS = {

@@ -151,10 +151,12 @@ stop() {
     unrecord
     local groups
     groups=$(for p in $(pgrep -f "[r]os2 launch rover_"); do ps -o pgid= -p "$p"; done | tr -d ' ' | sort -u)
-    [ -z "$groups" ] && { echo "nothing is running"; return; }
+    # then the nodes whose launch crashed: no launch is left to stop them
+    [ -z "$groups" ] && { echo "no launch is running"; python3 "$REPO/tools/stack/leftovers.py"; return; }
     for g in $groups; do kill -TERM -- "-$g" 2>/dev/null; done
     sleep 8
     for g in $groups; do kill -KILL -- "-$g" 2>/dev/null; done
+    python3 "$REPO/tools/stack/leftovers.py"
     echo "stopped"
 }
 

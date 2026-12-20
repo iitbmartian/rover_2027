@@ -34,15 +34,16 @@ class Session:
         self._graph = graph
         self._out = out
 
-    def up(self, names, extra=None, here=False) -> int:
+    def up(self, names, extra=None, here=False, needed=()) -> int:
         """Start the processes and what they need, bottom first, each on its computer.
 
-        here: exactly the processes named, on this computer, nothing placed or added."""
+        here: exactly the processes named, on this computer, nothing placed or added. needed: those
+        of them that nobody asked for by name."""
         began = time.monotonic()
         try:
             if here:
                 self._processes.check_names(names)
-                return self._finish(self._runner.up(names, extra), names, "up", began)
+                return self._finish(self._runner.up(names, extra, needed), names, "up", began)
             order = self._processes.start_order(names, self._simulator)
             steps = self._computers.steps(order, self._this_name(), self._simulator)
             for step in steps:  # all of them can be reached, before the first one starts
@@ -53,14 +54,14 @@ class Session:
             return 1
         code = 0
         for step in steps:
-            code = self._on(step, "up", extra)
+            code = self._start(step, extra, [p for p in step.processes if p not in names])
             if code:
                 break
         return self._finish(code, names, "up", began)
 
-    def _finish(self, code, names, state, began) -> int:
-        """The one-line result of up and down, then the code unchanged."""
-        what = ", ".join(names) or "every process"
+    def _finish(self, code, names, state, began, left=()) -> int:
+        """The one-line result of up and down, then the code unchanged. left: not stopped."""
+        what = ", ".join(n for n in names if n not in left) or "every process"
         if not code:
             took = time.monotonic() - began
             verb = "are" if len(names) > 1 or not names else "is"
@@ -70,28 +71,71 @@ class Session:
             self._out.result(False, f"{what} did not {failed}")
         return code
 
-    def down(self, names, here=False) -> int:
-        """Stop the processes named only. No names: every process."""
+    def down(self, names, here=False, alone=False, gone=None, clear=False) -> int:
+        """Stop the processes named, then the ones that only ran for them. No names: every process,
+        and the nodes whose launch is gone.
+
+        alone: only those named. gone and clear come from the computer that leads: stop those of
+        `names` that nothing needs now that `gone` stopped, and clear this computer."""
+        everything = not names
         names = list(names) or self._every()
+        began = time.monotonic()
         try:
             if here:
                 self._processes.check_names(names)
-                began = time.monotonic()
-                return self._finish(self._runner.down(names), names, "down", began)
+                if gone is not None:
+                    return self._runner.down_unneeded(names, gone)
+                code = self._runner.down(names, alone)
+                if clear or everything:
+                    self._runner.clear()
+                return self._finish(code, names, "down", began)
             order = self._processes.stop_order(names)
             steps = self._computers.steps(order, self._this_name(), self._simulator)
         except (ProcessesError, ComputersError) as error:
             self._out.error(str(error))
             return 1
-        began, failed = time.monotonic(), 0
+        failed, left = 0, []
+        last = {step.computer: step for step in steps}
         for step in steps:
+            if everything and self._out_of_reach(step.computer):
+                self._out.line(
+                    f"{', '.join(step.processes)}: not looked at, this computer has no way to "
+                    f"reach {step.computer}"
+                )
+                left += step.processes
+                continue
             try:
-                code = self._on(step, "down", None)
+                code = self._stop(step, alone, everything and step is last[step.computer])
             except ComputersError as error:
                 self._out.error(f"{', '.join(step.processes)}: {error}")
                 code = 1
             failed = code or failed  # the others still stop
-        return self._finish(failed, names, "down", began)
+        if not (failed or everything or alone):
+            failed = self._stop_unneeded(names)
+        return self._finish(failed, names, "down", began, left)
+
+    def _out_of_reach(self, computer) -> bool:
+        """Whether no computer can know the address of this one: git gives it no number, and there
+        is none here. The laptops are such, seen from the Pi."""
+        if computer == self._this or self._simulator:
+            return False
+        there = self._computers.get(computer)
+        return not there.address and there.number is None
+
+    def _stop_unneeded(self, names) -> int:
+        """Ask each computer to stop what only ran for the processes that just stopped."""
+        below = [n for n in self._processes.start_order(names, self._simulator) if n not in names]
+        if not below:
+            return 0
+        order, failed = self._processes.stop_order(below), 0
+        for step in self._computers.steps(order, self._this_name(), self._simulator):
+            if step.computer == self._this:
+                code = self._runner.down_unneeded(list(step.processes), names)
+            else:
+                flags = [*self._sim_flags(), f"--gone={','.join(names)}"]
+                code = self._remote.run(step.computer, "down", step.processes, flags)
+            failed = code or failed
+        return failed
 
     def _every(self) -> list:
         """Every process that a computer of the rover runs; on a simulator all of them."""
@@ -100,17 +144,36 @@ class Session:
 
     def restart(self, names, here=False) -> int:
         """Stop the processes named, then start them again."""
-        code = self.down(names, here)
+        code = self.down(names, here, alone=True)
         return code or self.up(names, None, here)
 
-    def _on(self, step, action, extra) -> int:
+    def _sim_flags(self) -> list:
+        return ["--sim", self._simulator] if self._simulator else []
+
+    def _start(self, step, extra, needed) -> int:
+        extra = extra or {}
         if step.computer == self._this:
-            if action == "up":
-                return self._runner.up(list(step.processes), extra)
-            return self._runner.down(list(step.processes))
-        flags = ["--sim", self._simulator] if self._simulator else []
-        extras = [w for process in step.processes for w in (extra or {}).get(process, ())]
-        return self._remote.run(step.computer, action, step.processes, [*flags, *extras])
+            return self._runner.up(list(step.processes), extra, needed)
+        flags = self._sim_flags()
+        if needed:
+            flags.append(f"--needed={','.join(needed)}")
+        if extra:  # the arguments are for the processes a person named, not for all of the step
+            flags.append(f"--for={','.join(p for p in step.processes if p in extra)}")
+            flags += extra.get("*", ())
+        return self._remote.run(step.computer, "up", step.processes, flags)
+
+    def _stop(self, step, alone, clear) -> int:
+        if step.computer == self._this:
+            code = self._runner.down(list(step.processes), alone)
+            if clear:
+                self._runner.clear()
+            return code
+        flags = [
+            *self._sim_flags(),
+            *(["--alone"] if alone else []),
+            *(["--clear"] if clear else []),
+        ]
+        return self._remote.run(step.computer, "down", step.processes, flags)
 
     def _this_name(self):
         """This computer's name; refused when processes run elsewhere and it is not known."""
