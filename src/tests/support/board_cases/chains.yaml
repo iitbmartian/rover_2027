@@ -2,8 +2,7 @@
 # The data is literal, worked out from configs/joints/mobility/wheels.yaml (max_duty 0.9,
 # deadband 0.05 for steering and 0.1 for drive, start_effort 0.15, stop_effort 0.12, effort_timeout
 # 0.25 s, 100 Hz sending, at least 8 ms between sends, repeat after 20 ms; cmd_sign inverts bl_drive and
-# bl_steer, read_sign flips the readings of fr_drive, fl_drive, fr_steer and br_drive, read_scale 1.9 makes
-# fr_drive read 1.9 times what its board reports) and configs/arm/limits.yaml
+# bl_steer, read_sign flips the readings of fr_drive, fl_drive, fr_steer and br_drive) and configs/arm/limits.yaml
 # (arm_speed_scale 0.3).
 # A duty is shown as the first four bytes of the motors frame: drive int16 x0.001, steer int16 x0.001.
 # effort -> duty: |u| below start_effort (or below stop_effort once on) is 0, else

@@ -36,9 +36,6 @@ wheel_controller:
     steer: {kp: 2.5, ki: 0.8, kd: 0.05, deadzone: 0.0873}
     # fr steering hunted on the bench: lower gains
     fr_steer: {kp: 1.5, ki: 0.3, kd: 0.05}
-    # fr turns about 1.9 times faster than the others, so its feedforward is 0.19 / 1.9. A small i_limit and kp
-    # keep a wrong encoder reading from adding much duty (as rover_2027_main on the rover, 2026-12-16).
-    fr_drive: {kp: 0.01, kv: 0.1, i_limit: 0.1}
 
 # The wheel hardware of the real rover (the board topics, signs, counts per turn and calibration of its
 # sensors) is in configs/joints/mobility/, read by wheel_joints of rover_joints.
