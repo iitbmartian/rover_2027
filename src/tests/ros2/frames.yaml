@@ -43,13 +43,29 @@ frames:
 # under frames is published too, with the values given here in place of the ones above. Every
 # drive target hangs from odom through base_footprint where something owns odom.
 targets:
+  # Only Gazebo measures the suspension: elsewhere description.launch.py gives a model with
+  # fixed_rockers:=true, whose four rocker frames do not move.
   # No state estimator: wheel_odometry owns odom to base_footprint (the target's own file).
-  mock: {model: all, frames: {base_footprint: {owner: wheel_odometry}}}
-  bench: {model: all, frames: {base_footprint: {owner: wheel_odometry}}}
-  real: {model: all, frames: {base_footprint: {owner: wheel_odometry}}}
+  mock:
+    model: all
+    frames: &fixed_rockers
+      base_footprint: {owner: wheel_odometry}
+      FLS: {kind: static, max_age: null}
+      FRS: {kind: static, max_age: null}
+      BRS: {kind: static, max_age: null}
+      BLS: {kind: static, max_age: null}
+  bench: {model: all, frames: *fixed_rockers}
+  real: {model: all, frames: *fixed_rockers}
   can_hardware: {}  # the CAN system and the board nodes alone, no frame
   # sim.launch.py and mobility.launch.py parameters:=gazebo: wheel_odometry runs without its transform,
   # no owner of odom, the tree starts at base_footprint
   gazebo: {model: all}
   # the ekf when ekf.launch.py runs (mobility with publish_tf:=false), else wheel_odometry
-  unity: {model: all, frames: {base_footprint: {owner: [ekf_filter_node, wheel_odometry]}}}
+  unity:
+    model: all
+    frames:
+      base_footprint: {owner: [ekf_filter_node, wheel_odometry]}
+      FLS: {kind: static, max_age: null}
+      FRS: {kind: static, max_age: null}
+      BRS: {kind: static, max_age: null}
+      BLS: {kind: static, max_age: null}
