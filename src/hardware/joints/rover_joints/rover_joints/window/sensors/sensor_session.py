@@ -4,7 +4,7 @@ The window calls these from a worker thread and shows what they return. Nothing 
 """
 
 from rover_joints.window.session.step_session import StepSession
-from rover_joints.window.session.steps import SENSOR_STEPS
+from rover_joints.window.session.steps import DONE, SENSOR_STEPS
 
 
 class SensorSession(StepSession):
@@ -45,6 +45,19 @@ class SensorSession(StepSession):
         """The turns are made: the counts per turn of the drive."""
         turns = float(self._runs.drive.turns)
         return self._step("turns", lambda: self._wheel.fit("turns", "drive", turns))
+
+    def zero_status(self):
+        """In words: whether the steering zero of this wheel was verified, and when it was taken."""
+        found = self._file.values(self._wheel.config.wheel, "steer")
+        if self.board.state("zero") == DONE:
+            return "Zero taken now: save it, and tick verified once the wheel was seen straight."
+        if found.get("status") == "verified":
+            taken = found.get("date") or "on an unknown date"
+            return f"The steering zero is verified (taken {taken})."
+        return (
+            "The steering zero is NOT verified: take it first. With a wrong zero a wheel far from "
+            "straight cannot be told from a straight one."
+        )
 
     # -- saving ------------------------------------------------------------------------
     def save(self, verified):

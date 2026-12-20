@@ -132,3 +132,13 @@ def test_two_steps_do_not_run_at_once(made):
     session.board.start("sweep")
     ok, line = session.zero()
     assert not ok and "sweep" in line
+
+
+def test_the_zero_status_says_unverified_until_a_person_ticked_it(made):
+    session, *_ = made
+    assert "NOT verified" in session.zero_status()
+    session.zero()
+    assert "Zero taken now" in session.zero_status()
+    session.save(verified=True)
+    session.reset()
+    assert "is verified" in session.zero_status() and "2027-01-02" in session.zero_status()

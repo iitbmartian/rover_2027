@@ -124,3 +124,16 @@ def test_the_plot_follows_the_two_sensors_and_starts_them_together(app):
     assert t[-1] == 0.0 and magnet[0] == pytest.approx(encoder[0])
     assert magnet[-1] > magnet[0] and encoder[-1] > encoder[0] and math.isfinite(rate[0])
     assert LiveTrace(16128.0).of(steps[:1]) is None
+
+
+def test_the_zero_comes_first_and_the_window_says_the_zero_is_not_verified(app, tmp_path):
+    window, *_ = make(tmp_path)
+    assert "NOT verified" in window._zero_status.text()
+    assert not window._panels["signs"].button("run").isEnabled()
+    assert not window._panels["sweep"].button("run").isEnabled()
+    assert window._panels["zero"].button("take").isEnabled()
+    assert window._panels["turns"].button("start").isEnabled()  # the drive has no steering zero
+    press(window, app, "zero", "take")
+    assert window._panels["signs"].button("run").isEnabled()
+    assert window._panels["sweep"].button("run").isEnabled()
+    assert "Zero taken now" in window._zero_status.text()

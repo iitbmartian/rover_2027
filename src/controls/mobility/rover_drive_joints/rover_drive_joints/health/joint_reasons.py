@@ -35,7 +35,10 @@ WORDS = {
     SENSORS_DISAGREE: "the magnet and the encoder moved apart",
     SPEED_IMPLAUSIBLE: "its speed is not plausible",
     GYRO_MISSING: "the steering frame has no rate",
-    NOT_CALIBRATED: "a person has not verified its calibration",
+    NOT_CALIBRATED: (
+        "its steering zero and sensors are not verified: "
+        "a wheel far from straight and a wrong zero look the same"
+    ),
     LIMIT_PRESSED: "an end stop is pressed",
     SENDING: "the efforts are sent to the boards",
     BRAKE: "the brake holds every duty at zero",
