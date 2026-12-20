@@ -1,47 +1,52 @@
-# The Bench: which boards a person can run by hand (F3 of the rover panel, Bench of the dashboard,
-# tools/pi/bench_gui.py), with which boxes and up to what. One form for every board: a board's class in
-# configs/can/boards.yaml picks its block here, so a new board of a known class needs only its name below.
+# The Bench: which boards a person can run by hand (rover bench) and which values each takes. Each board
+# names its form: a form holds the command message of the board and the values of the motors it has.
+# The Bench is raw: it writes hw/<board>/bench_command and reads hw/<board>/state as the board node has
+# them. Signs, zeros, angles and speeds belong to mobility and the arm, never to the Bench.
 #
-#   forms        the form of a board whose class in configs/can/boards.yaml is shared: the wheels, the wrist and
-#                the base are all class stm32. A board not listed takes the form named like its class.
-#   message      the command message of the class: stm32 (Stm32BoardCommand) or odrive (OdriveAxisCommand)
-#   seconds      what the time box starts with
-#   boxes        one per motor. motor: the board motor it runs (stm32 only), unit, max either way, default,
-#                max_seconds: the longest run in which this box is not zero
-#   loops        true: wheel_controller can also run the board, by angle and speed. Their limits are
-#                steer_limit and max_speed of configs/mobility/limits.yaml
-#   plot         up to two rx fields of the class drawn over 10 s (wheels: their angle and speed)
+# The Bench sets no limit on duty or time: a person runs a board at any duty and for any time they give.
+# It refuses only what cannot be carried out: a duty outside -1 to 1, a servo outside 0 to 1, a value the
+# board has no motor for, a time that is not above 0, every value 0, or the brake engaged. What stops a
+# run: the time given, a cancel of the action, the service bench/stop_all, the brake, a newer run of the
+# same board, and the zeros at the end. The wrist, gripper, shoulder and elbow have no limit switch the
+# Bench could rely on.
 #
-# Signs are not here: the wheels' are in configs/mobility/targets/real_drive.yaml, the arm's in
-# configs/arm/boards.yaml. Units of the readings come from configs/can/boards.yaml.
-boards: [fl, fr, bl, br, wrist, base, shoulder, elbow]   # the order of the buttons
-zero_frames: 25          # zeros sent after a run, then the topic is left alone
-forms: {fl: wheel, fr: wheel, bl: wheel, br: wheel, wrist: wrist, base: base}
-classes:
+#   message   the command message of the board: stm32 (Stm32BoardCommand), stm32_servo
+#             (Stm32ServoBoardCommand) or odrive (OdriveBoardCommand)
+#   boxes     the values the board takes, named by the command field they fill and sent as typed: motor1 and
+#             motor2 are a duty, -1..1 (sign: direction, size: PWM); servo is a position, 0 to 1 of its
+#             range: the board moves it with every command, so a run always gives it, and the zeros after
+#             a run leave it out; input_velocity is the ODrive axis speed in turn/s of the motor
+#
+# A changed list of boards or boxes, or a changed message, ends every run and rebuilds the node.
+node:                    # the bench node itself
+  run_action: bench/run            # rover_msgs/BenchRun; the clients of tools/ read these two names here
+  stop_all_service: bench/stop_all # std_srvs/Trigger
+  tick_period: 0.02                # s between two commands of a run (50 Hz), 0.005 to 0.05; below bench_hold of can/mux.yaml
+  restart_delay: 0.5               # s from the first changed name to the rebuild
+zero_frames: 25          # zeros sent after a run, then the topic is left alone and the mux hands the board back
+boards:                  # board: its form below, in the order of the buttons
+  fl: wheel
+  fr: wheel
+  bl: wheel
+  br: wheel
+  wrist: wrist
+  base: base
+  gripper: gripper
+  shoulder: axis
+  elbow: axis
+forms:
   wheel:
     message: stm32
-    seconds: 2.0
-    loops: true
-    boxes:
-      drive: {motor: motor2, unit: duty, max: 0.4, default: 0.2, max_seconds: 600.0}
-      steer: {motor: motor1, unit: duty, max: 0.4, default: 0.2, max_seconds: 5.0}   # only the limit switches stop it
-  # The arm has no trusted limits yet: signs not verified, zeros not calibrated. Low and short (Ram, 2026-12-18).
+    boxes: [motor1, motor2]      # steering, drive; only the limit switches stop the steering
   wrist:
     message: stm32
-    seconds: 1.0
-    plot: [motor1.current, motor2.current]
-    boxes:
-      motor1: {motor: motor1, unit: duty, max: 0.2, default: 0.1, max_seconds: 2.0}
-      motor2: {motor: motor2, unit: duty, max: 0.2, default: 0.1, max_seconds: 2.0}
-  base:
+    boxes: [motor1, motor2]
+  base:                  # one motor; its two switches stop it at the ends
     message: stm32
-    seconds: 1.0
-    plot: [motor1.current, motor2.current]
-    boxes:
-      motor1: {motor: motor1, unit: duty, max: 0.2, default: 0.1, max_seconds: 2.0}
-      motor2: {motor: motor2, unit: duty, max: 0.2, default: 0.1, max_seconds: 2.0}
-  odrive:                # 0.5 motor turn/s for 2 s: about 4 deg at the shoulder, 7 deg at the elbow
+    boxes: [motor1]
+  gripper:               # every run sends the servo to its box, and it stays there afterwards
+    message: stm32_servo
+    boxes: [motor1, servo]
+  axis:
     message: odrive      # after a run the axis stays in closed loop at zero speed, so the joint does not drop
-    seconds: 1.0
-    boxes:
-      speed: {unit: turn/s, max: 0.5, default: 0.2, max_seconds: 2.0}
+    boxes: [input_velocity]

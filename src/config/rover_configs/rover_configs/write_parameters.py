@@ -9,6 +9,7 @@ from pathlib import Path
 
 import yaml
 
+from rover_configs.bench_parameters import BenchParameters
 from rover_configs.consistency import ConsistencyCheck
 from rover_configs.loader import SOURCE_ROOT, ConfigError, ConfigLoader
 from rover_configs.node_parameters import NodeParameters
@@ -16,7 +17,7 @@ from rover_configs.plain_yaml import PlainYaml
 
 
 class ParameterWriter:
-    """Writes NodeParameters as files, after the consistency check: an id used
+    """Writes NodeParameters and BenchParameters as files, after the consistency check: an id used
     twice or a safe frame of the wrong length stops the build instead of reaching a node.
 
     Example:
@@ -36,7 +37,10 @@ class ParameterWriter:
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         paths = []
-        for name, content in NodeParameters(self._config, self._root).files().items():
+        files = NodeParameters(self._config, self._root).files()
+        bench = BenchParameters(self._config, self._root).nodes()
+        files.update({name: {name: {"ros__parameters": values}} for name, values in bench.items()})
+        for name, content in files.items():
             path = folder / f"{name}.yaml"
             header = "# Written by rover_configs from configs/: edit those files, not this one.\n"
             path.write_text(
