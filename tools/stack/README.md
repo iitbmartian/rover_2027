@@ -10,6 +10,7 @@ Set up the laptop once: [connect](../connect/README.md#setup).
 ```bash
 rover up drive              # drive, and what it needs: can, boards, joints, brake, loops
 rover up teleop             # the joystick, on this laptop
+rover up drive --plan       # what that would start, in which order and where; starts nothing
 rover status                # every process, where it runs and its state; --watch repeats, -v lists the nodes
 rover logs boards -f        # follow a log, from the computer that runs it
 rover restart drive         # stop and start one process
