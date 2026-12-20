@@ -20,6 +20,7 @@ struct BoardTopics
 {
   std::string command;  // to the command mux, hw/<board>/bench_command
   std::string source;   // who drives the board, from its mux
+  std::string mux;      // the name of the node of that mux, <board>_command_mux
   std::string state;    // what the board reports
 };
 
@@ -31,6 +32,7 @@ struct BenchSettings
   std::string safety_brake_topic;
   double tick_period = 0.0;    // s between two commands of a run
   double restart_delay = 0.0;  // s from the first change of a restart parameter to the restart
+  double mux_hold = 0.0;       // s a command mux holds a board; a run ends when its source lags more
   int zero_frames = 0;         // zeros after a run
   int64_t command_depth = 0;
   std::vector<BoardForm> forms;               // in the order of `boards`

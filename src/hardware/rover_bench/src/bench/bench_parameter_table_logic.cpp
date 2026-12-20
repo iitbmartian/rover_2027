@@ -38,6 +38,7 @@ std::map<std::string, ParameterEntry> named_rows()
   std::map<std::string, ParameterEntry> rows;
   const auto add = [&rows](ParameterEntry entry) {rows[entry.name] = std::move(entry);};
   add(live("tick_period", Checks::number_between("tick_period", 0.005, 0.05)));
+  add(live("mux_hold", Checks::number_between("mux_hold", 0.1, 10.0)));
   add(live("restart_delay", Checks::number_between("restart_delay", 0.01, 60.0)));
   add(live("zero_frames", Checks::whole_number("zero_frames", 1, kMaxCount)));
   for (const char * name :
@@ -72,6 +73,9 @@ std::optional<ParameterEntry> board_row(const std::string & name)
   if (key == "boxes") {
     return restart(
       name, Checks::names_in(name, {"motor1", "motor2", "servo", "input_velocity"}));
+  }
+  if (key == "mux_node") {
+    return restart(name, Checks::any());
   }
   if (key == "command_topic" || key == "source_topic" || key == "state_topic") {
     return restart(name, Checks::topic_name(name));

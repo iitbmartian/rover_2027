@@ -13,7 +13,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.action import BenchRun
 from rover_msgs.msg import Stm32BoardCommand
 from rover_test_utils import Probe, settle, wait_for
-from std_msgs.msg import Bool
+from std_msgs.msg import Bool, String
 from std_srvs.srv import Trigger
 
 pytestmark = pytest.mark.ros
@@ -26,14 +26,35 @@ LATCHED = QoSProfile(
 
 
 class BenchSide(Probe):
-    """The client of the Bench, and the mux side that hears hw/fr/bench_command."""
+    """The client of the Bench, and the stand-in for the command mux of fr: a node of that name that
+    hears hw/fr/bench_command and says "bench" on hw/fr/command_source while it does."""
 
     def __init__(self):
-        super().__init__("bench_probe")
+        super().__init__(f"{BOARD}_command_mux")
         self.run = ActionClient(self, BenchRun, "bench/run")
         self.brake = self.create_publisher(Bool, "safety/brake", LATCHED)
-        self.listen(f"hw/{BOARD}/bench_command", Stm32BoardCommand, 100)
+        self.source = self.create_publisher(String, f"hw/{BOARD}/command_source", LATCHED)
+        self.says = ""
+        self.follows = True  # False: it hears the Bench but no longer says bench
+        self.bench_listener = self.create_subscription(
+            Stm32BoardCommand, f"hw/{BOARD}/bench_command", self._heard, 100
+        )
         self.feedback = []
+
+    def _heard(self, message):
+        self.rx[f"hw/{BOARD}/bench_command"].append((0.0, message))
+        if self.follows:
+            self.say("bench")
+
+    def say(self, who):
+        """What hw/fr/command_source says now, once per change."""
+        if who != self.says:
+            self.says = who
+            self.source.publish(String(data=who))
+
+    def stop_listening(self):
+        """The mux goes away: nothing hears the Bench any more."""
+        self.destroy_subscription(self.bench_listener)
 
     def wait_for_bench(self):
         """The action server is up and its commands reach this side: a run is refused before."""
@@ -187,6 +208,59 @@ def test_a_board_without_a_command_mux_is_refused(ros, tmp_path):
         answer = BenchSide.result(side.send(board="fl", motor1=0.1))
         assert answer.result.outcome == "refused"
         assert answer.result.reason.startswith("no command mux of fl listens")
+        assert node.alive(), node.output()
+
+
+@pytest.mark.limit(60)
+def test_a_node_that_only_listens_is_no_command_mux(ros, tmp_path):
+    side = BenchSide()  # the mux of fr alone
+    echo = Probe("echo")
+    echo.listen("hw/fl/bench_command", Stm32BoardCommand, 10)  # like ros2 topic echo
+    with ros.running(side), ros.running(echo), BenchProcess.running(tmp_path) as node:
+        side.wait_for_bench()
+        wait_for(lambda: echo.count_publishers("hw/fl/bench_command") > 0, 10.0, "the topic")
+        answer = BenchSide.result(side.send(board="fl", motor1=0.1))
+        assert answer.result.outcome == "refused"
+        assert answer.result.reason.startswith("no command mux of fl listens")
+        assert node.alive(), node.output()
+
+
+@pytest.mark.limit(60)
+def test_a_run_ends_when_its_mux_stops_listening_and_does_not_come_back(ros, tmp_path):
+    side = BenchSide()
+    with ros.running(side), BenchProcess.running(tmp_path) as node:
+        side.wait_for_bench()
+        handle = side.send(motor1=0.2, seconds=30.0)
+        wait_for(lambda: 0.2 in side.duties(), 5.0, "the run")
+        side.stop_listening()  # the mux is gone, and then comes back
+        answer = BenchSide.result(handle, 10.0)
+        assert answer.status == GoalStatus.STATUS_ABORTED
+        assert answer.result.outcome == "stopped"
+        assert answer.result.reason == "the command mux of fr stopped listening"
+        side.bench_listener = side.create_subscription(
+            Stm32BoardCommand, f"hw/{BOARD}/bench_command", side._heard, 100
+        )
+        count = len(side.duties())
+        settle(1.5)  # the zeros of the end, 25 ticks, then nothing: no run is left to resume
+        assert 0.2 not in side.duties()[count:]
+        assert node.alive(), node.output()
+
+
+@pytest.mark.limit(60)
+def test_a_run_ends_when_the_source_stops_saying_bench_for_a_hold(ros, tmp_path):
+    side = BenchSide()
+    with ros.running(side), BenchProcess.running(tmp_path) as node:
+        side.wait_for_bench()
+        handle = side.send(motor1=0.2, seconds=30.0)
+        wait_for(lambda: side.says == "bench", 5.0, "the source")
+        settle(1.0)
+        # it said bench for longer than a hold, so the run goes on
+        assert handle.status == GoalStatus.STATUS_EXECUTING
+        side.follows = False  # still listens, but a controls command took the board
+        side.say("controls")
+        answer = BenchSide.result(handle, 10.0)
+        assert (answer.result.outcome, answer.status) == ("stopped", GoalStatus.STATUS_ABORTED)
+        assert answer.result.reason.startswith("the command mux of fr says controls, not bench")
         assert node.alive(), node.output()
 
 

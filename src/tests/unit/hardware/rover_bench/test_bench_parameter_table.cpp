@@ -18,12 +18,12 @@ using rover_can_bus::ParameterKind;
 
 // One of each family of the bench file of rover_configs.
 const std::vector<std::string> kLive = {
-  "tick_period", "restart_delay", "zero_frames", "odrive.closed_loop_state",
+  "tick_period", "mux_hold", "restart_delay", "zero_frames", "odrive.closed_loop_state",
   "odrive.velocity_mode", "odrive.passthrough_input", "odrive.mode_resend_period",
   "odrive.start_retry_period", "odrive.status_timeout"};
 const std::vector<std::string> kRestart = {
   "run_action", "stop_all_service", "safety_brake_topic", "command_depth", "boards", "fr.message",
-  "fr.boxes", "fr.command_topic", "fr.source_topic", "fr.state_topic"};
+  "fr.boxes", "fr.command_topic", "fr.source_topic", "fr.mux_node", "fr.state_topic"};
 
 // The refusal of `value` for `name`.
 std::string refusal(const std::string & name, const ParameterValue & value)
@@ -52,6 +52,8 @@ TEST(BenchParameterTable, ATickLongerThanAMuxHoldsIsRefused)
 TEST(BenchParameterTable, WrongTimesNamesAndListsAreRefused)
 {
   EXPECT_NE(refusal("zero_frames", ParameterValue(int64_t{0})), "");
+  EXPECT_EQ(refusal("mux_hold", ParameterValue(0.5)), "");
+  EXPECT_NE(refusal("mux_hold", ParameterValue(0.0)), "");
   EXPECT_NE(refusal("fr.message", ParameterValue(std::string("can"))), "");
   EXPECT_EQ(refusal("fr.message", ParameterValue(std::string("stm32_servo"))), "");
   EXPECT_NE(refusal("fr.boxes", ParameterValue(std::vector<std::string>{"motor3"})), "");

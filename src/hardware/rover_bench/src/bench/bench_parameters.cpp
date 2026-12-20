@@ -44,6 +44,7 @@ BenchParameters::BenchParameters(rclcpp::Node & node)
   s.safety_brake_topic = text("safety_brake_topic", "the rover's brake");
   s.tick_period = number("tick_period", "s between two commands of a run");
   s.restart_delay = number("restart_delay", "s before a changed restart parameter acts");
+  s.mux_hold = number("mux_hold", "s a command mux holds a board after a command");
   s.zero_frames = static_cast<int>(
     reader_.required<int64_t>("zero_frames", "zeros after a run", kFile));
   s.command_depth = reader_.required<int64_t>(
@@ -70,6 +71,7 @@ void BenchParameters::read_boards()
     settings_.topics[board] = BoardTopics{
       text(board + ".command_topic", "where the runs of the board go"),
       text(board + ".source_topic", "who drives the board"),
+      text(board + ".mux_node", "the node of the command mux of the board"),
       text(board + ".state_topic", "what the board reports")};
   }
 }

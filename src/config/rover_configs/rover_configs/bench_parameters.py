@@ -5,7 +5,8 @@ boards in the order of the buttons, and per board its message, boxes and topics.
 also needs the CANSimple numbers of configs/arm/boards.yaml that bring it into closed loop.
 
 The bench sends each run to the command mux of the board, on the topic configs/can/mux.yaml gives it
-(CommandMuxParameters).
+(CommandMuxParameters). It also gets the name of that mux node and its bench_hold (`mux_hold`), to
+end a run whose mux stops listening or stops saying bench on hw/<board>/command_source.
 """
 
 from pathlib import Path
@@ -53,6 +54,7 @@ class BenchParameters:
             "safety_brake_topic": self._brake_topic(),
             "tick_period": node.value("tick_period", float),
             "restart_delay": node.value("restart_delay", float),
+            "mux_hold": self._muxes.hold(),
             "zero_frames": int(forms["zero_frames"]),
             "command_depth": self._command_depth(),
             "boards": boards,
@@ -79,6 +81,7 @@ class BenchParameters:
         }
         found[f"{board}.command_topic"] = self._muxes.topic("bench", board)
         found[f"{board}.source_topic"] = self._muxes.topic("source", board)
+        found[f"{board}.mux_node"] = self._muxes.node_name(board)
         found[f"{board}.state_topic"] = spec.layers["topics"]["state"]
         return found
 

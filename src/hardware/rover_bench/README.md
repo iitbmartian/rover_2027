@@ -16,18 +16,23 @@ ros2 service call bench/stop_all std_srvs/srv/Trigger
 
 - `bench` serves `bench/run` (`rover_msgs/BenchRun`). A goal names a board, the raw values (`motor1_duty`,
   `motor2_duty` of an STM32 board, `servo` of the gripper, `input_velocity` of an ODrive axis; NaN or, for the servo,
-  below 0: not sent) and the seconds.
+  below 0: not sent; a 0 for a box the board does not have counts as not given, any other value for it is refused)
+  and the seconds.
 - **No limit on duty or time.** A person runs a board at any duty and for any time. Only what cannot be carried out is
   refused, as `refused` with the reason: a duty outside -1 to 1, a servo outside 0 to 1, a speed that does not fit the
   float32 of the frame, a value the board has no motor for, seconds that are not a number above 0, all zeros, an unknown
-  board, a board whose mux does not listen, an engaged brake.
+  board, a board whose mux does not listen (only the node `<board>_command_mux` counts, not `ros2 topic echo`), an
+  engaged brake.
 - **What stops a run:** the time given, a cancel of the action (Ctrl+C of `rover bench`), the service `bench/stop_all`,
-  the brake, a newer run of the same board, and then the zeros. When the terminal is lost without a cancel, the run
+  the brake, a newer run of the same board, a mux that stops listening or whose `hw/<board>/command_source` has not
+  said `bench` for longer than `bench_hold` (so a mux or board node that restarts does not bring an old run back),
+  and then the zeros. When the terminal is lost without a cancel, the run
   goes on until its time is up. The wrist, gripper, shoulder and elbow have no limit switch the Bench could rely on.
 - The brake is above the Bench: engaging it ends every run, and releasing it starts none again.
 - Every `tick_period` (0.02 s) the bench sends the run on `hw/<board>/bench_command`, as typed: no sign or scale.
   When the time is up, or on a cancel or `bench/stop_all`, it sends `zero_frames` zeros, then nothing, and the mux hands
-  the board back to the controls. The zeros leave a servo out, so it holds.
+  the board back to the controls. The zeros leave a servo out, so it holds. An ODrive axis that is not in closed
+  loop gets a command that sets nothing between its start requests, so the mux's hold never lapses.
 - Each board gets the message of its class: `Stm32BoardCommand` (wheels, wrist, link base), `Stm32ServoBoardCommand`
   (gripper) or `OdriveBoardCommand` (shoulder, elbow).
 - An ODrive axis is first asked into closed loop at zero speed, with the numbers of `configs/arm/boards.yaml`.
@@ -71,5 +76,5 @@ ros2 param set /bench run_action bench/go   # ends every run, then rebuilds
 | Suite | Checks |
 |---|---|
 | `src/tests/unit/hardware/rover_bench/` | `RunSchedule`, `BoardForm`, `CommandMaker`, `BenchParameterTable` (gtest) |
-| `src/tests/ros2/hardware/rover_bench/test_bench_node.py` | the action: commands, zeros, quiet; cancel; stop all; refused for a value that cannot be sent, for an unknown board, for a board without a mux and with the brake engaged; the brake ends a run; a new name rebuilds the node, a failed rebuild keeps the old boards |
+| `src/tests/ros2/hardware/rover_bench/test_bench_node.py` | the action: commands, zeros, quiet; cancel; stop all; refused for a value that cannot be sent, for an unknown board, for a board without a mux (a node that only listens is none) and with the brake engaged; a goal left at its defaults runs; the brake ends a run; a run ends when its mux stops listening or stops saying bench; a new name rebuilds the node, a failed rebuild keeps the old boards |
 | `src/tests/ros2/hardware/rover_bench/test_launch.py` | the bench starts and matches `contract.yaml` |

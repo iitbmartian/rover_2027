@@ -44,7 +44,16 @@ class CommandMuxParameters:
     def nodes(self):
         """{<board>_command_mux: {parameter: value}} of every board, in file order."""
         values = self._read()
-        return {f"{spec.name}_command_mux": self._mux(spec, values) for spec in self._config.specs}
+        return {self.node_name(spec.name): self._mux(spec, values) for spec in self._config.specs}
+
+    @staticmethod
+    def node_name(board):
+        """The name of the command mux node of `board`."""
+        return f"{board}_command_mux"
+
+    def hold(self):
+        """bench_hold of can/mux.yaml: s a Bench command keeps the board."""
+        return self._read().value("bench_hold", float)
 
     def program_of(self, board):
         """The program of the command mux of `board`; ConfigError for an unknown board."""

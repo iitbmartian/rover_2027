@@ -23,6 +23,7 @@
 #include "rover_bench/bench/bench_parameters.hpp"
 #include "rover_bench/commands/command_maker.hpp"
 #include "rover_bench/forms/board_form.hpp"
+#include "rover_bench/runs/mux_watch.hpp"
 #include "rover_bench/runs/run_schedule.hpp"
 #include "rover_can_bus/common/clock_time.hpp"
 #include "rover_can_bus/parameters/live_parameters.hpp"
@@ -78,6 +79,8 @@ struct BenchBoard
   rclcpp::Publisher<ServoCommand>::SharedPtr servo;
   rclcpp::Publisher<OdriveCommand>::SharedPtr odrive;
   std::unique_ptr<CommandMaker<OdriveCommand>> axis;
+  std::string command_topic;  // where the runs go, which the mux of the board subscribes to
+  std::string mux;            // the node name of that mux
   rclcpp::SubscriptionBase::SharedPtr source_listener;
   rclcpp::SubscriptionBase::SharedPtr state_listener;
   std::string source;
@@ -117,6 +120,7 @@ private:
   {
     settings_ = settings;
     schedule_ = std::make_unique<RunSchedule>(settings_.forms, settings_.zero_frames);
+    watch_ = std::make_unique<MuxWatch>(settings_.mux_hold);
     boards_.clear();
     for (const auto & form : settings_.forms) {
       add_board(form, settings_.topics.at(form.board()));
@@ -153,6 +157,8 @@ private:
   {
     BenchBoard & board = boards_[form.board()];
     board.message = form.message();
+    board.command_topic = topics.command;
+    board.mux = topics.mux;
     const auto commands = rclcpp::QoS(
       rclcpp::KeepLast(static_cast<std::size_t>(settings_.command_depth))).reliable();
     board.source_listener = create_subscription<std_msgs::msg::String>(
@@ -183,6 +189,7 @@ private:
       settings_.restart_delay = fresh.restart_delay;
       live_->set_restart_delay(fresh.restart_delay);
       schedule_->set_zero_frames(fresh.zero_frames);
+      watch_->set_hold(fresh.mux_hold);
       for (auto & entry : boards_) {
         if (entry.second.axis) {
           entry.second.axis->set_numbers(fresh.axis);
@@ -240,20 +247,38 @@ private:
     }
     board.goal = goal;
     board.stop_reason.clear();
+    watch_->begin(asked.board, rover_can_bus::steady_now());
   }
 
-  // Whether the command mux of the board hears what the Bench sends.
-  static bool mux_listens(const BenchBoard & board)
+  // Whether the command mux of the board hears what the Bench sends: a subscriber of the topic that
+  // is the node of that mux. Another node on the topic, such as ros2 topic echo, does not count.
+  bool mux_listens(const BenchBoard & board) const
   {
-    switch (board.message) {
-      case MessageKind::kStm32:
-        return board.stm32->get_subscription_count() > 0;
-      case MessageKind::kStm32Servo:
-        return board.servo->get_subscription_count() > 0;
-      case MessageKind::kOdrive:
-        break;
+    for (const auto & subscriber : get_subscriptions_info_by_topic(board.command_topic)) {
+      if (subscriber.node_name() == board.mux) {
+        return true;
+      }
     }
-    return board.odrive->get_subscription_count() > 0;
+    return false;
+  }
+
+  // Ends the run of a board whose mux no longer carries it, so that a mux or a board node that
+  // restarts does not bring an old run back by itself.
+  void end_runs_without_a_mux(double now)
+  {
+    for (auto & entry : boards_) {
+      if (!schedule_->running(entry.first)) {
+        watch_->end(entry.first);
+        continue;
+      }
+      const std::string why = watch_->check(
+        entry.first, mux_listens(entry.second), entry.second.source, now);
+      if (!why.empty()) {
+        RCLCPP_WARN(get_logger(), "%s: the run ends", why.c_str());
+        entry.second.stop_reason = why;
+        schedule_->stop(entry.first);
+      }
+    }
   }
 
   rclcpp_action::CancelResponse on_cancel(const std::shared_ptr<GoalHandle> & goal)
@@ -289,6 +314,7 @@ private:
   void on_tick()
   {
     const double now = rover_can_bus::steady_now();
+    end_runs_without_a_mux(now);
     for (const auto & sent : schedule_->tick(now)) {
       send(boards_.at(sent.first), sent.second, now);
     }
@@ -361,6 +387,7 @@ private:
   BenchSettings settings_;
   std::unique_ptr<rover_can_bus::LiveParameters> live_;
   std::unique_ptr<RunSchedule> schedule_;
+  std::unique_ptr<MuxWatch> watch_;
   std::map<std::string, BenchBoard> boards_;
   CommandMaker<Stm32Command> stm32_maker_;
   CommandMaker<ServoCommand> servo_maker_;
