@@ -24,7 +24,7 @@ class UpCommand(Command):
     }
     form_examples = {
         usage: ("rover up pi@192.168.1.5", "rover up --setup"),
-        PROCESSES: ("rover up drive", "rover up drive --sim gazebo"),
+        PROCESSES: ("rover up drive", "rover up autonomy", "rover up drive --sim gazebo"),
     }
 
     def documented(self, parser):

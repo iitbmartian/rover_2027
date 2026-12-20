@@ -119,3 +119,31 @@ def test_a_node_with_two_owners_is_refused_and_also_is_not_an_owner():
     Processes(
         [first, process("b", Launch("p", "b.launch.py", nodes=("c",), also=("brake",)))], timing
     )
+
+
+def test_a_system_stands_for_its_processes_once_each():
+    processes = load_processes()
+    assert processes.members(["nav", "autonomy", "arm"]) == ["nav", "localization", "arm"]
+    assert processes.members(["mobility"]) == ["drive"]
+    assert processes.placed(lambda _: ("pi",)).systems == processes.systems
+
+
+@pytest.mark.parametrize(
+    ("systems", "words"),
+    [
+        ({"a": ["a"]}, "a is a process and a system"),
+        ({"all": ["a", "ghost"]}, "the system all has ghost, which is not a process"),
+        ({"all": []}, "the system all has no process"),
+        (["a"], "of the wrong kind"),
+    ],
+)
+def test_a_wrong_system_is_refused(tmp_path, systems, words):
+    path = tmp_path / "processes.yaml"
+    path.write_text(yaml.safe_dump({**CHAIN, "processes": {"a": process()}, "systems": systems}))
+    with pytest.raises(ProcessesError, match=words):
+        Processes.load(path)
+
+
+def test_an_unknown_name_is_refused_with_the_systems_too():
+    with pytest.raises(ProcessesError, match="the systems are mobility, cameras, autonomy"):
+        load_processes().check_names(["engine"])
