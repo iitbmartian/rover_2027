@@ -42,9 +42,14 @@ def test_by_default_it_starts_the_three_control_nodes(monkeypatch):
     ]
 
 
-def test_nodes_and_model_pick_what_starts(monkeypatch):
-    seen = started(monkeypatch, nodes="swerve_kinematics", model="true")
-    assert sorted(seen) == ["model_joints", "swerve_kinematics"]
+def test_nodes_pick_what_starts(monkeypatch):
+    assert sorted(started(monkeypatch, nodes="swerve_kinematics")) == ["swerve_kinematics"]
+
+
+def test_the_removed_nodes_are_refused(monkeypatch):
+    for name in ("mobility_health", "model_joints"):
+        with pytest.raises(RuntimeError, match=name):
+            started(monkeypatch, nodes=name)
 
 
 def test_a_node_that_is_not_a_drive_node_is_refused(monkeypatch):
@@ -58,26 +63,3 @@ def test_limits_and_its_file_come_first_then_given_files_and_the_clock(monkeypat
     assert [Path(p).name for p in parameters[:3]] == ["limits.yaml", "loops.yaml", "target.yaml"]
     assert parameters[3:] == [{"use_sim_time": False}, "/a/late.yaml"]
     assert Path(parameters[1]).parent.as_posix().endswith("mobility/nodes")
-
-
-def test_health_adds_the_health_node_with_its_own_file_and_names(monkeypatch):
-    seen = started(monkeypatch, health="true")
-    assert sorted(seen) == [
-        "mobility_health",
-        "swerve_kinematics",
-        "wheel_controller",
-        "wheel_odometry",
-    ]
-    health = seen["mobility_health"]
-    assert [Path(p).name for p in health["parameters"][:2]] == ["limits.yaml", "health.yaml"]
-    assert ("health_report", "mobility/health") in health["remappings"]
-    assert health["executable"] == "mobility_health"
-
-
-def test_the_health_node_is_off_unless_asked_for(monkeypatch):
-    assert "mobility_health" not in started(monkeypatch)
-    assert "mobility_health" not in started(monkeypatch, health="false")
-
-
-def test_the_health_node_can_watch_a_stack_that_runs_elsewhere(monkeypatch):
-    assert sorted(started(monkeypatch, nodes="mobility_health")) == ["mobility_health"]

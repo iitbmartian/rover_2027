@@ -37,7 +37,7 @@ def node_parameters(node):
     return parameters(tuned_files()[node], node)
 
 
-NODES = ["swerve_kinematics", "wheel_controller", "wheel_odometry", "mobility_health"]
+NODES = ["swerve_kinematics", "wheel_controller", "wheel_odometry"]
 
 
 @pytest.mark.parametrize("node", NODES)
@@ -51,14 +51,6 @@ def test_the_node_folder_holds_the_files_of_the_table_and_no_other():
     listed = {Path(p).name for p in tuned_files().values()}
     found = {p.name for p in (REPO / "configs/mobility/nodes").glob("*.yaml")}
     assert found == listed
-
-
-def test_the_keys_two_nodes_repeat_agree():
-    steering = node_parameters("swerve_kinematics")
-    health = node_parameters("mobility_health")
-    for key in ("zero_command", "cmd_vel_stamped"):
-        assert health[key] == steering[key], key
-    assert health["cmd_vel_timeout"] == steering["command_timeout"]
 
 
 def test_the_names_and_the_mux_load():

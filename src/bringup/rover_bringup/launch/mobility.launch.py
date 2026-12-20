@@ -30,13 +30,13 @@ robot_state_publisher runs here, except for gazebo, where sim.launch.py starts i
 simulator's model. The transform odom -> base_footprint is wheel_odometry's where no state estimator
 runs (publish_tf in the target's file). The real rover's wheels are wheel_joints of rover_joints,
 with the files of configs/joints/mobility (wheels.yaml, calibration/sensors.yaml and
-calibration/filter.yaml); a simulator's are its adapter, with the target's file. Parameters load in
-the order configs/mobility/limits.yaml, the drive node's own file in configs/mobility/nodes, the
-domain's file, extra_params, the clock (use_sim_time), then the files this launch writes for a value
-that has to win: remote for the wheel loops and the health node, publish_tf false for the odometry,
-the lockstep settings, publish_effort false for the Unity adapter. The teleop and brake nodes take
-the domain's file, extra_params and the clock. The drive nodes use placeholder names, mapped by
-rover_drive_control config/names.yaml; configs/mobility/names.yaml renames the exact names.
+calibration/filter.yaml); a simulator's are its adapter, with the target's file. Parameters load in the order
+configs/mobility/limits.yaml, the drive node's own file in configs/mobility/nodes, the domain's
+file, extra_params, the clock (use_sim_time), then the files this launch writes for a value that
+has to win: remote for the wheel loops, publish_tf false for the odometry, the lockstep settings,
+publish_effort false for the Unity adapter. The teleop and brake nodes take the domain's file,
+extra_params and the clock. The drive nodes use placeholder names, mapped by rover_drive_control
+config/names.yaml; configs/mobility/names.yaml renames the exact names.
 """
 
 import os
@@ -141,7 +141,7 @@ ARGUMENTS = [  # name, default, choices, description
         "",
         None,
         "the drive nodes to start, commas, empty: all the target runs. "
-        "wheel_controller,mobility_health runs the loops on setpoints sent by another program, "
+        "wheel_controller alone runs the loops on setpoints sent by another program, "
         "with no swerve_kinematics",
     ),
     ("keyboard_prefix", "gnome-terminal --wait --", None, "terminal for keyboard_terminal"),
@@ -382,10 +382,9 @@ def drive(plan):
     if plan.mode != "twist":
         if plan.mode == "setpoint":  # the loops run in Unity: no effort comes here to judge
             late.append(node_file("wheel_controller", {"remote": True}))
-            late.append(node_file("mobility_health", {"remote": True}))
         else:
             late.append(plan.synced)
-        nodes.extend(["wheel_controller", "mobility_health"])
+        nodes.append("wheel_controller")
         if plan.on("publish_odom") or (
             plan.value("publish_odom") == "auto" and plan.target.odometry
         ):

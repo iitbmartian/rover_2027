@@ -74,16 +74,16 @@ processes:
         args: [domain:=real, input:=none]
         # mobility.launch.py always starts the five nodes after the loops, so they are loops' own
         # until the launch is split (phase B)
-        nodes: [wheel_controller, mobility_health, wheel_joints, twist_mux, brake, robot_state_publisher, model_joints]
+        nodes: [wheel_controller, wheel_joints, twist_mux, brake, robot_state_publisher]
         argument: drive_nodes
-        selects: [wheel_controller, mobility_health]
+        selects: [wheel_controller]
         sim:
           gazebo:  # sim.launch.py has robot_state_publisher; the adapter is gazebo_adapter
             args: [domain:=gazebo]
-            nodes: [wheel_controller, mobility_health, gazebo_adapter, twist_mux, brake, model_joints]
+            nodes: [wheel_controller, gazebo_adapter, twist_mux, brake]
           unity:  # Unity runs the wheel loops (unity_control:=setpoint); the two nodes here judge them
             args: [domain:=unity, start_endpoint:=false]
-            nodes: [wheel_controller, mobility_health, unity_adapter, twist_mux, brake, robot_state_publisher, model_joints]
+            nodes: [wheel_controller, unity_adapter, twist_mux, brake, robot_state_publisher]
 
   drive:  # a velocity command moves the rover
     description: drive

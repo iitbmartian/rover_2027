@@ -19,7 +19,6 @@ TUNED_FILES = {
     "swerve_kinematics": "mobility/nodes/steering.yaml",
     "wheel_controller": "mobility/nodes/loops.yaml",
     "wheel_odometry": "mobility/nodes/odometry.yaml",
-    "mobility_health": "mobility/nodes/health.yaml",
 }
 # the limits of the whole drive stack, below configs/; every node loads it first
 LIMITS_FILE = "mobility/limits.yaml"

@@ -76,7 +76,7 @@ start() { # full | boards | loops | health
     full) launch rover_bringup mobility.launch.py domain:=real input:="$INPUT" arm:="$ARM" ;;
     loops)
         launch rover_bringup mobility.launch.py domain:=real input:=none \
-            drive_nodes:=wheel_controller,mobility_health
+            drive_nodes:=wheel_controller
         ;;
     esac
     start_health

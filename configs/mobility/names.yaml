@@ -21,7 +21,6 @@ names:
   safety/brake_request: safety/brake_request
   mobility/wheel_odom: mobility/wheel_odom
   mobility/diagnostics: mobility/diagnostics
-  mobility/health: mobility/health
   mobility/joint_health: mobility/joint_health
   mobility/controller_config: mobility/controller_config
   mobility/controller_enable: mobility/controller_enable

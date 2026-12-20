@@ -16,7 +16,6 @@ pytestmark = pytest.mark.unit
 DRIVE_FILES = (
     ("configs", "mobility/nodes/steering.yaml"),
     ("configs", "mobility/nodes/loops.yaml"),
-    ("configs", "mobility/nodes/health.yaml"),
     ("configs", "mobility/targets/real_drive.yaml"),
     ("rover_fakes", "mock_drive.yaml"),
     ("rover_gazebo", "gazebo_drive.yaml"),

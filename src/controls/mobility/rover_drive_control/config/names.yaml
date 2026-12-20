@@ -21,13 +21,6 @@ wheel_controller:
   loop_enable: mobility/controller_enable
   status_report: mobility/diagnostics
 
-mobility_health:
-  velocity_command: cmd_vel
-  wheel_targets: mobility/wheel_setpoints
-  wheel_effort: mobility/effort_cmd
-  drive_state: mobility/state
-  health_report: mobility/health
-
 wheel_odometry:
   body_odometry: mobility/wheel_odom
 

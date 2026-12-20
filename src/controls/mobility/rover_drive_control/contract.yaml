@@ -16,8 +16,7 @@ publishes:
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState, note: "steering angle rad and rate, wheel speed rad/s"}
   - {topic: mobility/steer_aim, type: std_msgs/msg/Float64, note: "shared angle in explicit mode, rad"}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState}
-  - {topic: mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "controller state (WARN, naming the wheels with old feedback) and per joint error; mobility/cmd_vel warns when cmd_vel goes silent while asking for motion"}
-  - {topic: mobility/health, type: diagnostic_msgs/msg/DiagnosticArray, only: "health", note: "mobility_health: the drive first (state, reason in words), then one status per wheel fl fr bl br with the feedback and command state, age in s and rate in Hz"}
+  - {topic: mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "controller state (WARN, naming the drive joints that gave no speed) and per joint error; mobility/cmd_vel warns when cmd_vel goes silent while asking for motion"}
   - {topic: mobility/wheel_odom, type: nav_msgs/msg/Odometry, frame: odom}
   - {topic: mobility/state, type: rover_msgs/msg/DriveStatus, qos: "reliable, transient local, depth 1", note: "wheel_controller: state, brake, steering mode and reason (which names the wheels with old feedback), at every change and at state_rate"}
   - {topic: joint_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "model joint names and signs"}
