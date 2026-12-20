@@ -48,6 +48,7 @@ export interface Stm32Motor {
 }
 export interface Stm32BoardState { board: string; motor1: Stm32Motor; motor2: Stm32Motor }
 export interface JointState { name: string[]; position: ArrayLike<number>; velocity: ArrayLike<number> }
+export interface DriveStatus { state: number; brake: boolean; steer_mode: string; reason: string } // rover_msgs/DriveStatus
 export interface ArmStatus { mode: string; brake: boolean; ready_boards: string[]; waiting: string[] }
 
 export interface DiagnosticStatus { level: number; name: string; message: string; values: { key: string; value: string }[] }

@@ -16,7 +16,8 @@ topics:                      # relative ROS names
   arm_command: arm/motor_command   # the six arm motors
   arm_state: arm/state          # latched: which boards take commands, and why the others wait
   health_computers: health/computers  # and on the computers
-  health_mobility: mobility/health    # and of the drive stack, while it runs
+  health_mobility: mobility/joint_health   # are the joint states of the drive published, and if not why, while the drive stack runs
+  drive_state: mobility/state         # latched DriveStatus: what the wheel loops do, and why they stop
   power_box: health/power_box         # current, battery voltage, temperature and humidity of the power box
   computer_pi: health/computers/pi
   computer_jetson: health/computers/jetson

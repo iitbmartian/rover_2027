@@ -160,6 +160,7 @@ export class MockSource implements DataSource {
     });
     const status = (name: string, level: number, message: string) => ({ name, level, message, values: [] });
     this.emit(t.health_computers, { status: [status("health/computers", 1, "pi: an under-voltage happened since boot")] });
-    this.emit(t.health_mobility, { status: [status("mobility/health", 0, "ok")] });
+    this.emit(t.health_mobility, { status: [status("joint_states", 0, "ok")] });
+    this.emit(t.drive_state, { state: this.brake ? 3 : 1, brake: this.brake, steer_mode: this.mode, reason: this.brake ? "brake engaged, wheels held still" : "" });
   }
 }

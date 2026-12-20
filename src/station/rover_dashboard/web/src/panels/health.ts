@@ -2,7 +2,7 @@
 // nothing is judged here.
 import type { App, Panel } from "../app";
 import { config } from "../config";
-import type { ComputerReadings, DiagnosticArray, PowerBoxStatus } from "../data/types";
+import type { ComputerReadings, DiagnosticArray, DriveStatus, PowerBoxStatus } from "../data/types";
 import { el, panel, readout, text } from "../ui/dom";
 import { duration, number } from "../ui/format";
 import "./health.css";
@@ -10,6 +10,7 @@ import "./health.css";
 type Level = "ok" | "warn" | "bad" | "dim";
 const LEVELS: Level[] = ["ok", "warn", "bad", "dim"]; // by DiagnosticStatus.level
 const NOT_RUNNING = "No data. Full stack starts rover_health on the rover";
+const WORST: Level[] = ["bad", "warn", "dim", "ok"]; // a required verdict that is silent is not an ok
 interface Reader { get<T>(topic: string): T | undefined; age(topic: string): number }
 
 const percent = (part: number | undefined) => number(part === undefined ? undefined : part * 100, 0, "%");
@@ -20,6 +21,28 @@ export function verdict(store: Reader, topic: string): { level: Level; words: st
   if (!top) return { level: "dim", words: NOT_RUNNING, known: false };
   if (store.age(topic) > config.health_stale_after) return { level: "dim", words: "No data any more", known: false };
   return { level: LEVELS[top.level] ?? "dim", words: top.message || "ok", known: true };
+}
+
+// rover_msgs/DriveStatus: not a fault while the brake holds the wheels, a fault in the other states
+const DRIVE_LEVELS: Record<number, Level> = { 0: "dim", 1: "ok", 2: "ok", 3: "ok", 4: "warn", 5: "bad", 6: "warn" };
+
+/** What the wheel loops say on mobility/state, in the words of wheel_controller. */
+export function loopsVerdict(store: Reader): { level: Level; words: string; known: boolean } {
+  const topic = config.topics.drive_state;
+  const state = store.get<DriveStatus>(topic);
+  if (!state || store.age(topic) > config.health_stale_after) return { level: "dim", words: "No data any more", known: false };
+  const level = DRIVE_LEVELS[state.state] ?? "dim";
+  const running = state.state === 1 && state.reason !== ""; // running, a drive joint gives no speed
+  return { level: running ? "warn" : level, words: state.reason || "ok", known: true };
+}
+
+/** The drive: whether joint_states are published (mobility/joint_health), then what the loops do (mobility/state). */
+export function driveVerdict(store: Reader): { level: Level; words: string; known: boolean } {
+  const parts = [verdict(store, config.topics.health_mobility), loopsVerdict(store)].filter((p) => p.known);
+  if (parts.length === 0) return { level: "dim", words: NOT_RUNNING, known: false };
+  const level = WORST.find((l) => parts.some((p) => p.level === l))!;
+  const words = parts.filter((p) => p.level === level).map((p) => p.words).join("; ");
+  return { level, words: level === "ok" ? "ok" : words, known: true };
 }
 
 /** The newest reading, undefined once it is old: an old battery voltage must not look like a new one. */
@@ -105,14 +128,13 @@ export function computersPanel(app: App): Panel {
 }
 
 const DOMAINS = [
-  { label: "Computers", topic: "health_computers", required: true },
-  { label: "Drive", topic: "health_mobility", required: false }, // only while the drive stack runs
+  { label: "Computers", required: true, say: (store: Reader) => verdict(store, config.topics.health_computers) },
+  { label: "Drive", required: false, say: driveVerdict }, // only while the drive stack runs
 ] as const;
-const WORST: Level[] = ["bad", "warn", "dim", "ok"]; // a required verdict that is silent is not an ok
 
 /** The worst verdict of the rover, with the domains that have it. */
 export function roverVerdict(store: Reader): { level: Level; words: string; known: boolean } {
-  const all = DOMAINS.map((d) => ({ ...d, ...verdict(store, config.topics[d.topic]) }));
+  const all = DOMAINS.map((d) => ({ ...d, ...d.say(store) }));
   if (!all.some((d) => d.known)) return verdict(store, config.topics.health_computers);
   const judged = all.filter((d) => d.known || d.required);
   const level = WORST.find((l) => judged.some((d) => d.level === l))!;
@@ -135,7 +157,7 @@ export function healthSummaryPanel(app: App): Panel {
     text(line, whole.words);
     if (line.className !== `verdict dot ${whole.level}`) line.className = `verdict dot ${whole.level}`;
     for (const row of rows) {
-      const { level, words, known } = verdict(store, config.topics[row.topic]);
+      const { level, words, known } = row.say(store);
       text(row.state, !known ? "not running" : { ok: "ok", warn: "warning", bad: "problem", dim: "unknown" }[level]);
       if (row.state.className !== `dot ${level}`) row.state.className = `dot ${level}`;
       text(row.reason, level === "warn" || level === "bad" ? words : "");
