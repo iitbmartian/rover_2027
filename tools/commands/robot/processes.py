@@ -110,7 +110,7 @@ class ProcessArguments:
     def between_computers(parser, *names):
         """Options that the leading computer gives to the others with --here; no help for them."""
         for name in names:
-            if name == "--clear":
+            if name in ("--clear", "--started"):
                 parser.add_argument(name, action="store_true", help=argparse.SUPPRESS)
             else:
                 parser.add_argument(name, help=argparse.SUPPRESS)
@@ -118,6 +118,12 @@ class ProcessArguments:
     @staticmethod
     def listed(text) -> list:
         return [word for word in (text or "").split(",") if word]
+
+    @staticmethod
+    def take_on(words) -> tuple:
+        """(the other words, the computers) of words like nav on:laptop."""
+        on = [w for w in words if w.lower().startswith("on:") and "=" not in w]
+        return [w for w in words if w not in on], [w[3:].lower() for w in on]
 
     @staticmethod
     def split(words, members, only=None):
@@ -162,12 +168,16 @@ class UpProcesses:
         built = ProcessSession(self._context, args.sim, args.computer, args.plain)
         if built.session is None:
             return built.fail()
+        words, on = ProcessArguments.take_on(args.processes)
         members = built.processes.members
-        names, extra = ProcessArguments.split(args.processes, members, getattr(args, "for"))
+        names, extra = ProcessArguments.split(words, members, getattr(args, "for"))
+        if len(on) > 1 or (on and args.here):
+            parser.error("give on:<computer> once, and leave out --here")
+        on = "".join(on)
         if args.plan:
-            return built.session.plan(names)
+            return built.session.plan(names, on)
         needed = ProcessArguments.listed(args.needed)
-        return built.session.up(names, extra, args.here, needed)
+        return built.session.up(names, extra, args.here, needed, on)
 
 
 class DownCommand(Command):
@@ -232,11 +242,14 @@ class StatusCommand(Command):
         parser.add_argument("-v", "--verbose", action="store_true", help="list the nodes")
         parser.add_argument("--watch", action="store_true", help="look again every few seconds")
         ProcessArguments.add(parser)
+        ProcessArguments.between_computers(parser, "--started")
 
     def run(self, args) -> int:
         built = ProcessSession(self._context, args.sim, args.computer, args.plain)
         if built.session is None:
             return built.fail()
+        if args.started:
+            return built.session.started()
         watch = args.watch and not self._context.shell.dry_run
         try:
             with built.out.watching(watch):

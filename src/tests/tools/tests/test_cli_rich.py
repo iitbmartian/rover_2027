@@ -113,7 +113,9 @@ def test_every_form_of_every_command_has_a_place(index):
 def test_each_form_has_its_own_examples(wide, index):
     RichHelp(index, wide).index()
     lines = lines_of(wide)
-    assert after(lines, "up <process ...> [name=value] [--here]").strip() == "$ rover up drive"
+    assert (
+        after(lines, "up <process ...> [on:<computer>] [name=value]").strip() == "$ rover up drive"
+    )
     assert after(lines, "bag record [topic ...]").strip() == "$ rover bag record /odom /cmd_vel"
     assert after(lines, "bag play <bag>").strip().startswith("$ rover bag play")
     assert after(lines, "can doctor").strip() == "$ rover can doctor"
