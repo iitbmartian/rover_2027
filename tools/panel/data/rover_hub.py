@@ -206,6 +206,7 @@ class RoverHub(Hub):
             domain=self._domain,
             simulator=self._simulator,
             brake=brake,
+            silence=readings.silence(),
             battery=readings.battery_view(),
             buses=readings.bus_views(self._buses),
             processes=processes,

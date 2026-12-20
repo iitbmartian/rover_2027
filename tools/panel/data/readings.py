@@ -62,18 +62,25 @@ class Readings:
         self._command = (0.0, 0.0, 0.0)
         self._mode = ""
         self.changes = 0  # grows with every reading
+        self._heard_at = None  # when the rover itself last said something
+
+    def silence(self):
+        """Seconds since the last message of the rover, None before the first. Commands count
+        not: this laptop may have sent them."""
+        return None if self._heard_at is None else self._clock() - self._heard_at
 
     def battery(self, volts, amps):
         now = self._clock()
         with self._lock:
             self._volts.add(now, volts)
             self._amps.add(now, amps)
-            self._heard = now
+            self._heard = self._heard_at = now
             self.changes += 1
 
     def wheel(self, name, angle, speed, valid):
         now = self._clock()
         with self._lock:
+            self._heard_at = now
             book = self._wheels.get(name)
             if book is None:
                 return
@@ -107,7 +114,8 @@ class Readings:
 
     def bus(self, name, connected, state):
         with self._lock:
-            self._buses[name] = (connected, state, self._clock())
+            self._heard_at = self._clock()
+            self._buses[name] = (connected, state, self._heard_at)
             self.changes += 1
 
     # -- what the snapshot takes ---------------------------------------------------------------

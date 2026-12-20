@@ -57,6 +57,12 @@ export function batteryWords(store: Reader): { words: string; level: Level } | u
   return { words: number(box.battery_voltage, 1, "V"), level: "ok" };
 }
 
+/** What the sounds need to know of the battery and the verdicts. */
+export function heardHealth(store: Reader): { volts?: number; healthBad?: boolean } {
+  const whole = roverVerdict(store);
+  return { volts: fresh<PowerBoxStatus>(store, config.topics.power_box)?.battery_voltage, healthBad: whole.known ? whole.level === "bad" : undefined };
+}
+
 function verdictLine() {
   const root = el("p", { class: "verdict" });
   return {

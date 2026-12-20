@@ -205,6 +205,7 @@ class FakeHub(Hub):
             computer="laptop",
             domain="10",
             brake=self.brake,
+            silence=0.0,
             battery=self._battery(t, volts, amps),
             buses=(BusView("can0", "up"), BusView("can1", "down", "bus off")),
             processes=tuple(
