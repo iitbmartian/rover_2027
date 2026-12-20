@@ -1,5 +1,6 @@
 """The nodes that the launch files start are the ones configs/stack/processes.yaml lists, for the
-rover and both simulators. The launch files are read with their arguments; nothing is started."""
+rover, both simulators and the mock. The launch files are read with their arguments; nothing is
+started."""
 
 import pytest
 from ament_index_python.packages import PackageNotFoundError, get_package_share_directory

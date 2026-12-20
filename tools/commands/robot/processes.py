@@ -173,7 +173,7 @@ class DownCommand(Command):
 
     name = "down"
     group = "Robot"
-    usage = "down [process ...] [--alone] [--sim gazebo|unity] [--here]"
+    usage = "down [process ...] [--alone] [--sim gazebo|unity|mock] [--here]"
     description = "stop processes; the processes above keep running and report it"
     summary = "stop processes; none named: every process"
     see_also = ("up", "restart", "status")
@@ -198,7 +198,7 @@ class RestartCommand(Command):
 
     name = "restart"
     group = "Robot"
-    usage = "restart <process ...> [--sim gazebo|unity] [--here]"
+    usage = "restart <process ...> [--sim gazebo|unity|mock] [--here]"
     description = "stop and start processes again"
     see_also = ("up", "down", "status")
     form_examples = {usage: ("rover restart drive",)}
@@ -219,7 +219,7 @@ class StatusCommand(Command):
 
     name = "status"
     group = "Robot"
-    usage = "status [-v] [--watch] [--sim gazebo|unity]"
+    usage = "status [-v] [--watch] [--sim gazebo|unity|mock]"
     description = "the processes of the rover and their state; -v lists the nodes"
     summary = "the processes and their state"
     see_also = ("up", "down", "logs")

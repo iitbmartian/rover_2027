@@ -283,3 +283,18 @@ def test_a_plan_on_a_simulator_puts_every_process_here(dry):
     assert code == 0 and [line.split()[1:3] for line in lines] == [
         [name, "laptop"] for name in ("brake", "sim", "loops", "drive")
     ]
+
+
+def test_the_mock_starts_the_drive_stack_alone(dry):
+    code, lines = dry("up", "drive", "--sim", "mock", "--computer", "laptop")
+    (launch,) = commands(lines)
+    assert code == 0 and launch.startswith("ros2 launch rover_fakes mock.launch.py")
+    assert "hardware" not in launch
+
+
+@pytest.mark.parametrize("name", ["sim", "brake"])
+def test_the_mock_has_no_simulator_and_no_brake_process(dry, name):
+    code, lines = dry("up", name, "--sim", "mock", "--computer", "laptop")
+    assert code == 1 and f"{name} has nothing to start on mock" in "\n".join(lines)
+    rows = dry("status", "--plain", "--sim", "mock", "--computer", "laptop")[1]
+    assert not any(line.split()[:1] == [name] for line in rows)
