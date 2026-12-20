@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Run the rover from one command on the laptop: the dashboard, the Pi's stack and the joystick.
+"""Run the rover from one command on the laptop: the dashboard, the Pi's stack, joystick and bench.
 
 rover up [user@pi-address] [--setup]
 rover up --sim [gazebo|unity] [--world marsyard]
 
 Opens the dashboard on its Launch screen. Full stack starts everything on the Pi over SSH and the
-joystick here; Stop all ends both. The address
+joystick here; Bench starts the boards alone for the Bench screen; Stop all ends both. The address
 is remembered. --setup, once per Pi: an SSH key, and a service that brings up CAN at every boot.
 
 --sim runs a simulator on this laptop in the place of the Pi, with the same dashboard. It has
@@ -40,7 +40,7 @@ from up.pi_link import LinkError, PiLink, PiState
 from up.programs import Program
 from up.restarter import Restarter
 from up.server_file import ServerAddress, ServerFile
-from up.sim_side import JOYSTICK, SimController, SimRig
+from up.sim_side import JOYSTICK, REAL_ONLY, SimController, SimRig
 
 from connect.keys import Keys
 from connect.profiles import Profiles
@@ -69,7 +69,7 @@ class NoRos:
 
     brake = None
     params = None
-    nav = drive = property(lambda self: self._refuse())  # refused with the same words
+    nav = drive = bench = property(lambda self: self._refuse())  # refused with the same words
 
     def __init__(self, problem):
         self._problem = problem
@@ -196,6 +196,11 @@ class Services:
     def brake(self, engage):
         return self._ros.request_brake(engage)
 
+    def bench(self):
+        if self._sim:
+            raise ValueError(REAL_ONLY)
+        return self._ros.bench
+
     def drive(self):
         return self._ros.drive
 
@@ -308,10 +313,10 @@ class UpApp:
         try:
             from up.ros_side import RosSide
         except ImportError as error:
-            print(f"No brake button: {error}. Run `rover build` here first.")
+            print(f"No brake button and no bench: {error}. Run `rover build` here first.")
             return NoRos(f"this laptop has no build ({error.name}): run `rover build`")
         settings = REPO / (SIMULATORS[args.sim] if args.sim else REAL_SETTINGS)
-        return RosSide(settings, lambda: joystick.running)
+        return RosSide(REPO, settings, lambda: joystick.running)
 
     @staticmethod
     def _live_params(link, ros, target):
@@ -403,6 +408,10 @@ class UpApp:
         dashboard = Program([values["dashboard"]], LOGS / "dashboard.log", env, REPO)
         ros = self._ros(args, joystick)
 
+        def halt_bench():
+            if not isinstance(ros, NoRos):
+                ros.bench.shut()
+
         def refresh():
             dashboard.signal(signal.SIGUSR1)
 
@@ -412,7 +421,7 @@ class UpApp:
         else:
             heard = partial(self._brake_answers, ros)
             service = values["can_service"]
-            controller = Controller(link, joystick, refresh, service, heard)
+            controller = Controller(link, joystick, halt_bench, refresh, service, heard)
         live = self._live_params(link, ros, args.sim or "real")
         services = Services(
             link,

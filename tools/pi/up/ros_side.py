@@ -1,9 +1,12 @@
-"""The ROS half of rover_up.py: the brake, the drive keys, the goals and the parameters."""
+"""The ROS half of rover_up.py: the brake, the drive keys, the goals, the
+parameters, and the bench while its screen is open."""
 
 import threading
 import time
 
 import rclpy
+from bench.bench_link import BRAKE
+from bench.bench_parts import BenchParts
 from rclpy.signals import SignalHandlerOptions
 from rover_node_kit.node.qos import LATCHED, STATE_SUB
 from std_msgs.msg import Bool
@@ -14,7 +17,7 @@ from up.drive_session import DriveSession, DriveTimes
 from up.nav_side import NavSide
 from up.spinner import Spinner
 
-BRAKE, BRAKE_REQUEST = "safety/brake", "safety/brake_request"
+BRAKE_REQUEST = "safety/brake_request"
 ANSWER_WAIT = 3.0  # s for the brake node to answer
 
 
@@ -22,12 +25,13 @@ class RosSide:
     """Owns the ROS thread.
 
     Example:
-        ros = RosSide(settings, lambda: False)
+        ros = RosSide(repo, settings, lambda: False)
         ros.request_brake(True)  # "brake engaged"
     """
 
-    def __init__(self, settings, joystick):
-        """settings: the target's drive settings file. joystick(): True while it drives."""
+    def __init__(self, repo, settings, joystick):
+        """repo: the checkout. settings: the target's drive settings file. joystick(): True while
+        it drives."""
         rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
         self._executor = Spinner()
         self._node = rclpy.create_node("rover_up")
@@ -37,11 +41,19 @@ class RosSide:
         self._client = self._node.create_client(SetBool, BRAKE_REQUEST)
         self._executor.add_node(self._node)
 
-        self.lock = threading.RLock()  # the callbacks of every node run in the one thread below
+        parts = BenchParts(repo / "configs")
+
+        def make():
+            node = parts.node()
+            self._executor.add_node(node)
+            return node
 
         def drop(node):
             self._executor.remove_node(node)
             node.destroy_node()
+
+        self.bench = parts.session(make, drop)
+        self.lock = self.bench.lock  # the callbacks of every node run in the one thread below
 
         def make_teleop():
             from rover_teleop.keyboard.keyboard_node import KeyboardNode
@@ -79,6 +91,8 @@ class RosSide:
         """A latched value outlives its node: without one the brake is unknown, not engaged."""
         if self._node.count_publishers(BRAKE) == 0:
             self._brake = None
+            if self.bench.open:
+                self.bench.forget_brake()
 
     def request_brake(self, engage):
         """Ask the brake node and wait for its words; ValueError when it does not do it."""
@@ -104,6 +118,7 @@ class RosSide:
                 if now >= next_look:
                     next_look = now + 0.5
                     self._forget_dead_brake()
+                self.bench.tick(now)
                 self.drive.tick(now)
             time.sleep(0.005)
 
@@ -111,6 +126,7 @@ class RosSide:
         self._going = False
         self._thread.join(2.0)
         self.drive.shut()
+        self.bench.shut()
         self._executor.close()
         self._node.destroy_node()
         rclpy.try_shutdown()

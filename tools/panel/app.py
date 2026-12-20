@@ -6,6 +6,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.widgets import ContentSwitcher, Footer, Tab, Tabs
 
+from .screens.bench import BenchScreen
 from .screens.hardware import HardwareScreen
 from .screens.overview import ASK, OverviewScreen
 from .screens.params import ParamsScreen
@@ -42,6 +43,7 @@ class PanelApp(App):
     TABS = (
         ("overview", "F1 Overview", OverviewScreen),
         ("run", "F2 Run", RunScreen),
+        ("bench", "F3 Bench", BenchScreen),
         ("hardware", "F4 Hardware", HardwareScreen),
         ("params", "F5 Params", ParamsScreen),
         ("topics", "F6 Topics", TopicsScreen),
@@ -56,6 +58,7 @@ class PanelApp(App):
     BINDINGS = [
         Binding("f1", "show('overview')", "Overview", show=False, priority=True),
         Binding("f2", "show('run')", "Run", show=False, priority=True),
+        Binding("f3", "show('bench')", "Bench", show=False, priority=True),
         Binding("f4", "show('hardware')", "Hardware", show=False, priority=True),
         Binding("f5", "show('params')", "Params", show=False, priority=True),
         Binding("f6", "show('topics')", "Topics", show=False, priority=True),
@@ -118,8 +121,10 @@ class PanelApp(App):
 
     def _play(self, snapshot):
         """The sound of what changed; also while a question or the help is open."""
-        if self._sounds is not None:
-            self._sounds.update(snapshot, ())  # no Bench screen yet, so no board of it runs
+        if self._sounds is None:
+            return
+        bench = self.screen_stack[0].query(BenchScreen)
+        self._sounds.update(snapshot, bench.first().running if bench else ())
 
     # -- screens -------------------------------------------------------------------------------
     def action_show(self, name):

@@ -81,7 +81,7 @@ class SimController:
             "logs": self.logs,
             "record": lambda say: self.record(say, True),
             "unrecord": lambda say: self.record(say, False),
-            "check": self._refuse,
+            **dict.fromkeys(("bench", "bench_loops", "check"), self._refuse),
         }
 
     @staticmethod

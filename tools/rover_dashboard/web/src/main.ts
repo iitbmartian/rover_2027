@@ -16,6 +16,7 @@ import { BOARD_STATES, type Bool, type LinkStats, type Text } from "./data/types
 import { CHOICES, PANELS, SCREENS } from "./panels";
 import { batteryWords, heardHealth } from "./panels/health";
 import { mainCamera } from "./panels/camera";
+import { benchRunning, benchShown } from "./panels/bench";
 import { canBoards } from "./panels/systems";
 import { type Action, Bindings, keyName, normalise } from "./ui/bindings";
 import { controls } from "./ui/controls";
@@ -31,7 +32,7 @@ import "./panels/launch.css";
 import "./panels/systems.css";
 
 const t = config.topics;
-const LAUNCHER_SCREENS = ["Launch", "Health", "Parameters"];
+const LAUNCHER_SCREENS = ["Launch", "Bench", "Health", "Parameters"];
 const params = new URLSearchParams(location.search);
 // live data from the bridge; ?source=mock or ?scenario= shows the made up rover instead
 const mock = params.get("source") === "mock" || params.has("scenario")
@@ -184,13 +185,13 @@ function setEditing(on: boolean) {
 }
 
 // a popped out window stays silent: the window it came from plays
-const sounds = soundSwitch(launcher, () => false, () => ({
+const sounds = soundSwitch(launcher, benchShown, () => ({
   silence: store.silence(),
   brake: store.get<Bool>(t.brake)?.data,
   boards: canBoards(store).filter((b) => !b.stale && b.state !== 0).map((b): [string, boolean] => [b.name, b.state === 3]),
   ...heardHealth(store),
   ...launcher.heard(),
-  bench: [], // no Bench screen yet
+  bench: benchRunning(),
 }));
 
 const topbar = el("div", { class: "topbar" },
@@ -233,6 +234,11 @@ addEventListener("keydown", (event) => {
   }
   const action = bindings.actionFor(normalise(event.key));
   const screen = /^screen_(\d)$/.exec(action ?? "");
+  // the bench panel has the keyboard: typing and Space are for it, only the screen keys still act
+  if (benchShown()) {
+    release();
+    if (!screen) return;
+  }
   // a field that takes text has the keyboard: an x typed there is no brake
   const typing = event.target instanceof HTMLInputElement && ["text", "search"].includes(event.target.type);
   if (typing && !screen) return;

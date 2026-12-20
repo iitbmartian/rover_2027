@@ -117,11 +117,12 @@ class FakeJoystick:
         self.history.append("stop")
 
 
-def press(pi, button, joystick=None):
+def press(pi, button, joystick=None, halt=None):
     joystick, said = joystick or FakeJoystick(), []
     controller = Controller(
         pi,
         joystick,
+        halt or (lambda: None),
         lambda: None,
         "rover-can.service",
         lambda: pi.brake,
@@ -161,6 +162,20 @@ def test_a_stack_whose_teleop_and_brake_are_gone_is_started_again():
     assert pi.asked == ["start full"]
 
 
+@pytest.mark.parametrize("button", ["full", "bench", "bench_loops", "stop"])
+def test_every_start_and_stop_ends_what_the_bench_runs_first(button):
+    pi, order = FakePi(), []
+    press(pi, button, halt=lambda: order.append(list(pi.asked)))
+    assert order == [[]]  # before anything was asked of the Pi
+
+
+def test_the_bench_stops_the_drive_and_the_joystick_and_starts_the_boards_alone():
+    pi, joystick = FakePi(running=PARTS), FakeJoystick()
+    joystick.start()
+    press(pi, "bench", joystick)
+    assert pi.asked == ["stop", "start boards"] and not joystick.running
+
+
 def test_no_joystick_without_a_brake():
     joystick = FakeJoystick()
     with pytest.raises(LinkError, match="brake"):
@@ -171,7 +186,7 @@ def test_no_joystick_without_a_brake():
 def test_a_board_is_restarted_on_the_pi_and_an_odd_name_is_not():
     asked = []
     link = SimpleNamespace(in_checkout=lambda words, say: asked.append(words) or 0, script=None)
-    controller = Controller(link, None, None, "", None)
+    controller = Controller(link, None, None, None, "", None)
     controller.can("restart", "fr")(print)
     controller.can("restart", None)(print)
     assert asked == ["tools/rover can restart fr", "tools/rover can restart"]
