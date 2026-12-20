@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from can_stack import CanStack
 from diagnostic_msgs.msg import DiagnosticArray
-from firmware_boards import BASE, STM32_NODES, WRIST, FirmwareBoards, release_brake
+from firmware_boards import BASE, GRIPPER, STM32_NODES, WRIST, FirmwareBoards, release_brake
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
     BoardHealth,
@@ -37,8 +37,8 @@ ODRIVE_BEAT = 6  # bytes of the heartbeat of an axis
 # the managers of the drive bus and of the payload bus
 HEALTH = ("can/can0/health", "can/can1/health")
 WHEEL_BOARDS = ("fr", "fl", "br", "bl")
-BOARDS = (*WHEEL_BOARDS, "wrist", "shoulder", "elbow", "base")
-NODE = dict(zip(BOARDS, (1, 2, 3, 4, WRIST, 6, 7, BASE), strict=True))
+BOARDS = (*WHEEL_BOARDS, "wrist", "shoulder", "elbow", "base", "gripper")
+NODE = dict(zip(BOARDS, (1, 2, 3, 4, WRIST, 6, 7, BASE, GRIPPER), strict=True))
 LATCHED = QoSProfile(
     depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL
 )

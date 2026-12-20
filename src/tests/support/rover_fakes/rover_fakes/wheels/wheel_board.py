@@ -25,6 +25,7 @@ from rover_node_kit.values.rover_values import RoverValues
 class FakeWheelBoard:
     """Takes the frames sent to one board and gives the frames it sends. Times are seconds.
     The firmware is the same on every STM32 board: one that is no wheel gets the motors of a wheel.
+    The gripper's class has no motor 2 and lists no frame of it, so that one is not sent.
 
     mute stops the heartbeat replies, silent every frame; reboot() restarts it.
 
@@ -95,7 +96,7 @@ class FakeWheelBoard:
         motors, beat = self.can.frame("motors"), self.can.frame("heartbeat")
         if frame_type == motors.type and len(data) == motors.length:
             values = motors.decode(bytes(data))
-            duty = (values["motor2.duty"], values["motor1.duty"])
+            duty = (values.get("motor2.duty", 0.0), values["motor1.duty"])
             if max(map(abs, duty)) <= 1.0:
                 self.duty = duty
                 self.sequence = int(values["sequence"])
@@ -158,10 +159,7 @@ class FakeWheelBoard:
     def sensors(self, now):
         """[(type, data) of motor1_sensors, (type, data) of motor2_sensors] at `now` seconds."""
         turn = 2.0 * math.pi
-        steer_frame, drive_frame = (
-            self.can.frame("motor1_sensors"),
-            self.can.frame("motor2_sensors"),
-        )
+        steer_frame = self.can.frame("motor1_sensors")
         clock = round(now * 1000.0) % 64
         magnet_turn = self.encoders["steer_mag_counts_per_rev"]
         left, right = self.limits
@@ -177,6 +175,9 @@ class FakeWheelBoard:
             magnetic_encoder=round(self.steer.pos / turn * magnet_turn) % magnet_turn,
             **{"imu.gyro_rate": self.steer.vel},
         )
+        if not any(f.name == "motor2_sensors" for f in self.can.frames):
+            return [(steer_frame.type, steer)]
+        drive_frame = self.can.frame("motor2_sensors")
         drive = self._sensor_frame(
             drive_frame,
             "motor2",
