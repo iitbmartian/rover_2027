@@ -27,9 +27,8 @@ classes, `odrive_axis_node` for `odrive`. The topics are `hw/<board>/state`, `co
 
 | Class | Boards (node id, bus) | Controller | Message pair | Taken from |
 |---|---|---|---|---|
-| `wheel` | `fr` 1, `fl` 2, `br` 3, `bl` 4 on `can0` | STM32 Black Pill (`boards.yaml`: `stm32f401ccu`, 8 MHz) | `Stm32BoardState`, `Stm32BoardCommand` | the wheel firmware (`firmware/stm32/wheel_board`) |
-| `wrist` | `wrist` 9 on `can1` | STM32 Black Pill, F401 by the firmware folder name, crystal unknown | the same | the wrist firmware |
-| `base` | `base` 8 on `can1` (the firmware uses 9: not confirmed) | STM32 Black Pill, chip and crystal unknown | the same | the link base firmware |
+| `stm32` | `fr` 1, `fl` 2, `br` 3, `bl` 4 on `can0`; `wrist` 9, `base` 5 on `can1` | STM32 Black Pill (`stm32f401ccu`, 8 MHz for the wheels; chip and crystal of the wrist and base to be confirmed) | `Stm32BoardState`, `Stm32BoardCommand` | the firmware of each board under `firmware/stm32` |
+| `stm32_servo` | `gripper` 10 on `can1` | STM32 Black Pill, chip and crystal to be confirmed | `Stm32ServoBoardState`, `Stm32ServoBoardCommand` | the gripper firmware |
 | `odrive` | `shoulder` 6, `elbow` 7 on `can1` | ODrive, CANSimple | `OdriveBoardState`, `OdriveBoardCommand` | the ODrive's own protocol |
 
 ## Peripherals and motors
@@ -37,8 +36,9 @@ classes, `odrive_axis_node` for `odrive`. The topics are `hw/<board>/state`, `co
 | Board | Peripherals | Motors |
 |---|---|---|
 | wheel | AS5600 magnetic angle sensor (12 bit), BNO055 IMU for the steering rate, two quadrature counters, two motor current sensors, two limit switches on the steering | `motor1` steering (TIM5 CH3), `motor2` drive (TIM5 CH4); PWM and direction to the motor drivers |
-| wrist | two quadrature counters, two current sensors | two motors, PWM and direction each |
-| base | two counters (`motor2.angle` wraps at 5000), one current sensor, two limit switches | two motors, PWM and direction each |
+| wrist | two quadrature counters, two current sensors | two motors, PWM and direction each (`motor1` is `wrist_l`, `motor2` is `wrist_r`) |
+| base | two counters, one current sensor, two limit switches | one motor (`motor1`); `motor2` is a spare encoder input |
+| gripper | one quadrature counter, one current sensor | one motor (`motor1`) and a servo, whose position goes with every `motors` frame |
 | ODrive | the ODrive's encoder | one motor, closed loop |
 
 The sensor parts without a source and the motor models are listed in [hardware](README.md). The motor numbers of the
@@ -52,22 +52,18 @@ the board.
 
 | Class | Frame (type) | Direction | Bytes |
 |---|---|---|---|
-| wheel | `motor1_sensors` (12), `motor2_sensors` (13) | in, every 10 ms | 8 each, the [motor sensor frame](#the-motor-sensor-frame): steering, then drive |
-| wheel | `motors` (9) | out, every 10 ms | 5: `motor2.duty`, `motor1.duty` int16 of 1000, sequence 1 to 255 (0 is the safe frame) |
-| wheel | `heartbeat` (2), `heartbeat_reply` (6) | out, in | 2: two numbers; 8: their sum, state bits, protocol version, config hash, last sequence, overflows |
-| wrist | `feedback` (2) | in, every 200 ms | 8: `motor1.angle`, `motor2.angle`, `motor1.current`, `motor2.current`, uint16 each (counts, raw ADC) |
-| wrist, base | `motors` (18) | out | 4: direction byte and PWM byte of each motor; all zero is the safe frame |
-| wrist, base | `heartbeat` (0), `heartbeat_reply` (1) | out, in | 2 bytes, answer of 2 bytes (wrist) or 1 byte (base) |
-| base | `feedback` (2), `limit` (10) | in | 6: two angles and one current, uint16; 2: two limit switches |
+| `stm32` | `motor1_sensors` (12), `motor2_sensors` (13) | in, every 10 ms | 8 each, the [motor sensor frame](#the-motor-sensor-frame): steering, then drive |
+| `stm32` | `motors` (9) | out, every 10 ms | 5: `motor2.duty`, `motor1.duty` int16 of 1000, sequence 1 to 255 (0 is the safe frame) |
+| `stm32` | `heartbeat` (2), `heartbeat_reply` (6) | out, in | 2: two numbers; 8: their sum, state bits, protocol version, config hash, last sequence, overflows |
+| `stm32_servo` | `motors` (9) | out, every 10 ms | 6: as `stm32`, with the servo position in byte 5 (0: 1000 us, 255: 2000 us); the safe frame has sequence 0 and leaves the servo where it is |
 | odrive | `heartbeat` (1) | in, about 10 Hz | 6: `axis_error`, `axis_state`, `procedure_result` |
-| odrive | `estop` (2), `axis_state` (7), `controller_mode` (11), `input_pos` (12), `input_vel` (13) | out | CANSimple; zero velocity is the safe frame, sent only after a velocity was used |
+| odrive | `axis_state` (7), `controller_mode` (11), `input_vel` (13) | out | CANSimple, velocity control only; zero velocity is the safe frame, sent only after a velocity was used |
 
-`OdriveBoardState` also has fields for the encoder estimates; no frame of the class fills them yet.
 
 Each command frame carries a `kind` (command, event or stop) that the driver uses for its queue order, and the heartbeat
 works as [driver](../can/driver.md#heartbeats) and [manager](../can/manager.md#heartbeats) describe: the board node sends
 two random numbers, the board answers with the sum, and the node publishes the verdict on `hw/<board>/health`. For
-the wheel class the verdict also needs the protocol version, the `config_hash` of the launch and no `restarted` bit.
+an STM32 board the verdict also needs the protocol version, the `config_hash` of the launch and no `restarted` bit.
 
 ### Where the steering sensors sit
 

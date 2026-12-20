@@ -74,7 +74,7 @@ private:
   void on_frame(const rover_msgs::msg::CanFrame & frame);
   void on_reply(const rover_msgs::msg::CanFrame & frame);
   void on_data(const rover_msgs::msg::CanFrame & frame);
-  // Labels the state with `frames` and the stamp of its last frame, and publishes it.
+  // Labels the state with the board name and the stamp of its last frame, and publishes it.
   void publish_state();
   void on_command(const Command & command);
   void on_heartbeat();

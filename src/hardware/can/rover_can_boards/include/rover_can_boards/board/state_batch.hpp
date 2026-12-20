@@ -35,8 +35,6 @@ public:
 
   Step take(const std::string & frame);
 
-  // The frames in the state since the last publish, in their order, joined by commas.
-
 private:
   // The names of the frames of the group of `frame`, empty when it is alone.
   const std::vector<std::string> & group_of(const std::string & frame) const;

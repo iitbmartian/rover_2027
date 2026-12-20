@@ -28,8 +28,9 @@ This report explains how each of these parts works, step by step, and how data m
 template argument is the field table of a message pair, which maps a field name such as \tp{motor1.duty} to the
 message field it names. Two programs build it:
 \begin{itemize}
-\item \tp{stm32_board_node}, with \tp{Stm32Fields}, for the STM32 classes (wheel, wrist and base). It speaks
-\tp{Stm32BoardState} and \tp{Stm32BoardCommand}.
+\item \tp{stm32_board_node}, with \tp{Stm32Fields}, for the \tp{stm32} class (the wheels, the wrist and the
+link base). It speaks \tp{Stm32BoardState} and \tp{Stm32BoardCommand}; \tp{stm32_servo_board_node}, with
+\tp{Stm32ServoFields}, does the same for the gripper with \tp{Stm32ServoBoardState} and \tp{Stm32ServoBoardCommand}.
 \item \tp{odrive_axis_node}, with \tp{OdriveFields}, for the odrive class. It speaks \tp{OdriveBoardState} and
 \tp{OdriveBoardCommand}.
 \end{itemize}
@@ -210,9 +211,9 @@ state; it is counted, kept as the last refusal and logged at most every 5~s.
 \noindent\textbf{Encoding, step by step:} A command message reaches the encoder, which goes through the send frames of
 the class in order. A field counts as set when it is not NaN, not $-1$ and, for a true/false field, true.
 \begin{enumerate}
-\item A frame with an \tp{unless} field that is set is held back. An ODrive velocity frame is held back while a
-position is given, for example.
-\item A frame with \tp{send_when} has no fields. It goes out when its flag is set, as the ODrive estop does.
+\item A frame with an \tp{unless} field that is set is held back. A frame is held back while another field of
+its class says so.
+\item A frame with \tp{send_when} has no fields. It goes out when its flag is set; no board has one now.
 \item A frame whose command fields are all unset is left out. A frame with some fields set and others unset refuses the
 whole command, with a reason such as \emph{motors: motor1.duty is not set, 1 of 2 values are}. A board therefore never
 gets half a command.
@@ -316,8 +317,8 @@ restart, so a set of changes rebuilds once.
 \item It reads every parameter again and rebuilds its subscriptions, publishers, service, timers, decoder, encoder,
 safe frames and heartbeat check and source. The verdict starts again at not ready.
 \item It answers every command with the safe frames, and counts it as refused, until a zero command arrives. A zero
-command for an STM32 board sets at least one duty and every set duty is 0. For an ODrive axis it is the estop, or a
-velocity of 0 with no position. A parameter change thus never moves a board on its own: the control package moves it
+command for an STM32 board sets at least one duty and every set duty is 0. For an ODrive axis it is a
+velocity of 0. A parameter change thus never moves a board on its own: the control package moves it
 again with intent.
 \item It logs the restart on its logger and in the event ring. The dump shows the number of restarts and whether
 commands wait for a zero command.

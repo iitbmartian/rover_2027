@@ -1,7 +1,8 @@
 """The wheel boards of the drive on every target: efforts to board commands, states to feedback.
 
-Per wheel the node publishes an Stm32BoardCommand on hw/<w>/command (motor duties, already scaled
-and signed, stamped like the effort they come from) and reads the Stm32BoardState on hw/<w>/state
+Per wheel the node publishes an Stm32BoardCommand on hw/<w>/controls_command (motor duties, already
+scaled and signed, stamped like the effort they come from; the board's command mux passes it on as
+hw/<w>/command, a simulated target has no mux and takes hw/<w>/command) and reads the Stm32BoardState on hw/<w>/state
 and the BoardHeartbeat on hw/<w>/health. The board is the real board node or, on a simulated target,
 the simulator's WheelBoardEmulator. mobility/effort_cmd becomes the duties: EffortIntake of the kit
 clamps it, applies the deadband, max_duty and hysteresis, and cmd_sign of each joint flips it
