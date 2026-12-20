@@ -130,3 +130,10 @@ def test_a_wrong_run_setting_is_refused_with_the_file(tmp_path, block, changes, 
     with pytest.raises(ValueError, match=word) as refused:
         RunSettings.read(path)
     assert str(path) in str(refused.value)
+
+
+def test_the_trace_for_a_plot_is_longer_than_the_recent_samples():
+    samples = BoardSamples()
+    for i in range(RECENT + 20):
+        samples.take(state(i))
+    assert len(samples.recent(1)) == RECENT and len(samples.trace(1)) == RECENT + 20

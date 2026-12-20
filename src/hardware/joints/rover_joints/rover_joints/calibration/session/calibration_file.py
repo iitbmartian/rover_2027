@@ -7,28 +7,39 @@ import yaml
 
 
 class CalibrationFile:
-    """Reads and writes one motor's values in configs/joints/mobility/calibration/sensors.yaml.
+    """Reads and writes the values of one wheel's motor in a file of
+    configs/joints/mobility/calibration: `sensors` (sensors.<wheel>.<motor>) or, with
+    per_motor False, `steer_filter` (steer_filter.<wheel>, where `motor` is left out).
 
     Example:
         file = CalibrationFile(path)
         file.values("fl", "steer")["magnet_zero"]
         file.write("fl", "steer", {"magnet_zero": 500})
+        CalibrationFile(path, "steer_filter", per_motor=False).write("fl", None, {"q_rate": 9.0})
     """
 
-    def __init__(self, path):
+    def __init__(self, path, block="sensors", per_motor=True):
         self.path = Path(path)
+        self._block_name, self._per_motor = block, per_motor
 
-    def values(self, wheel, motor):
-        tree = yaml.safe_load(self.path.read_text(encoding="utf-8"))
-        return tree["wheel_joints"]["ros__parameters"]["sensors"][wheel][motor]
+    def _keys(self, wheel, motor):
+        return (self._block_name, wheel, *((motor,) if self._per_motor else ()))
+
+    def values(self, wheel, motor=None):
+        found = yaml.safe_load(self.path.read_text(encoding="utf-8"))["wheel_joints"][
+            "ros__parameters"
+        ]
+        for key in self._keys(wheel, motor):
+            found = found[key]
+        return found
 
     def write(self, wheel, motor, values):
         """Replace these keys of this motor; KeyError for a key it does not have."""
         unknown = sorted(set(values) - set(self.values(wheel, motor)))
         if unknown:
-            raise KeyError(f"sensors.{wheel}.{motor} has no {', '.join(unknown)}")
+            raise KeyError(f"{'.'.join(self._keys(wheel, motor))} has no {', '.join(unknown)}")
         lines = self.path.read_text(encoding="utf-8").split("\n")
-        block = self._block(lines, ("sensors", wheel, motor))
+        block = self._block(lines, self._keys(wheel, motor))
         for i in block:
             found = re.match(r"(\s*)(\w+):", lines[i])
             if found and found.group(2) in values:

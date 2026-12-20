@@ -15,6 +15,7 @@ setup(
     entry_points={
         "console_scripts": [
             "wheel_joints = rover_joints.wheels.wheel_joints_node:main",
+            "calibrate_sensors = rover_joints.window.sensors.main:main",
         ]
     },
 )

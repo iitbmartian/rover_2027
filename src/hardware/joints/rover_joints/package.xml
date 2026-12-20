@@ -8,12 +8,19 @@
   <license>TODO</license>
 
   <depend>rclpy</depend>
+  <depend>rover_configs</depend>
   <depend>rover_drive_adapter_kit</depend>
   <depend>rover_drive_joints</depend>
   <depend>rover_msgs</depend>
   <depend>rover_node_kit</depend>
   <exec_depend>diagnostic_msgs</exec_depend>
+  <exec_depend>python3-matplotlib</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>python_qt_binding</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
   <test_depend>builtin_interfaces</test_depend>
   <export>
     <build_type>ament_python</build_type>

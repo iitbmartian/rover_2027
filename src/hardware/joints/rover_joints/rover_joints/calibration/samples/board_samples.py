@@ -5,6 +5,7 @@ from collections import deque
 from rover_joints.calibration.samples.sample_recorder import Sample
 
 RECENT = 50  # samples a fit at rest reads, 0.5 s of a board
+TRACE = 1500  # samples a window plots, 15 s of a board
 MOTORS = (1, 2)
 
 
@@ -20,6 +21,7 @@ class BoardSamples:
 
     def __init__(self):
         self._recent = {motor: deque(maxlen=RECENT) for motor in MOTORS}
+        self._trace = {motor: deque(maxlen=TRACE) for motor in MOTORS}
         self._marked, self._runs = {}, {}
 
     def take(self, state):
@@ -30,6 +32,7 @@ class BoardSamples:
             if recent and recent[-1].t == sample.t:
                 continue
             recent.append(sample)
+            self._trace[motor].append(sample)
             for kept in (self._marked, self._runs):
                 if motor in kept:
                     kept[motor].append(sample)
@@ -67,6 +70,10 @@ class BoardSamples:
     def recent(self, motor):
         """The newest samples, at most RECENT."""
         return list(self._recent[motor])
+
+    def trace(self, motor):
+        """The newest samples for a plot, at most TRACE."""
+        return list(self._trace[motor])
 
     def marked(self, motor):
         """The samples since the mark, empty without one."""

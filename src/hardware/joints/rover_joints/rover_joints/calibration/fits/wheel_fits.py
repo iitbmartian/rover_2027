@@ -39,7 +39,7 @@ class WheelFits:
     def __init__(self, config, samples, folder):
         self._config, self._samples, self._folder = config, samples, folder
         self._last_run = {}  # motor -> (samples, duty)
-        self._found = {}  # (motor, key) -> a sign the signs step found: it counts before it is saved
+        self._found = {}  # (motor, key) -> a sign found, counted before it is saved
         self._rest = []  # the samples of the zero, for when a sign is found after it
         self._steps = {
             "zero": self._zero,
