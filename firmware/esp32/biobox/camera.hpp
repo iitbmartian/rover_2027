@@ -32,7 +32,8 @@ namespace biobox
 // 5 per second fit the board's WiFi, which a 1600x1200 frame would not.
 constexpr framesize_t kFrameSizeWithPsram = FRAMESIZE_SVGA;
 constexpr framesize_t kFrameSizeNoPsram = FRAMESIZE_VGA;
-constexpr uint32_t kCameraClockHz = 20000000;  // clock of the OV2640, fixed by the module
+// The OV3660 module tested on the bench did not start at 20 MHz.
+constexpr uint32_t kCameraClockHz = 10000000;
 
 class Camera
 {
