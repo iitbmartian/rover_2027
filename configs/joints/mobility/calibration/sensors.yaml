@@ -43,16 +43,16 @@ wheel_joints:
           method: "rover calibrate sensors: zero, signs, sweep"
       fl:
         steer:
-          magnet_zero: 3496
+          magnet_zero: 3488
           magnet_sign: 1
           quad_sign: 1
           gyro_sign: -1
-          gyro_scale: 0.9526
-          backlash: 1.4
-          harmonic_a1: -22.32
-          harmonic_b1: -18.09
-          harmonic_a2: 13.87
-          harmonic_b2: -8.41
+          gyro_scale: 0.9743
+          backlash: 1.45
+          harmonic_a1: -12.26
+          harmonic_b1: -16.99
+          harmonic_a2: 19.16
+          harmonic_b2: 4.06
           counts_per_turn: 0.0
           status: verified
           date: "2026-12-20"
