@@ -39,7 +39,7 @@ def dry(tmp_path, monkeypatch, capsys):
 # -- run and copy ------------------------------------------------------------------------------
 def test_run_keeps_the_words_and_runs_in_the_folder(dry):
     code, text = dry("run", "pi", "--", "grep", "-r", "a b", ".")
-    assert code == 0 and text.endswith("me@10.0.0.102 cd ~/r && grep -r 'a b' .")
+    assert code == 0 and text.endswith("me@10.0.0.101 cd ~/r && grep -r 'a b' .")
 
 
 def test_run_gives_one_text_to_the_shell_there(dry):
@@ -53,8 +53,8 @@ def test_run_without_a_command_or_a_computer_is_refused(dry, words):
 
 
 def test_copy_takes_the_computer_from_either_end(dry):
-    assert dry("copy", "pi:bags/a b", "./x")[1].endswith("-- me@10.0.0.102:bags/a b ./x")
-    assert dry("copy", "x.txt", "pi:")[1].endswith("-- x.txt me@10.0.0.102:")
+    assert dry("copy", "pi:bags/a b", "./x")[1].endswith("-- me@10.0.0.101:bags/a b ./x")
+    assert dry("copy", "x.txt", "pi:")[1].endswith("-- x.txt me@10.0.0.101:")
 
 
 @pytest.mark.parametrize("ends", [("a", "b"), ("pi:a", "pi:b")])

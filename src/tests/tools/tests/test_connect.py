@@ -39,7 +39,7 @@ def mode(path):
 
 # -- the numbers -------------------------------------------------------------------------------
 def test_a_number_and_the_network_make_the_address(profiles):
-    assert profiles.joined(Own(network=PREFIX)).get("pi").address == "10.0.0.102"
+    assert profiles.joined(Own(network=PREFIX)).get("pi").address == "10.0.0.101"
     assert profiles.joined(Own()).get("pi").address == ""
 
 
@@ -66,7 +66,7 @@ def test_bands_that_overlap_are_refused():
 
 def test_two_computers_with_one_address_are_refused(profiles):
     with pytest.raises(ComputersError, match="pi and nuc have one address"):
-        profiles.joined(Own(network=PREFIX, computers={"nuc": {"address": "10.0.0.102"}}))
+        profiles.joined(Own(network=PREFIX, computers={"nuc": {"address": "10.0.0.101"}}))
 
 
 @pytest.mark.parametrize("network", ["10.0", "10.0.0.1", "10.0.300", "a.b.c"])
@@ -85,7 +85,7 @@ def test_the_own_file_comes_back_as_written_and_is_private(profiles):
 
 def test_an_address_that_the_number_gives_is_not_kept_twice(profiles):
     profiles.save(Own(network=PREFIX, computers={"pi": {"checkout": "~/r"}}))
-    profiles.remember("pi", "me@10.0.0.102")
+    profiles.remember("pi", "me@10.0.0.101")
     assert profiles.own.read().computers == {"pi": {"checkout": "~/r", "user": "me"}}
     profiles.remember("pi", "me@10.7.7.7")
     assert profiles.computers().reach("pi").target == "me@10.7.7.7"
@@ -112,16 +112,16 @@ def test_a_known_address_wins_over_the_earlier_file(profiles):
     old = profiles.own.path.with_name("pi")
     old.write_text("me@10.1.1.1\n")
     profiles.take_over()
-    assert profiles.computers().get("pi").address == "10.0.0.102" and old.exists()
+    assert profiles.computers().get("pi").address == "10.0.0.101" and old.exists()
 
 
 # -- the SSH files -----------------------------------------------------------------------------
 def test_the_ssh_files_are_read_by_ssh_itself(profiles):
     profiles.ssh.write(profiles.joined(Own(network=PREFIX, computers={"pi": {"user": "me"}})))
-    for name in ("rover-pi", "10.0.0.102"):  # the alias, and the address that the tools use
+    for name in ("rover-pi", "10.0.0.101"):  # the alias, and the address that the tools use
         words = ["ssh", "-G", "-F", str(profiles.ssh.path), name]
         told = subprocess.run(words, capture_output=True, text=True, check=True).stdout
-        assert "hostname 10.0.0.102\n" in told and "user me\n" in told
+        assert "hostname 10.0.0.101\n" in told and "user me\n" in told
         assert "identityfile ~/.ssh/rover_ed25519\n" in told
     assert mode(profiles.ssh.path) == 0o600 and mode(profiles.ssh.folder) == 0o700
     assert "nuc" not in profiles.ssh.path.read_text()
@@ -251,7 +251,7 @@ def test_the_setup_asks_once_writes_the_files_and_installs_the_key(profiles, cap
     setup = ConnectSetup(profiles, keys, Boot(0).waiter(), PlainOutput(), lambda q: next(answers))
     assert setup.run("pi") == 0
     assert profiles.own.read() == Own("laptop", PREFIX, {"pi": {"user": "me", "checkout": "~/r"}})
-    assert "Host rover-pi 10.0.0.102" in profiles.ssh.path.read_text()
+    assert "Host rover-pi 10.0.0.101" in profiles.ssh.path.read_text()
     assert run.programs == ["ssh-keygen", "ssh", "ssh-copy-id", "ssh"]
     assert "pi: ready" in capsys.readouterr().out
 
@@ -265,7 +265,7 @@ def test_running_the_setup_again_with_enter_changes_nothing(profiles):
 
 
 def test_the_setup_finds_the_network_in_an_address_that_was_typed_before(profiles):
-    profiles.save(Own("laptop", "", {"pi": {"address": "10.0.0.102", "user": "me"}}))
+    profiles.save(Own("laptop", "", {"pi": {"address": "10.0.0.101", "user": "me"}}))
     keys = Keys(profiles.ssh.folder, FakeRun(accepts=True))
     ConnectSetup(profiles, keys, Boot(0).waiter(), PlainOutput(), lambda q: "").run("pi")
     assert profiles.own.read() == Own("laptop", PREFIX, {"pi": {"user": "me"}})
@@ -329,7 +329,7 @@ def told(capsys, *argv):
 def test_connect_opens_a_shell_in_the_folder(profiles, capsys):
     profiles.save(Own("laptop", PREFIX, {"pi": {"user": "me", "checkout": "~/r"}}))
     code, text = told(capsys, "--dry-run", "connect", "pi")
-    assert code == 0 and "$ ssh -t " in text and "me@10.0.0.102 cd ~/r ||" in text
+    assert code == 0 and "$ ssh -t " in text and "me@10.0.0.101 cd ~/r ||" in text
 
 
 @pytest.mark.parametrize(
