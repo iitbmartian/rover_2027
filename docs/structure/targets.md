@@ -29,7 +29,8 @@ teleop, navigation -> twist_mux -> cmd_vel -> swerve_kinematics -> wheel_control
 
 The names at and above the adapter are listed once, in
 [interfaces.yaml](../../src/tests/ros2/system/interfaces.yaml), and the frames in
-[frames.yaml](../../src/tests/ros2/frames.yaml). The adapter publishes `joint_states` on every target; a simulator's own joints are `gz/joint_states` or `unity/joint_states`. `odom` to `base_footprint` belongs to the state estimator, and to
+[frames.yaml](../../src/tests/ros2/frames.yaml). `robot_state_publisher` reads `mobility/joint_states` on every target but Gazebo, where it
+reads the simulator's own `gz/joint_states`. `odom` to `base_footprint` belongs to the state estimator, and to
 `wheel_odometry` where none runs.
 
 ## Which file holds what
@@ -40,8 +41,8 @@ The names at and above the adapter are listed once, in
 | `rover_description/config/rover_motors.yaml` | gearbox, motor and encoder numbers for every adapter and the fake wheels |
 | `rover_motor_model/config/joint_plants.yaml` | inertia and friction of the simulated joints (mock, Gazebo, Unity, fake wheels) |
 | `configs/joints/mobility/` | the wheel hardware of the real rover: `wheels.yaml` (boards, signs, counts, gears, limits of the duty), `calibration/sensors.yaml`, `calibration/filter.yaml`, `calibration/runs.yaml` ([README](../../configs/joints/mobility/README.md)) |
-| `configs/mobility/nodes/` `steering.yaml`, `loops.yaml`, `odometry.yaml`, `health.yaml` | one drive node each (`swerve_kinematics`, `wheel_controller`, `wheel_odometry`, `mobility_health`), shared by every target, read through `rover_configs` |
-| `rover_drive_control/config/` `model.yaml`, `names.yaml` | the wiring of `model_joints`, and the exact name behind each placeholder of a drive node |
+| `configs/mobility/nodes/` `steering.yaml`, `loops.yaml`, `odometry.yaml` | one drive node each (`swerve_kinematics`, `wheel_controller`, `wheel_odometry`), shared by every target, read through `rover_configs` |
+| `rover_drive_control/config/names.yaml` | the exact name behind each placeholder of a drive node |
 | `rover_teleop/config/`, `rover_safety/config/brake.yaml` | operator input and the brake, shared by every target |
 | the target's file (`rover_fakes/config/mock_drive.yaml`, `rover_gazebo/config/gazebo_drive.yaml`, `rover_unity/config/unity_drive.yaml`) | the parameters of that target's adapter (deadband, `max_duty`, signs, timeouts, the simulator's joint mapping), and only what differs from the shared files for any other node. The real rover's boards are in `configs/can/boards.yaml`, its wheels in `configs/joints/mobility/` |
 | `configs/mobility/names.yaml`, `configs/mobility/mux.yaml` | topic and service names applied as remaps, and the `twist_mux` sources and priorities |

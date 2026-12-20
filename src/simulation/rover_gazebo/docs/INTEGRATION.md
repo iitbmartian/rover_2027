@@ -13,7 +13,8 @@
 | `/wheel_pid_controller/commands` | `std_msgs/Float64MultiArray` | in | four wheel torques, N m |
 | `/mobility/steer_aim` | `std_msgs/Float64` | out | explicit mode's shared wheel angle, radians |
 | `/mobility/effort_cmd` | `sensor_msgs/JointState` | in | the drive stack's efforts, -1 to 1 per joint, read by `gazebo_adapter` |
-| `/mobility/wheel_feedback`, `/mobility/joint_states` | `rover_msgs/WheelFeedback`, `sensor_msgs/JointState` | out | the wheel angles and speeds, published by `gazebo_adapter` |
+| `/mobility/joint_states` | `sensor_msgs/JointState` | out | the wheel angles and speeds, published by `gazebo_adapter` |
+| `/gz/joint_states` | `sensor_msgs/JointState` | out | every joint of the model, the suspension too, from `joint_state_broadcaster`; read by `gazebo_adapter` and `robot_state_publisher` |
 
 The drive stack (`rover_drive_control`, see its README) turns `cmd_vel` into efforts. The `gazebo_adapter` node turns
 the efforts into the joint torques on the two `*_pid_controller/commands` topics.
@@ -62,7 +63,7 @@ Explicit is not a body-velocity mode at all, so read its row carefully. `twist.a
 is still rad/s, but it is the rate the steering sweeps at rather than the rate the body
 yaws at, and `swerve_kinematics` integrates it into one angle shared by all four
 wheels. `twist.linear.x` is then handed to every wheel as its own speed, scaled only by
-that wheel's `drive_sign` in the adapter. Nothing solves for where the rover will go.
+the adapter's duty and motor model. Nothing solves for where the rover will go.
 
 Two things follow from that. The aim persists: stop publishing and the 0.5 s `command_timeout` zeroes the rate, so
 the drive coasts down while the wheels stay pointed where you left them. And because the node owns the angle
@@ -121,9 +122,10 @@ with no error.
 
 ## Things that will bite
 
-**Joint names carry a `_joint` suffix.** `FLD_joint`, not `FLD`. SDF will not load a
-model whose joint shares a name with a link, and the CAD export named them identically.
-Link and frame names are unchanged.
+**Joint names carry a `_joint` suffix, except the wheel joints.** `FLS_joint`, not `FLS`: SDF will not load a
+model whose joint shares a name with a link, and the CAD export named them identically. The eight wheel joints are
+`fl_steer` to `br_drive`, the names of the drive stack, with their axes turned so that every sign is +1. Link and
+frame names are unchanged.
 
 **The rocker joints already have an owner.** All four carry effort command interfaces,
 claimed by `rocker_coupling_controller` (C++, `RockerHoldController`). Do not

@@ -82,7 +82,7 @@ A new package: `rover create <group> <name>`, which also makes its test folders.
 | Task | Command |
 |---|---|
 | list topics, nodes, the graph | `rover topics`, `rover nodes`, `rover graph` |
-| see the drive's health | `rover ros2 topic echo /mobility/health` |
+| see the drive's state | `rover ros2 topic echo /mobility/state` |
 | see the CAN buses | `rover can status`, `rover can doctor` |
 | stop the rover from a terminal | `rover ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}"` |
 | record, replay | `rover bag record [topic ...]`, `rover bag play <bag>` |

@@ -64,9 +64,8 @@ These nodes take their live values at once and refuse the ones they use at start
 
 | Node | Live | At start only |
 |---|---|---|
-| `wheel_controller` (`LoopParameterTable`) | every gain, the rates, the timeouts, `steer_release`, `cos_scaling`, `brake_hold`, `stale_brake` | `remote`, `remote_config_period`, `sync_to_feedback`, `feedback_msg` |
+| `wheel_controller` (`LoopParameterTable`) | every gain, the rates, the timeouts, `steer_release`, `cos_scaling`, `brake_hold`, `stale_brake`, `feedback_timeout`, `rest_speed` | `remote`, `remote_config_period`, `sync_to_feedback` |
 | `swerve_kinematics` (`SteeringParameterTable`) | the limits, the ramps, the timeouts, the rates | the steering modes, `kinematics_file`, the message types, `seed_from_feedback` |
-| `mobility_health` | the timeouts, `zero_command` | `rate_window`, `publish_rate`, the message types, `remote` |
 | `arm_joint_control` (`JointParameterTable`) | the tops, `arm_speed_scale`, the ramps, `jog_timeout` | `update_rate`, `idle_zeros`, `pitch_same_way` |
 | `teleop_joy` | the ramps, `deadband`, `expo`, `joy_timeout`, the axes and buttons, the dead man | the names, `update_rate`, `speed_scale`, `idle_zeros` |
 

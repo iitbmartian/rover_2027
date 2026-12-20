@@ -31,7 +31,7 @@ rover sim ledge --headless         # no windows
 
 ## Drive stack
 
-Every target also starts the brake, `twist_mux` and `model_joints`. `twist_mux` ([configs/mobility/mux.yaml](../../../configs/mobility/mux.yaml)) is the one
+Every target also starts the brake, `twist_mux` and `robot_state_publisher`, which reads `mobility/joint_states` (Gazebo: `gz/joint_states`). `twist_mux` ([configs/mobility/mux.yaml](../../../configs/mobility/mux.yaml)) is the one
 publisher of `cmd_vel`: a teleop (`cmd_vel_teleop`) beats navigation (`cmd_vel_nav`) while it talks, and an engaged
 brake blocks both. The collision monitor checks navigation's commands only.
 
@@ -60,7 +60,7 @@ Arguments of `mobility.launch.py`: `domain`, `input` (`keyboard`, `keyboard_term
 `publish_odom`, `use_sim_time`, `extra_params`, `names`, `keyboard_prefix`, and for Unity `unity_control` (`setpoint`, `effort`, `twist`), `lockstep`, `link`, `estimation`, `start_endpoint`, `ros_ip`.
 
 A node's files load in this order: `configs/mobility/limits.yaml`, the node's own file (`configs/mobility/nodes/`), the target's file, `extra_params`, the clock (`use_sim_time`), then the files the launch writes for a value that has to win: `remote` for
-the wheel loops and `mobility_health` (Unity `setpoint` mode), `publish_tf: false` for the odometry (with
+the wheel loops (Unity `setpoint` mode), `publish_tf: false` for the odometry (with
 `estimation:=true`), and the lockstep and `publish_effort: false` files of the Unity adapter. So `extra_params` cannot
 undo those.
 

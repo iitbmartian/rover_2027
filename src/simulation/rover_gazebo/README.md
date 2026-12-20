@@ -50,6 +50,6 @@ rover test rover_gazebo        # unit and ros2 suites
 rover test sim rover_gazebo    # needs the simulator
 ```
 
-Suites: `src/tests/unit/simulation/rover_gazebo` (adapter launch, joint order and torques, suspension relay, C++ rocker
+Suites: `src/tests/unit/simulation/rover_gazebo` (adapter launch, joint order and torques, C++ rocker
 coupler and command watchdog) and `src/tests/ros2/simulation/rover_gazebo` (adapter node, contract, ground truth
 transform, settings). Simulator checks and measurements: `src/tests/sim/checks`.

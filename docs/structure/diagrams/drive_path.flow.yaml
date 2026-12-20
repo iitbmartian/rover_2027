@@ -8,7 +8,7 @@ description: >-
   rover_can_bus send can/fr, fl, br and bl tx frames over can0 to the wheel boards, and the same board nodes read can
   rx frames back into hw/<w>/state and hw/<w>/health. Gazebo, Unity and the mock answer on the same board topics
   with their adapter, which emulates the wheel boards. wheel_boards turns the board states into
-  mobility/wheel_feedback and mobility/joint_states. They reach wheel_controller and rover_ekf, whose odometry/filtered feeds rover_nav2, which publishes cmd_vel_nav back into twist_mux.
+  mobility/joint_states. It reaches wheel_controller, wheel_odometry, robot_state_publisher and rover_ekf, whose odometry/filtered feeds rover_nav2, which publishes cmd_vel_nav back into twist_mux.
 width: 860
 columns: [130, 455, 730]
 gap: 48
@@ -31,7 +31,7 @@ nodes:
   armb:     {kind: trigger, col: 2, row: 9, width: 190, text: Arm boards, note: "wrist shoulder elbow\nbase"}
   ws:       {kind: trigger, col: 1, row: 10, width: 240, text: "fr_board ... bl_board", note: "state and health"}
   ds:       {kind: trigger, col: 1, row: 11, width: 240, text: wheel_boards, note: "board states to feedback"}
-  fb:       {kind: step, col: 1, row: 12, width: 300, text: Wheel feedback, note: "from the board states of every target"}
+  fb:       {kind: step, col: 1, row: 12, width: 300, text: Joint states, note: "from the board states of every target"}
   wcend:    {kind: check, col: 0, row: 13, width: 220, text: wheel_controller, note: "also wheel_odometry"}
   ekf:      {kind: pass, col: 1, row: 13, width: 240, text: rover_ekf, note: "also imu/data"}
   navend:   {kind: pass, col: 1, row: 14, width: 240, text: rover_nav2, note: "publishes cmd_vel_nav, top"}
@@ -55,8 +55,8 @@ edges:
   - {from: pi, to: armb, label: "can1", route: fan}
   - {from: wheels, to: ws, label: "can/<board>/rx  CanFrame"}
   - {from: ws, to: ds, label: "hw/<w>/state  Stm32BoardState"}
-  - {from: ds, to: fb, label: "mobility/wheel_feedback  WheelFeedback"}
+  - {from: ds, to: fb, label: "mobility/joint_states  JointState"}
   - {from: simad, to: ds, route: join}
-  - {from: fb, to: wcend, label: "mobility/wheel_feedback", route: fan}
+  - {from: fb, to: wcend, label: "mobility/joint_states", route: fan}
   - {from: fb, to: ekf, label: "mobility/joint_states  JointState"}
   - {from: ekf, to: navend, label: "odometry/filtered  Odometry"}
