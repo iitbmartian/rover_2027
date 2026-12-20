@@ -15,6 +15,7 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy
 from rclpy.task import Future
+from rover_configs import BoardFile
 from rover_msgs.action import SelectBox
 from rover_msgs.msg import BioboxOutputs
 from rover_msgs.srv import ConnectBox
@@ -27,7 +28,7 @@ from std_msgs.msg import Bool, UInt8
 from rover_biobox.box_supervisor.box_addresses import BoxAddresses
 from rover_biobox.box_supervisor.box_switch import BoxSwitch, SwitchAction, SwitchTimeouts
 from rover_biobox.box_supervisor.relay_keeper import RelayKeeper
-from rover_biobox.settings import BoardFile, PackageFiles
+from rover_biobox.settings import PackageFiles
 
 NAME = "box_supervisor"
 TIMES = ["connect_timeout", "first_frame_timeout", "confirm_timeout", "max_on_time", "tick_rate"]

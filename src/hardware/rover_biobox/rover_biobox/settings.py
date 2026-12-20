@@ -1,21 +1,15 @@
-"""The files of this package, and the board file of the biobox.
+"""The files of this package.
 
 Every value of a node comes from its file in configs/bio/nodes/, and every topic, service and
 action name from configs/bio/names.yaml, both found through ConfigFiles of rover_configs. The
-board's link (ports, packet layouts, the Peltier timeout and the box addresses) is
-configs/bio/biobox.yaml, shared with the firmware tests, and is read as plain YAML because its
-block is named after the board, not a node. Used by the nodes, the launch file and the tests.
+board's link is configs/bio/biobox.yaml, read by BoardFile of rover_configs. Used by the nodes, the
+launch file and the tests.
 """
 
-from dataclasses import dataclass, field
-from types import MappingProxyType
-
-import yaml
 from rover_configs import ConfigFiles
 from rover_node_kit.launch.names_file import NamesFile
 
 PACKAGE = "rover_biobox"
-BOARD_FILE = "bio/biobox.yaml"  # below configs/
 NAMES_FILE = "bio/names.yaml"  # below configs/
 # node name -> its parameter files below configs/, in the order they load
 NODE_FILES = {
@@ -62,34 +56,3 @@ class PackageFiles:
     def source(node):
         """Where a missing value of a node is set, for the error that names it."""
         return f"configs/{NODE_FILES[node][0]}"
-
-
-@dataclass(frozen=True)
-class BoardFile:
-    """The values of configs/bio/biobox.yaml: `values` is its biobox.ros__parameters mapping.
-
-    Example:
-        values = BoardFile.load().values
-        values["feed_port"]  # 5000
-    """
-
-    path: str
-    values: MappingProxyType = field(repr=False)
-
-    @classmethod
-    def load(cls, path=None):
-        """The board file at path, or configs/bio/biobox.yaml found by ConfigFiles."""
-        path = str(path or ConfigFiles().path(BOARD_FILE))
-        with open(path, encoding="utf-8") as file:
-            data = yaml.safe_load(file) or {}
-        try:
-            values = data["biobox"]["ros__parameters"]
-        except (KeyError, TypeError) as error:
-            raise ValueError(f"{path}: no biobox.ros__parameters block") from error
-        return cls(path, MappingProxyType(values))
-
-    def require(self, key):
-        """The value of key, or a ValueError that names the key and the file."""
-        if key not in self.values:
-            raise ValueError(f"{self.path}: {key} is missing")
-        return self.values[key]

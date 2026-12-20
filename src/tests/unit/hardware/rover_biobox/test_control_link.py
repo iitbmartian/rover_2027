@@ -3,7 +3,7 @@
 import pytest
 from rover_biobox.biobox_driver.control_link import ControlPackets
 from rover_biobox.biobox_driver.frame_reader import OutOfStep
-from rover_biobox.settings import BoardFile
+from rover_configs import BoardFile
 
 pytestmark = pytest.mark.unit
 

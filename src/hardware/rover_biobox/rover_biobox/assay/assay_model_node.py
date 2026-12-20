@@ -7,6 +7,7 @@ tube's model. A tube without trained weights reads NaN.
 
 from ament_index_python.packages import get_package_share_directory
 from rclpy.node import Node
+from rover_configs import BoardFile
 from rover_msgs.msg import TubeReading
 from rover_msgs.srv import EstimateConcentration
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
@@ -15,7 +16,7 @@ from rover_node_kit.node.runner import NodeProcess
 from rover_biobox.assay.cnn.cnn_model import CnnModel
 from rover_biobox.assay.tube_boxes import SIDES, TubeBoxError, TubeBoxes
 from rover_biobox.assay.tube_estimator import EstimateError, TubeEstimator
-from rover_biobox.settings import PACKAGE, BoardFile, PackageFiles
+from rover_biobox.settings import PACKAGE, PackageFiles
 
 
 class AssayModelNode(Node):

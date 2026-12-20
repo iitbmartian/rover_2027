@@ -9,6 +9,7 @@ Example:
     ['fr', 'fl', 'br', 'bl']
 """
 
+from rover_configs.board_file import BoardFile
 from rover_configs.board_layers import BoardLayers
 from rover_configs.can_parameters import CanParameters
 from rover_configs.can_selection import CanSelection
@@ -31,6 +32,7 @@ from rover_configs.node_parameters import NodeParameters
 from rover_configs.plain_yaml import PlainYaml
 
 __all__ = [
+    "BoardFile",
     "BoardLayers",
     "BoardSpec",
     "Bus",

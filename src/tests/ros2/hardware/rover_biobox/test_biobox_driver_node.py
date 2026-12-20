@@ -13,7 +13,8 @@ from rclpy.qos import QoSProfile, QoSReliabilityPolicy
 from rover_biobox.biobox_driver.biobox_driver_node import BioboxDriverNode
 from rover_biobox.biobox_driver.feed_layout import FeedLayout
 from rover_biobox.biobox_driver.feed_link import FeedLink, SocketValues
-from rover_biobox.settings import BoardFile, PackageFiles
+from rover_biobox.settings import PackageFiles
+from rover_configs import BoardFile
 from rover_msgs.msg import BioboxOutputs
 from rover_msgs.srv import ConnectBox
 from rover_test_utils import Probe, settle, wait_for

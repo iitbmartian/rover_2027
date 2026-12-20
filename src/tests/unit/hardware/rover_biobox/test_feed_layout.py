@@ -4,7 +4,7 @@ import struct
 
 import pytest
 from rover_biobox.biobox_driver.feed_layout import FeedHeader, FeedLayout
-from rover_biobox.settings import BoardFile
+from rover_configs import BoardFile
 
 pytestmark = pytest.mark.unit
 

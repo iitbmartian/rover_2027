@@ -1,10 +1,10 @@
-"""PackageFiles and BoardFile: every node has its file and names, the board file is read whole."""
+"""PackageFiles: every node has its parameter files and its names."""
 
 from pathlib import Path
 
 import pytest
 import yaml
-from rover_biobox.settings import NODES, BoardFile, PackageFiles
+from rover_biobox.settings import NODES, PackageFiles
 from rover_configs import ConfigFiles
 
 pytestmark = pytest.mark.unit
@@ -61,25 +61,6 @@ def test_every_node_has_its_parameter_file():
 def test_an_unknown_node_has_no_files():
     with pytest.raises(KeyError):
         PackageFiles().parameters("wheel")
-
-
-def test_the_board_file_gives_the_ports_of_the_firmware():
-    board = BoardFile.load()
-    assert (board.require("feed_port"), board.require("control_port")) == (5000, 5001)
-
-
-def test_a_missing_board_value_names_the_key(tmp_path):
-    path = tmp_path / "biobox.yaml"
-    path.write_text("biobox:\n  ros__parameters:\n    feed_port: 5000\n")
-    with pytest.raises(ValueError, match="control_port is missing"):
-        BoardFile.load(path).require("control_port")
-
-
-def test_a_file_without_the_block_is_refused(tmp_path):
-    path = tmp_path / "biobox.yaml"
-    path.write_text("other: {}\n")
-    with pytest.raises(ValueError, match="no biobox.ros__parameters"):
-        BoardFile.load(path)
 
 
 def node_values(node):

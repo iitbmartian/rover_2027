@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from rover_biobox.box_supervisor.box_addresses import BoxAddresses
-from rover_biobox.settings import BoardFile
+from rover_configs import BoardFile
 
 pytestmark = pytest.mark.unit
 

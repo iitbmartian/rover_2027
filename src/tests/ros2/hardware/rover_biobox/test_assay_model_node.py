@@ -8,7 +8,8 @@ import pytest
 import yaml
 from rclpy.parameter import Parameter
 from rover_biobox.assay.assay_model_node import AssayModelNode
-from rover_biobox.settings import BoardFile, PackageFiles
+from rover_biobox.settings import PackageFiles
+from rover_configs import BoardFile
 from rover_msgs.srv import EstimateConcentration
 from rover_test_utils import Probe, unknown_parameters, yaml_parameters
 from sensor_msgs.msg import CompressedImage
