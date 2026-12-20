@@ -76,7 +76,6 @@ def make_controller(zero_eps=1e-3):
         kp=0.1,
         ki=0.6,
         kv=0.0625,
-        ks=0.03,
         i_limit=0.4,
         hold_i_limit=0.3,
         zero_setpoint_eps=zero_eps,
@@ -86,7 +85,6 @@ def make_controller(zero_eps=1e-3):
             kp=0.35,
             ki=0.5,
             kv=0.06,
-            ks=0.02,
             i_limit=0.4,
             out_limit=0.8,
             zero_setpoint_eps=zero_eps,
@@ -165,6 +163,8 @@ def run_case(kind, n=4000, dt=0.005):
         sp_d = [6.0 * math.sin(0.3 * t) if (k // 500) % 3 else 0.0 for _ in range(4)]
         if kind == "signs":
             sp_s = [-0.0 if (k // 50) % 2 else 0.0 for _ in range(4)]
+            sp_d = [-0.0 if (k // 70) % 2 else 0.0 for _ in range(4)]
+        th = [a + 0.02 * (s - a) + rnd.gauss(0, 0.003) for a, s in zip(th, sp_s, strict=False)]
         if kind == "stops":
             # a steering error beyond pi, as a wheel at one stop with the target at the other:
             # the error is the plain difference, so the effort pushes back through zero

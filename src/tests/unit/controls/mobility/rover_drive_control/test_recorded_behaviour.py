@@ -86,15 +86,14 @@ def test_a_message_gives_its_values_by_name_and_leaves_out_what_is_not_finite():
     )
     pos, vel, _ = JointStateMsg.to_dicts(msg)
     assert pos == {"fl_steer": 0.3} and vel == {"fl_steer": 0.0, "fl_drive": 1.5}
-    assert JointStateMsg.usable(pos, vel, msg.name) == ["fl_steer", "fl_drive"]
 
 
-def test_a_drive_joint_without_a_speed_is_not_usable():
+def test_a_reading_beyond_the_old_plausible_limits_is_passed_on_as_it_is():
+    # wheel_joints judges a speed (speed_implausible); mobility takes joint_states as they come
     msg = JointStateMsg.make(
-        JointState().header.stamp, ["fl_drive"], position=[5.0], velocity=[math.nan]
+        JointState().header.stamp, ["fl_drive"], position=[0.0], velocity=[1.0e6]
     )
-    pos, vel, _ = JointStateMsg.to_dicts(msg)
-    assert JointStateMsg.usable(pos, vel, msg.name) == []
+    assert JointStateMsg.to_dicts(msg)[1] == {"fl_drive": 1.0e6}
 
 
 # -- the loops on joint states -------------------------------------------------
@@ -120,27 +119,29 @@ def test_the_drive_target_shrinks_with_the_cosine_of_the_steering_error():
     assert ctl.drive_target["fl_drive"] == 0.0
 
 
-def test_a_drive_joint_without_a_speed_gets_zero_effort_today():
-    # PR 4 changes this: the wheel then runs on its feed forward alone
+def test_a_drive_joint_without_a_speed_runs_on_its_feed_forward_alone():
     out = loops().update(setpoints(), *joint_states(0.0, 1.0, drop=("fl_drive",)), DT)
-    assert out["fl_drive"] == 0.0
-    assert out["fr_drive"] > 0.0
+    assert out["fl_drive"] == pytest.approx(0.2 * 2.0)  # kv * setpoint, nothing from the error
+    assert out["fr_drive"] > out["fl_drive"]  # the others add their correction
 
 
-def test_the_static_friction_term_adds_to_a_moving_setpoint_today():
-    # PR 4 removes ks from the drive loop
-    with_ks = WheelController(["fl"], STEER, PidGains(kv=0.2, ks=0.05))
-    without = WheelController(["fl"], STEER, PidGains(kv=0.2))
-    state = ({"fl_steer": 0.0}, {"fl_drive": 2.0}, DT)
+def test_the_drive_loop_has_no_static_friction_term():
+    ctl = WheelController(["fl"], STEER, PidGains(kv=0.2))
     sp = {"fl_steer": 0.0, "fl_drive": 2.0}
-    assert with_ks.update(sp, *state)["fl_drive"] - without.update(sp, *state)["fl_drive"] == (
-        pytest.approx(0.05)
-    )
+    out = ctl.update(sp, {"fl_steer": 0.0}, {"fl_drive": 2.0}, DT)
+    assert out["fl_drive"] == pytest.approx(0.2 * 2.0)
+    assert not hasattr(PidGains(), "ks")
 
 
 # -- the state of the drive ----------------------------------------------------
 def judge(machine, **given):
-    base = {"brake": False, "any_fresh": True, "fresh": True, "had_setpoints": True}
+    base = {
+        "brake": False,
+        "feedback": True,
+        "waiting": False,
+        "fresh": True,
+        "had_setpoints": True,
+    }
     return machine.judge(StateInputs(**{**base, **given}))
 
 
@@ -150,16 +151,14 @@ def test_the_drive_state_follows_a_scripted_run():
     assert judge(machine) == "running"
     assert judge(machine, fresh=False) == "braking_stale"
     assert judge(machine, brake=True) == "braking"
-    assert judge(machine, brake=True, any_fresh=False) == "brake_cut"
-    assert judge(machine, any_fresh=False) == "feedback_stale"
+    assert judge(machine, brake=True, feedback=False) == "brake_cut"
+    assert judge(machine, feedback=False) == "feedback_stale"
 
 
-def test_old_feedback_is_judged_joint_by_joint_today():
-    # PR 4 replaces this by one rule: no joint_states at all stops the rover
-    limits = InputLimits(0.2, 0.3, DT, 0.25)
-    inputs = LoopInputs(limits)
+def test_joint_states_are_judged_as_one_message():
+    inputs = LoopInputs(InputLimits(0.2, 0.3, DT, 0.25))
     pos, vel = joint_states(0.0, 1.0, drop=("br_drive",))
-    inputs.take_feedback(pos, vel, JointStateMsg.usable(pos, vel, [*pos, *vel]), Stamp, Clock(10.0))
-    stale = inputs.stale(Clock(10.1))
-    assert stale.joints == {"br_drive"}
-    assert inputs.stale(Clock(10.5)).everything
+    inputs.take_feedback(pos, vel, Stamp, Clock(10.0))
+    assert inputs.feedback_fresh(Clock(10.1))
+    assert inputs.missing_speeds() == ("br_drive",)
+    assert not inputs.feedback_fresh(Clock(10.5))

@@ -6,18 +6,17 @@ override them, as fl_drive.kp. Gains, rates, timeouts and switches may change wh
 (loops/loop_parameters.py); the loops keep their integrators through a change of gains.
 
 There is no arming: the loops run whenever the brake is released and the setpoints are fresh.
-Feedback is judged per wheel. A wheel with old feedback gets zero effort and a reset loop, and
-runs again on its own, with fresh integrators, when its feedback is fresh again. The other wheels
-keep running meanwhile, the state stays "running", and the stale wheels are named in the reason
-of the drive state and as a warning in the diagnostics. Only when no wheel has fresh feedback is
-the state "feedback_stale".
+Feedback is the newest mobility/joint_states. Without a message for feedback_timeout every joint
+gets zero effort (state feedback_stale, reason no_joint_states). When messages come again the loops
+wait until the setpoints have been at rest once. A drive joint that is not in a message that came
+runs on its feed forward alone, and the wheel is named in the reason of the drive state and as a
+warning in the diagnostics.
 
 With remote: true something else runs the loops. This node then only owns the gains and the safety
 states, and publishes the loop settings and an enable. The enable is true while running and while
 braking on a brake: the loops elsewhere then keep holding the wheels on the stopped setpoints
 that swerve_kinematics sends, and cut the effort only when it goes false. When braking ends the
-enable is dropped for remote_reset_time, so those loops reset too. The enable is one flag for
-all the loops there, so it also goes false while any wheel has old feedback.
+enable is dropped for remote_reset_time, so those loops reset too.
 
 With feedback fresh and the setpoints stale after having been fresh (a dead kinematics node), the
 wheels are held still like on a brake (stale_brake).
@@ -44,8 +43,7 @@ from rover_drive_control.loops.drive_state import (
 from rover_drive_control.loops.loop_inputs import InputLimits, LoopInputs
 from rover_drive_control.loops.loop_parameters import TIMERS, LoopParameterTable
 from rover_drive_control.loops.remote_reset import RemoteResetRule
-from rover_drive_control.loops.stale_feedback import StaleFeedback
-from rover_drive_control.loops.stale_log import StaleLog
+from rover_drive_control.loops.rest_rule import RestRule
 from rover_drive_control.loops.wheel_controller import WheelController
 from rover_drive_control.outputs.effort_output import EffortOutput
 from rover_drive_control.outputs.loop_diagnostics import LoopDiagnostics
@@ -65,7 +63,7 @@ NUMBERS = (
     "state_rate",
     "remote_reset_time",
     "remote_config_period",
-    "stale_log_period",
+    "rest_speed",
 )
 POSITIVE = (
     "update_rate",
@@ -74,7 +72,6 @@ POSITIVE = (
     "feedback_timeout",
     "setpoint_timeout",
     "remote_config_period",
-    "stale_log_period",
 )
 
 
@@ -112,8 +109,9 @@ class WheelControllerNode(Node):
             steer_release=float(read("steer_release")),
         )
         self.brake = False
-        self.stale = StaleFeedback()  # the wheels with old feedback at the last step
-        self.stale_log = StaleLog(float(read("stale_log_period")))
+        self.rest = RestRule()
+        self.rest_speed = float(read("rest_speed"))  # rad/s
+        self.missing = ()  # the drive joints with no speed in the newest joint_states
         self.steer_mode = ""  # not known until someone says
         self.last_u = dict.fromkeys(JOINTS, 0.0)
 
@@ -165,7 +163,7 @@ class WheelControllerNode(Node):
         self.machine.brake_hold = bool(read("brake_hold"))
         self.machine.stale_brake = bool(read("stale_brake"))
         self.reset_rule = RemoteResetRule(float(read("remote_reset_time")))
-        self.stale_log.set_period(float(read("stale_log_period")))
+        self.rest_speed = float(read("rest_speed"))
         if any(name in changed for name in TIMERS):
             self._start_timers()
         if self.remote_output:
@@ -178,9 +176,9 @@ class WheelControllerNode(Node):
         position, velocity, _ = JointStateMsg.to_dicts(msg)
         self.inputs.take_setpoints(position, velocity, self.get_clock().now())
 
-    def on_feedback(self, pos, vel, present, stamp):
-        """Take new feedback, and run the loops on it with sync_to_feedback."""
-        self.inputs.take_feedback(pos, vel, present, stamp, self.get_clock().now())
+    def on_feedback(self, pos, vel, stamp):
+        """Take new joint states, and run the loops on them with sync_to_feedback."""
+        self.inputs.take_feedback(pos, vel, stamp, self.get_clock().now())
         if self.sync and not self.remote:
             self.step(from_feedback=True)
 
@@ -199,15 +197,15 @@ class WheelControllerNode(Node):
     # -- loop --------------------------------------------------------------
     def step(self, from_feedback=False):
         """Judge the state and send the effort, or the enable of the remote loops."""
-        stale_changed = self._follow_stale()
+        reason = self.machine.reason
         state = self._judge()
         changed = state != self.state
         if changed:
             self._change_state(state)
-        if changed or stale_changed:
-            self.publish_state()  # once, with the new state and the new stale wheels together
+        if changed or self.machine.reason != reason or self._follow_missing():
+            self.publish_state()  # once, with the new state and the new reason together
         if self.remote:
-            self.remote_output.enable(state, self._seconds(), complete=not self.stale)
+            self.remote_output.enable(state, self._seconds())
             return
         if state not in ACTIVE_STATES:
             u = dict.fromkeys(JOINTS, 0.0)
@@ -220,27 +218,31 @@ class WheelControllerNode(Node):
     def _judge(self):
         now = self.get_clock().now()
         inputs = self.inputs
+        feedback = inputs.feedback_fresh(now)
+        waiting = self.rest.follow(feedback, inputs.at_rest(self.rest_speed))
+        self.machine.waiting = waiting and feedback
         return self.machine.judge(
             StateInputs(
                 brake=self.brake,
-                any_fresh=not self.stale.everything,
+                feedback=feedback,
+                waiting=waiting,
                 fresh=inputs.setpoints_fresh(now),
                 had_setpoints=inputs.setpoint_time is not None,
             )
         )
 
-    def _follow_stale(self):
-        """Keep the stale wheels and log a loss or a return. True when the wheels changed, so the
-        caller publishes the state once, after it has judged the new state."""
-        before = set(self.stale.wheels())
-        self.stale = self.inputs.stale(self.get_clock().now())
-        for level, text in self.stale_log.lines(self.stale, self._seconds()):
-            # one call site per severity: rclpy keeps one severity for each line that logs
-            if level == "warn":
-                self.get_logger().warn(text)
-            else:
-                self.get_logger().info(text)
-        return set(self.stale.wheels()) != before
+    def _follow_missing(self):
+        """Keep the drive joints without a speed and log a loss or a return. True when they
+        changed, so the caller publishes the state once, after it has judged the new state."""
+        missing = self.inputs.missing_speeds() if self.inputs.feedback_time is not None else ()
+        if missing == self.missing:
+            return False
+        if missing:
+            self.get_logger().warn(f"no speed from {', '.join(missing)}: feed forward only")
+        else:
+            self.get_logger().info("every drive joint gives its speed again")
+        self.missing = missing
+        return True
 
     def _change_state(self, state):
         text = f"controller state: {self.state} -> {state}"
@@ -262,11 +264,10 @@ class WheelControllerNode(Node):
     def _run_loops(self, state):
         inputs = self.inputs
         dt = inputs.step_time(self.get_clock().now()) if self.sync else self.dt
-        stale = self.stale.joints
         if state != "running":
-            return self.ctl.update(inputs.hold, inputs.position, inputs.velocity, dt, stale=stale)
+            return self.ctl.update(inputs.hold, inputs.position, inputs.velocity, dt)
         return self.ctl.update(
-            inputs.setpoints, inputs.position, inputs.velocity, dt, inputs.setpoint_rates, stale
+            inputs.setpoints, inputs.position, inputs.velocity, dt, inputs.setpoint_rates
         )
 
     def _seconds(self):
@@ -278,7 +279,7 @@ class WheelControllerNode(Node):
 
     def publish_state(self):
         """Publish what the drive is doing and why."""
-        self.state_output.send(self.machine, self.brake, self.steer_mode, self.stale)
+        self.state_output.send(self.machine, self.brake, self.steer_mode, self.missing)
 
     def publish_diagnostics(self):
         """Publish the state and the error of every loop."""

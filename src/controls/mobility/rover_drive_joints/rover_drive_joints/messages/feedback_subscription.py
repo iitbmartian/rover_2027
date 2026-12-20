@@ -15,10 +15,11 @@ class FeedbackSubscription:
 
     @staticmethod
     def create(node, callback, qos=10):
-        """callback(pos, vel, fresh, stamp). Returns the subscription."""
+        """callback(pos, vel, stamp): the finite values by joint, and the message stamp. Returns the
+        subscription."""
 
         def on_joint_state(msg):
             pos, vel, _ = JointStateMsg.to_dicts(msg)
-            callback(pos, vel, JointStateMsg.usable(pos, vel, msg.name), msg.header.stamp)
+            callback(pos, vel, msg.header.stamp)
 
         return node.create_subscription(JointState, JOINT_STATES, on_joint_state, qos)

@@ -24,7 +24,6 @@ namespace Mobility
         public string name = "";          // joint, e.g. "fl_steer" (for the config message)
         public double kp, ki, kd;
         public double kv;                 // feedforward per unit setpoint
-        public double ks;                 // static-friction feedforward * sign(setpoint)
         public double kr;                 // feedforward per unit setpoint rate
         public double out_limit = 1.0;
         public double i_limit = 1.0;
@@ -110,7 +109,7 @@ namespace Mobility
             // sign as Python's copysign: the sign bit decides, so -0.0 is negative
             bool negative = BitConverter.DoubleToInt64Bits(setpoint) < 0;
             double sign = Math.Abs(setpoint) < g.zero_setpoint_eps ? 0.0 : (negative ? -1.0 : 1.0);
-            double ff = g.kv * setpoint + g.ks * sign + g.kr * setpointRate;
+            double ff = g.kv * setpoint + g.kr * setpointRate;
             double p = g.kp * e;
 
             // Conditional integration: skip if it would push a saturated output further.

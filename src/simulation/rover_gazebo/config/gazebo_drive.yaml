@@ -13,7 +13,7 @@ wheel_controller:
     # of rover_motors.yaml the steering gains are times 8 / 1.63, its no load speeds before and now.
     # kr and kv are 1 / the no load speeds. The drive feedback gains stay, as loops.yaml says.
     steer: {kp: 3.9, ki: 2.45, kd: 0.15, kr: 0.61, i_limit: 0.6, deadzone: 0.002}
-    drive: {kp: 0.05, ki: 0.6, kd: 0.0, kv: 0.19, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
+    drive: {kp: 0.05, ki: 0.6, kd: 0.0, kv: 0.19, i_limit: 0.4, hold_i_limit: 0.3}
 
 # The drive adapter of this target: efforts in, the joints out.
 gazebo_adapter:

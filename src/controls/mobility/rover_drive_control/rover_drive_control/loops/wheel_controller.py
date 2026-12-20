@@ -60,18 +60,17 @@ class WheelController:
         for pid in self.pids.values():
             pid.reset()
 
-    def update(self, setpoints, positions, velocities, dt, setpoint_rates=None, stale=()):
+    def update(self, setpoints, positions, velocities, dt, setpoint_rates=None):
         """setpoints: angle rad for steering, speed rad/s for drive. Returns {joint: u}.
 
-        `stale` names the joints whose feedback is old. Each gets zero effort and a reset loop of
-        its own, and the other loops go on. A stale steering joint also stops the drive loop of
-        its wheel, which needs the steering angle, and a stale drive joint leaves its steering
-        loop running."""
+        A wheel without a usable steering angle gets zero effort and reset loops. A drive joint
+        without a speed has no feedback term: its loop runs on the feed forward of its setpoint
+        alone, so the wheel keeps driving."""
         rates = setpoint_rates or {}
         out = {}
         for w in self.wheels:
             s, d = f"{w}_steer", f"{w}_drive"
-            if s in stale or not self._usable(setpoints, positions, s):
+            if not self._usable(setpoints, positions, s):
                 # no usable steering measurement: no effort, and no state kept for later
                 out[s] = out[d] = 0.0
                 self.pids[s].reset()
@@ -95,11 +94,10 @@ class WheelController:
             if self.steer_release > 0.0 and abs(target) < 1e-6 and abs(error) > self.steer_release:
                 self.pids[d].reset()
                 out[d] = 0.0
-            elif d not in stale and math.isfinite(velocities.get(d, math.nan)):
+            elif math.isfinite(velocities.get(d, math.nan)):
                 out[d] = self.pids[d].update(target, velocities[d], dt)
             else:
-                out[d] = 0.0
-                self.pids[d].reset()
+                out[d] = self.pids[d].feed_forward(target)
         return out
 
     @staticmethod

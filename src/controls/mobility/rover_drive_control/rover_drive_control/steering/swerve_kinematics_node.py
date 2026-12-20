@@ -174,7 +174,7 @@ class SwerveKinematicsNode(Node):
         if self.session.set_brake(engaged, self.get_clock().now()):
             self.get_logger().info("brake released, waiting for a new command")
 
-    def on_feedback(self, pos, _vel, _present, _stamp):
+    def on_feedback(self, pos, _vel, _stamp):
         """Seed the steering setpoints once from the measured angles."""
         if not self.seeded and all(j in pos for j in STEER_JOINTS):
             self.session.seed([pos[j] for j in STEER_JOINTS])

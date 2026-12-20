@@ -26,9 +26,5 @@ def test_joint_state_refuses_a_list_of_the_wrong_length():
         JointStateMsg.make(_stamp(), ["fl_steer"], position=[0.0, 1.0])
 
 
-def test_a_left_out_value_never_counts_as_usable():
-    assert JointStateMsg.usable({"fl_steer": 0.0}, {}, ["fl_steer", "fl_drive"]) == ["fl_steer"]
-
-
 def _stamp():
     return Time()

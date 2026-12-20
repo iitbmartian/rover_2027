@@ -13,7 +13,7 @@ wheel_controller:
     # Unity's motor model is still the earlier model motor (MobilityBridge inspector: 50:1 and 100:1,
     # 0.5 ohm), not rover_motors.yaml, so these gains stay those tuned for it.
     steer: {kp: 5.5, ki: 1.0, kd: 0.04, kr: 0.15, i_limit: 0.4, deadzone: 0.002}
-    drive: {kp: 0.1, ki: 0.6, kd: 0.0, kv: 0.0625, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
+    drive: {kp: 0.1, ki: 0.6, kd: 0.0, kv: 0.0625, i_limit: 0.4, hold_i_limit: 0.3}
 
 # The drive adapter of this target: efforts in, the joints out.
 unity_adapter:

@@ -6,8 +6,8 @@ from rover_node_kit.node.live_changes import LIVE, Checks, ParameterTable
 from rover_drive_control.pid.pid_gains import GAIN_FIELDS
 
 TIMERS = ("update_rate", "diagnostics_rate", "state_rate")
-POSITIVE = (*TIMERS, "feedback_timeout", "setpoint_timeout", "stale_log_period")
-NOT_NEGATIVE = ("sync_max_dt", "steer_release", "remote_reset_time")
+POSITIVE = (*TIMERS, "feedback_timeout", "setpoint_timeout")
+NOT_NEGATIVE = ("sync_max_dt", "steer_release", "remote_reset_time", "rest_speed")
 SWITCHES = ("cos_scaling", "brake_hold", "stale_brake")
 START = ("remote", "remote_config_period", "sync_to_feedback")
 
