@@ -2,7 +2,7 @@
 
 import time
 
-from app.output import ProcessRow
+from app.output import PARTLY, UP, WAITING, ProcessRow
 
 from .computers import ComputersError
 from .graph import Classifier
@@ -58,6 +58,35 @@ class Session:
             if code:
                 break
         return self._finish(code, names, "up", began)
+
+    def plan(self, names) -> int:
+        """Say what `up` would do with these names, bottom first, and start nothing."""
+        try:
+            order = self._processes.start_order(names, self._simulator)
+            steps = self._computers.steps(order, self._this or "here", self._simulator)
+        except (ProcessesError, ComputersError) as error:
+            self._out.error(str(error))
+            return 1
+        snapshot = self._graph.snapshot()
+        number = 0
+        for step in steps:
+            place = self._processes
+            if not self._simulator:  # health has a node named after each computer
+                place = place.placed(lambda _, here=step.computer: (here,))
+            states = Classifier(place, self._simulator).all(snapshot)
+            for name in step.processes:
+                number += 1
+                row = f"{number:2}  {name:<13} {step.computer:<8} "
+                self._out.line(row + self._to_do(states[name]))
+        return 0
+
+    @staticmethod
+    def _to_do(state) -> str:
+        if state.state in (UP, WAITING):
+            return "already up"
+        if state.state == PARTLY:
+            return f"partly up, missing {', '.join(state.missing)}"
+        return "would start"
 
     def _finish(self, code, names, state, began, left=()) -> int:
         """The one-line result of up and down, then the code unchanged. left: not stopped."""

@@ -15,7 +15,7 @@ class UpCommand(Command):
     group = "Robot"
     usage = "up [user@pi] [--setup] [--sim [gazebo|unity]]"
     description = "the whole rover from the laptop: dashboard, the Pi's stack and joystick"
-    PROCESSES = "up <process ...> [name=value] [--sim gazebo|unity] [--here]"
+    PROCESSES = "up <process ...> [name=value] [--plan] [--sim gazebo|unity] [--here]"
     passthrough = True
     see_also = ("down", "status", "logs")
     summaries = {
@@ -28,9 +28,10 @@ class UpCommand(Command):
     }
 
     def documented(self, parser):
-        from .processes import ProcessArguments
+        from .processes import ProcessArguments, UpProcesses
 
         parser.add_argument("processes", nargs="*", help="processes, and name=value for the launch")
+        UpProcesses.add_plan(parser)
         ProcessArguments.add(parser)
 
     @property

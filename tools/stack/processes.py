@@ -214,6 +214,23 @@ class Processes:
             if stand not in self._processes:
                 raise ProcessesError(f"a process stands in for {stand}, which is not a process")
         self._refuse_cycles()
+        for target in ("", *SIMULATORS):
+            self._refuse_two_owners(target)
+
+    def _refuse_two_owners(self, target):
+        """A node belongs to one process; the others list it under `also`."""
+        owners = {}
+        for process in self._processes.values():
+            if process.name in self.stand_ins() if target else process.stands_in_for:
+                continue  # on a simulator it is replaced; the simulator is no part of the rover
+            for node in process.nodes_for(target):
+                owner = owners.setdefault(node, process.name)
+                if owner != process.name:
+                    raise ProcessesError(
+                        f"{node} belongs to {owner} and to {process.name}"
+                        f"{f' on {target}' if target else ''}: keep it in one, the other lists it "
+                        "under also"
+                    )
 
     def _refuse_cycles(self):
         done, path = set(), []

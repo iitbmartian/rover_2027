@@ -265,3 +265,21 @@ def test_the_wheel_joints_and_the_description_are_one_launch_on_the_rover(dry):
     code, lines = dry("up", "joints", "--here", "--computer", "pi")
     assert code == 0
     assert commands(lines) == ["ros2 launch rover_bringup joints.launch.py domain:=hardware"]
+
+
+def test_a_plan_shows_the_order_and_the_computers_and_starts_nothing(dry):
+    code, lines = dry("up", "teleop", "--plan", "--computer", "laptop")
+    rows = [line.split() for line in lines]
+    assert code == 0 and not commands(lines)
+    assert [(r[1], r[2]) for r in rows] == [
+        *((name, "pi") for name in ("can", "boards", "joints", "brake", "loops", "drive")),
+        ("teleop", "laptop"),
+    ]
+    assert all(line.endswith("would start") for line in lines)
+
+
+def test_a_plan_on_a_simulator_puts_every_process_here(dry):
+    code, lines = dry("up", "drive", "--plan", "--sim", "gazebo", "--computer", "laptop")
+    assert code == 0 and [line.split()[1:3] for line in lines] == [
+        [name, "laptop"] for name in ("brake", "sim", "loops", "drive")
+    ]

@@ -100,7 +100,7 @@ rover can doctor                       # on the Pi: PASS, WARN or FAIL for every
 | `calibrate sensors\|filter [--wheel fl\|fr\|bl\|br]` | measure the sensors of a wheel, or tune its steering filter, in a window |
 | `panel [--sim gazebo\|unity] [--computer <name>] [--demo]` | the rover in one terminal screen: processes, wheels, battery, brake, driving |
 | `up [user@pi] [--setup] [--sim [gazebo\|unity]]` | the whole rover from the laptop: dashboard, the Pi's stack and joystick |
-| `up <process ...> [name=value] [--sim gazebo\|unity] [--here]` | start processes, only where nodes are missing, on their computers |
+| `up <process ...> [name=value] [--plan] [--sim gazebo\|unity] [--here]` | start processes, only where nodes are missing, on their computers |
 | `down [process ...] [--alone] [--sim gazebo\|unity] [--here]` | stop processes; the processes above keep running and report it |
 | `restart <process ...> [--sim gazebo\|unity] [--here]` | stop and start processes again |
 | `status [-v] [--watch] [--sim gazebo\|unity]` | the processes of the rover and their state; -v lists the nodes |
