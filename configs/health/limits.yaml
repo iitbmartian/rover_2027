@@ -3,28 +3,6 @@
 # limits and the sensors' datasheets, and say the source in the comment when you do.
 # A band has warn, error and margin: the level starts past warn or error, and clears only after the
 # value has come back by margin. A value equal to a limit is not past it.
-power_health:
-  ros__parameters:
-    voltage.warn: 22.5          # V, pack voltage under this warns. PLACEHOLDER: 3.75 V a cell of the 6S pack
-    voltage.error: 21.5         # V, under this is an error. PLACEHOLDER: above the 21 V of the box's buzzer, so the verdict warns first
-    voltage.margin: 0.3         # V
-    soc.warn: 0.25              # 0 to 1, charge under this warns. PLACEHOLDER
-    soc.error: 0.15             # 0 to 1. PLACEHOLDER
-    soc.margin: 0.03            # 0 to 1
-    cell_gap.warn: 0.10         # V, largest minus smallest cell over this is cell_imbalance. PLACEHOLDER
-    cell_gap.margin: 0.02       # V
-    cell_temperature.warn: 45.0   # degC, the hottest BMS sensor. PLACEHOLDER: from the cell datasheet
-    cell_temperature.error: 60.0  # degC. PLACEHOLDER
-    cell_temperature.margin: 3.0  # degC
-    box_temperature.warn: 50.0    # degC, inside the power box. PLACEHOLDER
-    box_temperature.error: 65.0   # degC. PLACEHOLDER
-    box_temperature.margin: 3.0   # degC
-    humidity.warn: 85.0         # %RH, inside the power box. PLACEHOLDER
-    humidity.margin: 5.0        # %RH
-    packet_timeout: 3.0         # s without a packet from the box is link_lost: three missed packets at 1 Hz
-    bms_timeout: 10.0           # s without a BMS frame at the ESP32 is bms_silent; the same as BMS_TIMEOUT_MS of the sketch
-    bms_start_grace: 20.0       # s of ESP32 uptime in which a BMS not yet heard is not called silent. PLACEHOLDER: a BLE scan takes 5 s
-
 computer_health:
   ros__parameters:
     cpu_temperature.warn: 70.0    # degC. PLACEHOLDER: check against the Pi 5, Jetson and NUC documents

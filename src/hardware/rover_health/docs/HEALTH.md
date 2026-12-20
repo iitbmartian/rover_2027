@@ -1,6 +1,6 @@
 # Health verdicts
 
-What `power_health` and `computer_health` say, and why. Every verdict is only reported: nothing
+What `computer_health` says, and why. The power box has no verdict: `health/power_box` is a reading of the current, the battery voltage, the temperature and the humidity. The verdict is only reported: nothing
 stops or slows the rover because of it. Every limit is in [limits.yaml](../../../../configs/health/limits.yaml), and
 **every number there is a placeholder until the bench test** with the real battery and power box.
 
@@ -8,7 +8,6 @@ stops or slows the rover because of it. Every limit is in [limits.yaml](../../..
 
 | Topic | Type | From | Rate |
 |---|---|---|---|
-| `health/power` | `diagnostic_msgs/DiagnosticArray` | `power_health` | 1 Hz |
 | `health/computers` | `diagnostic_msgs/DiagnosticArray` | `computer_health` | 1 Hz |
 
 The first status of each array is the whole domain: its `level` (ok, warn, error), a `message` that gives the reasons
@@ -22,33 +21,10 @@ A limit is a band: a warn level, usually an error level, and a margin.
 - A reading past a limit raises the level at once. A value equal to the limit is not past it.
 - The level clears only when the reading has come back past the limit by the margin, so it does not flicker at the
   edge. An error steps down to warn, and warn to ok, each past its own margin.
-- A reading that is not a number is shown as `not_available` and is never judged. A dead sensor does not make a
-  state by itself. A BMS that stops answering does, through `bms_silent`.
+- A reading that is not a number is shown as `not_available` and is never judged.
 
 When several problems apply, the worst level names the state. At the same level the order below decides. The message
 joins the reasons of all of them, the named one first.
-
-## Power: `health/power`
-
-| State | Level | Reads as | Order |
-|---|---|---|---|
-| `link_lost` | error | no packet from the power box for `packet_timeout`, or never. The other readings are shown as `stale` | 1 |
-| `bms_silent` | error | packets arrive, but the BMS has not answered the box for `bms_timeout`, or never, once the box has run `bms_start_grace` | 2 |
-| `bms_fault` | error | the charge or the discharge MOSFET is off | 3 |
-| `low_battery` | warn, then error | pack voltage or charge under its band | 4 |
-| `hot` | warn, then error | the hottest BMS sensor or the box temperature over its band | 5 |
-| `cell_imbalance` | warn | the largest minus the smallest cell over `cell_gap.warn` | 6 |
-| `humid` | warn | box humidity over `humidity.warn` | 7 |
-| `ok` | ok | none of the above | |
-
-A silent BMS hides its old values: voltage, charge, cells and cell temperatures are not judged while it is silent.
-The box temperature and humidity still are. If the box's buzzer sounds, the message says so.
-
-| Status | Shows |
-|---|---|
-| `health/power/battery` | `voltage`, `current` (A, positive while discharging), `soc`, `cell_gap`, `cell_temperature`, `bms_age` |
-| `health/power/power_box` | `temperature`, `humidity` |
-| `health/power/link` | `age` of the last packet, `link_loss`, `wifi_rssi`, `buzzer_alarm`, `uptime` |
 
 ## Computers: `health/computers`
 
@@ -70,7 +46,6 @@ judged.
 ## Not here
 
 - Any action on a verdict: stopping, slowing, or muting the buzzer.
-- BMS fault codes and balancing: `BatteryReadings` has no such fields. `bms_fault` is a MOSFET that is off.
-- A cross-check of the battery pin of the power box against the BMS voltage.
+- A verdict on the power box and the battery. The readings are shown and not judged.
 - Memory, disk and load limits.
 - The base station display.

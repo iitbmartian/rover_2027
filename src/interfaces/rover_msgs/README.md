@@ -19,8 +19,7 @@ from the repo, so a change here reaches everyone.
 | `CanFrame` | One CAN frame, received from or to be sent on the bus by `rover_can_bus` |
 | `CanHealth`, `BoardHealth`, `CanTypeStats` | Health and traffic of the CAN bus and its boards, from `can_manager` |
 | `CanBusStats`, `CanBoardStats` | Counts and timings of one bus and of each of its boards, on `can/<bus>/bus_stats`, from the driver |
-| `BatteryReadings` | One sample of the Daly BMS in physical units: pack voltage, current, charge, cells and temperatures, for `health/battery` |
-| `PowerBoxReadings` | One sample of the power box: rail voltages and currents, temperature, humidity, buzzer state and link quality, for `health/power_box` |
+| `PowerBoxStatus` | One sample of the power box: the current, the battery voltage, the temperature and the humidity, for `health/power_box` |
 | `ComputerReadings` | One sample of a computer: temperatures, throttle and under-voltage flags, frequency, load, memory, disk and supply voltages, for `health/computers/<name>` |
 
 | Service | Purpose |
@@ -36,9 +35,9 @@ There are no actions yet. The brake service `safety/brake_request` uses `std_srv
 
 - One definition per file, CamelCase names, snake_case fields, units and signs in comments.
 - State and telemetry messages carry a header.
-- Append fields at the end. A breaking change is a new message name.
+- Append fields at the end of a message in use. A breaking change is a new message name, and the same change moves every user to it and deletes the old message.
 - From Python, pass floats to float fields.
-- New files are found by a glob, so adding or removing a message needs no CMake change. A removed message leaves no deprecated copy.
+- New files are found by a glob, so adding or removing a message needs no CMake change. Delete a message that nothing uses.
 
 ## Test
 
@@ -48,4 +47,5 @@ rover test rover_msgs
 ```
 
 Suites: `src/tests/unit/interfaces/rover_msgs` (messages and the steer mode service) and
-`src/tests/ros2/interfaces/rover_msgs`. The rule `message_check` compares the files with `origin/main`.
+`src/tests/ros2/interfaces/rover_msgs`. The rule `message_check` compares the files with `origin/main`,
+and fails when a deleted message still has a user.

@@ -39,7 +39,7 @@ entries and the three round limit. A small fix and a question about the code ski
 | Object-oriented | Everything is class based, with data in frozen dataclasses. Required entry functions are thin shells. C firmware uses a struct with its functions. |
 | Names | Plain words from the team's domain: [naming](.claude/skills/write/skills/content/references/naming.md). |
 | Nodes | Logic lives in plain classes, nodes stay thin, topic names are relative and listed in `contract.yaml`. |
-| Messages | Defined in `rover_msgs`, append only. A breaking change takes a new message name. |
+| Messages | Defined in `rover_msgs`. A message in use only gains fields. A breaking change takes a new message name and deletes the old one. Delete a message that nothing uses. |
 | Float fields | Pass floats from Python (`0.0`). An integer can abort the process or send wrong values. |
 | Tests | Test first. Tests, mocks and fakes live in `src/tests`; suites are `src/tests/<unit\|ros2\|sim>/<group>/<package>`, each file with one marker: `unit`, `ros`, `rostest` or `sim`. |
 | Large files | Meshes and other large binaries go through Git LFS. Rosbags and credentials stay out of git. |

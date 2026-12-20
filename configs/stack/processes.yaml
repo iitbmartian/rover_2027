@@ -163,7 +163,7 @@ processes:
         argument: ""
         requires: zed_wrapper
 
-  health:  # battery, power box and computer readings; only reads
+  health:  # power box and computer readings; only reads
     description: health readings
     needs: []
     launch:
@@ -172,7 +172,7 @@ processes:
         args: ["computer:={computer}"]
         # computer_monitor is named after its computer (computer_monitor_pi ...), so the three
         # live on one domain; the other three exist once, on once_on
-        nodes: [power_box_bridge, "computer_monitor_{computer}", power_health, computer_health]
+        nodes: [power_box_bridge, "computer_monitor_{computer}", computer_health]
         argument: nodes
         once_on: pi
 

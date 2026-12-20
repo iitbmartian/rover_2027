@@ -85,9 +85,9 @@ class FakeParamPage:
         ("CAN / Buses", "can0.bitrate", 1000000, ("CAN system",), CAN, "bit rate of can0", None),
         (
             "Power and computers / Limits",
-            "low_volts",
-            21.5,
-            ("power_health",),
+            "cpu_temperature.warn",
+            70.0,
+            ("computer_health",),
             LIVE,
             "warn below",
             None,

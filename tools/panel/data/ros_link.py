@@ -2,7 +2,7 @@
 
 from geometry_msgs.msg import TwistStamped
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy
-from rover_msgs.msg import BatteryReadings, CanHealth, WheelFeedback
+from rover_msgs.msg import CanHealth, PowerBoxStatus, WheelFeedback
 from rover_node_kit.node.qos import LATCHED
 from sensor_msgs.msg import JointState
 from std_msgs.msg import String
@@ -23,7 +23,7 @@ class RosLink:
 
     def __init__(self, node, readings, topics, buses):
         self._readings = readings
-        node.create_subscription(BatteryReadings, topics["battery"], self._on_battery, LIVE)
+        node.create_subscription(PowerBoxStatus, topics["power_box"], self._on_power, LIVE)
         node.create_subscription(WheelFeedback, topics["wheel_feedback"], self._on_feedback, LIVE)
         node.create_subscription(JointState, "mobility/wheel_setpoints", self._on_setpoints, LIVE)
         node.create_subscription(TwistStamped, topics["cmd_vel"], self._on_command, LIVE)
@@ -32,8 +32,8 @@ class RosLink:
             topic = topics["can_health"].replace("can0", bus)
             node.create_subscription(CanHealth, topic, self._on_bus(bus), LIVE)
 
-    def _on_battery(self, msg):
-        self._readings.battery(msg.voltage, msg.current, msg.soc)
+    def _on_power(self, msg):
+        self._readings.battery(msg.battery_voltage, msg.current)
 
     def _on_feedback(self, msg):
         both = STEER_VALID | DRIVE_VALID

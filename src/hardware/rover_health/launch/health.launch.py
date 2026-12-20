@@ -1,19 +1,20 @@
 """Start the nodes that report the health of the power box and of this computer.
 
-ros2 launch rover_health health.launch.py                                  # the Pi: all four nodes
+ros2 launch rover_health health.launch.py                                  # the Pi: all three nodes
 ros2 launch rover_health health.launch.py nodes:=power_box_bridge
 ros2 launch rover_health health.launch.py computer:=jetson                 # its monitor only
 
 nodes      the nodes to start, separated by commas: power_box_bridge, computer_monitor,
-           power_health, computer_health. Empty (the default): all four on the
+           computer_health. Empty (the default): all three on the
            Pi, computer_monitor alone on another computer
 computer   which computer of configs/health/computers.yaml this one is: pi, jetson or nuc (pi)
 
-The Pi runs every node: the power box bridge (the ESP32 reaches the Pi by Wi-Fi), the two verdicts,
-and a monitor of its own. Every other computer runs only its computer_monitor, with
-its own `computer`; asking it for another node is an error. A monitor is named after its computer,
-computer_monitor_<computer>, so that they share one ROS domain. The arguments params, late_params,
-names and use_sim_time are those of NodeSettings in rover_node_kit.
+The Pi runs every node: the power box bridge (it connects to the ESP32 by Wi-Fi), the
+computers verdict, and a monitor of its own. Every other computer runs only its
+computer_monitor, with its own `computer`; asking it for another node is an error. A monitor is
+named after its computer, computer_monitor_<computer>, so that they share one ROS
+domain. The arguments params, late_params, names and use_sim_time are those of NodeSettings in
+rover_node_kit.
 """
 
 from launch import LaunchDescription

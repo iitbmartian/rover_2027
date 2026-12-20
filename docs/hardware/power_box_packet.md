@@ -27,11 +27,11 @@ the timeouts of the verdict, as before.
 ## The line
 
 ```
-PB1,<field>,<field>,...,<field>*<checksum>
+PB2,<field>,<field>,...,<field>*<checksum>
 ```
 
-- `PB` and `1` are the prefix and the version. A line of another version is refused with its version in the log.
-- Fields are numbers written as text and separated by commas. There are 24, in the order below.
+- `PB` and `2` are the prefix and the version (version 2 has no BMS fields). A line of another version is refused with its version in the log.
+- Fields are numbers written as text and separated by commas. There are 8, in the order below.
 - A value the ESP32 does not have is written `nan`. A whole-number field is never `nan`: it uses `-1` where it is
   not known.
 - `*` is followed by two hex digits: the XOR of every byte before the `*`. A line whose checksum does not agree is
@@ -41,36 +41,25 @@ PB1,<field>,<field>,...,<field>*<checksum>
 Example (the numbers of the fake power box in `rover_fakes`):
 
 ```
-PB1,0,3600,-61,0,0.4,2.512,24.6,27.0,55.0,24.7,3.2,87.5,17.5,12,1,1,31.0,29.0,4.11,4.12,4.1,4.11,4.12,4.11*15
+PB2,0,3600,-61,0,2.512,24.6,27.0,55.0*3E
 ```
 
 ## Fields
 
-| # | Name | Kind | Unit on the wire | Becomes | Source on the ESP32 |
+| # | Name | Kind | Unit on the wire | Published as | Source on the ESP32 |
 |--:|---|---|---|---|---|
-| 1 | `sequence` | int | count, 0 after a restart | `PowerBoxReadings.sequence` | counter |
-| 2 | `uptime` | int | s | `PowerBoxReadings.uptime` | `millis()` |
-| 3 | `wifi_rssi` | int | dBm | `PowerBoxReadings.wifi_rssi` | Wi-Fi library |
-| 4 | `buzzer_alarm` | int | 0 off, 1 under voltage, 2 BMS silent | `PowerBoxReadings.buzzer_alarm` | the alarm state |
-| 5 | `bms_age` | float | s since the BMS last answered, -1 never | `BatteryReadings.bms_age` | BLE timestamps |
-| 6 | `current_sensor_volts` | float | V, after the 2.5/1.65 factor | rail `current_sensor`, and the current | GPIO34 (J2_5), ADC |
-| 7 | `battery_volts` | float | V, after the factor 11 | rail `battery` | GPIO35 (J2_6), ADC |
-| 8 | `box_temperature` | float | degC | `PowerBoxReadings.temperature` | DHT11, GPIO4 (J3_13) |
-| 9 | `box_humidity` | float | %RH | `PowerBoxReadings.humidity` | DHT11 |
-| 10 | `pack_voltage` | float | V | `BatteryReadings.voltage` | BMS, command 0x90 |
-| 11 | `pack_current` | float | A, positive while discharging | `BatteryReadings.current` | BMS, command 0x90 |
-| 12 | `soc` | float | percent | `BatteryReadings.soc`, times 0.01 | BMS, command 0x90 |
-| 13 | `remaining_capacity` | float | Ah | `BatteryReadings.remaining_capacity` | BMS, command 0x93 |
-| 14 | `cycles` | int | count, -1 not known | `BatteryReadings.cycles` | BMS, command 0x94 |
-| 15 | `charge_mos` | int | 1 on, 0 off, -1 not known | `BatteryReadings.charge_mos` | BMS, command 0x93 |
-| 16 | `discharge_mos` | int | 1 on, 0 off, -1 not known | `BatteryReadings.discharge_mos` | BMS, command 0x93 |
-| 17 | `bms_temperature_max` | float | degC | `cell_temperatures[0]` | BMS, command 0x92 |
-| 18 | `bms_temperature_min` | float | degC | `cell_temperatures[1]` | BMS, command 0x92 |
-| 19 to 24 | `cell_voltage_1` to `cell_voltage_6` | float | V | `cell_voltages` | BMS, command 0x95 |
+| 1 | `sequence` | int | count, 0 after a restart | not published, kept for the link statistics | counter |
+| 2 | `uptime` | int | s | not published | `millis()` |
+| 3 | `wifi_rssi` | int | dBm | not published | Wi-Fi library |
+| 4 | `buzzer_alarm` | int | 0 off, 1 under voltage | not published | the alarm state |
+| 5 | `current_sensor_volts` | float | V, after the 2.5/1.65 factor | `PowerBoxStatus.current`, through the sensor | GPIO34 (J2_5), ADC |
+| 6 | `battery_volts` | float | V, after the factor 11 | `PowerBoxStatus.battery_voltage` | GPIO35 (J2_6), ADC |
+| 7 | `box_temperature` | float | degC | `PowerBoxStatus.temperature` | DHT11, GPIO4 (J3_13) |
+| 8 | `box_humidity` | float | %RH | `PowerBoxStatus.humidity` | DHT11 |
 
-The BMS commands are those of the Daly brief of the owner (service 0xFFF0, notify 0xFFF1, write 0xFFF2). The
-Daly frame reports the current negative while discharging; the ESP32 flips the sign, so every reader sees the
-discharge as positive.
+`health/power_box` carries the current, the battery voltage, the temperature and the humidity. The other fields are
+sent and decoded, and `sequence` feeds the link statistics inside the bridge, but they are not put in the message.
+The packet has no Bluetooth or BMS data: version 1 had it and is refused.
 
 ## The current
 
@@ -90,13 +79,13 @@ against the sensor's datasheet.
 |---|---|
 | over 300 bytes, not text, no or wrong checksum | refused, counted, logged at most every 10 s |
 | other prefix or version | refused, the log names the version |
-| not 24 fields | refused, the log gives both counts |
+| not 8 fields | refused, the log gives both counts |
 | a field that is not a number, or infinite | refused, the log names the field |
 | `nan` in a whole-number field | refused, the log names the field |
-| `buzzer_alarm` outside 0, 1, 2 | refused |
-| `charge_mos` or `discharge_mos` outside -1 to 1, `cycles` outside -1 to 2^31-1, `sequence` or `uptime` outside 0 to 2^32-1 | refused, the log names the field |
+| `buzzer_alarm` outside 0, 1 | refused |
+| `sequence` or `uptime` outside 0 to 2^32-1 | refused, the log names the field |
 
-Nothing is published for a refused line. The earlier readings stay the latest ones, and `link_loss` shows the gap.
+Nothing is published for a refused line. The earlier reading stays the latest one, and the link statistics count the gap.
 
 ## Not yet known
 

@@ -9,32 +9,34 @@ const reader = (topics: Record<string, { msg: unknown; age: number }>) => ({
   get: <T>(topic: string) => topics[topic]?.msg as T | undefined,
   age: (topic: string) => topics[topic]?.age ?? Infinity,
 });
-const low = { status: [{ name: "health/power", level: 2, message: "pack at 21.0 V", values: [] }] };
+const hot = { status: [{ name: "health/computers", level: 2, message: "jetson: CPU at 85 degC", values: [] }] };
 
 describe("the health of the rover", () => {
   it("says the verdict in the words of rover_health", () => {
-    expect(verdict(reader({ [t.health_power]: { msg: low, age: 0.5 } }), t.health_power))
-      .toEqual({ level: "bad", words: "pack at 21.0 V", known: true });
+    expect(verdict(reader({ [t.health_computers]: { msg: hot, age: 0.5 } }), t.health_computers))
+      .toEqual({ level: "bad", words: "jetson: CPU at 85 degC", known: true });
   });
 
-  it("joins the verdicts: the worst one, and a silent power verdict is not an ok", () => {
+  it("joins the verdicts: the worst one, and a silent computers verdict is not an ok", () => {
     const ok = { msg: { status: [{ name: "x", level: 0, message: "ok", values: [] }] }, age: 0.5 };
     const say = (topics: Parameters<typeof reader>[0]) => roverVerdict(reader(topics));
     expect(say({}).known).toBe(false);
-    expect(say({ [t.health_power]: ok, [t.health_computers]: ok })).toEqual({ level: "ok", words: "ok", known: true });
-    expect(say({ [t.health_power]: { msg: low, age: 0.5 }, [t.health_computers]: ok }))
-      .toEqual({ level: "bad", words: "power: pack at 21.0 V", known: true });
-    expect(say({ [t.health_computers]: ok })).toEqual({ level: "dim", words: "power: no data", known: true });
+    expect(say({ [t.health_computers]: ok })).toEqual({ level: "ok", words: "ok", known: true });
+    expect(say({ [t.health_computers]: { msg: hot, age: 0.5 } }))
+      .toEqual({ level: "bad", words: "computers: jetson: CPU at 85 degC", known: true });
+    expect(say({ [t.health_mobility]: ok })).toEqual({ level: "dim", words: "computers: no data", known: true });
   });
 
   it("shows neither an old verdict nor an old battery voltage", () => {
-    const old = reader({ [t.health_power]: { msg: low, age: 60 }, [t.battery]: { msg: { voltage: 24, soc: 0.8 }, age: 60 } });
-    expect(verdict(old, t.health_power).known).toBe(false);
+    const old = reader({ [t.health_computers]: { msg: hot, age: 60 }, [t.power_box]: { msg: { battery_voltage: 24 }, age: 60 } });
+    expect(verdict(old, t.health_computers).known).toBe(false);
     expect(batteryWords(old)).toBeUndefined();
   });
 
-  it("leaves the battery out of the top bar while the BMS is silent", () => {
-    expect(batteryWords(reader({ [t.battery]: { msg: { voltage: NaN, soc: NaN }, age: 0.1 } }))).toBeUndefined();
+  it("leaves the battery out of the top bar while its voltage is not known", () => {
+    expect(batteryWords(reader({ [t.power_box]: { msg: { battery_voltage: NaN }, age: 0.1 } }))).toBeUndefined();
+    expect(batteryWords(reader({ [t.power_box]: { msg: { battery_voltage: 24.13 }, age: 0.1 } })))
+      .toEqual({ words: "24.1 V", level: "ok" });
   });
 
   it("writes unknown values as a dash and times in words", () => {
