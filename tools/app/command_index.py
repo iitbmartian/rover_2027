@@ -5,6 +5,7 @@ from commands.create.package import CreateCommand
 from commands.help import HelpCommand
 from commands.quality.check import CheckCommand
 from commands.quality.test import TestCommand
+from commands.robot.bench import BenchCommand
 from commands.robot.can import CanCommand
 from commands.robot.panel import PanelCommand
 from commands.robot.params import ParamsCommand
@@ -30,6 +31,7 @@ COMMANDS = (
     SimCommand,
     CanCommand,
     StackCommand,
+    BenchCommand,
     PanelCommand,
     UpCommand,
     DownCommand,
