@@ -49,3 +49,19 @@ def test_the_flags_of_the_newest_report_are_kept():
     assert gate.flags("fl") == {"steer_cut"}
     gate.take(report("fl"), 1.5)
     assert gate.flags("fl") == frozenset()
+
+
+def test_a_restart_held_in_many_reports_counts_once_for_each_board():
+    gate = BoardGate(required=True, timeout=2.0)
+
+    def restarted(board, value):
+        msg = report(board)
+        msg.restarted = value
+        return gate.take(msg, 1.0)
+
+    assert not restarted("fl", -1)  # -1: the board does not report it
+    assert restarted("fl", 1)
+    assert not restarted("fl", 1)
+    assert restarted("fr", 1)
+    assert not restarted("fl", 0)
+    assert restarted("fl", 1)  # the next restart

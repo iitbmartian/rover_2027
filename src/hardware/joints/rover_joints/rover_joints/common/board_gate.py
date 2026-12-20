@@ -18,10 +18,20 @@ class BoardGate:
     def __init__(self, required, timeout):
         self.required, self.timeout = required, timeout
         self._reports = {}  # board -> (ready, flags, when)
+        self._restarted = set()  # boards whose newest report says they restarted
 
     def take(self, msg, now):
-        """A BoardHeartbeat received at `now` seconds."""
+        """A BoardHeartbeat received at `now` seconds. True in the first report of a restart.
+
+        A board says `restarted` in every report until it runs again, which is one restart.
+        """
         self._reports[msg.board] = (bool(msg.ready), frozenset(msg.flags), now)
+        was = msg.board in self._restarted
+        if msg.restarted == 1:
+            self._restarted.add(msg.board)
+        else:
+            self._restarted.discard(msg.board)
+        return msg.restarted == 1 and not was
 
     def open(self, wheel, now):
         """True while this wheel's board is ready in a report that still counts."""

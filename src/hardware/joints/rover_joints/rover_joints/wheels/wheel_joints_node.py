@@ -308,8 +308,7 @@ class WheelJointsNode(AdapterNode):
                 throttle_duration_sec=5.0,
             )
             return
-        self.gate.take(msg, self._seconds())
-        if msg.restarted == 1:
+        if self.gate.take(msg, self._seconds()):
             self.tracks[wheel].board_restarted()
 
     def on_state(self, msg, wheel):
