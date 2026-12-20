@@ -66,12 +66,12 @@ class RoverWheel:
         for motor in motors:
             self.samples.mark(self.config.numbers[motor])
 
-    def fit(self, step, motor="steer", turns=0.0):
+    def fit(self, step):
         """The FitResult of a step; FitError says what is missing. The step zero first waits for
         the samples of a wheel at rest."""
         if step == "zero":
             self._collect_at_rest(self.config.numbers["steer"])
-        return self._fits.fit(step, motor, turns)
+        return self._fits.fit(step)
 
     def watch(self, seconds):
         """The samples of the steering over `seconds` with no motor run, for a rest. FitError when

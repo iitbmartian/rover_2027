@@ -117,13 +117,13 @@ window. How the values are found is in [how the calibration finds each value](..
 
 | Window | Command | Sets | Needed when |
 |---|---|---|---|
-| Calibrate the wheel sensors | `rover calibrate sensors` | steering zero, signs, magnet error, play, gear coupling, rate sensor scale, drive counts per turn | a new rover, a board, magnet, encoder or motor swapped, a wheel that steers the wrong way, `not_calibrated` or `sensors_disagree` in `joint_health` |
+| Calibrate the wheel sensors | `rover calibrate sensors` | steering zero, signs, magnet error, play, gear coupling, rate sensor scale | a new rover, a board, magnet, encoder or motor swapped, a wheel that steers the wrong way, `not_calibrated` or `sensors_disagree` in `joint_health` |
 | Calibrate the steering filter | `rover calibrate filter` | the five noise values of the steering filter | after the sensor window, or when the steering angle is jumpy or lags |
 
-**The wheel moves.** Steps 2 and 3 of the sensor window and step 2 of the filter window turn the motors through the
-Bench action `bench/run`. The steering goes to both end stops, and the drive turns a little. Put the rover on a stand so
-all four wheels are off the ground. Keep hands, cables and people clear of the wheels, and keep a hand on the power cut.
-**The brake is not a power cut.** Steps 1 and 4 of the sensor window and steps 1 and 3 of the filter window move no motor.
+**The wheel moves.** Every step of the sensor window and step 2 of the filter window turn the motors through the
+Bench action `bench/run`. The steering goes to both end stops, and the drive turns a little. No wheel has
+to be turned by hand. Put the rover on a stand so all four wheels are off the ground. Keep hands, cables and people clear of the wheels, and keep a hand on the power cut.
+**The brake is not a power cut.** Steps 1 and 3 of the filter window move no motor.
 
 ### Before you open a window
 
@@ -184,10 +184,9 @@ Work from the top. The steps `2  Signs` and `3  Steering sweep` stay grey until 
 
 | Step | Do | The rover does | Done when |
 |---|---|---|---|
-| `1  Zero`, button `Take` | Turn the steering by hand until the wheel points straight ahead. Check it against a straight edge. Press `Take` | no motor. The window reads about 0.5 s of the magnet (it waits up to 3 s for samples) | `[x]` and `zero from the magnet at rest`; row `steer magnet_zero`; the right side says `Zero taken now: save it, and tick verified once the wheel was seen straight.` |
+| `1  Zero`, buttons `Turn -`, `Turn +` and `Take` | Wheels off the ground. Press `<` or `>` for a small turn, `<<` or `>>` for a large one, until the wheel points straight ahead. Check it against a straight edge. Press `Take` | each turn button runs the steering at the duty in the box `Turn duty`, for 0.2 s or 1 s. The box starts at 0.2 (`turn` in `runs.yaml`) and a new value counts from the next press, for this wheel, until the window closes. On `Take` no motor: the window reads about 0.5 s of the magnet (it waits up to 3 s for samples) | `[x]` and `zero from the magnet at rest`; row `steer magnet_zero`; the right side says `Zero taken now: save it, and tick verified once the wheel was seen straight.` |
 | `2  Signs`, button `Run` | Wheels off the ground. Press `Run` | the steering turns 2 s each way at duty 0.1, then the drive the same. Each run returns to where it started | `[x]` and `signs from a short run of each motor`. Rows `steer magnet_sign`, `steer quad_sign`, `drive quad_sign`; the zero is taken again for the new magnet sign |
 | `3  Steering sweep`, button `Run` | Wheels off the ground, people clear. Press `Run`, wait | the steering goes to one end and back, three times, at duty 0.4, the drive still. A run ends when the steering stops for 1 s, a limit switch is pressed, or after 30 s | `[x]` and `sweep fitted`. Rows `steer harmonic_a1` to `harmonic_b2`, `backlash`, `gyro_sign`, `gyro_scale` and `drive coupling`. A report with the fit error is kept in the record folder as `<time>_<wheel>_sweep.csv` |
-| `4  Drive counts per turn`, buttons `Start` and `Done` | Mark the drive wheel. Press `Start`, turn the wheel by hand for 5 full turns, press `Done` | no motor. `Start` only begins the count | after `Start` the line under Save says `counting: turn the wheel by hand` and `Done` turns on. After `Done`: `[x]` and `counts of 5 turns of the drive`; row `drive counts_per_turn` |
 
 Then, for the wheel:
 
@@ -198,7 +197,9 @@ Then, for the wheel:
 5. Choose the next wheel in the list and repeat, or close the window.
 
 A step can be repeated. A later step replaces the row of an earlier one. Zero is stored for `steer`, signs for both motors,
-`counts_per_turn` for the drive only: the steering counts per turn stay from `wheels.yaml`.
+coupling for the drive. The window measures no counts per turn: they are the wheel firmware's, 28 x 377.22 = 10562.16 for the
+drive and 28 x 576 = 16128 for the steering, in `wheels.yaml`. A wheel that differs gets its `counts_per_turn` in
+`sensors.yaml` by hand.
 
 ### Filter window: `rover calibrate filter`
 
@@ -237,7 +238,7 @@ ros2 topic echo mobility/joint_health --once --field status       # not_calibrat
 ros2 topic echo mobility/joint_states --once                      # the wheel straight reads angle 0
 ```
 
-Do the last check by eye: put the wheel straight and read its steering angle. To undo, restore the file
+Do the last check by eye: put the wheel straight with the turn buttons of step 1 and read its steering angle. To undo, restore the file
 (`git restore configs/joints/mobility/calibration/sensors.yaml`) and send it to the node (`rover params apply`), or
 calibrate again: a new Save replaces the values. `runs.yaml` sets duties, times and the record folder; read at every run, no restart.
 
@@ -253,6 +254,7 @@ calibrate again: a new Save replaces the values. `runs.yaml` sets duties, times 
 | `the motor did not run: fr sends no data: is its board running?` | no `hw/<w>/state` for 0.5 s | `ros2 topic hz hw/fr/state`; the board node and the bus |
 | `the motor did not run: the Bench refused the run`, or another reason | the Bench ended the run | [rover_bench troubleshooting](../../rover_bench/README.md#troubleshooting) |
 | `too few samples of fr: is its board running?` | zero: fewer than 50 samples in 3 s | the board node |
+| a turn button of step 1 does not move the wheel, or moves it too far | the duty or the time of a press | change `Turn duty` in the window; to keep it, change `turn.duty` in `runs.yaml`. The times are `turn.small_seconds` and `turn.large_seconds` there |
 | `the magnet moved less than 50 counts`, `the encoder moved less than 50 counts` | signs: the motor did not turn the sensor | raise `signs.duty` in `runs.yaml`; check the motor and the sensor cable |
 | `the steering moved less than 0.05 of a turn in the sweep`, `N of 360 degrees were covered, 200 needed` | the steering is blocked or the duty too small | raise `sweep.duty`; free the wheel |
 | `the wheel went all the way round, so its travel has no middle` | the steering has no end stop in reach | check the limit switches, or a wheel that turns freely |

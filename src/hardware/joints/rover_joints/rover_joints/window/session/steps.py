@@ -61,7 +61,13 @@ class StepBoard:
 
 
 SENSOR_STEPS = (
-    Step("zero", "1  Zero", "Point the wheel straight ahead, then press Take.", False),
+    Step(
+        "zero",
+        "1  Zero",
+        "The wheels must be off the ground. Turn the steering with the buttons until the wheel "
+        "points straight ahead, then press Take.",
+        True,
+    ),
     Step(
         "signs",
         "2  Signs",
@@ -76,12 +82,6 @@ SENSOR_STEPS = (
         "with the drive still. It gives the magnet's error, the play, the gear coupling and "
         "the rate sensor's scale.",
         True,
-    ),
-    Step(
-        "turns",
-        "4  Drive counts per turn",
-        "Mark the wheel. Press Start, turn it by hand for the turns shown, then press Done.",
-        False,
     ),
 )
 

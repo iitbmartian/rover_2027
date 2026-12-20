@@ -81,14 +81,43 @@ def test_save_needs_something_found_and_writes_it(app, tmp_path):
     assert "magnet_zero: 500" in path.read_text(encoding="utf-8")
 
 
-def test_the_turns_step_has_a_start_and_then_a_done(app, tmp_path):
+@pytest.mark.parametrize(
+    "button,way,seconds",
+    [
+        ("back_large", -1, RUNS.turn.large_seconds),
+        ("back_small", -1, RUNS.turn.small_seconds),
+        ("on_small", 1, RUNS.turn.small_seconds),
+        ("on_large", 1, RUNS.turn.large_seconds),
+    ],
+)
+def test_the_zero_step_turns_the_steering_with_its_motor(app, tmp_path, button, way, seconds):
     window, *_ = make(tmp_path)
-    panel = window._panels["turns"]
-    assert panel.button("start").isEnabled() and not panel.button("done").isEnabled()
-    press(window, app, "turns", "start")
-    assert not panel.button("start").isEnabled() and panel.button("done").isEnabled()
-    press(window, app, "turns", "done")
-    assert window.part.session.board.state("turns") == "done"
+    press(window, app, "zero", button)
+    wheel = window.part.session._wheel
+    assert wheel.calls == [("run", "steer", way * RUNS.turn.duty, False)]
+    assert wheel.seconds == [seconds]
+    assert "[ ]" in window._panels["zero"].title() and "press Take" in window._message.text()
+    assert window._panels["zero"].button("take").isEnabled()
+    assert not window._panels["signs"].button("run").isEnabled()  # still no zero
+
+
+def test_the_duty_of_the_turns_is_shown_and_a_new_one_counts_at_the_next_press(app, tmp_path):
+    window, *_ = make(tmp_path)
+    assert window._duty.value() == pytest.approx(RUNS.turn.duty)
+    assert (window._duty.minimum(), window._duty.maximum()) == (0.01, 1.0)
+    window._duty.setValue(0.35)
+    press(window, app, "zero", "on_small")
+    assert window.part.session._wheel.calls == [("run", "steer", pytest.approx(0.35), False)]
+    assert "duty 0.35" in window._message.text()
+
+
+def test_each_wheel_keeps_the_duty_set_for_it(app, tmp_path):
+    window, *_ = make(tmp_path)
+    window._duty.setValue(0.35)
+    window._wheel.setCurrentText("fr")
+    assert window._duty.value() == pytest.approx(RUNS.turn.duty)
+    window._wheel.setCurrentText("fl")
+    assert window._duty.value() == pytest.approx(0.35)
 
 
 def test_stop_stops_the_motors_and_closing_does_too(app, tmp_path):
@@ -132,7 +161,7 @@ def test_the_zero_comes_first_and_the_window_says_the_zero_is_not_verified(app, 
     assert not window._panels["signs"].button("run").isEnabled()
     assert not window._panels["sweep"].button("run").isEnabled()
     assert window._panels["zero"].button("take").isEnabled()
-    assert window._panels["turns"].button("start").isEnabled()  # the drive has no steering zero
+    assert window._panels["zero"].button("on_small").isEnabled()
     press(window, app, "zero", "take")
     assert window._panels["signs"].button("run").isEnabled()
     assert window._panels["sweep"].button("run").isEnabled()
