@@ -55,8 +55,8 @@ UNITY_ONLY = ("unity_control", "lockstep", "link")
 class Include:
     """One launch file of a package, with the values it is given.
 
-    An include does not scope launch arguments, so the include sits in a scoped group and
-    gets every argument it declares that could leak in from here, also when empty.
+    An include does not scope launch arguments, so the include sits in a group that forwards none:
+    gz_version here is a name, and the launch file of ros_gz_sim has a gz_version that is a number.
     """
 
     package: str
@@ -69,7 +69,7 @@ class Include:
             PathJoinSubstitution([FindPackageShare(self.package), "launch", self.launch_file])
         )
         include = IncludeLaunchDescription(source, launch_arguments=self.arguments.items())
-        return GroupAction(scoped=True, actions=[include])
+        return GroupAction(scoped=True, forwarding=False, actions=[include])
 
 
 class SimLaunch:
