@@ -24,7 +24,6 @@ std::optional<Stm32ServoBoardCommand> StopCommand<Stm32ServoBoardCommand>::due()
 {
   Stm32ServoBoardCommand command;  // the servo is -1 by default: none, it holds
   command.motor1.duty = 0.0;
-  command.motor2.duty = 0.0;
   return command;
 }
 
