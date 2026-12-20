@@ -20,7 +20,7 @@ classes:
     seconds: 2.0
     loops: true
     boxes:
-      drive: {motor: motor2, unit: duty, max: 0.4, default: 0.2, max_seconds: 600.0}
+      drive: {motor: motor2, unit: duty, max: 1.0, default: 0.2, max_seconds: 600.0}
       steer: {motor: motor1, unit: duty, max: 0.4, default: 0.2, max_seconds: 5.0}   # only the limit switches stop it
   # The arm has no trusted limits yet: signs not verified, zeros not calibrated. Low and short (Ram, 2026-12-18).
   wrist:

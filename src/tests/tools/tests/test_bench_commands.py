@@ -56,7 +56,7 @@ def test_stop_and_stop_all_send_zeros_at_once(runs):
 @pytest.mark.parametrize(
     ("board", "values", "seconds", "reason"),
     [
-        ("br", {"drive": 0.5}, 1.0, "drive is at most 0.4"),
+        ("br", {"drive": 1.01}, 1.0, "drive is at most 1 duty"),
         ("br", {"steer": -0.41}, 1.0, "steer is at most 0.4"),
         ("br", {"drive": 0.0, "steer": 0.0}, 1.0, "every value is 0"),
         ("br", {"drive": 0.2}, 0.0, "above 0"),
@@ -77,9 +77,9 @@ def test_a_run_beyond_the_limits_is_refused_with_the_reason(runs, board, values,
     assert runs.tick(0.0) == {}
 
 
-def test_a_long_drive_only_run_is_allowed(runs):
-    runs.start("br", {"drive": 0.4, "steer": 0.0}, seconds=300.0, now=0.0)
-    assert runs.tick(299.0) == {"br": {"drive": 0.4, "steer": 0.0}}
+def test_a_long_drive_only_run_at_full_duty_is_allowed(runs):
+    runs.start("br", {"drive": 1.0, "steer": 0.0}, seconds=300.0, now=0.0)
+    assert runs.tick(299.0) == {"br": {"drive": 1.0, "steer": 0.0}}
 
 
 def test_every_board_of_the_can_config_has_a_form():
