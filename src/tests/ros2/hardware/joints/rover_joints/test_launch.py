@@ -18,7 +18,7 @@ def test_the_joints_start_and_match_the_contract(ros):
     try:
         with ros.running(probe):
             wait_for(lambda: "wheel_joints" in probe.get_node_names(), 30, "wheel_joints")
-            contract = load_contract(SHARE / "contract.yaml")
+            contract = load_contract(SHARE / "contract.yaml", by="wheel_joints")
             assert contract_problems(probe, contract, ["wheel_joints"], timeout=10) == []
     finally:
         launch.stop()

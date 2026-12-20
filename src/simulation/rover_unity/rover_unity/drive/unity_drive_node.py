@@ -24,7 +24,6 @@ imu/data and odom.
 """
 
 from nav_msgs.msg import Odometry
-from rclpy.time import Time as RosTime
 from rover_drive_adapter_kit.simulator.simulator_adapter import SimulatorAdapter
 from rover_drive_joints.joint_names import JOINTS
 from rover_node_kit.node.parameters import NodeParameters
@@ -82,18 +81,14 @@ class UnityDriveNode(SimulatorAdapter):
         self.lockstep.on_effort(stamp, self.duties())
 
     def publish_sample(self, stamp, sample):
-        """A sample that has crossed the link: stamped with when it was taken."""
+        """A sample that has crossed the link, sent with the stamp of Unity's newest state: the
+        controller answers with it. src_time stays its arrival on this node's clock."""
         names = [j for j in JOINTS if j in sample.pos or j in sample.vel]
         self.pos.update(sample.pos)
         self.vel.update(sample.vel)
         self.drive_pos.update(sample.angle)
-        # on the node clock (sim time in lockstep), so the link report can compare it with now
-        taken = RosTime(
-            nanoseconds=round(sample.t_sample * 1e9), clock_type=self.get_clock().clock_type
-        )
-        self.src_time.update(dict.fromkeys(names, taken))
         self.mark_new(names)
-        self.publish_feedback()
+        self.publish_feedback(stamp)
 
     def step(self):
         """One free running tick: send the duties to Unity."""

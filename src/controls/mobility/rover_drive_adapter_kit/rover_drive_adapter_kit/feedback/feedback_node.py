@@ -107,8 +107,10 @@ class FeedbackNode(Node):
         """Rows besides the joints, name -> JointRow; none here."""
         return {}
 
-    def publish_feedback(self):
-        """Report every joint, and publish the joints when the four steering ones are usable."""
+    def publish_feedback(self, stamp=None):
+        """Report every joint, and publish the joints when the four steering ones are usable.
+
+        stamp: the time they go out with, for a target whose clock is not this node's."""
         now = self.get_clock().now()
         rows = self.joint_rows(now)
         usable = [
@@ -119,7 +121,7 @@ class FeedbackNode(Node):
         verdict = JointPublication.decide(usable)
         self.health_report.publish({**rows, **self.extra_rows(now)}, verdict)
         if verdict.published:
-            self._publish(now.to_msg(), list(verdict.names))
+            self._publish(stamp or now.to_msg(), list(verdict.names))
 
     def _publish(self, stamp, names):
         self.new_joints = set()
