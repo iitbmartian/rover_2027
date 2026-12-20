@@ -68,7 +68,7 @@ rover can doctor                       # on the Pi: PASS, WARN or FAIL for every
 
 | Command | Does |
 |---|---|
-| `setup [--ci]` | install what the repository needs (asks for sudo) |
+| `setup [--ci] [--panel]` | install what the repository needs (asks for sudo) |
 | `build [package ...]` | build all, or the packages and what they need |
 | `create <group> <name> [--type <type>]` | create a package with its tests |
 
