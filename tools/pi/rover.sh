@@ -2,7 +2,7 @@
 # Start, check and stop the rover stack on the Pi. Needs no internet.
 #   ~/rover.sh start [full|boards|loops|health] | stop | status | watch | brake | log | record [name] | unrecord
 # start full (the default): the whole stack. boards: the CAN buses and the board nodes only (the arm boards too when
-# can1 is up), and with them the bench node of rover_bench, for duty tests (rover bench, wheel_gui.py).
+# can1 is up), and with them the bench node of rover_bench, for duty tests (rover bench).
 # loops: boards plus the adapter and the wheel loops with no swerve_kinematics. Each of them also starts health.
 # health: battery, power box and computer readings alone (rover_health). It only reads.
 # record: every topic but the raw CAN frame topics (rosbag), and every CAN frame of each bus that is up

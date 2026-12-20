@@ -44,7 +44,7 @@ cd ~/rover_2027_main
 tools/rover setup                       # once, needs internet and sudo
 source ~/.bashrc                        # puts rover on the PATH in this terminal
 rover build                             # new terminals then source install/setup.bash
-cp tools/pi/{rover.sh,spin.py,wheel_gui.py,record_bag.py} ~/
+cp tools/pi/{rover.sh,spin.py,record_bag.py} ~/
 echo 'export ROS_DOMAIN_ID=10' >> ~/.bashrc
 ```
 
@@ -184,16 +184,6 @@ rover bench stop                        # every board the bench runs
 - Shoulder and elbow start in closed loop at zero speed, then turn. After the run they **hold** (zero speed, still in
   closed loop). The arm's signs, zeros and limits are not verified yet: start low, one motor at a time.
 - The dashboard and the panel get the Bench back later, through the same action (issue #216).
-
-**Window with sensors** (CAN and the board nodes running, mobility stopped, because both publish
-`/hw/<wheel>/command`):
-
-```bash
-python3 ~/wheel_gui.py br
-```
-
-Hold a button to run a motor, for at most 3 s. Start at power 0.10. Forward must read a positive speed, left must
-raise the angle. It has no brake of its own once mobility is stopped.
 
 **Drive motor only, no ROS** (stop the stack first):
 
