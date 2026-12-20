@@ -5,7 +5,7 @@ import time
 
 from graph.stack_observer import LATCHED
 from rclpy.qos import qos_profile_sensor_data
-from rover_msgs.msg import DriveStatus, WheelFeedback
+from rover_msgs.msg import DriveStatus
 from sensor_msgs.msg import JointState, Joy
 from std_msgs.msg import Bool, String
 from std_srvs.srv import SetBool
@@ -31,7 +31,7 @@ class DriveRig:
             "state": (DriveStatus, LATCHED),
             "mode": (String, LATCHED),
             "effort": (JointState, qos_profile_sensor_data),
-            "feedback": (WheelFeedback, qos_profile_sensor_data),
+            "feedback": (JointState, qos_profile_sensor_data),
         }
         for key, (msg_type, qos) in types.items():
             node.create_subscription(
@@ -76,8 +76,11 @@ class DriveRig:
 
     def speeds(self):
         msg = self._last("feedback", fresh=FRESH)
-        valid = [] if msg is None else msg.modules
-        return {m.wheel: m.drive_velocity for m in valid if m.flags & m.DRIVE_VALID}
+        if msg is None:
+            return {}
+        by_joint = dict(zip(msg.name, msg.velocity, strict=False))
+        joints = {w: self._expected.drive_joint.format(wheel=w) for w in self._expected.wheels}
+        return {w: by_joint[j] for w, j in joints.items() if j in by_joint}
 
     def request_brake(self, on):
         if self._request.wait_for_service(timeout_sec=self._expected.drive["deadline"]):

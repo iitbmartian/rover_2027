@@ -1,22 +1,28 @@
 #!/usr/bin/env bash
 # Start, check and stop the rover stack on the Pi. Needs no internet.
-#   ~/rover.sh start [full|boards|loops|health] | stop | status | watch | brake | log | record [name] | unrecord
-# start full (the default): the whole stack. boards: the CAN buses and the board nodes only (the arm boards too when
-# can1 is up), for duty tests
-# (bench_gui.py, wheel_gui.py). loops: boards plus the adapter and the wheel loops with no
-# swerve_kinematics, for wheel setpoints from bench_gui.py. Each of them also starts health.
+#   ~/rover_2027/tools/pi/rover.sh start [full|boards|loops|health] | stop | status | watch | brake | log
+#     | record [name] | unrecord
+# start full (the default): the whole stack, one launch per part: hardware, teleop (the brake and the input), mobility,
+# arm. boards: hardware alone: the CAN buses and the board nodes (the arm boards too when can1 is up), and with them the
+# bench node of rover_bench, for duty tests (rover bench), and wheel_joints with the description.
+# loops: boards plus the brake and the wheel loops with no swerve_kinematics. Each of them also starts health.
 # health: battery, power box and computer readings alone (rover_health). It only reads.
 # record: every topic but the raw CAN frame topics (rosbag), and every CAN frame of each bus that is up
-# (candump), into ~/bags/<date>_<name>/.
+# (candump), into ~/rover_data/bags/<date>_<name>/.
+# Logs go to ~/rover_data/logs. ROVER_DATA=<folder> picks another data folder.
 # stop closes a running recording first.
 # REPO=<folder> picks another checkout. Nothing engages the brake but a person: the stack starts released.
 # ARM=false leaves the arm boards and the arm controls out of full.
-# INPUT=none runs no input on the Pi, for a joystick on another computer (teleop.launch.py input:=joy there).
+# INPUT=none runs no input on the Pi, for a joystick on another computer (rover stack joy there). The brake still runs
+# here, so the other computer starts its teleop with brake:=false, as rover stack joy does.
 
-REPO=${REPO:-$HOME/rover_2027_main}
+REPO=${REPO:-$HOME/rover_2027}
+DATA=${ROVER_DATA:-$HOME/rover_data} # logs and bags, kept out of the checkout
+mkdir -p "$DATA/logs" "$DATA/bags"
 INPUT=${INPUT:-joy}
 ARM=${ARM:-true} # full: also the arm boards and the arm controls
 BOARDS=fr,fl,br,bl
+SETTINGS=$REPO/configs/mobility/parameters/hardware.yaml # the real rover's values, for the teleop and the arm too
 export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-10}
 
 cd "$REPO" || exit 1
@@ -25,10 +31,10 @@ source /opt/ros/jazzy/setup.bash
 # shellcheck source=/dev/null
 source install/setup.bash || exit 1
 
-running() { pgrep -f "[r]os2 launch $1 $2 " >/dev/null; } # package, launch file
+running() { pgrep -f "[r]os2 launch $1 $2( |\$)" >/dev/null; } # package, launch file
 
-launch() { # package, launch file and arguments; the log is ~/rover_<launch file>.log
-    local log="$HOME/rover_${2%.launch.py}.log"
+launch() { # package, launch file and arguments; the log is $DATA/logs/rover_<launch file>.log
+    local log="$DATA/logs/rover_${2%.launch.py}.log"
     if running "$1" "$2"; then
         echo "$2: already running"
         return
@@ -37,6 +43,12 @@ launch() { # package, launch file and arguments; the log is ~/rover_<launch file
     setsid nohup ros2 launch "$@" >"$log" 2>&1 </dev/null &
     echo "$2: started"
     sleep 6
+}
+
+need() { # package, launch file: no controls without the brake
+    running "$1" "$2" && return
+    echo "$2 did not start, so the controls stay off (see $DATA/logs/rover_${2%.launch.py}.log)"
+    exit 1
 }
 
 start_health() { # it only reads, so a rover without it still starts
@@ -65,15 +77,22 @@ start() { # full | boards | loops | health
         exit 1
     fi
     if [ "$ARM" = true ] && { [ "$part" = full ] || ip link show can1 2>/dev/null | grep -q "state UP"; }; then
-        launch rover_bringup hardware.launch.py buses:= # every board; boards and loops: when can1 is up
+        launch rover_bringup hardware.launch.py # every board; boards and loops: when can1 is up
     else
         launch rover_bringup hardware.launch.py boards:=$BOARDS
     fi
+    # the brake goes first: without it the controls would drive with no way to stop them
     case "$part" in
-    full) launch rover_bringup mobility.launch.py domain:=real input:="$INPUT" arm:="$ARM" ;;
+    full)
+        launch rover_teleop teleop.launch.py input:="$INPUT" params:="$SETTINGS"
+        need rover_teleop teleop.launch.py
+        launch rover_bringup mobility.launch.py
+        [ "$ARM" != true ] || launch rover_arm_control arm_nodes.launch.py params:="$SETTINGS"
+        ;;
     loops)
-        launch rover_bringup mobility.launch.py domain:=real input:=none \
-            drive_nodes:=wheel_controller,mobility_health
+        launch rover_teleop teleop.launch.py input:=none params:="$SETTINGS"
+        need rover_teleop teleop.launch.py
+        launch rover_bringup mobility.launch.py drive_nodes:=wheel_controller
         ;;
     esac
     start_health
@@ -86,7 +105,7 @@ start() { # full | boards | loops | health
 # the CAN ids and frames are written into the node files when rover_configs is built
 restart_can() {
     local pid group words
-    pid=$(pgrep -f "[r]os2 launch rover_bringup hardware.launch.py " | head -1)
+    pid=$(pgrep -f "[r]os2 launch rover_bringup hardware.launch.py( |\$)" | head -1)
     colcon build --symlink-install --cmake-args -DBUILD_TESTING=OFF --packages-select rover_configs ||
         { echo "rover_configs does not build"; exit 1; }
     [ -z "$pid" ] && { echo "the CAN system was not running: the new values count from the next start"; return; }
@@ -107,7 +126,7 @@ record() {
         return
     fi
     local dir bus
-    dir="$HOME/bags/$(date +%m%d_%H%M%S)${1:+_$1}"
+    dir="$DATA/bags/$(date +%m%d_%H%M%S)${1:+_$1}"
     mkdir -p "$dir"
     setsid nohup python3 "$REPO/tools/pi/record_bag.py" "$dir/bag" >"$dir/record.log" 2>&1 </dev/null &
     for bus in can0 can1; do
@@ -140,13 +159,14 @@ stop() {
 }
 
 status() {
-    local p
-    local f
-    for f in hardware mobility health; do
-        if running rover_bringup "$f.launch.py"; then
-            echo "$f: running"
+    local part package file
+    for part in "rover_bringup hardware" "rover_teleop teleop" "rover_bringup mobility" \
+        "rover_arm_control arm_nodes" "rover_bringup health"; do
+        read -r package file <<<"$part"
+        if running "$package" "$file.launch.py"; then
+            echo "$file: running"
         else
-            echo "$f: NOT running (see ~/rover_$f.log)"
+            echo "$file: NOT running (see $DATA/logs/rover_$file.log)"
         fi
     done
     echo "brake engaged: $(timeout 6 ros2 topic echo --once /safety/brake 2>/dev/null | awk '/data/ {print $2}')"
@@ -165,7 +185,7 @@ watch)
 brake) ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}" ;;
 record) record "$2" ;;
 unrecord) unrecord ;;
-log) grep -hE "ERROR|Traceback|process has died" "$HOME"/rover_*.log | tail -20 ;;
+log) grep -hE "ERROR|Traceback|process has died" "$DATA"/logs/rover_*.log | tail -20 ;;
 *)
     echo "use: $0 start [full|boards|loops|health] | stop | restart-can | status | watch | brake | log | record [name] | unrecord"
     exit 1

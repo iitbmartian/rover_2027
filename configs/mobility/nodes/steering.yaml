@@ -18,7 +18,6 @@ swerve_kinematics:
     kinematics_file: ""         # wheel geometry, empty: rover_description/config/rover_kinematics.yaml
     cmd_vel_stamped: true       # TwistStamped, false reads Twist
     seed_from_feedback: true    # start from the measured steering angles
-    feedback_msg: wheel_feedback   # or joint_states, the plain mirror
     max_wheel_turn_rate: 1.0    # rad/s, how fast a steering setpoint may move. The axis turns at 1.63 rad/s at most
     speed_ramp_time: 1.2        # s, standstill to max_speed
     steer_ramp_time: 0.8        # s, yaw rate lock to lock

@@ -9,7 +9,7 @@ from geometry_msgs.msg import TwistStamped
 from nodes import JOYSTICK_ARGS, SecondKeyboard, joystick, keyboard
 from rclpy.parameter import Parameter
 from rover_node_kit.node.qos import LATCHED, STATE_SUB
-from rover_safety.brake.brake_node import BrakeNode
+from rover_teleop.brake.brake_node import BrakeNode
 from rover_teleop.mapping.joy_mapper_node import JoyMapperNode
 from rover_test_utils import Probe, settle, wait_for
 from rover_test_utils.steer_mode import OfferedModes
@@ -52,7 +52,7 @@ class FakeOwner(Probe):
 BRAKE_ARGS = [
     "--ros-args",
     "--params-file",
-    str(Path(get_package_share_directory("rover_safety")) / "config" / "brake.yaml"),
+    str(Path(get_package_share_directory("rover_teleop")) / "config" / "brake.yaml"),
 ]
 
 

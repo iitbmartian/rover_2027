@@ -1,33 +1,30 @@
 """The static dump: the parameters each drive node gets from the launch composition, without ROS."""
 
 import importlib.util
-import os
 import tempfile
 import time
 from pathlib import Path
 
 from dump_merge import ParamMerger
-from dump_stubs import Include, LaunchStubs, PackageMap, Recorded
+from dump_stubs import Include, LaunchStubs, PackageMap
 
 TARGETS = ("mock", "gazebo", "unity", "real", "bench")
 INPUTS = ("keyboard", "keyboard_terminal", "joy")  # the teleop nodes, one per input kind
 LAUNCH = "src/bringup/rover_bringup/launch/mobility.launch.py"
 FAKES = "src/tests/support/rover_fakes/launch/"
-SAFETY = "src/controls/safety/rover_safety/launch/safety.launch.py"
 TELEOP = "src/controls/teleop/rover_teleop/launch/teleop.launch.py"
-HERE = ("twist_mux", "wheel_boards")  # nodes that mobility.launch.py starts itself
-HANDLED = {"rover_drive_control", "rover_safety", "rover_teleop"}
+JOINTS = "src/hardware/joints/rover_joints/launch/joints.launch.py"
+OWN_JOINTS = ("real", "bench")  # the targets with wheel_joints in the place of an adapter
 
 
 class StaticDump:
     """Resolves, per target, the ordered parameter files of each drive node and merges them.
 
-    The mobility launch plan (rover_bringup mobility.launch.py, with the mock and bench wrappers of
-    rover_fakes) runs with its launch arguments at their defaults and domain set to the target. Each
-    include it makes for rover_drive_control, rover_safety or rover_teleop, twist_mux and
-    wheel_boards, is turned into a node with the files NodeSettings, PackageFiles and
-    TeleopFiles would give it. Adapters, the simulator, robot_state_publisher and the state
-    estimator are listed as `not_dumped`.
+    The launch files of the rover run with their arguments at their defaults and the target's own
+    settings file: mobility.launch.py for the controls, rover_teleop teleop.launch.py once for each
+    input (the brake with it) and, on the real rover and the bench, rover_joints joints.launch.py.
+    The nodes they start are merged from the files they would be given. What the mobility launch
+    includes (adapters, robot_state_publisher) is listed as `not_dumped`.
 
     Example:
         >>> result = StaticDump(Path("E:/rover_2027")).dump("real")
@@ -45,14 +42,21 @@ class StaticDump:
             raise ValueError(f"unknown target {target}, use one of {', '.join(TARGETS)}")
         nodes, skipped, started = {}, [], time.time() - 1
         with LaunchStubs(self._packages):
-            from rover_node_kit.launch.node_settings import NodeSettings
-
-            mobility, targets, domain = self._plan(target)
-            inputs = self._teleop_inputs()
+            launch, option = self._plan(target)
+            context = {}
+            for argument in launch.arguments():
+                context[argument.args[0]] = argument.kwargs["default_value"]
+            context["parameters"] = option
+            actions = [*launch.setup(context)]
+            settings = launch.settings_file(option)
+            teleop = self._load(TELEOP).TeleopLaunch()
             for kind in INPUTS:
-                context = self._context(mobility, domain, kind)
-                for action in self._flatten(mobility.setup(context, targets)):
-                    self._add(action, NodeSettings, inputs, nodes, skipped)
+                actions += teleop._start(self._package_context(settings, input=kind, brake="true"))
+            if target in OWN_JOINTS:
+                joints = self._load(JOINTS).JointsLaunch()
+                actions += joints._start(self._package_context(""))
+            for action in actions:
+                self._add(action, nodes, skipped)
         self._remove_generated(started)
         return {
             "target": target,
@@ -61,19 +65,19 @@ class StaticDump:
             "not_dumped": sorted(set(skipped)),
         }
 
-    def _plan(self, target):
-        """The mobility launch module, the targets it knows and the domain argument."""
-        if target == "mock":
-            mock = self._load(FAKES + "mock.launch.py").MockStack()
-            return mock.mobility, mock.targets, "mock"
-        if target == "bench":
-            bench = self._load(FAKES + "bench.launch.py").BenchStack()
-            return bench.mobility, bench.targets, "real"
-        mobility = self._load(LAUNCH)
-        return mobility, mobility.DOMAINS, target
+    @staticmethod
+    def _package_context(settings, **given):
+        """The arguments of a launch file that takes NodeSettings, with one settings file."""
+        return {"params": settings, "use_sim_time": "false", **given}
 
-    def _teleop_inputs(self):
-        return self._load(TELEOP).INPUTS
+    def _plan(self, target):
+        """The mobility launch of the target and the option of its parameters argument."""
+        if target == "mock":
+            return self._load(FAKES + "mock.launch.py").MockStack().launch, "mock"
+        if target == "bench":
+            return self._load(FAKES + "bench.launch.py").BenchStack().launch, "hardware"
+        mobility = self._load(LAUNCH).MobilityLaunch()
+        return mobility, "hardware" if target == "real" else target
 
     def _load(self, relative):
         path = self._repo / relative
@@ -82,65 +86,12 @@ class StaticDump:
         spec.loader.exec_module(module)
         return module
 
-    @staticmethod
-    def _context(mobility, domain, kind):
-        context = {name: default for name, default, _, _ in mobility.ARGUMENTS if default}
-        context.update({"domain": domain, "input": kind, "start_endpoint": "false"})
-        return context
-
-    def _flatten(self, actions):
-        for action in actions:
-            if type(action).__name__ == "RegisterEventHandler":
-                continue  # it only watches a node that is listed beside it
-            if hasattr(action, "kwargs") and "actions" in action.kwargs:
-                yield from self._flatten(action.kwargs["actions"])
-            else:
-                yield action
-
-    def _add(self, action, settings_class, inputs, nodes, skipped):
+    def _add(self, action, nodes, skipped):
         if isinstance(action, Include):
-            if action.package not in HANDLED:
-                skipped.append(f"include {action.package} {action.launch_file}")
-                return
-            for name, entries in self._include_nodes(action, settings_class, inputs):
-                self._merge(name, entries, nodes)
-        elif isinstance(action, Recorded) and action.kwargs.get("name") in HERE:
+            skipped.append(f"include {action.package} {action.launch_file}")
+        elif "name" in action.kwargs:
             self._merge(action.kwargs["name"], action.kwargs["parameters"], nodes)
-        elif isinstance(action, Recorded):
-            skipped.append(f"node {action.kwargs.get('executable', '?')}")
-
-    def _include_nodes(self, action, settings_class, inputs):
-        """(node name, parameter entries) of every node an include of a handled package starts."""
-        given = action.arguments
-        settings = settings_class(
-            tuple(settings_class.split(given.get("params", ""))),
-            tuple(settings_class.split(given.get("late_params", ""))),
-            (),
-            given.get("use_sim_time", "false").lower() == "true",
-        )
-        if action.package == "rover_drive_control":
-            from rover_drive_control.settings import PackageFiles
-
-            names = settings_class.split(given["nodes"])
-            if given.get("model") == "true":
-                names.append("model_joints")
-            if given.get("health") == "true":
-                names.append("mobility_health")
-            files = PackageFiles()
-            return [(n, settings.parameters(files.parameters(n))) for n in dict.fromkeys(names)]
-        if action.package == "rover_safety":
-            from rover_configs import ConfigFiles
-
-            share = self._packages.share
-            own = [
-                str(ConfigFiles().path("mobility/limits.yaml")),
-                os.path.join(share("rover_safety"), "config", "brake.yaml"),
-            ]
-            return [("brake", settings.parameters(own))]
-        from rover_teleop.launching.teleop_files import TeleopFiles
-
-        executable, device = inputs[given["input"]]
-        return [(executable, settings.parameters(TeleopFiles(device).list()))]
+        # anything else only watches a node that is listed beside it
 
     def _merge(self, name, entries, nodes):
         entries = [e for e in entries if e != ""]

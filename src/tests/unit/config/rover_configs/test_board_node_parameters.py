@@ -15,7 +15,7 @@ from rover_configs.loader import ConfigLoader  # noqa: E402
 pytestmark = pytest.mark.unit
 
 WHEELS = ("fr", "fl", "br", "bl")
-ARM = ("wrist", "base", "shoulder", "elbow")
+ARM = ("wrist", "base", "shoulder", "elbow", "gripper")
 
 
 @pytest.fixture(scope="module")
@@ -53,12 +53,12 @@ def test_a_node_gets_its_dump_service_and_the_trace_defaults(nodes, board):
     assert found["event_log_size"] == 50
 
 
-def test_a_wheel_is_asked_and_judged_by_its_reply_status_and_ready_rules(nodes, config):
+def test_an_stm32_board_is_asked_and_judged_by_its_reply_status_and_ready_rules(nodes, config):
     found = nodes["fr_board"]
     assert found["node_id"] == config.node("fr").node_id == 1
     assert found["heartbeat.request"] == "heartbeat"
     assert (found["heartbeat.period"], found["heartbeat.timeout"]) == (0.1, 0.2)
-    assert found["heartbeat.value_max"] == 252
+    assert found["heartbeat.value_max"] == 255
     assert found["rx.heartbeat_reply.type"] == 6
     assert found["rx.heartbeat_reply.length"] == 8
     assert found["rx.heartbeat_reply.field.config_hash.offset"] == 4
@@ -68,7 +68,7 @@ def test_a_wheel_is_asked_and_judged_by_its_reply_status_and_ready_rules(nodes, 
     assert found["status.field"] == "heartbeat_reply.state"
     assert found["status.names"][0] == "restarted" and len(found["status.names"]) == 6
     assert found["ready.conditions"] == ["protocol", "configuration", "fresh_start"]
-    assert found["ready.protocol.equals"] == 1
+    assert found["ready.protocol.equals"] == 3
     assert found["ready.fresh_start.status"] == "restarted"
     assert found["ready.fresh_start.clear"] is True
 
@@ -77,14 +77,8 @@ def test_the_config_hash_is_left_to_the_launch(nodes, config):
     assert "ready.configuration.equals" not in nodes["fr_board"]
     parameters = BoardNodeParameters(config)
     assert parameters.hashed("fr") == ["ready.configuration.equals"]
-    assert parameters.hashed("wrist") == []
-
-
-@pytest.mark.parametrize("board", ("wrist", "base"))
-def test_a_wrist_or_base_is_asked_and_has_no_status_or_ready_rules(nodes, board):
-    found = nodes[f"{board}_board"]
-    assert found["heartbeat.value_max"] == 255 and found["heartbeat.timeout"] == 0.2
-    assert [k for k in found if k.startswith(("status.", "ready."))] == []
+    assert parameters.hashed("wrist") == ["ready.configuration.equals"]
+    assert parameters.hashed("shoulder") == []
 
 
 def test_an_odrive_sends_its_heartbeat_unasked(nodes):
@@ -95,28 +89,32 @@ def test_an_odrive_sends_its_heartbeat_unasked(nodes):
     assert found["rx.heartbeat.fields"] == ["axis_error", "axis_state", "procedure_result"]
 
 
-def test_a_node_names_its_state_command_and_brake_topics_and_takes_commands(nodes):
+def test_a_node_names_its_state_and_command_topics_and_takes_commands(nodes):
     for board in (*WHEELS, *ARM):
         found = nodes[f"{board}_board"]
         assert found["state_topic"] == f"hw/{board}/state"
         assert found["command_topic"] == f"hw/{board}/command"
-        assert found["brake_topic"] == "safety/brake"
+        assert "brake_topic" not in found  # the command mux knows the brake, not the board node
         assert (found["state_depth"], found["command_depth"]) == (10, 1)
         assert found["accept_commands"] is True
 
 
-def test_a_wheel_decodes_its_sensor_and_limit_frames_and_leaves_the_heartbeat_reply(nodes):
+def test_an_stm32_board_decodes_the_raw_values_of_its_sensor_frames(nodes):
     found = nodes["fr_board"]
-    assert found["rx_frames"] == ["sensors", "limit"]
-    assert found["rx.sensors.fields"][:2] == ["motor2.current", "motor1.current"]
-    assert found["rx.sensors.field.motor2.velocity.scale"] == 0.001
-    assert found["rx.sensors.field.motor2.velocity.invalid"] == -32768
-    assert found["rx.sensors.field.motor1.angle.unit"] == "rad"
-    assert "rx.sensors.field.motor1.angle.range" not in found  # an angle in rad does not wrap
-    assert found["rx.limit.field.motor1.limit2.offset"] == 1
+    assert found["rx_frames"] == ["motor1_sensors", "motor2_sensors"]
+    assert found["rx.motor1_sensors.fields"][:3] == [
+        "motor1.board_time",
+        "motor1.limit1",
+        "motor1.limit2",
+    ]
+    assert found["rx.motor1_sensors.field.motor1.encoder.range"] == 65536
+    assert found["rx.motor1_sensors.field.motor1.magnetic_encoder.invalid"] == 65535
+    assert found["rx.motor1_sensors.field.motor1.imu.gyro_rate.invalid"] == -32768
+    assert found["rx.motor2_sensors.field.motor2.current.unit"] == "A"
+    assert found["rx.motor1_sensors.field.motor1.limit2.mask"] == 0x80
 
 
-def test_a_wheel_encodes_its_motors_frame_with_full_and_a_counter(nodes):
+def test_an_stm32_board_encodes_its_motors_frame_with_full_and_a_counter(nodes):
     found = nodes["fr_board"]
     assert found["tx_frames"] == ["motors"]
     assert found["tx.motors.fields"] == ["motor2.duty", "motor1.duty", "sequence"]
@@ -126,31 +124,30 @@ def test_a_wheel_encodes_its_motors_frame_with_full_and_a_counter(nodes):
     assert "tx.motors.field.sequence.full" not in found
 
 
-def test_the_wrist_and_base_encode_a_direction_byte_and_wrap_their_counts_at_the_range(nodes):
-    wrist, base = nodes["wrist_board"], nodes["base_board"]
-    assert wrist["tx.motors.field.motor1.duty.sign_offset"] == 0
-    assert wrist["tx.motors.field.motor2.duty.sign_offset"] == 2
-    assert wrist["rx.feedback.field.motor1.angle.range"] == 65536  # the width of the type
-    assert base["rx.feedback.field.motor2.angle.range"] == 5000  # the file's own
-    assert base["rx_frames"] == ["feedback", "limit"]
+def test_the_gripper_has_one_motor_and_a_servo_byte_and_no_second_sensor_frame(nodes):
+    found = nodes["gripper_board"]
+    assert found["rx_frames"] == ["motor1_sensors"]
+    assert found["tx.motors.length"] == 6
+    assert found["tx.motors.fields"] == ["motor1.duty", "sequence", "servo"]
+    assert found["tx.motors.field.servo.offset"] == 5
+    assert found["tx.motors.field.servo.full"] == 255.0
+    assert "tx.motors.field.motor2.duty.offset" not in found
 
 
 def test_an_odrive_decodes_its_heartbeat_and_encodes_its_command_frames(nodes):
     found = nodes["shoulder_board"]
     assert found["rx_frames"] == ["heartbeat"]
-    frames = ["estop", "axis_state", "controller_mode", "input_pos", "input_vel"]
-    assert found["tx_frames"] == frames
-    assert found["tx.estop.send_when"] == "estop" and found["tx.estop.length"] == 0
-    assert "tx.estop.fields" not in found  # an empty list cannot be a parameter
-    assert found["tx.input_vel.unless"] == ["input_position"]
+    assert found["tx_frames"] == ["axis_state", "controller_mode", "input_vel"]
+    assert found["tx.controller_mode.cancels"] == ["input_vel"]
     assert found["tx.input_vel.at_start"] is False
-    assert found["tx.input_pos.cancels"] == ["input_vel"]
-    assert found["tx.input_pos.field.velocity_feedforward.scale"] == 0.001
+    assert found["tx.input_vel.field.input_velocity.type"] == "float32"
+    assert not [k for k in found if k.startswith(("tx.estop", "tx.input_pos"))]
 
 
 def test_the_message_pair_picks_the_program(config):
     parameters = BoardNodeParameters(config)
     assert {parameters.program_of(b) for b in (*WHEELS, "wrist", "base")} == {"stm32_board_node"}
+    assert parameters.program_of("gripper") == "stm32_servo_board_node"
     assert parameters.program_of("elbow") == "odrive_axis_node"
 
 

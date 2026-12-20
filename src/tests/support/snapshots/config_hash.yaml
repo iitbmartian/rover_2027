@@ -1,5 +1,8 @@
-# config_hash of each wheel board, as the launch gives it to the board node (rover_configs, configs/ today)
-fr: 46956
-fl: 39859
-br: 21622
-bl: 39415
+# config_hash of each STM32 board, in CONFIG_HASH of its firmware and given to its board node by the launch
+fr: 28097
+fl: 13968
+br: 59517
+bl: 43001
+wrist: 55210
+base: 36357
+gripper: 24963

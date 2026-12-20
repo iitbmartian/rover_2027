@@ -12,30 +12,33 @@ can_manager_can0:
     device:
       fr:
         node_id: 1
-        class: wheel
+        class: stm32
       fl:
         node_id: 2
-        class: wheel
+        class: stm32
       br:
         node_id: 3
-        class: wheel
+        class: stm32
       bl:
         node_id: 4
-        class: wheel
+        class: stm32
     classes:
-    - wheel
+    - stm32
     class:
-      wheel:
+      stm32:
         rx:
-        - sensors
+        - motor1_sensors
+        - motor2_sensors
         - heartbeat_reply
-        - limit
         tx:
         - motors
         - heartbeat
         message:
-          sensors:
-            type: 4
+          motor1_sensors:
+            type: 12
+            length: 8
+          motor2_sensors:
+            type: 13
             length: 8
           motors:
             type: 9
@@ -46,7 +49,4 @@ can_manager_can0:
           heartbeat_reply:
             type: 6
             length: 8
-          limit:
-            type: 10
-            length: 2
     driver_node: can_bus_can0

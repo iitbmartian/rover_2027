@@ -1,0 +1,13 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+elbow_command_mux:
+  ros__parameters:
+    board: elbow
+    controls_topic: hw/elbow/controls_command
+    bench_topic: hw/elbow/bench_command
+    source_topic: hw/elbow/command_source
+    command_topic: hw/elbow/command
+    command_depth: 1
+    safety_brake_topic: safety/brake
+    bench_hold: 0.5
+    check_period: 0.05
+    restart_delay: 0.5

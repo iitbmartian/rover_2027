@@ -1,6 +1,6 @@
 import type { App, Panel } from "../app";
 import { config } from "../config";
-import { DRIVE_VALID, STEER_VALID, type Odometry, type Text, type WheelFeedback } from "../data/types";
+import type { JointState, Odometry, Text } from "../data/types";
 import { el, panel, text } from "../ui/dom";
 import { mapView } from "../ui/map";
 
@@ -12,28 +12,28 @@ export function wheelsPanel(app: App): Panel {
   const { store } = app;
   const t = config.topics;
   const rows = Object.entries(WHEELS).map(([wheel, name]) => {
-    const cells = [el("td", {}, name), el("td", { class: "num" }), el("td", { class: "num" }), el("td", { class: "num" }), el("td")];
+    const cells = [el("td", {}, name), el("td", { class: "num" }), el("td", { class: "num" }), el("td")];
     return { wheel, cells, row: el("tr", {}, ...cells) };
   });
   const wheels = panel("Wheels",
     el("table", {},
-      el("tr", {}, ...["Wheel", "Steer °", "m/s", "A", "State"].map((h) => el("th", {}, h))),
+      el("tr", {}, ...["Wheel", "Steer °", "m/s", "State"].map((h) => el("th", {}, h))),
       ...rows.map((r) => r.row)));
 
   function render() {
     const mode = store.get<Text>(t.steer_mode)?.data;
-    const feedback = store.get<WheelFeedback>(t.wheel_feedback);
+    const joints = store.get<JointState>(t.joint_states);
     wheels.meta.textContent = mode ? capital(mode) : "";
     for (const { wheel, cells } of rows) {
-      const module = feedback?.modules.find((m) => m.wheel === wheel);
-      const valid = !!module && (module.flags & (STEER_VALID | DRIVE_VALID)) === (STEER_VALID | DRIVE_VALID);
-      const stale = !valid || store.age(t.wheel_feedback) > config.stale_after;
-      text(cells[1], valid ? ((module.steer_position * 180) / Math.PI).toFixed(1) : "—");
-      text(cells[2], valid ? (module.drive_velocity * WHEEL_RADIUS).toFixed(2) : "—");
-      // NaN: not measured, as in the simulator
-      text(cells[3], valid && !Number.isNaN(module.drive_current) ? module.drive_current.toFixed(1) : "—");
-      text(cells[4], stale ? "Stale" : "Normal");
-      cells[4].className = stale ? "warn" : "ok";
+      const steer = joints?.name.indexOf(`${wheel}_steer`) ?? -1;
+      const drive = joints?.name.indexOf(`${wheel}_drive`) ?? -1;
+      const stale = !joints || steer < 0 || store.age(t.joint_states) > config.stale_after;
+      text(cells[1], joints && steer >= 0 ? ((joints.position[steer] * 180) / Math.PI).toFixed(1) : "—");
+      // a drive joint the rover left out has no speed
+      const speed = joints && drive >= 0 ? joints.velocity[drive] : NaN;
+      text(cells[2], Number.isNaN(speed) ? "—" : (speed * WHEEL_RADIUS).toFixed(2));
+      text(cells[3], stale ? "Stale" : "Normal");
+      cells[3].className = stale ? "warn" : "ok";
     }
   }
   return { root: wheels.root, render };

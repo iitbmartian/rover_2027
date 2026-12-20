@@ -1,4 +1,4 @@
-# Values sim.launch.py puts into the robot model (not node parameters).
+# Values rover_gazebo.launching.gazebo_model puts into the robot model (not node parameters).
 #
 # The suspension is held by a controller inside the simulator's loop, so its torques are not late
 # and it needs no extra damping. Extra damping here is applied by the physics, and more of it slows

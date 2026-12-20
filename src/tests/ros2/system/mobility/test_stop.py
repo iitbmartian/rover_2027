@@ -15,8 +15,6 @@ from std_srvs.srv import SetBool
 
 pytestmark = pytest.mark.rostest
 
-WHEELS = ("bl", "br", "fl", "fr")
-
 
 @pytest.fixture
 def stack(expected):
@@ -76,20 +74,14 @@ class Drive:
         return None
 
     def state(self):
-        """The controller state. Its status names the state first, as "feedback_stale; fl: no
-        feedback for 0.4 s". A running drive says "running", or only names its stale wheels."""
+        """The controller state. Its status names the state first, as "feedback_stale". A running
+        drive says "running", or only names its drive joints without a speed, as "fl_drive: no
+        speed, feed forward only"."""
         found = self.status("mobility/controller")
         if not found:
             return None
         first = found.message.split(";")[0]
         return "running" if ":" in first else first
-
-    def stale_wheels(self):
-        """The wheels the controller status names as stale, sorted, as ["fl", "fr"]."""
-        found = self.status("mobility/controller")
-        values = {item.key: item.value for item in found.values} if found else {}
-        text = values.get("stale_wheels", "")
-        return sorted(part.split(":")[0] for part in text.split(", ")) if text else []
 
 
 @pytest.fixture
@@ -125,20 +117,19 @@ def test_dead_kinematics_brake_and_are_reported(drive):
 
 
 def test_dead_feedback_cuts_the_effort_and_is_reported(drive):
-    """Feedback is judged per wheel. With the adapter dead every wheel is stale: each gets zero
-    effort and is named in the warning, and only then is the state feedback_stale."""
+    """With the adapter dead no joint_states come: every joint gets zero effort and the state is
+    feedback_stale."""
     drive.fault.kill("mock_adapter")
 
     def reported():
         top = drive.status("mobility/controller")
         warned = top is not None and top.level == DiagnosticStatus.WARN
-        named = drive.stale_wheels() == list(WHEELS)
-        return warned and named and drive.state() == "feedback_stale" and drive.no_effort()
+        return warned and drive.state() == "feedback_stale" and drive.no_effort()
 
     wait_for(
         reported,
         drive.settings["deadline"],
-        "zero effort and a feedback_stale warning that names every wheel",
+        "zero effort and a feedback_stale warning",
     )
 
 

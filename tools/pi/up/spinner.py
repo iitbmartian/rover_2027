@@ -1,4 +1,4 @@
-"""Runs the ROS callbacks of rover_up, the panel and the bench window, a round at a time."""
+"""Runs the ROS callbacks of rover_up and the panel, a round at a time."""
 
 import atexit
 import threading

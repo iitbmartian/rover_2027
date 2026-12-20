@@ -1,6 +1,6 @@
 # rover_drive_joints
 
-The vocabulary of the drive: the eight joint names and the codecs of the two messages that carry the wheels' state. It
+The vocabulary of the drive: the eight joint names, the reading of `mobility/joint_states` and the health report of the joints. It
 is a Python library. The packages that publish or read the topics run the nodes and list the topics in their
 `contract.yaml`. It sits in `controls/mobility`, a package every group may depend on (`dep_lint.py`), because the drive stack, the
 real adapter, the simulators and the tests all name the same joints.
@@ -11,19 +11,20 @@ wheel order of `rover_node_kit`. Steering joints are angles in rad, drive joints
 | To change | Look in |
 |---|---|
 | the joint names, their groups and order | `rover_drive_joints/joint_names.py` (`STEER_JOINTS`, `DRIVE_JOINTS`, `JOINTS`) |
-| how `rover_msgs/WheelFeedback` is built and read | `messages/wheel_feedback_msg.py` (`WheelFeedbackMsg`) |
 | how `sensor_msgs/JointState` is built and read | `messages/joint_state_msg.py` (`JointStateMsg`) |
-| subscribing the feedback as `wheel_feedback` or as its `joint_states` mirror | `messages/feedback_subscription.py` (`FeedbackSubscription`) |
+| subscribing `mobility/joint_states` | `messages/feedback_subscription.py` (`FeedbackSubscription`) |
+| the report on `mobility/joint_health` | `health/` (`JointHealthReport`) |
 
-Reading keeps only finite values within `RoverValues.plausible_limits()` of `rover_node_kit`. A node therefore sees a
-missing joint, never a NaN position.
+Reading keeps only the values that are finite and takes them as the message gives them: there is no plausibility
+filter here. `wheel_joints` judges an implausible speed on the joint side. A node therefore sees a missing joint, never a
+NaN position.
 
 ## Used by
 
 | Package | Uses |
 |---|---|
-| `rover_drive_control` | joint names and `FeedbackSubscription` in the five drive nodes and `mobility_health` |
-| `rover_drive_adapter_kit` | joint names and both codecs in `EffortIntake` and `FeedbackNode` |
+| `rover_drive_control` | joint names and `FeedbackSubscription` in the three drive nodes |
+| `rover_drive_adapter_kit` | joint names and `JointStateMsg` in `EffortIntake` and `FeedbackNode` |
 | `rover_gazebo`, `rover_unity`, `rover_fakes` | joint names and `JointStateMsg` in their adapters and fakes |
 
 ## Run

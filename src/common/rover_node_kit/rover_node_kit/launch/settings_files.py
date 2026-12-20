@@ -6,6 +6,7 @@ import yaml
 # node block of a node that is gone -> the nodes that replace it
 GONE_WHEEL_NODES = (
     "can_adapter",
+    "wheel_boards",
     "drive_actuator",
     "drive_sensor",
     "wheel",
@@ -20,7 +21,7 @@ GONE_ARM_NODES = {
     for name in (board, f"{board}_actuator", f"{board}_sensor")
 }
 RENAMED_NODES = {
-    **dict.fromkeys(GONE_WHEEL_NODES, ("wheel_boards",)),
+    **dict.fromkeys(GONE_WHEEL_NODES, ("wheel_joints", "the adapter of the target")),
     **GONE_ARM_NODES,
     **dict.fromkeys(("odrive", "odrive_actuator", "odrive_sensor"), ("arm_boards",)),
 }

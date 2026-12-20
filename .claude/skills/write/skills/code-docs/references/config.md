@@ -60,7 +60,7 @@ voltage_usable = bool(reading.flags & BatteryReading.VOLTAGE_VALID)  # True
 ```
 
 Pass floats to float fields: an integer can abort the process or send wrong values. A change to
-`src/interfaces` affects everyone, so say so in the pull request. Fields are appended at the end.
+`src/interfaces` affects everyone, so say so in the pull request, and move every user of a changed message.
 
 ## Prove the comments and examples
 

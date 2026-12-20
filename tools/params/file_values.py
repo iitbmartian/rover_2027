@@ -32,7 +32,7 @@ class FileValue:
     """One parameter of one node and the file that decides it.
 
     Example:
-        FileValue(2.5, "configs/mobility/targets/real_drive.yaml")
+        FileValue(2.5, "configs/mobility/parameters/hardware.yaml")
     """
 
     value: object

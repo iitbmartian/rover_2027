@@ -5,15 +5,10 @@ from pathlib import Path
 import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
-from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
-from rover_node_kit.values.wheels import WHEELS
 
 pytestmark = pytest.mark.unit
 
 CONFIG = Path(get_package_share_directory("rover_gazebo")) / "config"
-STATIONS = dict(
-    zip(WHEELS, GeometryLoader.load(GeometryLoader.default_path()).stations, strict=True)
-)
 ORDER = yaml.safe_load((CONFIG / "gazebo_drive.yaml").read_text())["gazebo_adapter"][
     "ros__parameters"
 ]["command_order"]
@@ -22,8 +17,8 @@ ORDER = yaml.safe_load((CONFIG / "gazebo_drive.yaml").read_text())["gazebo_adapt
 @pytest.mark.parametrize(
     "controller,joints",
     [
-        ("steer_pid_controller", [STATIONS[w].steer_joint for w in ORDER]),
-        ("wheel_pid_controller", [STATIONS[w].drive_joint for w in ORDER]),
+        ("steer_pid_controller", [f"{w}_steer" for w in ORDER]),
+        ("wheel_pid_controller", [f"{w}_drive" for w in ORDER]),
         ("rocker_coupling_controller", ["FLS_joint", "BLS_joint", "BRS_joint", "FRS_joint"]),
     ],
 )

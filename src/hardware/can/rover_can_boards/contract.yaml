@@ -1,0 +1,76 @@
+package: rover_can_boards
+status: active
+# One node per board, <board>_board: program stm32_board_node, stm32_servo_board_node or odrive_axis_node, all from one node
+# template (BoardNode<Fields>). The state and command topics of each board are listed by name, as the
+# STM32 boards and the ODrive boards use other types; an entry with only: <board> exists for a test that
+# starts that board. A node does the heartbeat of its board and its health, decodes the data
+# frames of its board into the state, and encodes the command into frames (off until accept_commands
+# is true, which every board has now).
+# In front of each node a command mux, <board>_command_mux (stm32_command_mux, stm32_servo_command_mux or odrive_command_mux), picks
+# hw/<board>/controls_command or hw/<board>/bench_command for hw/<board>/command, and sends the stop of the
+# board there while safety/brake is engaged. The board node knows no brake. boards.launch.py starts both.
+# The topic names are defaults.topics of configs/can/boards.yaml, the same ones the drivers and the supervisor
+# get from rover_configs.
+subscribes:
+  - {topic: can/*/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", note: "one topic per board: the frames of the board, from rover_can_bus; the node reads its heartbeat reply and its data frames"}
+  - {topic: hw/fr/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: fr, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/fl/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: fl, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/br/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: br, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/bl/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: bl, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/wrist/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: wrist, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/base/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: base, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/gripper/command, type: rover_msgs/msg/Stm32ServoBoardCommand, qos: "reliable, depth 1", only: gripper, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/shoulder/command, type: rover_msgs/msg/OdriveBoardCommand, qos: "reliable, depth 1", only: shoulder, note: "read only with accept_commands true; encoded into CANSimple frames and sent at once"}
+  - {topic: hw/elbow/command, type: rover_msgs/msg/OdriveBoardCommand, qos: "reliable, depth 1", only: elbow, note: "read only with accept_commands true; encoded into CANSimple frames and sent at once"}
+  - {topic: hw/fr/controls_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: fr, note: "the mux: the controls' command, dropped while the Bench holds the board"}
+  - {topic: hw/fr/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: fr, note: "the mux: the Bench's command, forwarded unless the brake is engaged; holds the board for bench_hold"}
+  - {topic: hw/fl/controls_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: fl, note: "the mux: the controls' command, dropped while the Bench holds the board"}
+  - {topic: hw/fl/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: fl, note: "the mux: the Bench's command, forwarded unless the brake is engaged; holds the board for bench_hold"}
+  - {topic: hw/br/controls_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: br, note: "the mux: the controls' command, dropped while the Bench holds the board"}
+  - {topic: hw/br/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: br, note: "the mux: the Bench's command, forwarded unless the brake is engaged; holds the board for bench_hold"}
+  - {topic: hw/bl/controls_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: bl, note: "the mux: the controls' command, dropped while the Bench holds the board"}
+  - {topic: hw/bl/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: bl, note: "the mux: the Bench's command, forwarded unless the brake is engaged; holds the board for bench_hold"}
+  - {topic: hw/wrist/controls_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: wrist, note: "the mux: the controls' command, dropped while the Bench holds the board", source: "arm_boards, which renames its hw/wrist/command in configs/arm/names.yaml"}
+  - {topic: hw/wrist/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: wrist, note: "the mux: the Bench's command, forwarded unless the brake is engaged; holds the board for bench_hold"}
+  - {topic: hw/base/controls_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: base, note: "the mux: the controls' command, dropped while the Bench holds the board", source: "arm_boards, which renames its hw/base/command in configs/arm/names.yaml"}
+  - {topic: hw/gripper/controls_command, type: rover_msgs/msg/Stm32ServoBoardCommand, qos: "reliable, depth 1", only: gripper, note: "the mux: the controls' command, dropped while the Bench holds the board", source: "arm_boards, which renames its hw/gripper/command in configs/arm/names.yaml"}
+  - {topic: hw/base/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: base, note: "the mux: the Bench's command, forwarded unless the brake is engaged; holds the board for bench_hold"}
+  - {topic: hw/gripper/bench_command, type: rover_msgs/msg/Stm32ServoBoardCommand, qos: "reliable, depth 1", only: gripper, note: "the mux: the Bench's command, forwarded unless the brake is engaged; holds the board for bench_hold"}
+  - {topic: hw/shoulder/controls_command, type: rover_msgs/msg/OdriveBoardCommand, qos: "reliable, depth 1", only: shoulder, note: "the mux: the controls' command, dropped while the Bench holds the board", source: "arm_boards, which renames its hw/shoulder/command in configs/arm/names.yaml"}
+  - {topic: hw/shoulder/bench_command, type: rover_msgs/msg/OdriveBoardCommand, qos: "reliable, depth 1", only: shoulder, note: "the mux: the Bench's command, forwarded unless the brake is engaged; holds the board for bench_hold"}
+  - {topic: hw/elbow/controls_command, type: rover_msgs/msg/OdriveBoardCommand, qos: "reliable, depth 1", only: elbow, note: "the mux: the controls' command, dropped while the Bench holds the board", source: "arm_boards, which renames its hw/elbow/command in configs/arm/names.yaml"}
+  - {topic: hw/elbow/bench_command, type: rover_msgs/msg/OdriveBoardCommand, qos: "reliable, depth 1", only: elbow, note: "the mux: the Bench's command, forwarded unless the brake is engaged; holds the board for bench_hold"}
+  - {topic: safety/brake, type: std_msgs/msg/Bool, qos: "reliable", note: "the mux: a live and a latched subscription; engaged: it sends the stop of the board at once and for each command, whoever commands"}
+publishes:
+  - {topic: hw/fr/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: fr, note: "the mux: the command it picked, or the stop while the brake is engaged"}
+  - {topic: hw/fr/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: fr, note: "the mux: brake, bench, controls or none; at each change"}
+  - {topic: hw/fl/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: fl, note: "the mux: the command it picked, or the stop while the brake is engaged"}
+  - {topic: hw/fl/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: fl, note: "the mux: brake, bench, controls or none; at each change"}
+  - {topic: hw/br/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: br, note: "the mux: the command it picked, or the stop while the brake is engaged"}
+  - {topic: hw/br/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: br, note: "the mux: brake, bench, controls or none; at each change"}
+  - {topic: hw/bl/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: bl, note: "the mux: the command it picked, or the stop while the brake is engaged"}
+  - {topic: hw/bl/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: bl, note: "the mux: brake, bench, controls or none; at each change"}
+  - {topic: hw/wrist/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: wrist, note: "the mux: the command it picked, or the stop while the brake is engaged"}
+  - {topic: hw/wrist/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: wrist, note: "the mux: brake, bench, controls or none; at each change"}
+  - {topic: hw/base/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: base, note: "the mux: the command it picked, or the stop while the brake is engaged"}
+  - {topic: hw/gripper/command, type: rover_msgs/msg/Stm32ServoBoardCommand, qos: "reliable, depth 1", only: gripper, note: "the mux: the command it picked, or the stop while the brake is engaged"}
+  - {topic: hw/base/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: base, note: "the mux: brake, bench, controls or none; at each change"}
+  - {topic: hw/gripper/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: gripper, note: "the mux: brake, bench, controls or none; at each change"}
+  - {topic: hw/shoulder/command, type: rover_msgs/msg/OdriveBoardCommand, qos: "reliable, depth 1", only: shoulder, note: "the mux: the command it picked, or the stop while the brake is engaged"}
+  - {topic: hw/shoulder/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: shoulder, note: "the mux: brake, bench, controls or none; at each change"}
+  - {topic: hw/elbow/command, type: rover_msgs/msg/OdriveBoardCommand, qos: "reliable, depth 1", only: elbow, note: "the mux: the command it picked, or the stop while the brake is engaged"}
+  - {topic: hw/elbow/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: elbow, note: "the mux: brake, bench, controls or none; at each change"}
+  - {topic: hw/fr/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: fr, note: "the newest value of every field, once per cycle: the data frames with the same period come out together"}
+  - {topic: hw/fl/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: fl, note: "the newest value of every field, once per cycle: the data frames with the same period come out together"}
+  - {topic: hw/br/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: br, note: "the newest value of every field, once per cycle: the data frames with the same period come out together"}
+  - {topic: hw/bl/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: bl, note: "the newest value of every field, once per cycle: the data frames with the same period come out together"}
+  - {topic: hw/wrist/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: wrist, note: "the newest value of every field, once per cycle: the data frames with the same period come out together"}
+  - {topic: hw/base/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: base, note: "the newest value of every field, once per cycle: the data frames with the same period come out together"}
+  - {topic: hw/gripper/state, type: rover_msgs/msg/Stm32ServoBoardState, qos: "reliable, depth 10", only: gripper, note: "the newest value of every field, once per cycle: the data frames with the same period come out together"}
+  - {topic: hw/shoulder/state, type: rover_msgs/msg/OdriveBoardState, qos: "reliable, depth 10", only: shoulder, note: "the newest value of every field, once per cycle: the data frames with the same period come out together"}
+  - {topic: hw/elbow/state, type: rover_msgs/msg/OdriveBoardState, qos: "reliable, depth 10", only: elbow, note: "the newest value of every field, once per cycle: the data frames with the same period come out together"}
+  - {topic: can/*/tx, type: rover_msgs/msg/CanFrame, qos: "reliable", note: "one topic per board: its heartbeat request every heartbeat.period, and the frames of a command of the board"}
+  - {topic: hw/*/health, type: rover_msgs/msg/BoardHeartbeat, qos: "reliable, transient local, depth 1", note: "one topic per board: ready and why not, the delay of the reply, the status bits; at each reply, at each change and every health_period"}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status <board>_board: <board>: what the node counts and what its heartbeat says"}
+services:
+  - {name: "*_board/dump", type: std_srvs/srv/Trigger, note: "the board node's settings, heartbeat verdict and timings, counters, last refusals and recent events as text in message"}

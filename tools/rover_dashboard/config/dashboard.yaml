@@ -3,7 +3,7 @@
 topics:                      # relative ROS names
   brake: safety/brake        # latched Bool, true: the brake holds the wheels
   steer_mode: mobility/steer_mode
-  wheel_feedback: mobility/wheel_feedback
+  joint_states: mobility/joint_states   # the steering angle and the wheel speed of each wheel
   wheel_odom: mobility/wheel_odom
   cmd_vel: cmd_vel
   can_health: can/can0/health   # drive bus: the wheels
@@ -16,7 +16,8 @@ topics:                      # relative ROS names
   arm_command: arm/motor_command   # the six arm motors
   arm_state: arm/state          # latched: which boards take commands, and why the others wait
   health_computers: health/computers  # and on the computers
-  health_mobility: mobility/health    # and of the drive stack, while it runs
+  health_mobility: mobility/joint_health   # are the joint states of the drive published, and if not why, while the drive stack runs
+  drive_state: mobility/state         # latched DriveStatus: what the wheel loops do, and why they stop
   power_box: health/power_box         # current, battery voltage, temperature and humidity of the power box
   computer_pi: health/computers/pi
   computer_jetson: health/computers/jetson
@@ -25,7 +26,7 @@ topics:                      # relative ROS names
   mode_request: teleop/mode  # a steering mode asked for, the answer is steer_mode
   camera_aim: camera/aim     # where each movable camera points: no driver exists yet
   camera_aim_request: camera/aim_request
-  map: map                   # navigation (./rover sim --autonomy)
+  map: map                   # navigation (rover_nav2, once it runs)
   plan: plan
   tf: tf
   goal_pose: goal_pose       # sent by the dashboard
@@ -87,7 +88,6 @@ bindings:
   screen_6: F6
   screen_7: F7
   screen_8: F8
-  screen_9: F9
   layout: l
   help: h
 speed_scale: 0.5             # part of full speed at start

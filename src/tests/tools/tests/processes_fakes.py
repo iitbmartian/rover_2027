@@ -163,10 +163,12 @@ def split_computers():
     from stack.computers import Computer, Computers
 
     found = [
-        Computer("pi", ("can", "boards", "health"), "<pi-address>", "<user>"),
+        Computer("pi", ("can", "boards", "joints", "bench", "health"), "<pi-address>", "<user>"),
         Computer("jetson", ("camera", "health"), "<jetson-address>", "<user>"),
         Computer(
-            "nuc", ("loops", "drive", "arm", "localization", "nav", "health"), "<nuc-address>"
+            "nuc",
+            ("brake", "loops", "drive", "arm", "localization", "nav", "health"),
+            "<nuc-address>",
         ),
         Computer("laptop", ("teleop",)),
     ]

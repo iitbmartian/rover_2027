@@ -5,6 +5,7 @@ from pathlib import Path
 
 MANIFEST = "board.yaml"
 LINKS = ("can", "udp", "tcp")
+SHARED = "common"  # firmware/<chip>/common: code that boards share, no board of its own
 
 
 @dataclass(frozen=True)
@@ -70,7 +71,9 @@ class Catalogue:
         return sorted(
             p
             for p in found
-            if p.is_dir() and not p.name.startswith(".") and p.name not in self.imported(p.parent)
+            if p.is_dir()
+            and not p.name.startswith(".")
+            and p.name not in (SHARED, *self.imported(p.parent))
         )
 
     @staticmethod

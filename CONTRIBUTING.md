@@ -22,7 +22,7 @@ Changes to `src/interfaces/`, `src/description/`, `src/common/`, `src/config/`, 
 | add a package | `rover create <group> <name> --type python\|library\|cpp\|interface`, see [layout](docs/structure/layout.md) |
 | add a node | [nodes](docs/structure/nodes.md): logic in a plain module, a thin `*_node.py`, an entry in `contract.yaml` |
 | add or change a parameter | [parameters](docs/structure/parameters.md) |
-| add a message | in `src/interfaces/rover_msgs`. A message in use only gains fields; a breaking change is a new message name, and the old one is deleted |
+| add a message | in `src/interfaces/rover_msgs`. A change to a message moves every user of it in the same change; a message that nothing uses is deleted |
 | add a test | in `src/tests/<layer>/<group>/<package>/`, see [Tests](#tests) |
 | bring in existing code | [porting](docs/porting/README.md): analysis, an approved plan, then the code |
 

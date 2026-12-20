@@ -45,7 +45,7 @@ def test_the_f_keys_switch_the_screens():
         await pilot.pause(0.05)
         assert isinstance(app.screen_now, RunScreen)
         assert app.query_one(ContentSwitcher).current == "screen-run"
-        for key, name in (("f3", "bench"), ("f4", "hardware"), ("f5", "params"), ("f6", "topics")):
+        for key, name in (("f4", "hardware"), ("f5", "params"), ("f6", "topics")):
             await pilot.press(key)
             await pilot.pause(0.05)
             assert app.query_one(ContentSwitcher).current == f"screen-{name}"

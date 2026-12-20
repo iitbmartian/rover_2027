@@ -8,7 +8,6 @@ from .series import Series
 from .snapshot import BatteryView, BusView, CommandView, Trace, WheelView
 
 WHEELS = ("fl", "fr", "bl", "br")
-DRIVE_VALID, STEER_VALID = 2, 1  # flags of WheelModuleState
 
 
 @dataclass(frozen=True)

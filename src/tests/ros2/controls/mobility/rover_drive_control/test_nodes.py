@@ -2,7 +2,6 @@
 
 import json
 import math
-import time
 
 import pytest
 from geometry_msgs.msg import Twist
@@ -14,13 +13,10 @@ from rover_drive_control.odometry.pose_integrator import Pose
 from rover_drive_control.odometry.wheel_odometry_node import WheelOdometryNode
 from rover_drive_control.settings import PackageFiles
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
-from rover_drive_joints.joint_names import JOINTS, STEER_JOINTS
+from rover_drive_joints.joint_names import DRIVE_JOINTS, JOINTS, STEER_JOINTS
 from rover_drive_joints.messages.joint_state_msg import JointStateMsg
-from rover_drive_joints.messages.wheel_feedback_msg import WheelFeedbackMsg
-from rover_msgs.msg import WheelModuleState
 from rover_msgs.srv import SetSteerMode
 from rover_node_kit.node.qos import LATCHED
-from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import Probe, wait_for
 from std_msgs.msg import Bool
 
@@ -160,7 +156,7 @@ def feed(node, velocity=0.0, speed_setpoint=5.0):
     )
     pos = {j: 0.0 for j in JOINTS[:4]}
     vel = {j: velocity for j in JOINTS}
-    node.on_feedback(pos, vel, list(JOINTS), stamp)
+    node.on_feedback(pos, vel, stamp)
 
 
 def last_effort(node):
@@ -173,25 +169,21 @@ def test_the_controller_runs_with_fresh_input(controller):
     assert last_effort(controller)[4] > 0.0 and controller.state == "running"
 
 
-def test_nan_feedback_stops_the_controller(controller):
+def test_nan_feedback_gives_zero_effort(controller):
     feed(controller)
     last_effort(controller)
-    controller.inputs.feedback_time = {}
     stamp = controller.get_clock().now().to_msg()
-    modules = [
-        {"wheel": w, "flags": 3, "steer_position": math.nan, "drive_velocity": math.nan}
-        for w in WHEELS
-    ]
-    pos, vel, present = WheelFeedbackMsg.to_dicts(WheelFeedbackMsg.make(stamp, 1, 1, modules))
-    controller.on_feedback(pos, vel, present, stamp)
-    assert last_effort(controller) == [0.0] * 8
-    assert controller.state == "feedback_stale"
+    msg = JointStateMsg.make(stamp, JOINTS, position=[math.nan] * 8, velocity=[math.nan] * 8)
+    pos, vel, _ = JointStateMsg.to_dicts(msg)
+    assert pos == {} and vel == {}  # a value that is not finite is left out
+    controller.on_feedback(pos, vel, stamp)
+    assert last_effort(controller) == [0.0] * 8  # no steering angle, so no wheel has a loop
 
 
 def test_a_clock_that_jumps_back_makes_the_feedback_stale(controller):
     feed(controller)
     later = controller.get_clock().now() + Duration(seconds=100)
-    controller.inputs.feedback_time = dict.fromkeys(JOINTS, later)
+    controller.inputs.feedback_time = later
     assert last_effort(controller) == [0.0] * 8 and controller.state == "feedback_stale"
 
 
@@ -240,7 +232,7 @@ def test_a_remote_controller_enables_the_loops_only_while_they_may_run(remote):
     assert not enabled(remote) and remote.state == "feedback_stale"
     feed(remote)
     assert enabled(remote) and remote.state == "running"
-    remote.inputs.feedback_time = {}
+    remote.inputs.feedback_time = None
     assert not enabled(remote) and remote.state == "feedback_stale"
     assert remote.effort.publisher.msgs == []  # the loops elsewhere send the effort
 
@@ -262,7 +254,7 @@ def test_a_remote_brake_cuts_the_loops_without_feedback_or_braking(remote):
     remote.machine.brake_hold = False
     assert not enabled(remote) and remote.state == "brake_cut"
     remote.machine.brake_hold = True
-    remote.inputs.feedback_time = {}
+    remote.inputs.feedback_time = None
     assert not enabled(remote) and remote.state == "brake_cut"  # feedback lost again
 
 
@@ -314,7 +306,7 @@ def test_a_bad_covariance_is_refused(ros):
         build(WheelOdometryNode, twist_covariance=[0.1, math.nan, 0.1])
 
 
-@pytest.mark.parametrize("name, value", [("remote", True), ("feedback_msg", "joint_states")])
+@pytest.mark.parametrize("name, value", [("remote", True)])
 def test_settings_read_at_start_cannot_be_changed_later(ros, name, value):
     node = build(WheelControllerNode, steer__kp=3.0)
     try:
@@ -325,7 +317,7 @@ def test_settings_read_at_start_cannot_be_changed_later(ros, name, value):
 
 def test_the_steer_setpoint_rate_does_not_spike_when_the_seed_arrives(swerve):
     swerve.step()  # the solver has stepped from angle 0 before the first feedback
-    swerve.on_feedback({j: 0.5 for j in STEER_JOINTS}, {}, set(), None)
+    swerve.on_feedback({j: 0.5 for j in STEER_JOINTS}, {}, None)
     swerve.step()
     rates = swerve.setpoint_pub.msgs[-1].velocity[:4]
     assert rates == pytest.approx([0.0] * 4)
@@ -348,32 +340,20 @@ def test_a_zero_command_timeout_still_means_off(ros):
     node.destroy_node()
 
 
-def absurd_feedback(value):
-    flags = WheelModuleState.STEER_VALID | WheelModuleState.DRIVE_VALID
-    modules = [
-        {"wheel": w, "flags": flags, "steer_position": 0.0, "drive_velocity": value} for w in WHEELS
-    ]
-    return WheelFeedbackMsg.make(Time().to_msg(), 1, 1, modules)
-
-
-@pytest.mark.parametrize("bad", [1e308, -3.4e38, 1e30])
-def test_absurd_wheel_feedback_does_not_move_the_odometry_pose(ros, bad):
+def test_odometry_waits_while_a_drive_joint_is_missing(ros):
+    """A drive joint that is not fresh is left out of joint_states: the node publishes nothing
+    from three wheels, and goes on when the fourth is back."""
     node = build(WheelOdometryNode)
     node.pub = Sink()
     try:
-        for value in (0.0, bad, bad, 0.0, 0.0):
-            pos, vel, present = WheelFeedbackMsg.to_dicts(absurd_feedback(value))
-            node.on_feedback(pos, vel, present, Time().to_msg())
-            time.sleep(0.01)
-        assert node.odometry.pose == Pose()
+        pos = {j: 0.0 for j in STEER_JOINTS}
+        vel = {j: 1.0 for j in DRIVE_JOINTS[:3]}
+        node.on_feedback(pos, vel, Time().to_msg())
+        assert node.pub.msgs == [] and node.odometry.pose == Pose()
+        node.on_feedback(pos, {j: 1.0 for j in DRIVE_JOINTS}, Time().to_msg())
+        assert len(node.pub.msgs) == 1
     finally:
         node.destroy_node()
-
-
-def test_absurd_setpoints_are_not_taken(controller):
-    msg = JointStateMsg.make(Time().to_msg(), JOINTS, position=[1e308] * 8, velocity=[-1e308] * 8)
-    controller.on_setpoints(msg)
-    assert controller.inputs.setpoints == {} and controller.inputs.setpoint_rates == {}
 
 
 @pytest.mark.parametrize("make", list(NAMES))

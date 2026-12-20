@@ -41,7 +41,7 @@ setup:
 create:  # rover create <group> <name>
   # folders under src a new package can go into
   groups:
-    [interfaces, description, common, config, controls, controls/mobility, hardware, hardware/can_bus,
+    [interfaces, description, common, config, controls, controls/mobility, hardware, hardware/can,
      hardware/input, autonomy, simulation, bringup]
   # a new package gets these. Set license once the project has chosen one.
   license: TODO
@@ -63,14 +63,9 @@ check:
     - frame_check
     - interface_check
     - configs_check
-    - message_check
     - test_check
     - check_lfs_pointers
     - check_file_size
-
-message_check:
-  # a branch whose name starts with one of these skips the rule; main keeps it
-  skip_branches: [boards-restructure/]
 
 test:
   layers: [unit, ros, rostest, system, ros2, sim]  # accepted by --layer
@@ -90,10 +85,7 @@ test:
 sim:
   package: rover_bringup
   launch: sim.launch.py
-  autonomy_launch: pipeline.launch.py
   default_world: flat
-  window_arguments: [teleop_gui]  # false with --headless, as gui is
-  autonomy_window_arguments: [viz, nav_rviz]
 
 can:
   package: rover_can_bus
@@ -112,9 +104,10 @@ shortcuts:
 launch:
   targets:  # rover launch <name> -> package, launch file
     sim: [rover_bringup, sim.launch.py]
-    pipeline: [rover_bringup, pipeline.launch.py]
     mobility: [rover_bringup, mobility.launch.py]
     hardware: [rover_bringup, hardware.launch.py]
+    teleop: [rover_teleop, teleop.launch.py]
+    arm: [rover_arm_control, arm_nodes.launch.py]
     can: [rover_can_bus, can.launch.py]
 
 bag:
@@ -129,7 +122,7 @@ stack:
   joy_package: rover_teleop  # `rover stack joy`: the joystick of an operator computer, same settings as the rover
   joy_launch: teleop.launch.py
   joy_files:
-    - configs/mobility/targets/real_drive.yaml
+    - configs/mobility/parameters/hardware.yaml
 
 params:
   script: tools/params/rover_params.py
@@ -139,7 +132,7 @@ up:
   server:
     dashboard: tools/rover_dashboard/start.sh
     page_port: 5173  # of the dashboard page
-    api_port: 8766  # on 127.0.0.1 only: the buttons of the Launch and Bench screens
+    api_port: 8766  # on 127.0.0.1 only: the buttons of the Launch screen
     domain: 10  # ROS domain of the rover
     sim_domain: 42  # of `rover up --sim`, never the rover's
     can_service: rover-can.service  # installed by tools/pi/install_can_service.sh
@@ -148,7 +141,9 @@ up:
     can: [can0, can1]
     parts:  # what rover.sh starts: the words after `ros2 launch`
       hardware: rover_bringup hardware.launch.py
+      teleop: rover_teleop teleop.launch.py  # the brake, and the gamepad when the Pi has one
       mobility: rover_bringup mobility.launch.py
+      arm: rover_arm_control arm_nodes.launch.py  # only with ARM=true: the stack counts as running without it
       health: rover_bringup health.launch.py  # only reads: the stack counts as running without it
 
 processes:  # rover up|down|restart|status|logs
@@ -163,6 +158,6 @@ panel:  # rover panel, and rover alone on a terminal
   theme: flexoki  # black and high contrast; t cycles the others
   dashboard: tools/rover_dashboard/config/dashboard.yaml  # topic names, modes and speed scale
   sets:  # the processes that Full set and Bench start, each with the processes it needs
-    full: [drive, arm, teleop]
-    bench: [boards]
+    full: [drive, arm, teleop, bench]
+    bench: [bench]
   joystick: teleop  # the process whose nodes are the joystick

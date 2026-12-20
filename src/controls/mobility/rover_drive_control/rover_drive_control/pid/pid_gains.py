@@ -17,7 +17,6 @@ class PidGains:
     ki: float = 0.0
     kd: float = 0.0
     kv: float = 0.0  # feedforward per unit setpoint
-    ks: float = 0.0  # static friction feedforward, times sign(setpoint)
     kr: float = 0.0  # feedforward per unit setpoint rate
     out_limit: float = 1.0
     i_limit: float = 1.0

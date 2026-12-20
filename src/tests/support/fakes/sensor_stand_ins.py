@@ -1,0 +1,66 @@
+"""Stand-ins for the tests of the sensor window: a wheel that remembers its calls, and what
+its steps find."""
+
+from types import SimpleNamespace
+
+from rover_configs import ConfigFiles
+from rover_joints.calibration.fits.wheel_fits import FitResult
+from rover_joints.calibration.session.run_settings import RunSettings
+
+FILES = ConfigFiles(share=None)
+SENSORS = FILES.path("joints/mobility/calibration/sensors.yaml")
+RUNS = RunSettings.read(FILES.path("joints/mobility/calibration/runs.yaml"))
+
+
+class Wheel:
+    """A RoverWheel that remembers the calls and fits what the test says."""
+
+    def __init__(self, refuse="", fits=None):
+        self.config = SimpleNamespace(wheel="fl")
+        self.calls, self._refuse = [], refuse
+        self._fits = fits or {}
+
+    def mark(self, *motors):
+        self.calls.append(("mark", motors))
+
+    def run(self, motor, duty, seconds, until_end=False):
+        self.calls.append(("run", motor, duty, until_end))
+        return (False, self._refuse) if self._refuse else (True, "the time is over")
+
+    def stop(self):
+        self.calls.append(("stop",))
+
+    def fit(self, step, motor="steer", turns=0.0):
+        self.calls.append(("fit", step, motor, turns))
+        found = self._fits[step]
+        if isinstance(found, Exception):
+            raise found
+        return found
+
+
+FOUND = {
+    "zero": FitResult("zero", {"magnet_zero": 500}),
+    "signs": FitResult("signs", {"magnet_sign": -1, "quad_sign": 1}, {"quad_sign": -1}),
+    "sweep": FitResult(
+        "sweep",
+        {"harmonic_a1": 12.5, "backlash": 0.4, "gyro_sign": 1, "gyro_scale": 1.2},
+        {"coupling": 5200.5},
+    ),
+    "turns": FitResult("turns", drive={"counts_per_turn": 10500.0}),
+}
+
+
+class FilterWheel(Wheel):
+    """A wheel for the filter window: it records what a rest and a run would."""
+
+    def __init__(self, config, rest, moving, refuse=""):
+        super().__init__(refuse=refuse)
+        self.config = config
+        self._rest, self._moving = rest, moving
+
+    def watch(self, seconds):
+        self.calls.append(("watch", seconds))
+        return self._rest
+
+    def recording(self, motor="steer"):
+        return self._moving

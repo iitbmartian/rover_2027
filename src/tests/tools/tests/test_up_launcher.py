@@ -107,7 +107,6 @@ def press(pi, button, joystick=None):
         pi,
         joystick,
         lambda: None,
-        lambda: None,
         "rover-can.service",
         lambda: pi.brake,
         sleep=lambda s: None,
@@ -135,15 +134,15 @@ def test_full_on_a_running_stack_leaves_it_alone_and_only_adds_the_joystick():
 
 
 def test_full_adds_the_health_to_a_stack_that_runs_without_it_and_touches_nothing_else():
-    pi = FakePi(running=("hardware", "mobility"))
+    pi = FakePi(running=("hardware", "teleop", "mobility"))
     press(pi, "full")
     assert pi.asked == ["start health"]
 
 
-def test_full_after_the_bench_loops_stops_them_first():
-    pi = FakePi(running=PARTS, loops=True)
+def test_a_stack_whose_teleop_and_brake_are_gone_is_started_again():
+    pi = FakePi(running=("hardware", "mobility", "health"))
     press(pi, "full")
-    assert pi.asked == ["stop", "start full"]
+    assert pi.asked == ["start full"]
 
 
 def test_no_joystick_without_a_brake():
@@ -153,31 +152,10 @@ def test_no_joystick_without_a_brake():
     assert not joystick.running
 
 
-def test_bench_stops_the_joystick_and_the_driving_stack():
-    pi, joystick = FakePi(running=PARTS), FakeJoystick()
-    joystick.running = True
-    press(pi, "bench", joystick)
-    assert pi.asked == ["stop", "start boards"] and not joystick.running
-
-
-def test_bench_does_not_start_beside_a_stack_that_would_not_stop():
-    pi = FakePi(running=PARTS)
-    pi.deaf = True
-    with pytest.raises(LinkError, match="still running"):
-        press(pi, "bench")
-    assert pi.asked == ["stop"]
-
-
-def test_bench_loops_after_the_boards_adds_the_loops():
-    pi = FakePi(running=PARTS[:1])
-    press(pi, "bench_loops")
-    assert pi.asked == ["start loops"] and pi.loops
-
-
 def test_a_board_is_restarted_on_the_pi_and_an_odd_name_is_not():
     asked = []
     link = SimpleNamespace(in_checkout=lambda words, say: asked.append(words) or 0, script=None)
-    controller = Controller(link, None, None, None, "", None)
+    controller = Controller(link, None, None, "", None)
     controller.can("restart", "fr")(print)
     controller.can("restart", None)(print)
     assert asked == ["tools/rover can restart fr", "tools/rover can restart"]
@@ -188,7 +166,7 @@ def test_a_board_is_restarted_on_the_pi_and_an_odd_name_is_not():
 
 def test_parts_that_start_by_any_hand_give_the_page_a_new_bridge():
     refreshed = []
-    services = Services(None, None, None, None, None, None, None, {}, lambda: refreshed.append(1))
+    services = Services(None, None, None, None, None, None, {}, lambda: refreshed.append(1))
     off, on = PiState(True, parts={"a": False}), PiState(True, parts={"a": True})
     services._follow(off, on, 100.0)
     services._follow(on, on, 104.0)

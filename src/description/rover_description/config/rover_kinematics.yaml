@@ -13,39 +13,22 @@ rover:
     ground_below_chassis_origin: 0.722480
 
   # Wheel stations in base_link axes: x forward, y left, from the rover centre.
-  # Joint names carry a _joint suffix; SDF will not load a model whose joint
-  # shares a name with a link, and the CAD export gave them matching names.
-  # steer_sign is +1 when a positive joint angle points that wheel left.
-  # drive_sign is +1 when a positive joint speed rolls the rover forward.
+  # The wheel joints of the model are fl_steer, fl_drive ... br_drive, with their axes
+  # turned so that positive steering points left and positive driving rolls forward;
+  # generate_description.py takes the signs from the CAD export, so none is kept here.
   wheels:
     FL:
-      steer_joint: FLE_joint
-      drive_joint: FLD_joint
       x: 0.372365
       y: 0.218000
-      steer_sign: -1.0
-      drive_sign: +1.0
     FR:
-      steer_joint: FRE_joint
-      drive_joint: FRD_joint
       x: 0.372365
       y: -0.218000
-      steer_sign: -1.0
-      drive_sign: +1.0
     BL:
-      steer_joint: BLE_joint
-      drive_joint: BLD_joint
       x: -0.372365
       y: 0.218000
-      steer_sign: -1.0
-      drive_sign: +1.0
     BR:
-      steer_joint: BRE_joint
-      drive_joint: BRD_joint
       x: -0.371204
       y: -0.218000
-      steer_sign: -1.0
-      drive_sign: -1.0
 
   # Suspension coupling. FLS is the single free coordinate; the rest are
   # torque-driven followers, held by rocker_coupling_controller.

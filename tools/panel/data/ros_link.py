@@ -2,12 +2,10 @@
 
 from geometry_msgs.msg import TwistStamped
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy
-from rover_msgs.msg import CanHealth, PowerBoxStatus, WheelFeedback
+from rover_msgs.msg import CanHealth, PowerBoxStatus
 from rover_node_kit.node.qos import LATCHED
 from sensor_msgs.msg import JointState
 from std_msgs.msg import String
-
-from .readings import DRIVE_VALID, STEER_VALID
 
 LIVE = QoSProfile(depth=5, reliability=QoSReliabilityPolicy.BEST_EFFORT)  # hears any publisher
 
@@ -24,7 +22,7 @@ class RosLink:
     def __init__(self, node, readings, topics, buses):
         self._readings = readings
         node.create_subscription(PowerBoxStatus, topics["power_box"], self._on_power, LIVE)
-        node.create_subscription(WheelFeedback, topics["wheel_feedback"], self._on_feedback, LIVE)
+        node.create_subscription(JointState, topics["joint_states"], self._on_feedback, LIVE)
         node.create_subscription(JointState, "mobility/wheel_setpoints", self._on_setpoints, LIVE)
         node.create_subscription(TwistStamped, topics["cmd_vel"], self._on_command, LIVE)
         node.create_subscription(String, topics["steer_mode"], self._on_mode, LATCHED)
@@ -36,10 +34,18 @@ class RosLink:
         self._readings.battery(msg.battery_voltage, msg.current)
 
     def _on_feedback(self, msg):
-        both = STEER_VALID | DRIVE_VALID
-        for module in msg.modules:
-            valid = (module.flags & both) == both
-            self._readings.wheel(module.wheel, module.steer_position, module.drive_velocity, valid)
+        """A wheel is valid when its steering angle and its drive speed are both in the message."""
+        angle = {}
+        speed = {}
+        for index, name in enumerate(msg.name):
+            wheel, _, kind = name.partition("_")
+            if kind == "steer" and index < len(msg.position):
+                angle[wheel] = msg.position[index]
+            elif kind == "drive" and index < len(msg.velocity):
+                speed[wheel] = msg.velocity[index]
+        for wheel in angle.keys() | speed.keys():
+            valid = wheel in angle and wheel in speed
+            self._readings.wheel(wheel, angle.get(wheel, 0.0), speed.get(wheel, 0.0), valid)
 
     def _on_setpoints(self, msg):
         for index, name in enumerate(msg.name):

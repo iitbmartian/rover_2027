@@ -1,0 +1,8 @@
+# Unity with the wheel loops here (unity_control:=effort): Unity takes efforts, as a real wheel board does.
+# Given as extra_params, after unity.yaml:
+#   ros2 launch rover_bringup mobility.launch.py parameters:=unity \
+#     extra_params:=<repo>/configs/mobility/parameters/unity_effort.yaml
+# The matching joints are joints.launch.py (sim.launch.py sim:=unity) with unity_control:=effort.
+wheel_controller:
+  ros__parameters:
+    remote: false               # the loops run here and send efforts

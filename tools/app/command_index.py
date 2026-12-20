@@ -5,6 +5,8 @@ from commands.create.package import CreateCommand
 from commands.help import HelpCommand
 from commands.quality.check import CheckCommand
 from commands.quality.test import TestCommand
+from commands.robot.bench import BenchCommand
+from commands.robot.calibrate import CalibrateCommand
 from commands.robot.can import CanCommand
 from commands.robot.computer import CopyCommand, RunCommand, SyncCommand
 from commands.robot.connect import ConnectCommand
@@ -36,6 +38,8 @@ COMMANDS = (
     SyncCommand,
     CanCommand,
     StackCommand,
+    BenchCommand,
+    CalibrateCommand,
     PanelCommand,
     UpCommand,
     DownCommand,

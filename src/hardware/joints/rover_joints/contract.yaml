@@ -1,0 +1,17 @@
+package: rover_joints
+status: active
+subscribes:
+  - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: wheel_joints, note: "from wheel_controller; zero after effort_timeout"}
+  - {topic: safety/brake, type: std_msgs/msg/Bool, by: wheel_joints, note: "true: zero duty to every board; live and latched publishers are both heard"}
+  - {topic: hw/fr/state, type: rover_msgs/msg/Stm32BoardState, by: wheel_joints, qos: "reliable, depth state_depth", note: "of fr, from its board node"}
+  - {topic: hw/fl/state, type: rover_msgs/msg/Stm32BoardState, by: wheel_joints, qos: "reliable, depth state_depth", note: "of fl, from its board node"}
+  - {topic: hw/br/state, type: rover_msgs/msg/Stm32BoardState, by: wheel_joints, qos: "reliable, depth state_depth", note: "of br, from its board node"}
+  - {topic: hw/bl/state, type: rover_msgs/msg/Stm32BoardState, by: wheel_joints, qos: "reliable, depth state_depth", note: "of bl, from its board node"}
+  - {topic: hw/*/health, type: rover_msgs/msg/BoardHeartbeat, by: wheel_joints, qos: "reliable, transient local", note: "of fr, fl, br, bl; a board counts while its newest report is ready and not older than health_timeout"}
+publishes:
+  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: wheel_joints, note: "the eight joints: steering angle and rate, wheel angle and speed, as the calibrated sensors and the steering filter give them; published only when all four steering joints are usable; a drive joint with no usable value is left out"}
+  - {topic: mobility/joint_health, type: diagnostic_msgs/msg/DiagnosticArray, by: wheel_joints, note: "a top row joint_states (published, or not published and which steering joints held it back), one row per joint with angle, speed, age, reason and words, and one for the commands, every cycle; nothing in mobility reads it"}
+  - {topic: hw/fr/controls_command, type: rover_msgs/msg/Stm32BoardCommand, by: wheel_joints, qos: "reliable, depth command_depth", note: "of fr: the duty of motor1 (steering) and motor2 (drive), signed and scaled; nothing for a board that is not ready; a restart parameter sends zero duty here first and holds zeros until a zero effort. An input of the board node's command mux"}
+  - {topic: hw/fl/controls_command, type: rover_msgs/msg/Stm32BoardCommand, by: wheel_joints, qos: "reliable, depth command_depth", note: "of fl, as fr"}
+  - {topic: hw/br/controls_command, type: rover_msgs/msg/Stm32BoardCommand, by: wheel_joints, qos: "reliable, depth command_depth", note: "of br, as fr"}
+  - {topic: hw/bl/controls_command, type: rover_msgs/msg/Stm32BoardCommand, by: wheel_joints, qos: "reliable, depth command_depth", note: "of bl, as fr"}

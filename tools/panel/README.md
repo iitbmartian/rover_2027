@@ -34,12 +34,11 @@ none is heard. The verdict is only shown. **Only a person engages the brake.**
 |---|---|---|
 | F1 Overview | processes, four wheels with graphs, command, battery, events | Enter process up or down, F full set, B bench set |
 | F2 Run | each process with its nodes, and its live log | U up, D down, E restart, L follow, / filter, Enter nodes |
-| F3 Bench | one board by hand, with its readings | Space or Escape stops every board, W next board, M mode, P stop this board |
 | F4 Hardware | CAN buses, boards, battery, power box, computers | G start, K stop, E restart a board, D doctor, H health |
 | F5 Params | every value: edited, on the rover, in the file | Enter edit, Ctrl+A apply, Ctrl+S save, Ctrl+E apply and restart, Ctrl+Z revert |
 | F6 Topics | every topic with its rate | / filter, Enter shows the messages |
 
-**Full set** starts the drive, the arm and the joystick. **Bench set** starts the boards alone. Both ask first.
+**Full set** starts the drive, the arm and the joystick. **Bench set** starts the boards and the Bench node, for `rover bench` in a terminal. Both ask first.
 
 ## Drive from F1
 
@@ -51,12 +50,6 @@ none is heard. The verdict is only shown. **Only a person engages the brake.**
 | J | keys or joystick |
 
 A terminal sends no key release, so the rover stops 0.3 s after the last repeat.
-
-## Bench
-
-Lift the wheel first. Only the buttons run a motor. With the dashboard open on the same laptop and ROS domain, both use one
-Bench. Each can run a different board, and a board that one of them runs is refused to the other. Limits, boxes and the
-list of boards: [Test one board](../pi/README.md#7-test-one-board).
 
 ## Debugging
 

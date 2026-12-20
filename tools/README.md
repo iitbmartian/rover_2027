@@ -47,13 +47,14 @@ rover check                            # style and repository rules, as CI runs 
 rover create hardware rover_lights     # a new package with its tests
 
 # simulate
-rover sim marsyard.sdf --autonomy      # Gazebo with EKF, SLAM and Nav2
+rover sim marsyard.sdf                 # Gazebo with the wheel joints; the controls are launches of their own
 
 # the real rover, from the laptop
 rover connect --setup pi               # once per laptop
 rover sync pi                          # your code to the Pi
 rover up <user>@<pi-address>           # the dashboard
 rover panel                            # or the terminal panel
+rover bench fl 0.2 0 2                 # on the Pi: one board by hand, wheels lifted
 rover can doctor                       # on the Pi: PASS, WARN or FAIL for every bus and board, with the fix
 ```
 
@@ -85,7 +86,7 @@ rover can doctor                       # on the Pi: PASS, WARN or FAIL for every
 
 | Command | Does |
 |---|---|
-| `sim [world] [--headless] [--autonomy]` | start the simulator |
+| `sim [world] [--headless]` | start the simulator |
 | `connect [computer] [--setup] [--wait <seconds>]` | open the shell of a rover computer, or list which ones answer |
 | `run <computer> -- <command ...>` | run one command on a rover computer, in its folder of the repository |
 | `copy <from> <to>` | copy files to or from a rover computer: pi:<path> is a path there |
@@ -93,8 +94,12 @@ rover can doctor                       # on the Pi: PASS, WARN or FAIL for every
 | `can start\|stop\|restart\|status [board ...] [--bus <bus>]` | every CAN bus, one bus or single boards |
 | `can doctor` | checklist of the CAN system: PASS, WARN or FAIL, each with a fix |
 | `stack start\|stop\|status\|watch\|record\|unrecord\|log\|joy [name]` | the whole rover stack, its recording, or the joystick of another computer |
+| `bench <board> <motor1> [<motor2>] <seconds> [--servo <p>]` | run one board by hand, no limit on duty or time; Ctrl+C stops it |
+| `bench <board> --velocity <v> <seconds>` | run an ODrive axis, in turn/s |
+| `bench stop` | stop every board the bench runs |
+| `calibrate sensors\|filter [--wheel fl\|fr\|bl\|br]` | measure the sensors of a wheel, or tune its steering filter, in a window |
 | `panel [--sim gazebo\|unity] [--computer <name>] [--demo]` | the rover in one terminal screen: processes, wheels, battery, brake, driving |
-| `up [user@pi] [--setup] [--sim [gazebo\|unity]]` | the whole rover from the laptop: dashboard, the Pi's stack, joystick and bench |
+| `up [user@pi] [--setup] [--sim [gazebo\|unity]]` | the whole rover from the laptop: dashboard, the Pi's stack and joystick |
 | `up <process ...> [name=value] [--sim gazebo\|unity] [--here]` | start processes, only where nodes are missing, on their computers |
 | `down [process ...] [--sim gazebo\|unity] [--here]` | stop processes; the processes above keep running and report it |
 | `restart <process ...> [--sim gazebo\|unity] [--here]` | stop and start processes again |

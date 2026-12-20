@@ -33,8 +33,8 @@ def test_nav_from_the_laptop_is_one_step_per_computer_in_order():
     order = load_processes().start_order(["nav"])
     steps = split_computers().steps(order, "laptop")
     assert [(s.computer, s.processes) for s in steps] == [
-        ("pi", ("can", "boards")),
-        ("nuc", ("loops", "drive", "localization", "nav")),
+        ("pi", ("can", "boards", "joints")),
+        ("nuc", ("brake", "loops", "drive", "localization", "nav")),
     ]
 
 
@@ -42,7 +42,7 @@ def test_a_simulator_puts_every_process_on_this_computer(computers):
     order = load_processes().start_order(["nav"], "gazebo")
     steps = computers.steps(order, "laptop", "gazebo")
     assert [s.computer for s in steps] == ["laptop"]
-    assert steps[0].processes[0] == "sim"
+    assert "sim" in steps[0].processes and "boards" not in steps[0].processes
     assert computers.domain_for("gazebo") == 42
 
 

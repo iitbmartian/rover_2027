@@ -1,6 +1,6 @@
 # The CAN driver
 
-What `can_bus` of [rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md) does with the frames it is given, and why.
+What `can_bus` of [rover_can_bus](../../src/hardware/can/rover_can_bus/README.md) does with the frames it is given, and why.
 Back to the [CAN overview](README.md).
 
 ## The transmit queue
@@ -70,7 +70,7 @@ boards need their own timeout** (F3). A `cancels` list of a message ends the saf
 ## Heartbeats
 
 The heartbeat of a board belongs to its node in `rover_can_boards`, which sends the request on `can/<board>/tx`
-([rover_can_boards](../../src/hardware/can_bus/rover_can_boards/README.md)). The driver passes that frame like any
+([rover_can_boards](../../src/hardware/can/rover_can_boards/README.md)). The driver passes that frame like any
 command and keeps no timer for it. A board that is stopped is sent none.
 
 ## Board gate

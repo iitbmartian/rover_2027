@@ -1,6 +1,6 @@
 # rover_dashboard
 
-The rover in a browser: drive it, start and stop it, test a board, change parameters and see its health.
+The rover in a browser: drive it, start and stop it, change parameters and see its health.
 
 | I want to | Go to |
 |---|---|
@@ -31,7 +31,6 @@ The page opens on the Launch screen. **Lift the wheels for a first test. The bra
 | Button | On the Pi | On the laptop |
 |---|---|---|
 | Full stack | starts CAN, boards, mobility and the arm | starts the joystick |
-| Bench | stops mobility, starts the boards alone | stops the joystick |
 | Stop all | stops the stack and closes a recording | stops the joystick |
 
 The box under the buttons leaves the arm boards and controls out of Full stack.
@@ -49,9 +48,8 @@ browser that `rover up` opened on this laptop has working buttons; another devic
 | F4 | Science | see the science data |
 | F5 | Systems | start, stop or restart a board, see the buses and the radio |
 | F6 | Launch | start and stop the rover, follow live parameters |
-| F7 | Bench | run one board by hand |
-| F8 | Health | see battery, cells, power box and computers |
-| F9 | Parameters | change any value of the YAML files |
+| F7 | Health | see battery, cells, power box and computers |
+| F8 | Parameters | change any value of the YAML files |
 
 | Key | Does |
 |---|---|
@@ -72,12 +70,6 @@ A change of the keys is kept in that browser. The defaults are `bindings` in
 
 Only one thing drives at a time: J stops the joystick and gives the keys the wheel, or starts it again. The rover stops when
 the window loses focus, and 0.3 s after the page stops answering.
-
-### Bench
-
-Lift the wheel. The limits and boards are those of [Test one board](../pi/README.md#7-test-one-board). Angle and speed starts
-the wheel loops on the Pi. Every motor stops when you leave the screen, when the window loses focus, and 1 s after the page
-stops answering. `rover panel` on this laptop uses the same Bench, so both may be open and run different boards.
 
 ### Parameters
 
@@ -115,12 +107,12 @@ limits are placeholders until the bench test of the power box.
 
 ```bash
 rover up --sim                                        # Gazebo, flat world
-rover up --sim gazebo --world marsyard --autonomy     # with SLAM and Nav2; --headless for no window
+rover up --sim gazebo --world marsyard                # --headless for no window; SLAM and Nav2: rover_nav2
 rover up --sim unity                                  # then press Play in the Unity editor
 ```
 
 Press Full stack there too. The simulator has ROS domain 42 and refuses the rover's, so it cannot move the real rover. The
-battery is made up, and "Pi" on the Health screen is this laptop. Bench, CAN, arm, link and camera panels stay empty. Unity
+battery is made up, and "Pi" on the Health screen is this laptop. The CAN, arm, link and camera panels stay empty. Unity
 needs the ROS-TCP-Endpoint that `rover setup` fetches.
 
 ## View only
@@ -138,7 +130,7 @@ or from a terminal.
 | keep it to this laptop | `ADDRESS=127.0.0.1 tools/rover_dashboard/start.sh` |
 | use the build of another checkout | `WORKSPACE=<folder> tools/rover_dashboard/start.sh` |
 | use another ROS domain | `DOMAIN=<n> tools/rover_dashboard/start.sh`; it is 10 whatever the shell exports |
-| show a simulator started with `rover sim` | start it with `-- publish_odom:=true`, then `DOMAIN=0 tools/rover_dashboard/start.sh` |
+| show a simulator started with `rover sim` | start it, the teleop and the controls ([rover_bringup](../../src/bringup/rover_bringup/README.md#gazebo)), then `DOMAIN=0 tools/rover_dashboard/start.sh` |
 
 **Global costmap** and **Local costmap** on the map take a few Mbit/s each, so they are sent only while shown.
 

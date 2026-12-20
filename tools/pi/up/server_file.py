@@ -1,4 +1,4 @@
-"""Where the dashboard's server of this laptop is, for the panel: it then uses the same bench."""
+"""Where the dashboard's server of this laptop is, for the other tools here."""
 
 import json
 import os

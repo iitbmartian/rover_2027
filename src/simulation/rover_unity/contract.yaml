@@ -3,7 +3,7 @@
 # safety/brake in setpoint mode, cmd_vel, mobility/steer_mode and safety/brake in twist mode, and
 # publishes unity/controller_state, and unity/imu and unity/odom from RoverImu. The names in the Unity project are the absolute ones, so
 # renaming a topic with names:= breaks the bridge.
-# Entries marked by: unity belong to the drive adapter, unity_adapter, which emulates the four wheel boards. The endpoint only forwards what
+# Entries marked by: unity belong to the drive adapter, unity_adapter, which takes mobility/effort_cmd and publishes mobility/joint_states and mobility/joint_health. The endpoint only forwards what
 # Unity subscribes to and publishes.
 package: rover_unity
 status: active
@@ -11,16 +11,10 @@ subscribes:
   - {topic: unity/joint_states, type: sensor_msgs/msg/JointState, by: unity, note: "from Unity, 8 joints fl_steer to br_drive, rad and rad/s", source: "MobilityBridge in the Unity project"}
   - {topic: unity/imu, type: sensor_msgs/msg/Imu, by: unity, note: "Unity's simulated IMU, physics time stamps", source: "RoverImu in the Unity project"}
   - {topic: unity/odom, type: nav_msgs/msg/Odometry, by: unity, note: "ground truth from Unity", source: "RoverImu in the Unity project"}
-  - {topic: hw/fr/command, type: rover_msgs/msg/Stm32BoardCommand, by: unity, note: "of fr: motor1 steering duty, motor2 drive duty; ignored in setpoint and twist mode"}
-  - {topic: hw/fl/command, type: rover_msgs/msg/Stm32BoardCommand, by: unity, note: "of fl: motor1 steering duty, motor2 drive duty; ignored in setpoint and twist mode"}
-  - {topic: hw/br/command, type: rover_msgs/msg/Stm32BoardCommand, by: unity, note: "of br: motor1 steering duty, motor2 drive duty; ignored in setpoint and twist mode"}
-  - {topic: hw/bl/command, type: rover_msgs/msg/Stm32BoardCommand, by: unity, note: "of bl: motor1 steering duty, motor2 drive duty; ignored in setpoint and twist mode"}
+  - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: unity, note: "the efforts of the drive; they become the 8 efforts sent to Unity, ignored in setpoint and twist mode"}
 publishes:
-  - {topic: hw/fr/state, type: rover_msgs/msg/Stm32BoardState, by: unity, qos: "reliable", note: "of fr: motor1.angle steering rad, motor2.velocity wheel rad/s, stamped with the sample time"}
-  - {topic: hw/fl/state, type: rover_msgs/msg/Stm32BoardState, by: unity, qos: "reliable", note: "of fl: motor1.angle steering rad, motor2.velocity wheel rad/s, stamped with the sample time"}
-  - {topic: hw/br/state, type: rover_msgs/msg/Stm32BoardState, by: unity, qos: "reliable", note: "of br: motor1.angle steering rad, motor2.velocity wheel rad/s, stamped with the sample time"}
-  - {topic: hw/bl/state, type: rover_msgs/msg/Stm32BoardState, by: unity, qos: "reliable", note: "of bl: motor1.angle steering rad, motor2.velocity wheel rad/s, stamped with the sample time"}
-  - {topic: hw/*/health, type: rover_msgs/msg/BoardHeartbeat, by: unity, qos: "reliable, transient local", note: "of fr, fl, br, bl: ready while the adapter runs"}
+  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: unity, note: "the eight joints of the drive, in rad and rad/s, as the target gives them"}
+  - {topic: mobility/joint_health, type: diagnostic_msgs/msg/DiagnosticArray, by: unity, note: "one row per joint and the top row joint_states, from the same rules as wheel_joints"}
   - {topic: imu/data, type: sensor_msgs/msg/Imu, frame: imu_link, by: unity, note: "unity/imu with ROS time"}
   - {topic: odom, type: nav_msgs/msg/Odometry, by: unity, note: "unity/odom with ROS time, ground truth"}
   - {topic: unity/step_cmd, type: std_msgs/msg/Float64MultiArray, by: unity, only: lockstep, note: "answer to a state: t, duration, 8 efforts"}

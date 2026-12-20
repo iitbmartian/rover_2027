@@ -7,10 +7,7 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
-from rover_drive_control.boards.wheel_boards_node import WheelBoardsNode
-from rover_drive_control.health.mobility_health_node import MobilityHealthNode
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
-from rover_drive_control.model.model_joints_node import ModelJointsNode
 from rover_drive_control.odometry.wheel_odometry_node import WheelOdometryNode
 from rover_drive_control.pid.pid_gains import GAIN_FIELDS
 from rover_drive_control.settings import NODE_FILES, PackageFiles
@@ -34,8 +31,6 @@ NODES = {
     "swerve_kinematics": SwerveKinematicsNode,
     "wheel_controller": WheelControllerNode,
     "wheel_odometry": WheelOdometryNode,
-    "model_joints": ModelJointsNode,
-    "mobility_health": MobilityHealthNode,
 }
 
 
@@ -66,7 +61,7 @@ def test_every_key_of_the_parameter_files_is_declared(ros, name):
 
 @pytest.mark.parametrize("name,file", list(NODE_FILES.items()))
 def test_each_parameter_file_holds_the_block_of_its_node(name, file):
-    # steering, loops, odometry, health (configs/mobility/nodes/) and model.yaml (config/)
+    # steering, loops and odometry (configs/mobility/nodes/)
     path = PackageFiles().node_file(name)
     assert Path(path).name == Path(file).name
     assert list(yaml.safe_load(Path(path).read_text())) == [name]
@@ -82,13 +77,10 @@ def test_the_nodes_match_the_contract_and_drive_the_mock(ros):
     controller = build("wheel_controller")
     settings = Path(get_package_share_directory("rover_fakes")) / "config" / "mock_drive.yaml"
     mock = MockAdapterNode(parameter_overrides=file_overrides("mock_adapter", settings))
-    boards = WheelBoardsNode(parameter_overrides=file_overrides("wheel_boards", settings))
     nodes = [
         build("swerve_kinematics"),
         controller,
         build("wheel_odometry"),
-        build("mobility_health"),
-        boards,
         mock,
     ]
     publisher = watcher.create_publisher(TwistStamped, "cmd_vel", 10)
@@ -101,8 +93,8 @@ def test_the_nodes_match_the_contract_and_drive_the_mock(ros):
     watcher.create_timer(0.05, send)
     watcher.listen("mobility/wheel_odom", Odometry)
     with ros.running(watcher, *nodes):
-        contract = load_contract(SHARE / "contract.yaml", on=("health",))
-        names = [n.get_name() for n in nodes[:4]]  # the mock adapter is the neighbour
+        contract = load_contract(SHARE / "contract.yaml")
+        names = [n.get_name() for n in nodes[:3]]  # the mock adapter is the neighbour
         assert contract_problems(watcher, contract, names, timeout=10) == []
 
         def moving():

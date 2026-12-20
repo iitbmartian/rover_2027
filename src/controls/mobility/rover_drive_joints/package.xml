@@ -9,6 +9,7 @@
 
   <depend>rover_msgs</depend>
   <depend>rover_node_kit</depend>
+  <exec_depend>diagnostic_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <test_depend>builtin_interfaces</test_depend>
   <export>

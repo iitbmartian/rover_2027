@@ -6,7 +6,7 @@
 #   - use_sim_time: true throughout
 #   - obstacles come from rover_gazebo's own sensors: the 16-ring roof lidar on
 #     /lidar/points and a cloud rebuilt from the RGB-D depth image on
-#     /camera/depth_points (started by rover_bringup pipeline.launch.py; rover_gazebo's own
+#     /camera/depth_points (the depth_cloud node, see the README of rover_nav2; rover_gazebo's own
 #     /camera/points is mis-framed, see there). Not the fused /obstacle_cloud,
 #     which nothing in sim publishes.
 #     A collision_monitor source with no data zeroes cmd_vel_nav outright.
@@ -25,7 +25,7 @@
 #   - slower, tighter tuning matched to the simulator
 #
 # Selected by: ros2 launch rover_nav2 navigation.launch.py sim:=true
-# Full stack (Gazebo + EKF + RTAB-Map + Nav2): ros2 launch rover_bringup pipeline.launch.py
+# Full stack (Gazebo + EKF + RTAB-Map + Nav2): the steps in the README of rover_nav2, "Autonomy in Gazebo".
 amcl:
   # Nothing launches amcl. It would read a 2D LaserScan on /scan.
   ros__parameters:
@@ -307,7 +307,7 @@ local_costmap:
           obstacle_max_range: 7.5
           obstacle_min_range: 0.5
         camera:
-          # Depth-image cloud, which covers that near zone. From rover_bringup pipeline.launch.py,
+          # Depth-image cloud, which covers that near zone. From the depth_cloud node of the README of rover_nav2,
           # not rover_gazebo's /camera/points, which is mis-framed.
           topic: /camera/depth_points
           data_type: "PointCloud2"

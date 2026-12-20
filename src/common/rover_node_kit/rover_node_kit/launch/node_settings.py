@@ -5,10 +5,13 @@ the stack (rover_bringup) decides the rest through four arguments, which every s
 
 params       files, separated by commas, loaded after the node's own files and before the clock
 late_params  files loaded after the clock, for a value that has to beat it
-names        a YAML file `names: {name in the code: name to use}`, renaming topics and services
+names        a YAML file `names: {name in the code: name to use}`, renaming topics and services,
+             over the renames of configs/mobility/names.yaml
 use_sim_time true or false, the node's clock
 
-A node's parameters are then [own files, *params, {use_sim_time}, *late_params].
+A node's parameters are then [own files, *params, {use_sim_time}, *late_params]. The launch files
+are started one by one, so each of them reads configs/mobility/names.yaml itself: a topic renamed
+there has the same name in the controls, the joints, the teleop and the brake.
 """
 
 from dataclasses import dataclass
@@ -16,6 +19,9 @@ from dataclasses import dataclass
 import yaml
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
+from rover_configs import ConfigFiles
+
+NAMES = "mobility/names.yaml"  # below configs/: the renames of every machine
 
 
 @dataclass(frozen=True)
@@ -62,7 +68,7 @@ class NodeSettings:
         return cls(
             tuple(cls.split(value("params"))),
             tuple(cls.split(value("late_params"))),
-            tuple(cls.renames_of(value("names"))),
+            tuple(cls.all_renames(value("names"))),
             clock == "true",
         )
 
@@ -70,6 +76,26 @@ class NodeSettings:
     def split(text):
         """The names in a comma separated list, without blanks."""
         return [word.strip() for word in text.split(",") if word.strip()]
+
+    @classmethod
+    def all_renames(cls, path):
+        """The renames of configs/mobility/names.yaml, those of the names file `path` winning."""
+        shared = dict(cls.renames_of(str(ConfigFiles().path(NAMES))))
+        return list({**shared, **dict(cls.renames_of(path))}.items())
+
+    @staticmethod
+    def refuse_unknown_names(path):
+        """RuntimeError for a names file `path` with a name that configs/mobility/names.yaml does
+        not have: it would rename nothing. No file: nothing to check."""
+        if not path:
+            return
+        with open(path, encoding="utf-8") as file:
+            given = yaml.safe_load(file)["names"]
+        with open(ConfigFiles().path(NAMES), encoding="utf-8") as file:
+            known = yaml.safe_load(file)["names"]
+        unknown = sorted(set(given) - set(known))
+        if unknown:
+            raise RuntimeError(f"{path}: not a name of the drive stack: {', '.join(unknown)}")
 
     @staticmethod
     def renames_of(path):

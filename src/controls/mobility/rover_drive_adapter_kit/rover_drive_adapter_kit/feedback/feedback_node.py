@@ -1,21 +1,23 @@
-"""The feedback half of the drive adapter: measurements in, wheel feedback out.
+"""The feedback half of the drive adapter: measurements in, mobility/joint_states out.
 
-the wheel boards' states  -->  mobility/wheel_feedback and mobility/joint_states
+a target's measurements  -->  mobility/joint_states, and mobility/joint_health every cycle
+
+mobility/joint_states goes out only when all four steering joints are usable. A drive joint goes
+out when usable and is left out when not. mobility/joint_health says for every joint why not.
 """
 
+from diagnostic_msgs.msg import DiagnosticStatus
 from rclpy.node import Node
+from rover_drive_joints.health.joint_health_report import JointHealthReport, JointRow
+from rover_drive_joints.health.joint_publication import JointPublication
+from rover_drive_joints.health.joint_reasons import JointFacts, JointReasons
 from rover_drive_joints.joint_names import JOINTS
 from rover_drive_joints.messages.joint_state_msg import JointStateMsg
-from rover_drive_joints.messages.wheel_feedback_msg import WheelFeedbackMsg
-from rover_msgs.msg import WheelFeedback
 from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters, RequiredSettings
-from rover_node_kit.node.topic_names import JOINT_STATES, WHEEL_FEEDBACK
+from rover_node_kit.node.topic_names import JOINT_STATES
 from rover_node_kit.safety.freshness import Freshness
 from rover_node_kit.values.rover_values import RoverValues
-from rover_node_kit.values.wheels import WHEELS
 from sensor_msgs.msg import JointState
-
-from rover_drive_adapter_kit.feedback.module_state import ModuleState
 
 
 class FeedbackNode(Node):
@@ -23,8 +25,6 @@ class FeedbackNode(Node):
 
     pos, vel     steering angle, and every joint's rate
     drive_pos    accumulated wheel angle of the drive joints
-    var          variance of a steering angle or a drive speed
-    applied      the effort last sent to the actuator
     src_time     when each joint last had a source sample
 
     Example:
@@ -34,7 +34,6 @@ class FeedbackNode(Node):
         node.create_timer(1.0 / node.rate, node.publish_feedback)
     """
 
-    SOURCE = WheelFeedback.SOURCE_UNKNOWN
     # where a missing value belongs, a target names its own file
     SETTINGS_FILE = "the settings file of this target"
 
@@ -54,33 +53,15 @@ class FeedbackNode(Node):
             fixed=NodeParameters.at_start(self, ("update_rate", "source_timeout")),
         )
         self.pos, self.vel, self.drive_pos = {}, {}, {}
-        self.var, self.applied, self.src_time = {}, {}, {}
+        self.src_time = {}
         self.new_joints = set()
-        self.mod_seq = dict.fromkeys(WHEELS, 0)
-        self.fb_seq = 0
-        # publish only when the source sent something new, instead of at the adapter rate
-        self.publish_on_new_data = bool(required("publish_on_new_data"))
-        self.new_data = False
         self._silent = set()
         self.joint_pub = self.create_publisher(JointState, JOINT_STATES, 10)
-        self.feedback_pub = self.create_publisher(WheelFeedback, WHEEL_FEEDBACK, 10)
+        self.health_report = JointHealthReport(self)
 
     def mark_new(self, joints):
         """These joints have a new measurement."""
-        wheels = set()
-        for joint in joints:
-            self.new_joints.add(joint)
-            wheels.add(joint.rsplit("_", 1)[0])
-        for wheel in wheels:
-            self.mod_seq[wheel] += 1
-
-    def module_health(self, wheel):
-        """None, or (mag_ok, imu_ok, limit_switch) where the target reports them."""
-        return None
-
-    def module_extra(self, wheel):
-        """(more flags, more WheelModuleState values) where the target has them."""
-        return 0, {}
+        self.new_joints.update(joints)
 
     def is_live(self, joint, now):
         """Fed by ingest: it needs a recent sample. Computed by the adapter: always."""
@@ -98,27 +79,50 @@ class FeedbackNode(Node):
             self._silent.discard(joint)
         return ok
 
+    def joint_rows(self, now):
+        """The JointRow of every joint. A target with more to tell (boards, sensors) overrides it.
+
+        Here a joint is fine while it has a value and a recent sample."""
+        rows = {}
+        for joint in JOINTS:
+            has = joint in self.pos or joint in self.vel
+            facts = JointFacts(
+                heard=has, ready=True, fresh=has and self.is_live(joint, now), calibrated=True
+            )
+            level, reason = JointReasons.joint(facts)
+            rows[joint] = self.row(joint, level, reason, joint.split("_")[0], now)
+        return rows
+
+    def row(self, joint, level, reason, board, now):
+        """A JointRow with the latest values of the joint and the age of its newest sample."""
+        then = self.src_time.get(joint)
+        age = (now - then).nanoseconds * 1e-9 if then is not None else float("nan")
+        position = self.pos if joint.endswith("_steer") else self.drive_pos
+        return JointRow(
+            level, reason, board, position.get(joint, float("nan")),
+            self.vel.get(joint, float("nan")), age,
+        )  # fmt: skip
+
+    def extra_rows(self, now):
+        """Rows besides the joints, name -> JointRow; none here."""
+        return {}
+
     def publish_feedback(self):
-        """Publish the joints that have a value and are live."""
-        if self.publish_on_new_data and self.src_time:
-            if not self.new_data:
-                return
-            self.new_data = False
+        """Report every joint, and publish the joints when the four steering ones are usable."""
         now = self.get_clock().now()
-        names = [j for j in JOINTS if (j in self.pos or j in self.vel) and self.is_live(j, now)]
-        if names:
-            self._publish(now.to_msg(), names)
+        rows = self.joint_rows(now)
+        usable = [
+            j
+            for j in JOINTS
+            if rows[j].level != DiagnosticStatus.ERROR and (j in self.pos or j in self.vel)
+        ]
+        verdict = JointPublication.decide(usable)
+        self.health_report.publish({**rows, **self.extra_rows(now)}, verdict)
+        if verdict.published:
+            self._publish(now.to_msg(), list(verdict.names))
 
     def _publish(self, stamp, names):
-        present = set(names)
-        modules = [
-            ModuleState(self).of(w, present, stamp)
-            for w in WHEELS
-            if f"{w}_steer" in present or f"{w}_drive" in present
-        ]
         self.new_joints = set()
-        self.fb_seq += 1
-        self.feedback_pub.publish(WheelFeedbackMsg.make(stamp, self.SOURCE, self.fb_seq, modules))
         self.joint_pub.publish(
             JointStateMsg.mirror(stamp, names, self.pos, self.drive_pos, self.vel)
         )

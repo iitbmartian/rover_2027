@@ -12,6 +12,7 @@ from panel.data.hardware_data import (
     BusRow,
     DoctorLines,
     DoctorView,
+    DriveVerdict,
     HardwareBook,
 )
 from panel.data.hardware_tool import CanTool
@@ -393,6 +394,24 @@ def test_the_drive_stack_may_be_down_without_a_word():
     assert health.level == "ok" and health.rows[-1].reason == "no longer heard"
     clock.now += 5
     assert book.view().health.stale
+
+
+def test_the_drive_verdict_follows_the_state_of_the_wheel_loops():
+    assert DriveVerdict.of(0, "") == ("stale", "ok")
+    assert DriveVerdict.of(1, "") == ("ok", "ok")
+    assert DriveVerdict.of(1, "fl_drive: no speed, feed forward only")[0] == "warn"
+    assert DriveVerdict.of(3, "brake engaged, wheels held still")[0] == "ok"
+    assert DriveVerdict.of(4, "setpoints stopped arriving, wheels held still")[0] == "warn"
+    assert DriveVerdict.of(5, "no_joint_states") == ("error", "no_joint_states")
+    assert DriveVerdict.of(9, "")[0] == "stale"
+
+
+def test_the_drive_verdict_reaches_the_health_view_as_its_own_row():
+    book = HardwareBook(Clock())
+    book.verdict("computers", "ok", "ok")
+    book.verdict("drive", *DriveVerdict.of(5, "no_joint_states"))
+    health = book.view().health
+    assert health.level == "error" and "drive: no_joint_states" in health.reason
 
 
 def test_boards_show_before_their_bus_is_heard():

@@ -8,11 +8,10 @@
 \path[use as bounding box] (-0.05,-0.6) rectangle (15.95,9.6);
 % column 1: topics in
 \node[tp] (rx) at (1.7,7.3) {\tp{can/<board>/rx}\\frames of the board};
-\node[tp] (cmd) at (1.7,4.2) {\tp{hw/<board>/command}};
-\node[tp] (brk) at (1.7,2.0) {\tp{safety/brake}};
+\node[tp] (cmd) at (1.7,4.2) {\tp{hw/<board>/command}\\from the command mux};
 % column 2
 \node[nd=mrtGray] (rt) at (5.65,7.3) {\textbf{Frame router}\\own node id only};
-\node[nd=mrtOrange] (gate) at (5.65,4.2) {\textbf{Command gate}\\brake, then wait for zero};
+\node[nd=mrtOrange] (gate) at (5.65,4.2) {\textbf{Command gate}\\after a restart: wait for zero};
 % column 3
 \node[nd=mrtBlue] (dec) at (9.6,8.5) {\textbf{Frame decoder}\\raw $\to$ scale, NaN, range};
 \node[nd=mrtPurple] (hbc) at (9.6,6.1) {\textbf{Heartbeat check}\\sums, delay, ready rules};
@@ -30,7 +29,6 @@
 \draw[flow,->] (dec) -- (st);
 \draw[flow,->] (hbc) -- (hl);
 \draw[flow,->] (cmd) -- (gate);
-\draw[flow,->] (brk.east) -| ([xshift=-10mm]gate.south);
 \draw[flow,->] (gate) -- (enc);
 \draw[flow,->] ([xshift=10mm]gate.south) |- (safe.west);
 \draw[flow,->] (enc.east) -- (enc.east -| tx.west);

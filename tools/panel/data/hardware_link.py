@@ -1,7 +1,8 @@
 """The subscriptions of the Hardware screen. With ros_link.py the only file here with rclpy.
 
 The topics are the dashboard's (config/dashboard.yaml): CAN health of each bus, the heartbeat of
-each board, the readings of the power box and each computer, and the verdicts of rover_health.
+each board, the readings of the power box and each computer, the verdicts of rover_health, and
+what the drive says (mobility/joint_health and mobility/state).
 """
 
 from diagnostic_msgs.msg import DiagnosticArray
@@ -10,12 +11,13 @@ from rover_msgs.msg import (
     BoardHeartbeat,
     CanHealth,
     ComputerReadings,
+    DriveStatus,
     PowerBoxStatus,
     Stm32BoardState,
 )
 from rover_node_kit.node.qos import LATCHED
 
-from .hardware_data import VERDICTS, BoardFlags
+from .hardware_data import VERDICTS, BoardFlags, DriveVerdict
 
 LIVE = QoSProfile(depth=5, reliability=QoSReliabilityPolicy.BEST_EFFORT)  # hears any publisher
 
@@ -45,6 +47,7 @@ class HardwareLink:
         for domain in ("computers", "mobility"):
             topic = topics[f"health_{domain}"]
             node.create_subscription(DiagnosticArray, topic, self._on_verdict(domain), LIVE)
+        node.create_subscription(DriveStatus, topics["drive_state"], self._on_drive, LATCHED)
         for name, topic in computers.items():
             node.create_subscription(ComputerReadings, topic, self._on_computer(name), LIVE)
 
@@ -93,6 +96,10 @@ class HardwareLink:
                 self._book.verdict(domain, level, top.message)
 
         return heard
+
+    def _on_drive(self, msg):
+        level, reason = DriveVerdict.of(msg.state, msg.reason)
+        self._book.verdict("drive", level, reason)
 
     def _on_computer(self, name):
         def heard(msg):

@@ -43,7 +43,7 @@ def test_it_declares_a_clock_that_is_off_and_a_names_file():
     context = LaunchContext()
     for argument in declared.values():
         argument.execute(context)
-    assert set(declared) == {"use_sim_time", "names"}
+    assert set(declared) == {"use_sim_time", "names", "model_arguments", "joint_states"}
     assert context.launch_configurations["use_sim_time"] == "false"
 
 
@@ -55,12 +55,26 @@ def test_it_starts_robot_state_publisher_with_the_model(monkeypatch):
     )
     assert "robot_description" in node["parameters"][0]
     assert node["parameters"][0]["use_sim_time"] is False
-    assert node["remappings"] == []
+    assert node["remappings"] == [("joint_states", "mobility/joint_states")]
 
 
 def test_the_clock_and_the_renames_are_passed_on(monkeypatch, tmp_path):
     names = tmp_path / "names.yaml"
-    names.write_text(yaml.safe_dump({"names": {"joint_states": "rover/joint_states", "tf": "tf"}}))
+    names.write_text(
+        yaml.safe_dump({"names": {"mobility/joint_states": "rover/joint_states", "tf": "tf"}})
+    )
     (node,) = started(monkeypatch, use_sim_time="true", names=str(names))
     assert node["parameters"][0]["use_sim_time"] is True
-    assert node["remappings"] == [("joint_states", "rover/joint_states")]
+    assert node["remappings"] == [
+        ("joint_states", "rover/joint_states"),
+        ("mobility/joint_states", "rover/joint_states"),
+    ]
+
+
+def test_a_simulator_gives_its_xacro_arguments_and_its_joint_states(monkeypatch):
+    (node,) = started(
+        monkeypatch,
+        model_arguments="sim:=harmonic ros2_control:=true",
+        joint_states="gz/joint_states",
+    )
+    assert node["remappings"] == [("joint_states", "gz/joint_states")]

@@ -7,7 +7,7 @@ commands are in [src/tests/README.md](../../README.md).
 | Item | Holds |
 |---|---|
 | `CMakeLists.txt` | installs the `rover_tests` Python package and the scripts of `sim/checks/scripts` |
-| `src/tests/sim/checks/scripts` | `stability_test.py`, `measure_rover.py`, `autonomy_check.py`, `scripted_drive.py`, `estimation_check.py`, `check_wheel_feedback.py` |
+| `src/tests/sim/checks/scripts` | `stability_test.py`, `measure_rover.py`, `autonomy_check.py`, `scripted_drive.py`, `estimation_check.py` |
 | `src/tests/sim/checks/run_stability_suite.sh` | starts a simulator per world and runs the stability suite |
 | `src/tests/sim/checks/docs` | the measurements behind the checks, `rover_gazebo_verification.md` |
 
@@ -19,7 +19,6 @@ The scripts need a built workspace (`rover build`) and `source install/setup.bas
 rover build rover_tests
 ros2 run rover_tests stability_test.py --suite flat      # against a running simulator
 ros2 run rover_tests run_stability_suite.sh              # a simulator per world
-ros2 run rover_tests check_wheel_feedback.py             # against the drive stack
 ```
 
 `autonomy_check.py`, `measure_rover.py`, `scripted_drive.py` and `stability_test.py` release the brake themselves with `BrakeRelease` of

@@ -10,7 +10,7 @@ from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.node.topic_names import JOINT_STATES
 from sensor_msgs.msg import JointState
 
-from rover_ekf.stations import feedback_stations, load_wheels
+from rover_ekf.stations import feedback_joints, load_wheels
 from rover_ekf.wheel_split import MIN_DT, EncoderSplitter
 
 
@@ -22,7 +22,7 @@ class SteerWheelSplitterNode(Node):
         self.declare_parameter("frame_id", "base_footprint")
         NodeParameters.guard(self, ["min_dt"], fixed=("kinematics_file", "min_dt", "frame_id"))
         _, stations = load_wheels(self.get_parameter("kinematics_file").value)
-        stations = feedback_stations(stations)
+        stations = feedback_joints(stations)
         self.splitter = EncoderSplitter(stations, self.get_parameter("min_dt").value)
         self.frame_id = self.get_parameter("frame_id").value
         self.warned = set()

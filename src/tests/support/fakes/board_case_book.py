@@ -1,22 +1,21 @@
-"""Case books of the CAN boards: what today's nodes make of frames, and of commands, as data.
+"""Case books of the ODrive boards: what today's nodes make of frames, and of commands, as data.
 
-A book is the YAML of one board in support/board_cases: the cases of its class (wheel.yaml,
-odrive.yaml) followed by the cases of the board itself. In a wheel book $hash stands for the board's
-config_hash as two little endian bytes, and a steering case can give the frames of a board whose
-steering motor directions.yaml inverts (`expect_inverted`). A receive case is a frame in and the
-values out by name, a send case is a command in and the frame bytes out. The `views` of a book
-name the field each of today's values becomes in the new board messages (Stm32BoardState and its
-kin), so the same book proves the new code later.
+A book is the YAML of one board in support/board_cases: the cases of its class (odrive.yaml)
+followed by the cases of the board itself (shoulder.yaml, elbow.yaml). A receive case is a frame in
+and the values out by name, a send case is a command in and the frame bytes out. The `views` of a
+book name the field each of those values becomes in the new board messages (OdriveBoardState and
+OdriveBoardCommand), so the same book proves the new code. The STM32 boards have no book: their
+bytes are in frame_examples.yaml of the rover_configs tests.
 
 Example:
-    >>> book = BoardCaseBook.of("fr")
-    >>> book.node_id, book.board_class
-    (1, 'wheel')
+    >>> book = BoardCaseBook.of("shoulder")
+    >>> book.node_id
+    6
     >>> case = book.rx[0]
     >>> case.id, case.type, case.data.hex()
-    ('sensors_values', 4, '7d00ceff2c1a8813')
-    >>> book.new_name("WheelBoardState.drive_velocity")
-    'motor2.velocity'
+    ('heartbeat_closed_loop_is_ready', 1, '000000000800')
+    >>> book.new_name("ArmCommand.pos")
+    'input_position'
 """
 
 from dataclasses import dataclass, field
@@ -25,7 +24,7 @@ from pathlib import Path
 import yaml
 
 FOLDER = Path(__file__).resolve().parents[1] / "board_cases"
-BOARDS = ("fr", "fl", "br", "bl", "wrist", "base", "shoulder", "elbow")
+BOARDS = ("shoulder", "elbow")
 
 
 def frame_bytes(text):
@@ -40,20 +39,6 @@ def _resolved(value, board):
     if isinstance(value, list):
         return [_resolved(v, board) for v in value]
     return board if value == "$board" else value
-
-
-def _hashed(text, meta):
-    """`text` with $hash1 and $hash replaced by the little endian bytes of the board's
-    config_hash plus one and of the hash itself."""
-    if "config_hash" not in meta:
-        return text
-    return text.replace("$hash1", _le(meta["config_hash"] + 1)).replace(
-        "$hash", _le(meta["config_hash"])
-    )
-
-
-def _le(number):
-    return number.to_bytes(2, "little").hex()
 
 
 @dataclass(frozen=True)
@@ -95,17 +80,14 @@ class BoardCaseBook:
     """The cases of one board, in the order they run on one node."""
 
     board: str
-    board_class: str
     node_id: int
-    meta: dict
     views: dict
     rx: tuple = field(default_factory=tuple)
     tx: tuple = field(default_factory=tuple)
 
     @classmethod
-    def of(cls, board, inverted=True):
-        """The book of a board of BOARDS. Raises FileNotFoundError for another name. `inverted`
-        False gives the frames of the cases without the inversion of today's steering motors."""
+    def of(cls, board):
+        """The book of a board of BOARDS. Raises FileNotFoundError for another name."""
         own = yaml.safe_load((FOLDER / f"{board}.yaml").read_text(encoding="utf-8"))
         board_class = own["class"]
         shared = {}
@@ -114,36 +96,31 @@ class BoardCaseBook:
         rx = [*(shared.get("rx") or []), *(own.get("rx") or [])]
         tx = [*(shared.get("tx") or []), *(own.get("tx") or [])]
         views = {**(shared.get("views") or {}), **(own.get("views") or {})}
-        meta = {k: v for k, v in own.items() if k not in ("rx", "tx", "views", "board", "class")}
         return cls(
             board,
-            board_class,
             own.get("node_id", 0),
-            meta,
             views,
-            tuple(cls._rx(c, board, meta) for c in rx),
-            tuple(cls._tx(c, meta, inverted) for c in tx),
+            tuple(cls._rx(c, board) for c in rx),
+            tuple(cls._tx(c) for c in tx),
         )
 
     @staticmethod
-    def _rx(case, board, meta):
+    def _rx(case, board):
         return RxCase(
             case["id"],
             case["type"],
-            frame_bytes(_hashed(str(case["data"]), meta)),
+            frame_bytes(case["data"]),
             tuple(case.get("stamp", (0, 0))),
             _resolved(case["expect"], board) or {},
             case.get("note", ""),
         )
 
     @staticmethod
-    def _tx(case, meta, inverted=True):
-        flipped = inverted and meta.get("steer_invert") and "expect_inverted" in case
-        frames = case["expect_inverted"] if flipped else case["expect"]
+    def _tx(case):
         return TxCase(
             case["id"],
             dict(case.get("command") or {}),
-            tuple(FrameOut(f["type"], frame_bytes(f["data"])) for f in frames),
+            tuple(FrameOut(f["type"], frame_bytes(f["data"])) for f in case["expect"]),
             tuple(case.get("only", ())),
             case.get("status", ""),
             float(case.get("wait", 0.0)),

@@ -1,0 +1,32 @@
+# rover_bench: the one node bench, which serves the action bench/run and sends each run to the boards on
+# hw/<board>/bench_command. The command mux of the board (rover_can_boards) takes it from there.
+# Real rover only. Topic names come from the parameter file of rover_configs (bench_parameters.py).
+package: rover_bench
+status: active
+subscribes:
+  - {topic: hw/fr/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: fr, note: "who drives the board, sent as feedback"}
+  - {topic: hw/fl/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: fl, note: "who drives the board, sent as feedback"}
+  - {topic: hw/br/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: br, note: "who drives the board, sent as feedback"}
+  - {topic: hw/bl/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: bl, note: "who drives the board, sent as feedback"}
+  - {topic: hw/wrist/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: wrist, note: "who drives the board, sent as feedback"}
+  - {topic: hw/base/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: base, note: "who drives the board, sent as feedback"}
+  - {topic: hw/gripper/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: gripper, note: "who drives the board, sent as feedback"}
+  - {topic: hw/shoulder/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: shoulder, note: "who drives the board, sent as feedback"}
+  - {topic: hw/elbow/command_source, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", only: elbow, note: "who drives the board, sent as feedback"}
+  - {topic: hw/shoulder/state, type: rover_msgs/msg/OdriveBoardState, qos: "reliable", only: shoulder, note: "axis_state, to bring the axis into closed loop"}
+  - {topic: hw/elbow/state, type: rover_msgs/msg/OdriveBoardState, qos: "reliable", only: elbow, note: "axis_state, to bring the axis into closed loop"}
+  - {topic: safety/brake, type: std_msgs/msg/Bool, qos: "reliable", note: "a live and a latched subscription; engaged: every run ends and a new one is refused"}
+publishes:
+  - {topic: hw/fr/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: fr, note: "a run's values every tick_period, then zero_frames zeros, then nothing"}
+  - {topic: hw/fl/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: fl, note: "a run's values every tick_period, then zero_frames zeros, then nothing"}
+  - {topic: hw/br/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: br, note: "a run's values every tick_period, then zero_frames zeros, then nothing"}
+  - {topic: hw/bl/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: bl, note: "a run's values every tick_period, then zero_frames zeros, then nothing"}
+  - {topic: hw/wrist/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: wrist, note: "a run's values every tick_period, then zero_frames zeros, then nothing"}
+  - {topic: hw/base/bench_command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: base, note: "a run's values every tick_period, then zero_frames zeros, then nothing"}
+  - {topic: hw/gripper/bench_command, type: rover_msgs/msg/Stm32ServoBoardCommand, qos: "reliable, depth 1", only: gripper, note: "a run's values every tick_period, then zero_frames zeros, then nothing"}
+  - {topic: hw/shoulder/bench_command, type: rover_msgs/msg/OdriveBoardCommand, qos: "reliable, depth 1", only: shoulder, note: "a run's values every tick_period, then zero_frames zeros, then nothing"}
+  - {topic: hw/elbow/bench_command, type: rover_msgs/msg/OdriveBoardCommand, qos: "reliable, depth 1", only: elbow, note: "a run's values every tick_period, then zero_frames zeros, then nothing"}
+services:
+  - {name: bench/stop_all, type: std_srvs/srv/Trigger, note: "every run stops; zeros follow"}
+actions:
+  - {name: bench/run, type: rover_msgs/action/BenchRun, note: "one board run for a time; feedback remaining and source; a cancel stops it"}

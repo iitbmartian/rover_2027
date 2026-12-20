@@ -2,10 +2,9 @@
 #ifndef WHEEL_BOARD_CONFIG_H
 #define WHEEL_BOARD_CONFIG_H
 
-#define BOARD_PLACEHOLDER 1     /* not in the generated header */
-
 #define BOARD_NAME "br"
-#define CONFIG_HASH (0x091b)
+/* from `ros2 run rover_configs config_hashes`; configs/can/boards.yaml holds what it covers */
+#define CONFIG_HASH (0xe87d)
 #define PROTOCOL_VERSION (3)
 #define NODE_ID (3)
 #define ID_SHIFT (5)
@@ -37,9 +36,8 @@
 #define RATE_INVALID (-32768)
 
 #define STATE_BIT_RESTARTED (0)
-#define STATE_BIT_LIMIT_LEFT (1)
-#define STATE_BIT_LIMIT_RIGHT (2)
-#define STATE_BIT_STEER_CUT (3)
+#define STATE_BIT_LIMIT1 (1)
+#define STATE_BIT_LIMIT2 (2)
 #define STATE_BIT_MAGNET_LOST (4)
 #define STATE_BIT_MOTORS_TIMED_OUT (5)
 

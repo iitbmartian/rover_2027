@@ -47,16 +47,15 @@ export function launchPanel(app: App): Panel {
   arm.addEventListener("change", () => localStorage.setItem("with_arm", arm.checked ? "1" : ""));
   const armChoice = el("label", {}, arm, " Full stack includes the arm: the right stick and the triggers move it");
   const full = button("Full stack", () => start(arm.checked ? "full" : "full_wheels", "the full stack")(), "big");
-  const bench = button("Bench", start("bench", "the wheel bench"), "big");
   const stop = button("Stop all", () => send("stop", "Stop everything on the rover?"), "big bad");
   const record = button("Record", () => send(launcher.state?.recording ? "unrecord" : "record"));
   const check = button("Check", () => send("check"));
   const logs = button("Logs", () => send("logs"));
-  const buttons = [full, bench, stop, record, check, logs];
+  const buttons = [full, stop, record, check, logs];
 
   const body = el("div", { class: "column" },
     el("div", {}, host, " ", problem),
-    el("div", { class: "buttons fill" }, full, bench, stop),
+    el("div", { class: "buttons fill" }, full, stop),
     armChoice,
     checks.root,
     el("div", { class: "buttons" }, record, check, logs, note),
@@ -87,7 +86,7 @@ export function launchPanel(app: App): Panel {
     checks.show(SIM_ROW, !!state.sim);
     if (state.sim) {
       // Unity is started by hand: the stack may run and wait for it
-      const moves = store.age(config.topics.wheel_feedback) <= config.stale_after;
+      const moves = store.age(config.topics.joint_states) <= config.stale_after;
       if (!state.parts.simulator || moves) part(SIM_ROW, state.parts.simulator);
       else checks.set(SIM_ROW, state.sim === "unity" ? "waiting: press Play in Unity" : "starting", "warn");
     }
@@ -111,7 +110,7 @@ export function launchPanel(app: App): Panel {
     for (const b of buttons) b.disabled = job.running || !state.reachable;
     stop.disabled = job.running;
     armChoice.hidden = !!state.sim;
-    bench.hidden = check.hidden = !!state.sim; // they test the boards of the real rover
+    check.hidden = !!state.sim; // it tests the boards of the real rover
     text(jobTitle, job.name ? `${job.name}: ${job.running ? "running..." : job.ok ? "done" : job.ok === false ? "failed" : ""}` : "");
     const lines = job.lines.join("\n");
     if (lines !== shown) {

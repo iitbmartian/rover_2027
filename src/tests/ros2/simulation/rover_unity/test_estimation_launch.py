@@ -1,4 +1,5 @@
-# estimation:=true: a fake Unity IMU and joint states go through the adapter into the filter.
+# The controls with Unity's joints (rover_fakes unity.launch.py) and ekf.launch.py together: a fake
+# Unity IMU and joint states go through the adapter into the filter.
 import time
 import unittest
 
@@ -21,16 +22,26 @@ isolate_domain()
 
 @pytest.mark.rostest
 def generate_test_description():
-    path = get_package_share_directory("rover_bringup") + "/launch/mobility.launch.py"
-    stack = launch.actions.IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(path),
-        launch_arguments={
-            "domain": "unity",
-            "start_endpoint": "false",
-            "estimation": "true",
-        }.items(),
-    )
-    return launch.LaunchDescription([stack, launch_testing.actions.ReadyToTest()])
+    parts = [
+        # the filter owns odom -> base_footprint
+        ("rover_fakes", "unity.launch.py", {"publish_tf": "false"}),
+        ("rover_ekf", "ekf.launch.py", {"use_imu": "true", "use_sim_time": "false"}),
+    ]
+    stack = [
+        launch.actions.GroupAction(
+            [
+                launch.actions.IncludeLaunchDescription(
+                    PythonLaunchDescriptionSource(
+                        f"{get_package_share_directory(package)}/launch/{file}"
+                    ),
+                    launch_arguments=given.items(),
+                )
+            ],
+            forwarding=False,  # two terminals: neither sees the arguments of the other
+        )
+        for package, file, given in parts
+    ]
+    return launch.LaunchDescription([*stack, launch_testing.actions.ReadyToTest()])
 
 
 class TestUnityEstimation(unittest.TestCase):

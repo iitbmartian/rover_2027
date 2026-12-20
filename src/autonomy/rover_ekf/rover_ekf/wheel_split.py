@@ -7,7 +7,7 @@ MIN_DT = 0.01  # s between two outputs of one wheel, joint states arrive much fa
 
 class EncoderSplitter:
     def __init__(self, stations, min_dt=MIN_DT):
-        self.stations = stations  # {wheel: Station}
+        self.stations = stations  # {wheel: WheelJoints}
         self.min_dt = min_dt
         self.missing = set()  # joints that were asked for and not there
         self._joint_last = {}  # joint -> (position, stamp), to difference when there is no velocity
@@ -32,11 +32,7 @@ class EncoderSplitter:
                 continue
             if not (math.isfinite(drive[1]) and math.isfinite(steer[0])):
                 continue  # the speed and the angle are what is used
-            signs = (station.drive_sign, station.steer_sign)
-            out[wheel] = (
-                (signs[0] * drive[0], signs[1] * steer[0]),
-                (signs[0] * drive[1], signs[1] * steer[1]),
-            )
+            out[wheel] = ((drive[0], steer[0]), (drive[1], steer[1]))
             self._wheel_last[wheel] = stamp
         return out
 

@@ -18,22 +18,6 @@ export interface LaunchState {
   clock_behind: number; // s
   job: Job;
 }
-export interface BenchBox { name: string; unit: string; max: number; default: number }
-export interface BenchBoard {
-  lines: string[];
-  active: boolean;
-  blocker: string; // why this board takes no command now
-  loops: boolean; // it can also run by angle and speed
-  timed: boolean; // a run takes seconds, a setpoint of the loops holds until a stop
-  seconds: number;
-  boxes: BenchBox[];
-}
-export interface BenchState {
-  blocker: string;
-  brake: boolean | null;
-  brake_answer: string;
-  boards: Record<string, BenchBoard>;
-}
 
 const valid = (key: string | null | undefined): key is string => !!key && /^\d{1,5}:[^\s:]+$/.test(key);
 const fragment = (hash: string) => new URLSearchParams(hash.replace(/^#/, ""));

@@ -28,21 +28,21 @@ def process(*needs):
 def test_the_file_lists_every_process_of_the_plan():
     names = set(load_processes().names)
     assert names == {
-        "can", "boards", "loops", "drive", "arm", "teleop", "localization", "nav", "camera",
-        "health", "sim",
+        "can", "boards", "bench", "joints", "brake", "loops", "drive", "arm", "teleop",
+        "localization", "nav", "camera", "health", "sim",
     }  # fmt: skip
 
 
 def test_a_process_starts_after_what_it_needs():
     assert load_processes().start_order(["boards"]) == ["can", "boards"]
     assert load_processes().start_order(["nav"]) == [
-        "can", "boards", "loops", "drive", "localization", "nav",
+        "can", "boards", "joints", "brake", "loops", "drive", "localization", "nav",
     ]  # fmt: skip
 
 
 def test_the_processes_of_a_command_are_started_once_each():
     order = load_processes().start_order(["drive", "arm", "teleop"])
-    assert order == ["can", "boards", "loops", "drive", "arm", "teleop"]
+    assert order == ["can", "boards", "joints", "brake", "loops", "drive", "arm", "teleop"]
 
 
 def test_down_stops_the_process_named_only():
@@ -51,11 +51,17 @@ def test_down_stops_the_process_named_only():
     assert processes.stop_order(["boards", "drive"]) == ["drive", "boards"]
 
 
-def test_a_simulator_stands_in_for_can_and_boards():
+def test_a_simulator_stands_in_for_can_boards_and_joints():
     processes = load_processes()
-    assert processes.start_order(["loops"], "gazebo") == ["sim", "loops"]
+    assert processes.start_order(["loops"], "gazebo") == ["brake", "sim", "loops"]
     assert processes.start_order(["arm"], "gazebo") == ["sim", "arm"]
-    assert processes.needs_of("loops") == ("boards",)
+    assert processes.needs_of("loops") == ("joints", "brake")
+
+
+def test_the_bench_runs_on_the_boards_and_never_on_a_simulator():
+    processes = load_processes()
+    assert processes.start_order(["bench"]) == ["can", "boards", "bench"]
+    assert "bench" not in processes.start_order(["drive", "bench"], "gazebo")
 
 
 def test_an_unknown_process_is_refused_with_the_known_ones():
@@ -82,8 +88,9 @@ def test_a_missing_value_is_refused(tmp_path):
 
 def test_the_tree_puts_each_process_under_the_first_it_needs():
     rows = dict(load_processes().tree())
-    assert rows["can"] == 0 and rows["boards"] == 1 and rows["loops"] == 2 and rows["drive"] == 3
-    assert rows["camera"] == 0 and rows["nav"] == 5
+    assert rows["can"] == 0 and rows["boards"] == 1 and rows["joints"] == 2
+    assert rows["loops"] == 3 and rows["drive"] == 4 and rows["brake"] == 0
+    assert rows["camera"] == 0 and rows["nav"] == 6
 
 
 def test_every_launch_file_of_the_processes_exists_in_the_repository():

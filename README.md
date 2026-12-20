@@ -23,10 +23,19 @@ to `~/.bashrc` for tab completion. On Windows the command runs in Docker: see [t
 ## Simulation
 
 ```bash
-rover sim                          # Gazebo, flat world, with a keyboard window
+rover sim                          # Gazebo, flat world: the simulator and the rover's joints
 rover sim marsyard.sdf             # other worlds: bars, ledge, empty_world
-rover sim marsyard.sdf --autonomy  # adds EKF, SLAM and Nav2, with RViz to send goals
 ```
+
+The simulator starts no brake and no controls. Start them in two more terminals, then the keyboard window opens:
+
+```bash
+ros2 launch rover_teleop teleop.launch.py params:=configs/mobility/parameters/gazebo.yaml
+ros2 launch rover_bringup mobility.launch.py parameters:=gazebo
+```
+
+The EKF, SLAM and Nav2 start by hand too: [autonomy in Gazebo](src/autonomy/rover_nav2/README.md#autonomy-in-gazebo).
+All the launch files, for the rover, Gazebo and Unity: [rover_bringup](src/bringup/rover_bringup/README.md#launch-files).
 
 In the keyboard window: `W` `S` drive, `A` `D` steer, `1` to `4` steering mode, `Space` stop, `X` brake. A gamepad:
 `ros2 launch rover_teleop teleop.launch.py input:=joy`. Every key and button:
@@ -90,28 +99,26 @@ rover status                           # what runs, and where
 rover down                             # stop everything that rover up started
 ```
 
-To test one board, wheels lifted:
+To test one board, wheels lifted, on the Pi:
 
 ```bash
-rover stack start boards               # Pi: CAN and the boards, nothing that drives
-rover can doctor                       # Pi: every connected board says PASS
-rover up <user>@<pi-address>           # laptop: then Bench in the page
-rover panel                            # laptop: or F3
-rover stack stop                       # Pi: at the end
+rover stack start boards               # CAN and the boards, nothing that drives
+rover can doctor                       # every connected board says PASS
+rover bench fl 0.2 0 2                 # fl: motor1 duty 0.2 for 2 s
+rover stack stop                       # at the end
 ```
 
 | Screen | Use it to |
 |---|---|
 | [Dashboard](tools/rover_dashboard/README.md) | start and stop the Pi's stack, drive, change parameters, see the map and cameras |
 | [Panel](tools/panel/README.md) | do the same in a terminal, with every process, board and topic |
-| Bench, in both (F7 and F3) | run one board by hand, wheels lifted |
 
-Both may be open together on one laptop: they share one Bench. Closing them leaves the stack on the Pi running.
+Both may be open together on one laptop. Closing them leaves the stack on the Pi running.
 
 ### Stop, record, test one board
 
 Stop with `rover stack stop`. Record with `rover stack record <name>`; the bags stay on the Pi.
-One board on the bench, without the drive stack: `rover stack start boards`, then Bench in the dashboard or the panel
+One board on the bench, without the drive stack: `rover stack start boards` and `rover bench`
 ([section 7](tools/pi/README.md#7-test-one-board)).
 
 ## Development
@@ -128,7 +135,7 @@ A new package: `rover create <group> <name>`, which also makes its test folders.
 | Task | Command |
 |---|---|
 | list topics, nodes, the graph | `rover topics`, `rover nodes`, `rover graph` |
-| see the drive's health | `rover ros2 topic echo /mobility/health` |
+| see the drive's state | `rover ros2 topic echo /mobility/state` |
 | see the CAN buses | `rover can status`, `rover can doctor` |
 | stop the rover from a terminal | `rover ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}"` |
 | record, replay | `rover bag record [topic ...]`, `rover bag play <bag>` |
@@ -145,10 +152,10 @@ Everything else: `rover help`.
 | the rover does not move | the brake is on: `Start` on the gamepad, or `X` in the keyboard window |
 | laptop and Pi do not see each other's topics | the same `ROS_DOMAIN_ID` on both, and the same network |
 | the panel says `heartbeat ... LOST` | no reply for over 1 s: `rover can doctor` names the board and the fix |
-| a Bench run is refused or cut short | the screen says why: the brake, another program that commands the board, or no board node |
+| a run of `rover bench` is refused | the answer says why ([rover_bench](src/hardware/rover_bench/README.md#troubleshooting)) |
 | `can0` is down or `ERROR-PASSIVE` | run `setup_can.sh` again; `ERROR-PASSIVE` means no board answers: check power and wiring |
 | `rover can doctor` says a board is not ready | its firmware `CONFIG_HASH` differs from `configs/`: reflash it ([tools/pi](tools/pi/README.md#3-flash-the-boards)) |
-| a wheel steers away from its target | a wheel direction is reversed: `cmd_sign` of the wheel in [real_drive.yaml](configs/mobility/targets/real_drive.yaml) |
+| a wheel steers away from its target | a wheel direction is reversed: `cmd_sign` and `read_sign` of the wheel in [wheels.yaml](configs/joints/mobility/wheels.yaml) |
 
 ## Repository layout
 

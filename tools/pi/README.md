@@ -25,7 +25,7 @@ sections 2, 5 and 7 from the dashboard.
 - Keep a switch that cuts motor power within reach. **The brake is not a power cut**: with `brake_hold: true` the
   control loops keep driving the motors to hold the wheels while the brake is on.
 - The real-rover gains come from datasheets and an assumed delay. They have **not** been tried on the rover
-  ([where they come from](../../configs/mobility/targets/README.md)).
+  ([where they come from](../../configs/mobility/parameters/README.md)).
 - Motor and sensor directions are not verified. A reversed one makes steering run away from its target.
 - The wheel firmware ignores the AS5600 magnet status. A missing or badly placed magnet gives a believable but
   wrong steering angle.
@@ -118,20 +118,21 @@ Pi and the joystick on the operator computer, with `export ROS_DOMAIN_ID=10` on 
 
 ```bash
 rover stack start input=none     # on the Pi; input=joy when the gamepad is on the Pi (the default)
-rover stack start boards         # or loops: a part of the stack for the bench window (section 7)
+rover stack start boards         # or loops: a part of the stack, for a test of one board (section 7)
 rover stack start health         # battery, power box and computer readings alone; every start includes them
 rover stack joy                  # on the operator computer: the F310 with the settings of the real rover
 rover stack status               # also: watch, log, record [name], unrecord, stop
 ```
 
-`rover stack` runs `tools/pi/rover.sh` of this checkout. To start parts of it from the laptop: [stack](../stack/README.md).
+`rover stack` runs `tools/pi/rover.sh` of this checkout, which also has `brake` (engages it) and `restart-can`. To start
+parts of it from the laptop: [stack](../stack/README.md).
 
 Or one terminal each:
 
 ```bash
-rover launch can
-rover ros2 launch rover_bringup hardware.launch.py boards:=fr,fl,br,bl
-rover launch mobility domain:=real input:=joy
+rover launch hardware boards:=fr,fl,br,bl    # the buses of those boards, the board nodes, the Bench, wheel_joints
+rover launch teleop input:=joy       # the brake and the joystick; input:=none is the brake alone
+rover launch mobility
 rover ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}"   # it starts released
 ```
 
@@ -142,6 +143,19 @@ candump can0,029:7FF,049:7FF,069:7FF,089:7FF                          # drive, s
 
 A wheel whose board is not healthy gets zero; the other wheels still drive.
 
+Check that the stack works:
+
+```bash
+rover can doctor                                              # PASS, WARN or FAIL per check, with a fix
+ros2 topic echo hw/fr/health --once                           # ready, or the reason
+ros2 topic hz mobility/joint_states                           # present only while all four steering joints are fine
+ros2 topic echo mobility/joint_health --once --field status   # top row `joint_states`, a row and a reason per joint
+ros2 topic echo mobility/state --once                         # `running`, or the reason the drive stands still
+```
+
+The reasons and what to do about each are in [rover_joints](../../src/hardware/joints/rover_joints/README.md#troubleshooting)
+and [rover_drive_control](../../src/controls/mobility/rover_drive_control/README.md#troubleshooting).
+
 ## 6. Drive
 
 ```bash
@@ -150,82 +164,53 @@ rover ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}
 ```
 
 Logitech F310 (switch on X): **Start** brake and release, left stick drive and steer, **Back** next steering mode,
-**RB** and **LB** speed up and down. The other controls move the arm.
+**RB** and **LB** unused. The other controls move the arm ([rover_teleop](../../src/controls/teleop/rover_teleop/README.md#controls)).
 
-Keyboard window, with `input:=none` for mobility so only one input drives:
+Keyboard window, with the stack started by `rover stack start input=none` so only one input drives:
 
 ```bash
 ssh -Y <user>@<pi-address>
 cd ~/rover_2027
-ros2 launch rover_teleop teleop.launch.py input:=keyboard      # X brake, W S drive, A D steer, 1-4 mode
+ros2 launch rover_teleop teleop.launch.py input:=keyboard brake:=false      # X brake, W S drive, A D steer, 1-4 mode
 ```
 
 ## 7. Test one board
 
 Lift the wheel and unplug the other motors; for the arm, keep clear of it.
 
-**The Bench runs any board by hand with one form**: `fl fr bl br wrist base shoulder elbow`. It is F3 of `rover panel`,
-the Bench screen of the dashboard, and this window, on your computer in the Pi's domain (`export ROS_DOMAIN_ID=10`),
-from this checkout with `install/setup.bash` sourced:
+**The Bench runs any board by hand**: `fl fr bl br wrist base gripper shoulder elbow`. It is the node `bench` of
+`rover_bench`, which `hardware.launch.py` starts with the stack, and its action `bench/run`. Run it from this checkout on
+the Pi or on your computer in the Pi's domain (`export ROS_DOMAIN_ID=10`), with `install/setup.bash` sourced:
 
 ```bash
-python3 tools/pi/bench_gui.py --pi <user>@<pi-address>        # --boards br,wrist  --max-duty 0.4 (wheels, at most 0.9)
+rover bench br 0.2 0 2                  # br: motor1 duty 0.2, motor2 duty 0, for 2 s
+rover bench gripper 0.1 1 --servo 0.5   # gripper: motor1 duty 0.1 and the servo at 0.5, for 1 s
+rover bench elbow --velocity 0.3 1      # ODrive axis: 0.3 motor turn/s for 1 s
+rover bench stop                        # every board the bench runs
 ```
 
-| Boards | Start on the Pi | Boxes |
-|---|---|---|
-| wheels, duty | `rover stack start boards`: CAN and the board nodes | drive, steer (duty) and seconds |
-| wheels, angle and speed | `rover stack start loops`: boards, `wheel_boards`, `wheel_controller` | angle (deg, + left) and speed (wheel rad/s, + forward), no seconds |
-| wrist, base | `rover stack start boards`, with `can1` up | motor1, motor2 (duty) and seconds |
-| shoulder, elbow | the same | speed (motor turn/s) and seconds |
-
-- The boxes, limits, start values and readings to draw are in [configs/bench/boards.yaml](../../configs/bench/boards.yaml),
-  per board class. A new board of a known class needs only its name there. The signs are not: they stay in
-  `real_drive.yaml` (wheels) and `configs/arm/boards.yaml` (arm).
-- Every board shows its readings and whether it is ready. A wheel also shows its heartbeat reply (config hash, state
-  bits, last sequence, overflows), limit switches and motors frame. The ODrive boards report state and errors but no
-  position, because the CAN configuration has no encoder frame for them.
-- **Check sensors** (wheels) asks the board for its AS5600 magnet, IMU and I2C state. It runs `cansend` and `candump`
-  on the Pi over SSH, because rover_can_bus carries only the frames of the wheel class. It needs `--pi` and an SSH key.
-- A run stops after its seconds. A setpoint holds until **Stop**: a stopped wheel gets zero effort while another wheel
-  still has a setpoint. Once the last one stops, the loops hold the wheels still (`stale_brake`). **STOP ALL**, Space or
-  Escape stops every board. Only the brake cuts the effort with which the loops hold the wheels, and only a person
-  engages it.
+- **There is no limit on duty or time.** The numbers go to the board as typed, and a run lasts as long as its seconds
+  say. Ctrl+C cancels the run, `rover bench stop` stops every board, and the brake ends every run. When the terminal is
+  lost without a cancel, a run goes on until its time is up. The wrist, gripper, shoulder and elbow have no limit switch
+  the Bench could rely on: keep clear of them.
+- Only what cannot be sent is refused, with the reason: a duty outside -1 to 1, a servo outside 0 to 1, a value the board
+  has no motor for, seconds that are not a number above 0, every value 0, an unknown board, an engaged brake.
+- The Bench writes `hw/<board>/bench_command`; the board's command mux gives it priority over the controls while it
+  sends, and hands the board back when the run is over. The boards and values are in
+  [configs/bench/boards.yaml](../../configs/bench/boards.yaml); the signs stay in `configs/joints/mobility/wheels.yaml` (wheels) and
+  `configs/arm/boards.yaml` (arm).
 - Shoulder and elbow start in closed loop at zero speed, then turn. After the run they **hold** (zero speed, still in
   closed loop). The arm's signs, zeros and limits are not verified yet: start low, one motor at a time.
-- In angle and speed the loops of `wheel_controller` drive the wheel, so release the brake first. Speed alone holds the
-  angle measured when it is sent. The loops give a wheel with an unknown steering angle zero effort on both motors, so
-  the Bench refuses it. The real-rover steering gains are still to be checked (Safety first): start with one wheel, lifted.
-- The panel and the dashboard share one Bench while `rover up` runs on the same laptop and ROS domain: both may be open,
-  each with its own mode and boards. A board that one of them runs is refused to the other until it stops.
-- The seconds of a run count from when the board's node listens. A run that is cut short says why beside `running`.
-- The heartbeat shown is the one the board's node judged (`hw/<board>/health`); `LOST` is more than 1 s without a reply.
-- The Bench refuses a board that another node commands (`wheel_boards`, `arm_boards`), and setpoints while
-  `swerve_kinematics` runs. On a lost link a wheel board stops its motors 200 ms after the last motors frame, and the
-  loops hold the wheels still 0.3 s after the last setpoint.
+- The dashboard and the panel get the Bench back later, through the same action (issue #216).
 
-**Window with sensors** (CAN and the board nodes running, mobility stopped, because both publish
-`/hw/<wheel>/command`):
-
-```bash
-python3 tools/pi/wheel_gui.py br
-```
-
-Hold a button to run a motor, for at most 3 s. Start at power 0.10. Forward must read a positive speed, left must
-raise the angle. It has no brake of its own once mobility is stopped.
-
-**Drive motor only, no ROS** (stop the stack first):
-
-```bash
-rover stack stop
-python3 tools/pi/spin.py br 100       # 10 % forward for 2 s; -100 backward
-```
+**One motor by hand:** use the Bench (`rover bench br 0.1 0 2`, above). It goes through the command mux, so the
+brake still holds the wheel.
 
 **Drive with some boards missing:** needs no setting. A wheel whose board is silent or not healthy gets no command from
-`wheel_boards` and gives no feedback, and the other wheels still drive.
+`wheel_joints` and gives no feedback, and the other wheels still drive.
 
 To keep the brake from holding the wheels with the motors on the bench, set `brake_hold: false` under
-`wheel_boards` and `wheel_controller`.
+`wheel_controller` (the real rover's file already does).
 
 ## 8. Record and stop
 
@@ -236,7 +221,8 @@ df -h ~                                                       # a bag grows abou
 ```
 
 Close the bag with Ctrl+C (or `pkill -INT -f record_bag.py`) before powering off. If power was lost, rebuild its
-index on a computer with `ros2 bag reindex <folder> sqlite3`. Stop the stack with `rover stack stop`.
+index on a computer with `ros2 bag reindex <folder> sqlite3`. Bags and logs are in `~/rover_data`. Stop the stack
+with `rover stack stop`.
 
 ## Troubleshooting
 
@@ -247,7 +233,9 @@ index on a computer with `ros2 bag reindex <folder> sqlite3`. Stop the stack wit
 | `none is being sent to it` | the board node (`<w>_board`) is not running, or its `accept_commands` is false |
 | `config_hash ..., the launch has ...` | set `CONFIG_HASH` and reflash |
 | all motor frames zero | brake on, or that board unhealthy or not ready |
-| steering angle unknown or wrong | AS5600 magnet or wiring; steering zero |
+| steering angle unknown or wrong | AS5600 magnet or wiring; steering zero; `mobility/joint_health` says `magnet_missing`, `sensors_disagree` or `not_calibrated` |
+| `mobility/state` says `no_joint_states` | a steering joint is not usable: `mobility/joint_health` names it and its reason |
+| a run of `rover bench` is `refused` | the result names the reason: brake, no mux listening, a value out of range ([rover_bench](../../src/hardware/rover_bench/README.md#troubleshooting)) |
 | a launch ignores Ctrl+C when started in the background | `rover stack stop` |
 | Pi over 80 C or under-voltage | add cooling, use a 5 V 5 A supply |
 | Pi unreachable over SSH | `hostname -I` on the Pi; put both on the same network |
@@ -258,16 +246,12 @@ index on a computer with `ros2 bag reindex <folder> sqlite3`. Stop the stack wit
 |---|---|---|
 | starting, stopping and recording the stack | `rover.sh` | Pi |
 | CAN at every boot | `install_can_service.sh` | Pi, once |
-| one drive motor without ROS | `spin.py` | Pi |
-| one wheel board without ROS, in a window | `can_wheel_gui.py` | Pi |
-| one wheel with its sensors, in a window | `wheel_gui.py` | Pi |
 | recording a bag | `record_bag.py` | Pi |
 | the server of the dashboard | `rover_up.py`, `up/` | laptop |
-| the Bench window, and the Bench of every screen | `bench_gui.py`, `bench/`, `up/bench_session.py` | laptop |
 | copying the checkout: `rover sync` | `sync.py` | laptop |
 
 ## Tests
 
 ```bash
-python3 -m pytest src/tests/tools/tests/test_bench_*.py src/tests/tools/tests/test_up_*.py
+python3 -m pytest src/tests/tools/tests/test_up_*.py
 ```

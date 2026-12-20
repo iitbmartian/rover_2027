@@ -37,6 +37,7 @@ TAGS = [
 KEYS = {
     "yaml": ["python3-yaml"],
     "numpy": ["python3-numpy"],
+    "matplotlib": ["python3-matplotlib"],
     "pytest": ["python3-pytest"],
     "scipy": ["python3-scipy"],
     "serial": ["python3-serial"],

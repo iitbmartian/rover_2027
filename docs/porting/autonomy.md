@@ -4,7 +4,7 @@ Status: approved by Ram Singhal on 2026-11-29, with the recommended answers to t
 
 ## Summary
 
-State estimation, SLAM and navigation for the simulated rover, and the launch files that start them together.
+State estimation, SLAM and navigation for the simulated rover, and the launch files that start them.
 The old stack works in simulation: three runs each reached a goal 2.4 m ahead, 0.11 m from the target, with
 the estimate within 0.02 m of the truth. It has a serious fault in state estimation (lost wheel data keeps
 reporting motion), two packages that depend on the simulator, parameters written into Python, and no tests.
@@ -17,7 +17,7 @@ There is no working path for the real rover.
 | `autonomy/rover_ekf` | wheel odometry and IMU nodes with their maths in plain modules, filter settings, `ekf.launch.py` |
 | `autonomy/rover_slam` | RTAB-Map settings in YAML, `slam.launch.py` |
 | `autonomy/rover_nav2` | Nav2 settings, behavior trees, `navigation.launch.py` |
-| `bringup/rover_bringup` | `pipeline.launch.py`: simulator, estimation, SLAM, depth cloud, navigation |
+| `bringup/rover_bringup` | the port added `pipeline.launch.py` (simulator, estimation, SLAM, depth cloud, navigation). It is gone: `sim.launch.py` starts the simulator, and the other parts start by hand, as [rover_nav2](../../src/autonomy/rover_nav2/README.md#autonomy-in-gazebo) lists |
 | `simulation/rover_gazebo` | also `gt_odom_tf`, the ground truth transform used for debugging |
 
 Node, topic and frame names stay.
@@ -29,13 +29,13 @@ Node, topic and frame names stay.
 | ID | Change | Why | Risk | Check |
 |---|---|---|---|---|
 | S1 | EKF logic into plain modules, thin nodes | nothing is testable today | low | compared with recorded outputs |
-| S2 | Each package gets its own launch file, `pipeline.launch.py` includes them and `sim.launch.py` | structure rules, one copy of each | medium: launch argument scoping | same node set as old, end to end run |
+| S2 | Each package gets its own launch file. `pipeline.launch.py` included them and `sim.launch.py`, and was removed later; a person starts each part | structure rules, one copy of each | medium: launch argument scoping | same node set as old, end to end run |
 | S3 | RTAB-Map and depth cloud values from Python into YAML | parameters belong in files | medium: a mistyped value is silently ignored | parameters of every node dumped and compared with old |
 | S4 | Wheel geometry from `rover_description` through `rover_drive_kinematics`, which gains joint names | autonomy may not depend on simulation | medium: shared package | kinematics and gazebo tests |
 | S5 | `gt_odom_tf` to `rover_gazebo` | only useful in simulation | low | node tests |
 | S6 | `use_sim_time` as a launch argument everywhere | fixed to true in code today | low | parameter dump |
 | S7 | `contract.yaml`, relative topic names, `rover_msgs`, shared runner and parameter guard | repo rules | low | contract tests |
-| S8 | `rover sim --autonomy` starts the pipeline, the goal check becomes a sim test | nobody can start or check it easily | low | passes against the baseline |
+| S8 | `rover sim --autonomy` started the pipeline (removed later, the parts start by hand), the goal check becomes a sim test | nobody can start or check it easily | low | passes against the baseline |
 
 ### Code
 
@@ -109,12 +109,14 @@ Found, but they change tuning or need the real rover, so they are follow ups:
 | ID | State | Evidence |
 |---|---|---|
 | S1, S4, S6, S7 | done | unit, node, contract and parameter tests; recorded EKF outputs differ only where a B item says so |
-| S2 | done | pipeline wiring tests, end to end run |
+| S2 | done | pipeline wiring tests, end to end run. `sim_stack.launch.py` of the simulator tests now starts the same parts |
 | S3 | done | the same nodes and declared parameters as before for every odometry source and localization |
 | S5 | done | node tests |
-| S8 | done | `rover sim --autonomy`; goal check in `rover_tests`, sim test |
+| S8 | done | goal check in `rover_tests`, sim test; the sim test starts the parts with `sim_stack.launch.py` |
 | C1 to C3 | done | the Nav2 files differ from the old ones only by the two ignored keys; the behavior trees are identical |
-| B1 to B10 | done | a fault or process test for each, B9 and B10 on the launch description |
+| B1 to B8 | done | a fault or process test for each |
+| B9 | done | the last manual step calls `mobility/set_steer_mode` with `ackermann`; `sim_stack.launch.py` does the same |
+| B10 | gone | the warning lived in `pipeline.launch.py`, which was removed. Teleop and navigation both publish `cmd_vel_*` into `twist_mux`, which gives teleop priority |
 | Removed | done | as listed |
 
 End to end in the simulator, three runs each, a goal 2.4 m ahead:

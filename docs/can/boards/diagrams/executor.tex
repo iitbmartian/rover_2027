@@ -7,23 +7,21 @@
   out/.style={box=#1, minimum width=5.0cm, text width=4.8cm, minimum height=9mm, align=left}]
 \path[use as bounding box] (-0.05,-0.6) rectangle (15.95,9.6);
 \node[src=mrtGray] (s1) at (2.2,9.0) {frame on \tp{can/<board>/rx}};
-\node[src=mrtGray] (s2) at (2.2,7.8) {command on \tp{hw/<board>/command}};
-\node[src=mrtGray] (s3) at (2.2,6.6) {brake on \tp{safety/brake}, live and latched};
-\node[src=mrtPurple] (s4) at (2.2,5.4) {heartbeat timer, \tp{heartbeat.period}};
-\node[src=mrtPurple] (s5) at (2.2,4.2) {report timer, \tp{health_period}};
-\node[src=mrtPurple] (s6) at (2.2,3.0) {diagnostics timer, 1 / \tp{diagnostics_rate}};
-\node[src=mrtOrange] (s7) at (2.2,1.8) {call of the dump service};
-\node[src=mrtOrange] (s8) at (2.2,0.6) {parameter change, restart timer};
+\node[src=mrtGray] (s2) at (2.2,7.6) {command on \tp{hw/<board>/command}};
+\node[src=mrtPurple] (s3) at (2.2,6.2) {heartbeat timer, \tp{heartbeat.period}};
+\node[src=mrtPurple] (s4) at (2.2,4.8) {report timer, \tp{health_period}};
+\node[src=mrtPurple] (s5) at (2.2,3.4) {diagnostics timer, 1 / \tp{diagnostics_rate}};
+\node[src=mrtOrange] (s6) at (2.2,2.0) {call of the dump service};
+\node[src=mrtOrange] (s7) at (2.2,0.6) {parameter change, restart timer};
 \node[part=mrtBlue, minimum width=3.0cm, text width=2.8cm, minimum height=92mm] (ex) at (7.4,4.8) {\textbf{One executor thread}\\[2mm]runs one callback at a time, so no part needs a lock};
-\foreach \i in {1,...,8}{\draw[flow,->] (s\i.east) -- (s\i.east -| ex.west);}
+\foreach \i in {1,...,7}{\draw[flow,->] (s\i.east) -- (s\i.east -| ex.west);}
 \node[out=mrtGray] (o1) at (13.4,9.0) {decode, publish the state; check a reply};
-\node[out=mrtGray] (o2) at (13.4,7.8) {encode and send, or send the safe frames};
-\node[out=mrtGray] (o3) at (13.4,6.6) {engaging: send the safe frames once};
-\node[out=mrtPurple] (o4) at (13.4,5.4) {send a request; health on a change};
-\node[out=mrtPurple] (o5) at (13.4,4.2) {publish the health, always};
-\node[out=mrtPurple] (o6) at (13.4,3.0) {publish one diagnostic status};
-\node[out=mrtOrange] (o7) at (13.4,1.8) {answer with the state as text};
-\node[out=mrtOrange] (o8) at (13.4,0.6) {apply a live value, or restart};
-\foreach \i in {1,...,8}{\draw[flow,->] (o\i.west -| ex.east) -- (o\i.west);}
+\node[out=mrtGray] (o2) at (13.4,7.6) {encode and send, or send the safe frames};
+\node[out=mrtPurple] (o3) at (13.4,6.2) {send a request; health on a change};
+\node[out=mrtPurple] (o4) at (13.4,4.8) {publish the health, always};
+\node[out=mrtPurple] (o5) at (13.4,3.4) {publish one diagnostic status};
+\node[out=mrtOrange] (o6) at (13.4,2.0) {answer with the state as text};
+\node[out=mrtOrange] (o7) at (13.4,0.6) {apply a live value, or restart};
+\foreach \i in {1,...,7}{\draw[flow,->] (o\i.west -| ex.east) -- (o\i.west);}
 \end{tikzpicture}
 \end{document}
