@@ -55,9 +55,6 @@ class FeedbackNode(Node):
         self.pos, self.vel, self.drive_pos = {}, {}, {}
         self.src_time = {}
         self.new_joints = set()
-        # publish only when the source sent something new, instead of at the adapter rate
-        self.publish_on_new_data = bool(NodeParameters.read(self, "publish_on_new_data", False))
-        self.new_data = False
         self._silent = set()
         self.joint_pub = self.create_publisher(JointState, JOINT_STATES, 10)
         self.health_report = JointHealthReport(self)
@@ -112,10 +109,6 @@ class FeedbackNode(Node):
 
     def publish_feedback(self):
         """Report every joint, and publish the joints when the four steering ones are usable."""
-        if self.publish_on_new_data and self.src_time:
-            if not self.new_data:
-                return
-            self.new_data = False
         now = self.get_clock().now()
         rows = self.joint_rows(now)
         usable = [

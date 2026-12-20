@@ -138,13 +138,12 @@ def test_a_stale_steering_joint_holds_the_message_back_but_a_stale_drive_joint_d
     node = make()
     try:
         fill(node)
-        node.source_timeout = 0.05
-        time.sleep(0.1)
+        node.source_timeout = 0.5  # wide: a loaded machine must not make the other joints stale
         now = node.get_clock().now()
         for joint in JOINTS:
-            if joint != "fl_drive":
-                node.src_time[joint] = now
-        node.src_time["fl_steer"] = now - Duration(seconds=1.0)
+            node.src_time[joint] = now
+        node.src_time["fl_drive"] = now - Duration(seconds=2.0)
+        node.src_time["fl_steer"] = now - Duration(seconds=2.0)
         node.publish_feedback()
         assert node.joint_pub.msgs == []
         assert node.health_report.rows[-1]["fl_steer"].reason == "stale"

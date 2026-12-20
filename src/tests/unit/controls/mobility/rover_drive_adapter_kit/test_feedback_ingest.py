@@ -27,7 +27,7 @@ class FakeNode:
         self.maps = {}
         self.pos, self.vel, self.drive_pos, self.src_time = {}, {}, {}, {}
         self.var, self.applied = {}, {}
-        self.new_data, self.new_joints, self.marked = False, set(), []
+        self.new_joints, self.marked = set(), []
         self.max_angle, self.max_speed = 3.0, 10.0
         self.mod_seq = {"fl": 7}
         self.health = None
@@ -65,7 +65,7 @@ def test_ingest_stores_mapped_joints_and_drops_implausible_values():
     msg = SimpleNamespace(name=["FLE", "FLW"], position=[0.5, 2.0], velocity=[0.1, 99.0])
     JointIngest(node).take("joint_states", msg)
     assert node.pos == {"fl_steer": 0.5} and node.vel == {"fl_steer": 0.1}
-    assert node.marked == ["fl_steer"] and node.new_data
+    assert node.marked == ["fl_steer"]
     assert node.warnings and "fl_drive" in node.warnings[0]
 
 
@@ -73,4 +73,12 @@ def test_ingest_ignores_another_topic():
     node = FakeNode()
     node.maps = {"fl_steer": JointMap("fl_steer", "FLE", "joint_states")}
     JointIngest(node).take("other", SimpleNamespace(name=["FLE"], position=[0.5], velocity=[]))
-    assert node.pos == {} and not node.new_data
+    assert node.pos == {}
+
+
+def test_a_joint_whose_main_value_is_not_finite_stores_nothing():
+    node = FakeNode()
+    node.maps = {"fl_steer": JointMap("fl_steer", "FLE", "joint_states")}
+    msg = SimpleNamespace(name=["FLE"], position=[float("nan")], velocity=[0.1])
+    JointIngest(node).take("joint_states", msg)
+    assert node.pos == {} and node.vel == {} and node.marked == []

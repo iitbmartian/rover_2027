@@ -22,7 +22,7 @@ class GainParameters:
         """The gains of a group in which every gain but the optional ones is required."""
         values = self._given(prefix)
         for key in set(GAIN_FIELDS) - set(OPTIONAL_GAINS) - set(values):
-            RequiredSettings(self._node, PackageFiles.source(self._node.get_name())).read(
+            RequiredSettings(self._node, PackageFiles.source("wheel_controller")).read(
                 f"{prefix}.{key}"
             )
         return self._checked(prefix, values)

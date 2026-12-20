@@ -29,12 +29,12 @@ class JointIngest:
                 main = (node.vel, m.joint, getattr(msg, m.field), i, m.rate, node.max_speed)
             if self._store(*main):
                 node.src_time[m.joint] = now
-                node.new_data = True
                 got.append(m.joint)
-            if not m.is_steer and m.field == "velocity":
-                self._store(node.drive_pos, m.joint, msg.position, i, m.rate, node.max_angle)
-            if m.is_steer and m.field == "position":
-                self._store(node.vel, m.joint, msg.velocity, i, m.rate, node.max_speed)
+                # the second value of the joint counts only with a main one that was taken
+                if not m.is_steer and m.field == "velocity":
+                    self._store(node.drive_pos, m.joint, msg.position, i, m.rate, node.max_angle)
+                if m.is_steer and m.field == "position":
+                    self._store(node.vel, m.joint, msg.velocity, i, m.rate, node.max_speed)
         node.mark_new(got)
 
     def _store(self, out, joint, values, i, convert, limit):

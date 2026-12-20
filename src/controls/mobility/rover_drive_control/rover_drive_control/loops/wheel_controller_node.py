@@ -84,7 +84,7 @@ class WheelControllerNode(Node):
 
     def __init__(self, **node_kwargs):
         super().__init__("wheel_controller", **OVERRIDABLE, **node_kwargs)
-        read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
+        read = RequiredSettings(self, PackageFiles.source("wheel_controller")).read
         for name in NUMBERS:
             read(name)
         NodeParameters.guard(self, NUMBERS, positive=POSITIVE)
@@ -202,7 +202,8 @@ class WheelControllerNode(Node):
         changed = state != self.state
         if changed:
             self._change_state(state)
-        if changed or self.machine.reason != reason or self._follow_missing():
+        missing_changed = self._follow_missing()  # always, a change of state must not skip it
+        if changed or self.machine.reason != reason or missing_changed:
             self.publish_state()  # once, with the new state and the new reason together
         if self.remote:
             self.remote_output.enable(state, self._seconds())

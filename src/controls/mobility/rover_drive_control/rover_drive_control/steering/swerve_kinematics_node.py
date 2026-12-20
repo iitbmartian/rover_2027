@@ -53,7 +53,7 @@ class SwerveKinematicsNode(Node):
 
     def __init__(self, **node_kwargs):
         super().__init__("swerve_kinematics", **node_kwargs)
-        read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
+        read = RequiredSettings(self, PackageFiles.source("swerve_kinematics")).read
         for name in NUMBERS:
             read(name)
         NodeParameters.guard(self, NUMBERS, positive=TIMERS)
