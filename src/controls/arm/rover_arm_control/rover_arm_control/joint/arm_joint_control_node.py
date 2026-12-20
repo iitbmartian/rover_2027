@@ -17,11 +17,12 @@ from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.safety.brake_follower import BrakeFollower
 from std_msgs.msg import String
 
-from rover_arm_control.joint.command_outputs import TOPICS, CommandOutputs
+from rover_arm_control.joint.command_outputs import SERVO, TOPICS, CommandOutputs
 from rover_arm_control.joint.jog_intent import JogIntent
 from rover_arm_control.joint.joint_command import JointCommand
 from rover_arm_control.joint.joint_parameters import JointParameterTable
 from rover_arm_control.joint.neutral_gate import Admit, NeutralGate
+from rover_arm_control.joint.servo_position import ServoPosition
 from rover_arm_control.settings import JOINT_FILE, LIMITS_FILE
 
 JOINT_MODE = "joint"
@@ -38,7 +39,7 @@ class ArmJointControlNode(Node):
     Holds still, with one zero on entering, in any mode but joint and before the mode is known,
     and while the brake is engaged; the jog is ignored then. A jog older than jog_timeout counts
     as let go and ramps down with the stop ramp. At the start, back in joint and after a release the
-    arm waits for a jog with no deflection: that one sends a zero, which unlocks the boards
+    arm waits for a jog with no deflection: that one sends a zero, which unlocks the
     boards, and the jogs after it move the arm. A stick held through a stop moves nothing. A
     missing parameter stops the start, naming it and its file.
 
@@ -57,6 +58,7 @@ class ArmJointControlNode(Node):
         self._tops = self._scaled_tops(values)
         self._command = JointCommand(float(values["arm_ramp"]), float(values["arm_stop_ramp"]))
         self._split = MotorSplit(WristMix(bool(limits("pitch_same_way"))), STRAIGHT)
+        self._servo = ServoPosition()  # kept through every stop
         self._outputs = CommandOutputs(self, TOPICS, int(values["idle_zeros"]))
         self.mode = None  # the arm mode in use, None before arm/mode arrives
         self.brake = False
@@ -134,7 +136,9 @@ class ArmJointControlNode(Node):
         intent = self._fresh_jog()
         values = self._command.step(intent.deflections, self._tops, self.dt, intent.brake)
         active = self._command.moving(values) or intent.deflected
-        self._outputs.send(self._wrist_kept(self._split.motors(values)), active)
+        motors = self._wrist_kept(self._split.motors(values))
+        motors[SERVO] = self._servo.step(values[SERVO], self.dt, motors["gripper"] != 0.0)
+        self._outputs.send(motors, active)
 
     def _wrist_kept(self, motors):
         """The wrist motors within the larger of the two wrist tops, so that roll and pitch

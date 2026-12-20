@@ -60,7 +60,7 @@ class AxisTarget:
 
 @dataclass(frozen=True)
 class AxisCommand:
-    """The fields of an OdriveAxisCommand, in motor turns. -1 and NaN are none."""
+    """The fields of an OdriveBoardCommand, in motor turns. -1 and NaN are none."""
 
     requested_state: int = -1
     control_mode: int = -1

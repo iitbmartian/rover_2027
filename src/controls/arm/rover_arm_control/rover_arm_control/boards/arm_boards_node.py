@@ -6,25 +6,28 @@ configs/arm/boards.yaml.
 This node owns the arm-motor to board-motor map and its signs, the wait for a zero after a start,
 a brake or a lost board, the command age, the ODrive start sequence, turns from gear ratio and zero
 offset, and the axis limits. The board nodes of rover_can_boards only encode and decode.
-Safe state: every duty and every axis velocity zero.
+Safe state: every duty and every axis velocity zero; a servo holds.
 
 Every value changes while the node runs. A live one (lock.*, the axis limits, timing.*,
-restart_delay) applies at once; the locks keep holding. A restart one (the motor map, the axis
-boards, gear ratios, offsets and inverts, odrive.*) rebuilds the parts once, restart_delay after the
-first change: every commanded board gets its stop first, on the topics in use, then the parts are
-made from the new values, and no motion goes out until an arm/motor_command of zero arrives. A
-rebuild that fails keeps the old parts, the stops and the wait. A brake stays engaged through it.
+restart_delay) applies at once; the locks keep holding. A restart one (the motor map, the servos,
+the axis boards, gear ratios, offsets and inverts, odrive.*) rebuilds the parts once, restart_delay
+after the first change: every commanded board gets its stop first, on the topics in use, then the
+parts are made from the new values, and no motion goes out until an arm/motor_command of zero
+arrives. A rebuild that fails keeps the old parts, the stops and the wait. A brake stays engaged
+through it.
 """
 
 from rclpy.node import Node
 from rclpy.time import Time
+from rover_configs import ConfigLoader
 from rover_msgs.msg import (
     ArmStatus,
     BoardHeartbeat,
-    OdriveAxisCommand,
-    OdriveAxisState,
+    OdriveBoardCommand,
+    OdriveBoardState,
     Stm32BoardCommand,
     Stm32MotorCommand,
+    Stm32ServoBoardCommand,
 )
 from rover_node_kit.node.live_changes import RestartRun, ZeroWait
 from rover_node_kit.node.live_parameters import LiveParameters
@@ -35,8 +38,8 @@ from rover_node_kit.safety.brake_follower import BrakeFollower
 from sensor_msgs.msg import JointState
 from std_msgs.msg import String
 
-from rover_arm_control.boards.arm_parameters import AXES, PAIR_MOTORS, ArmParameterTable
-from rover_arm_control.boards.board_outputs import BoardOutputs, MotorSlot
+from rover_arm_control.boards.arm_parameters import AXES, PAIR_MOTORS, SERVOS, ArmParameterTable
+from rover_arm_control.boards.board_outputs import BoardOutputs, MotorSlot, ServoSlot
 from rover_arm_control.boards.command_lock import CommandLock, Verdict
 from rover_arm_control.boards.odrive_axis import (
     AxisConfig,
@@ -48,9 +51,13 @@ from rover_arm_control.boards.odrive_axis import (
 )
 from rover_arm_control.settings import BOARDS_FILE
 
+# the command message of each class of boards.yaml, by its `messages`
+COMMANDS = {"stm32": Stm32BoardCommand, "stm32_servo": Stm32ServoBoardCommand}
+
 # read by the node, as the table lists
 FIXED = (
     *(f"motors.{m}.{k}" for m in PAIR_MOTORS for k in ("board", "motor", "sign")),
+    *(f"servos.{s}.{k}" for s in SERVOS for k in ("board", "invert")),
     *(
         f"axes.{a}.{k}"
         for a in AXES
@@ -111,9 +118,10 @@ class ArmBoardsNode(Node):
             signed=[n for n in names if n.rsplit(".", 1)[-1] in SIGNED],
             positive=[n for n in names if n.rsplit(".", 1)[-1] in POSITIVE],
         )
+        self._messages = {s.name: s.messages for s in ConfigLoader().load().specs}
         self._health = {}  # board -> (BoardHeartbeat, time it came)
         self._was_ready = {}  # board -> readiness at the last look
-        self._states = {}  # ODrive board -> newest OdriveAxisState
+        self._states = {}  # ODrive board -> newest OdriveBoardState
         self._warned = set()  # ODrive boards named in the unheard warning
         self._said = {}  # warning text -> time it was last logged
         self.mode = ""
@@ -145,7 +153,13 @@ class ArmBoardsNode(Node):
                     float(self._value(f"motors.{m}.sign")),
                 )
                 for m in PAIR_MOTORS
-            }
+            },
+            {
+                s: ServoSlot(
+                    self._value(f"servos.{s}.board"), bool(self._value(f"servos.{s}.invert"))
+                )
+                for s in SERVOS
+            },
         )
         axes = {a: OdriveAxis(self._axis_config(a)) for a in AXES}
         axis_boards = {a: self._value(f"axes.{a}.board") for a in AXES}
@@ -159,10 +173,12 @@ class ArmBoardsNode(Node):
         try:
             commands = {}
             for board in outputs.boards:
-                commands[board] = self.create_publisher(Stm32BoardCommand, f"{board}_command", 10)
+                commands[board] = self.create_publisher(
+                    COMMANDS[self._messages[board]], f"{board}_command", 10
+                )
                 made.append(commands[board])
             for board in axis_boards.values():
-                commands[board] = self.create_publisher(OdriveAxisCommand, f"{board}_command", 10)
+                commands[board] = self.create_publisher(OdriveBoardCommand, f"{board}_command", 10)
                 made.append(commands[board])
             for board in locks:
                 made.append(
@@ -176,7 +192,7 @@ class ArmBoardsNode(Node):
             for board in axis_boards.values():
                 made.append(
                     self.create_subscription(
-                        OdriveAxisState,
+                        OdriveBoardState,
                         f"{board}_state",
                         lambda msg, b=board: self.on_axis_state(b, msg),
                         10,
@@ -369,10 +385,11 @@ class ArmBoardsNode(Node):
 
     def _send_pair(self, board, values, age):
         verdict = self._locks[board].check(self._outputs.zero(board, values), age)
+        servo = None
         if verdict is Verdict.STOP:
             duties = (0.0, 0.0)
         elif verdict is Verdict.SEND:
-            duties = self._outputs.duties(board, values)
+            duties, servo = self._outputs.duties(board, values), self._outputs.servo(board, values)
             if duties is None:
                 self._warn(f"{board}: a command value is not a number or outside -1 to 1")
                 return
@@ -381,12 +398,18 @@ class ArmBoardsNode(Node):
                 return
         else:
             return
-        self._publish_duties(board, duties)
+        self._publish_duties(board, duties, servo)
 
-    def _publish_duties(self, board, duties):
-        msg = Stm32BoardCommand(
-            motor1=Stm32MotorCommand(duty=duties[0]), motor2=Stm32MotorCommand(duty=duties[1])
-        )
+    def _publish_duties(self, board, duties, servo=None):
+        """The duties of one board; a servo without a position holds."""
+        if self._messages[board] == "stm32_servo":  # one motor and the servo
+            msg = Stm32ServoBoardCommand(motor1=Stm32MotorCommand(duty=duties[0]))
+            if servo is not None:
+                msg.servo = float(servo)
+        else:
+            msg = Stm32BoardCommand(
+                motor1=Stm32MotorCommand(duty=duties[0]), motor2=Stm32MotorCommand(duty=duties[1])
+            )
         msg.header.stamp = self.get_clock().now().to_msg()
         self._commands[board].publish(msg)
 
@@ -404,12 +427,10 @@ class ArmBoardsNode(Node):
             self._warn(f"{board}: command refused, {refusal.value}")
 
     def _axis_message(self, command):
-        msg = OdriveAxisCommand(
+        msg = OdriveBoardCommand(
             requested_state=command.requested_state,
             control_mode=command.control_mode,
             input_mode=command.input_mode,
-            input_position=command.input_position,
-            velocity_feedforward=command.velocity_feedforward,
             input_velocity=command.input_velocity,
         )
         msg.header.stamp = self.get_clock().now().to_msg()
@@ -430,7 +451,7 @@ class ArmBoardsNode(Node):
     def _refresh_axis(self, board):
         axis = next(a for a, b in self._axis_boards.items() if b == board)
         state = self._states[board]
-        age = self._age(state.status_stamp)
+        age = self._age(state.header.stamp)
         if age is None:
             return
         now = self._now()

@@ -45,14 +45,17 @@ export interface CanHealth {
   boards: BoardHealth[];
 }
 
-export interface OdriveAxisState {
+export interface OdriveBoardState {
   board: string;
   axis_error: number; // -1: not heard
   axis_state: number; // 1 idle, 8 closed loop, -1: not heard
-  position_estimate: number; // turns of the motor
-  velocity_estimate: number; // turn/s
 }
-export interface Stm32Motor { angle: number; velocity: number; current: number; limit1: number; limit2: number }
+export interface Stm32Motor {
+  current: number; limit1: number; limit2: number; board_time: number; board_time_range: number;
+  encoder: { count: number; range: number };
+  magnetic_encoder: { count: number; range: number };
+  imu: { gyro_rate: number };
+}
 export interface Stm32BoardState { board: string; motor1: Stm32Motor; motor2: Stm32Motor }
 export interface JointState { name: string[]; position: ArrayLike<number>; velocity: ArrayLike<number> }
 export interface ArmStatus { mode: string; brake: boolean; ready_boards: string[]; waiting: string[] }

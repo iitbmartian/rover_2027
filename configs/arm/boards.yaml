@@ -4,14 +4,17 @@
 # They belong to the arm, not to a board: the board nodes only encode and decode.
 arm_boards:
   ros__parameters:
-    restart_delay: 0.5            # s from the first change of a restart parameter (motors, axis boards, gear ratios, offsets, inverts, odrive) to the restart; changes inside it share it
+    restart_delay: 0.5            # s from the first change of a restart parameter (motors, servos, axis boards, gear ratios, offsets, inverts, odrive) to the restart; changes inside it share it
     motors:                       # arm motor -> board motor of that board, sign of its duty
       # sign -1.0 turns a motor that runs the wrong way for its axis; two swapped motors are two
       # swapped `motor` values. NOT VERIFIED on the rover: the bench check of the arm is still to do.
       wrist_l: {board: wrist, motor: motor1, sign: 1.0}
       wrist_r: {board: wrist, motor: motor2, sign: 1.0}
       base_1: {board: base, motor: motor1, sign: 1.0}
-      base_2: {board: base, motor: motor2, sign: 1.0}
+      base_2: {board: base, motor: motor2, sign: 1.0}   # the link base board has one motor: it ignores this one
+      gripper: {board: gripper, motor: motor1, sign: 1.0}
+    servos:                       # arm servo -> the board that has it
+      gripper_servo: {board: gripper, invert: false}    # true: position 0 is the other end of the range
     lock:
       require_zero_after_stop: true # after the start, a brake or a lost board a command waits for a zero command (arm_joint_control sends one once the arm stick is at rest)
       max_command_age: 0.5          # s, a non zero command stamped longer ago is refused, 0: off; no stamp is accepted

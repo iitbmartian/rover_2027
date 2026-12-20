@@ -142,13 +142,16 @@ export class MockSource implements DataSource {
     this.emit(t.can_health, health);
 
     for (const [topic, board, ready] of [[t.shoulder, "shoulder", true], [t.elbow, "elbow", false]] as const) {
-      this.emit(topic, { board, axis_error: 0, axis_state: ready ? 8 : 1, position_estimate: 1.2, velocity_estimate: 0 });
+      this.emit(topic, { board, axis_error: 0, axis_state: ready ? 8 : 1 });
     }
     this.emit(t.arm_state, { mode: "joint", brake: this.brake, ready_boards: ["wrist", "base", "shoulder"], waiting: ["elbow: axis state 1"] });
     this.emit(t.arm_command, { name: ["shoulder", "elbow", "wrist_l", "wrist_r", "base_1", "base_2"], position: [], velocity: [0.03, 0, 0.2, -0.2, 0, 0] });
-    const motor = (angle: number, current: number) => ({ angle, velocity: NaN, current, limit1: 0, limit2: -1 });
-    this.emit(t.wrist, { board: "wrist", motor1: motor(10432, 212), motor2: motor(9981, 208) });
-    this.emit(t.base, { board: "base", motor1: motor(5120, 190), motor2: motor(NaN, NaN) });
+    const motor = (count: number, current: number) => ({
+      current, limit1: 0, limit2: -1, board_time: 0, board_time_range: 64,
+      encoder: { count, range: 65536 }, magnetic_encoder: { count: NaN, range: 4096 }, imu: { gyro_rate: NaN },
+    });
+    this.emit(t.wrist, { board: "wrist", motor1: motor(10432, 1.2), motor2: motor(9981, 0.8) });
+    this.emit(t.base, { board: "base", motor1: motor(5120, 2.1), motor2: motor(NaN, NaN) });
 
     this.emit(t.power_box, { current: 6.2 + speed * 8, battery_voltage: 23.7, temperature: 34.5, humidity: 48 });
     this.emit(t.computer_pi, {

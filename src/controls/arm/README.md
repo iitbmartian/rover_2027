@@ -1,6 +1,6 @@
 # arm
 
-Arm controls: the operator's arm intent on `arm/jog` becomes the board commands of each arm board: `arm_boards` publishes them on `hw/<board>/command`.
+Arm controls: the operator's arm intent on `arm/jog` becomes the board commands of each arm board: `arm_boards` publishes them on `hw/<board>/controls_command`, an input of each board node's command mux.
 
 | Package | Holds |
 |---|---|

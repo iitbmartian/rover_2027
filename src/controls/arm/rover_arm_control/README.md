@@ -28,7 +28,7 @@ The wrist and link base need `hw/wrist/*` and `hw/base/*` from their board nodes
 |---|---|
 | `arm_mode` | serves `arm/set_mode`, publishes `arm/mode` and `arm/modes` (both latched). Does not follow the brake: the mode moves nothing |
 | `arm_joint_control` | in joint mode: ramps each axis of `arm/jog`, mixes the wrist and the link base, publishes the six arm motors on `arm/motor_command`. The one publisher of it |
-| `arm_boards` | turns `arm/motor_command` into `hw/<board>/command`: `Stm32BoardCommand` for the wrist and the link base, `OdriveAxisCommand` for the shoulder and the elbow. Reads `hw/<board>/health` and `hw/shoulder/state`, `hw/elbow/state`; publishes `arm/state` (`ArmStatus`) |
+| `arm_boards` | turns `arm/motor_command` into `hw/<board>/command` (`hw/<board>/controls_command` after `configs/arm/names.yaml`): `Stm32BoardCommand` for the wrist and the link base, `OdriveBoardCommand` for the shoulder and the elbow. Reads `hw/<board>/health` and `hw/shoulder/state`, `hw/elbow/state`; publishes `arm/state` (`ArmStatus`) |
 | `arm_ik` | in ik mode: warns at most every 5 s that IK is not mapped yet while the operator jogs. Publishes nothing |
 
 Start them with `ros2 launch rover_arm_control arm_nodes.launch.py` (`nodes:=` picks some). The topic names are in

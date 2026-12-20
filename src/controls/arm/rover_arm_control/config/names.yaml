@@ -22,10 +22,12 @@ arm_boards:
   arm_state: arm/state
   wrist_command: hw/wrist/command
   base_command: hw/base/command
+  gripper_command: hw/gripper/command
   shoulder_command: hw/shoulder/command
   elbow_command: hw/elbow/command
   wrist_health: hw/wrist/health
   base_health: hw/base/health
+  gripper_health: hw/gripper/health
   shoulder_health: hw/shoulder/health
   elbow_health: hw/elbow/health
   shoulder_state: hw/shoulder/state

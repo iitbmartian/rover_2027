@@ -2,7 +2,8 @@
 
 from rover_node_kit.node.live_changes import LIVE, RESTART, Checks, ParameterTable
 
-PAIR_MOTORS = ("wrist_l", "wrist_r", "base_1", "base_2")  # duty motors, -1 to 1
+PAIR_MOTORS = ("wrist_l", "wrist_r", "base_1", "base_2", "gripper")  # duty motors, -1 to 1
+SERVOS = ("gripper_servo",)  # positions, 0 to 1 of the range
 AXES = ("shoulder", "elbow")  # ODrive axes, rad/s at the joint
 BOARD_MOTORS = ("motor1", "motor2")
 ODRIVE_NUMBERS = ("closed_loop_state", "position_mode", "velocity_mode", "passthrough_input")
@@ -13,7 +14,8 @@ class ArmParameterTable:
 
     Live, applied at once: lock.*, the axis limits (max_velocity, min_position, max_position),
     timing.* and restart_delay. Restart, rebuilt restart_delay after the first change: the motor
-    map and its signs (motors.*), the axis boards, gear ratios, offsets and inverts, and odrive.*.
+    map and its signs (motors.*), the servos (servos.*), the axis boards, gear ratios, offsets and
+    inverts, and odrive.*.
 
     Example:
         table = ArmParameterTable.build()
@@ -29,6 +31,10 @@ class ArmParameterTable:
             rows[f"{prefix}.board"] = (RESTART, ArmParameterTable._name(f"{prefix}.board"))
             rows[f"{prefix}.motor"] = (RESTART, Checks.one_of(f"{prefix}.motor", BOARD_MOTORS))
             rows[f"{prefix}.sign"] = (RESTART, Checks.sign(f"{prefix}.sign"))
+        for servo in SERVOS:
+            prefix = f"servos.{servo}"
+            rows[f"{prefix}.board"] = (RESTART, ArmParameterTable._name(f"{prefix}.board"))
+            rows[f"{prefix}.invert"] = (RESTART, Checks.flag(f"{prefix}.invert"))
         for axis in AXES:
             prefix = f"axes.{axis}"
             rows[f"{prefix}.board"] = (RESTART, ArmParameterTable._name(f"{prefix}.board"))
