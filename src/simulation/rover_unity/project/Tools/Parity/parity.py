@@ -165,6 +165,11 @@ def run_case(kind, n=4000, dt=0.005):
         sp_d = [6.0 * math.sin(0.3 * t) if (k // 500) % 3 else 0.0 for _ in range(4)]
         if kind == "signs":
             sp_s = [-0.0 if (k // 50) % 2 else 0.0 for _ in range(4)]
+        if kind == "stops":
+            # a steering error beyond pi, as a wheel at one stop with the target at the other:
+            # the error is the plain difference, so the effort pushes back through zero
+            sp_s = [2.0 if ((k // 400) + i) % 2 else -2.0 for i in range(4)]
+            th = [-s + rnd.gauss(0, 0.003) for s in sp_s]
             sp_d = [-0.0 if (k // 70) % 2 else 0.0 for _ in range(4)]
         th = [a + 0.02 * (s - a) + rnd.gauss(0, 0.003) for a, s in zip(th, sp_s, strict=False)]
         om = [w + 0.05 * (s - w) + rnd.gauss(0, 0.05) for w, s in zip(om, sp_d, strict=False)]
@@ -330,7 +335,7 @@ def build_and_run(cases_json):
 
 
 def main():
-    kinds = ("clean", "faults", "signs", "huge")
+    kinds = ("clean", "faults", "signs", "huge", "stops")
     cases, py = [], []
     for kind in kinds:
         cfg, steps, out = run_case(kind)

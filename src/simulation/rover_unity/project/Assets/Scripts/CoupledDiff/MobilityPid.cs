@@ -155,7 +155,7 @@ namespace Mobility
             for (int i = 0; i < 4; i++)
             {
                 var sg = Find(cfg, Wheels[i] + "_steer") ?? new PidGains();
-                sg.angular = true;
+                sg.angular = false;   // as controller.py: a steering error is never wrapped through the back
                 steer[i] = new Pid(sg);
                 drive[i] = new Pid(Find(cfg, Wheels[i] + "_drive") ?? new PidGains());
             }
@@ -186,7 +186,7 @@ namespace Mobility
                 double target = spDrive[i];
                 // as controller.py: without a steering measurement no drive state is kept either
                 if (!double.IsFinite(posSteer[i])) drive[i].Reset();
-                double err = MathUtil.WrapAngle(spSteer[i] - posSteer[i]);
+                double err = spSteer[i] - posSteer[i];   // not wrapped, as controller.py
                 if (!double.IsFinite(err)) { uDrive[i] = 0.0; continue; }   // no new target
                 if (cosScaling) target *= Math.Max(0.0, Math.Cos(err));   // don't push while turning
                 driveTarget[i] = target;
