@@ -81,6 +81,7 @@ select { font: inherit; color: var(--text); background: var(--camera); border: 1
 .topbar nav small { font-size: 11px; margin-left: 4px; }
 .topbar .stats { margin-left: auto; display: flex; gap: 20px; }
 .topbar .stats b { font: 12px var(--mono); margin-left: 6px; }
+.sound.off { color: var(--warn); }
 .timer { display: flex; align-items: center; gap: 8px; padding-left: 16px; border-left: 1px solid var(--line); }
 .timer input { width: 64px; height: 34px; font: 14px var(--mono); color: var(--text); background: var(--camera); border: 1px solid var(--line); border-radius: 4px; padding: 0 8px; }
 .timer .time { font: 22px var(--mono); font-variant-numeric: tabular-nums; min-width: 78px; text-align: right; }

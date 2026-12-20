@@ -90,6 +90,7 @@ class Snapshot:
     domain: str = ""
     simulator: str = ""
     brake: bool | None = None
+    silence: float | None = None  # s since the last message of the rover, None before the first
     battery: BatteryView = field(default_factory=BatteryView)
     buses: tuple = ()
     processes: tuple = ()

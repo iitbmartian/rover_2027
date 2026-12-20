@@ -27,6 +27,7 @@ class PanelMain:
 
         settings = Settings.load(REPO / "tools" / "config.yaml").panel
         from .app import PanelApp
+        from .sounds import PanelSounds
 
         if args.demo:
             from .data.hub import FakeHub
@@ -37,7 +38,12 @@ class PanelMain:
 
             hub = RoverHub(REPO, args.sim, args.computer)
         try:
-            PanelApp(hub, theme=settings.theme).run()
+            domain = "demo" if args.demo else hub.snapshot().domain
+            PanelApp(
+                hub,
+                theme=settings.theme,
+                sounds=lambda bell: PanelSounds.of(REPO, bell, domain),
+            ).run()
         finally:
             hub.close()
         return 0

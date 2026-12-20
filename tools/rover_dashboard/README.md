@@ -101,6 +101,9 @@ limits are placeholders until the bench test of the power box.
   **Reset layout** brings back the default. Each browser keeps its own layout.
 - **More monitors:** **New window** opens the screen in its own window, **Pop out** opens one panel. Every window has the
   brake, and takes the keys while it is the one clicked on. **Full** enlarges a panel until Restore.
+- **Sounds:** a browser plays none before the first click on the page, so click once: the button at the top then says
+  **Sound on**. Press it to turn them off. One window plays, and `rover panel` here is then quiet. The list:
+  [sounds](../panel/README.md#sounds).
 - **Any topic:** **+ Topic** adds a panel that shows a topic as text, with Pause, Close and Pop out.
 
 ## On a simulator

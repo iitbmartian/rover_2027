@@ -10,7 +10,7 @@ HELP = """\
   F1-F6   screens          X   brake on or off
   R       record on or off T   next theme
   ?       this help        Q   quit the panel
-  Ctrl+X  stop all (asks first)
+  V       sounds on or off Ctrl+X  stop all (asks first)
   Capital and small letters do the same.
 
 [b]Overview[/b]

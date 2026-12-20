@@ -45,6 +45,7 @@ class Routes:
             ("POST", "/api/drive/mode"): lambda q, b: self._s.drive().choose_mode(
                 self._text(b, "mode")
             ),
+            ("POST", "/api/sounds"): lambda q, b: self._s.page_plays(self._flag(b, "bench")),
             ("POST", "/api/input"): lambda q, b: self._s.use_joystick(self._flag(b, "joystick")),
             ("POST", "/api/nav/goal"): lambda q, b: self._s.nav().goal(b.get("point")),
             ("POST", "/api/nav/route"): lambda q, b: self._s.nav().route(b.get("points")),
