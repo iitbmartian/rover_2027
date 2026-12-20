@@ -70,7 +70,8 @@ public:
   }
 };
 
-// The CANSimple numbers and periods of configs/joints/arm/arm.yaml that bring an axis into closed loop.
+// The CANSimple numbers and periods of configs/joints/arm/arm.yaml that bring an axis into closed
+// loop.
 struct AxisNumbers
 {
   int32_t closed_loop_state = -1;   // closed loop, in Set_Axis_State and in axis_state
