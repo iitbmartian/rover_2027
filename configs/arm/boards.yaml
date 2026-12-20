@@ -1,6 +1,6 @@
 # What the arm controls decide about their boards, read by arm_boards of rover_arm_control: which board
 # motor each arm motor drives and with which sign, the wait for a zero, the command age, the ODrive axes
-# (gear ratio, zero offset, direction, limits) and the CANSimple numbers the start sequence uses.
+# (gear ratio, zero offset, direction, speed limit) and the CANSimple numbers the start sequence uses.
 # They belong to the arm, not to a board: the board nodes only encode and decode.
 arm_boards:
   ros__parameters:
@@ -25,23 +25,17 @@ arm_boards:
         zero_offset_turns: 0.0    # motor turns at joint 0, NOT CALIBRATED
         invert: false             # true: the axis turns the other way round
         max_velocity: 0.0         # rad/s at the joint, at most this either way, 0: none
-        min_position: 0.0         # rad, a position outside min_position..max_position is refused ...
-        max_position: 0.0         # ... when max_position is above min_position
       elbow:
         board: elbow              # axis 2
         gear_ratio: 50.0          # motor turns per joint turn
         zero_offset_turns: 0.0    # motor turns at joint 0, NOT CALIBRATED
         invert: false
         max_velocity: 0.0
-        min_position: 0.0
-        max_position: 0.0
     odrive:
       closed_loop_state: 8
-      position_mode: 3
       velocity_mode: 2
       passthrough_input: 1
       success_result: 0
-      max_feedforward: 32.767     # turn/s of the motor, the most the ODrive's int16 velocity feed forward holds (x0.001); a larger one is clamped
     timing:
       status_timeout: 0.5         # s, an older axis status does not make the axis ready
       mode_resend_period: 1.0     # s, the control mode is sent again this often while commands flow, 0: only on a change

@@ -55,17 +55,17 @@ The axes and the mixing are in [rover_arm_kinematics](../rover_arm_kinematics/RE
 | `arm/modes.yaml` | `modes` in operator order and `start_mode` |
 | `arm/limits.yaml` | `arm_speed_scale`, `arm_ramp`, `arm_stop_ramp`, `top_<axis>` per axis, `pitch_same_way` |
 | `arm/nodes/joint.yaml` | `update_rate`, `jog_timeout`, `idle_zeros` |
-| `arm/boards.yaml` | `arm_boards`: `motors` (board, board motor and sign of each arm motor), `lock`, `axes` (board, gear ratio, zero offset, invert and limits of each ODrive axis), `odrive` (CANSimple numbers and `max_feedforward`, the most the int16 feed forward of the position frame holds), `timing` |
+| `arm/boards.yaml` | `arm_boards`: `motors` (board, board motor and sign of each arm motor), `lock`, `axes` (board, gear ratio, zero offset, invert and speed limit of each ODrive axis), `odrive` (CANSimple numbers), `timing` |
 
 A top value times `arm_speed_scale` is what a full deflection sends.
 
 Every value of `arm_boards` changes while it runs (`ros2 param set /arm_boards <name> <value>`). A change is checked
-whole first; a NaN, an infinite or negative number, a value out of range, a `max_position` below `min_position`, two
+whole first; a NaN, an infinite or negative number, a value out of range, two
 arm motors on one board motor or an unknown name is refused with its reason and changes nothing.
 
 | Kind | Parameters | What happens |
 |---|---|---|
-| Live | `lock.*`, `axes.<axis>.max_velocity`, `min_position`, `max_position`, `timing.*`, `restart_delay` | applies at once; the locks keep their brake and their wait for a zero |
+| Live | `lock.*`, `axes.<axis>.max_velocity`, `timing.*`, `restart_delay` | applies at once; the locks keep their brake and their wait for a zero |
 | Restart | `motors.*` (board, board motor, sign), `axes.<axis>.board`, `gear_ratio`, `zero_offset_turns`, `invert`, `odrive.*` | the node rebuilds its parts |
 
 A restart runs once, `restart_delay` (0.5 s) after the first change; changes inside that window share it, and a value
@@ -94,9 +94,9 @@ The safe state is every velocity at zero.
 | the start, a brake or a board that stops being ready (`hw/<board>/health`, or the axis) | refuses that board's commands until a zero command comes |
 | a command stamped older than `lock.max_command_age` | refused; a zero is always obeyed |
 | a board that is not ready | gets no command; `arm/state` names it in `waiting` |
-| an ODrive axis that has not reported closed loop | gets the start sequence (closed loop, position mode) every `timing.start_retry_period`; its velocity commands are refused until it is ready |
+| an ODrive axis that has not reported closed loop | gets the start sequence (closed loop, velocity mode) every `timing.start_retry_period`; its velocity commands are refused until it is ready |
 | an ODrive axis that is ready | gets its control mode ahead of a velocity when the mode changed, was lost, or `timing.mode_resend_period` has passed |
-| a velocity above `axes.<axis>.max_velocity`, a position outside its limits, a value that is not a number | refused for that axis only |
+| a velocity above `axes.<axis>.max_velocity`, a value that is not a number | refused for that axis only |
 
 ## Debugging
 

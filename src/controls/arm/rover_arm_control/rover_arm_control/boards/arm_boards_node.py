@@ -5,10 +5,10 @@ Run with `ros2 launch rover_arm_control arm_nodes.launch.py`; every value is in
 configs/arm/boards.yaml.
 This node owns the arm-motor to board-motor map and its signs, the wait for a zero after a start,
 a brake or a lost board, the command age, the ODrive start sequence, turns from gear ratio and zero
-offset, and the axis limits. The board nodes of rover_can_boards only encode and decode.
+offset, and the axis speed limit. The board nodes of rover_can_boards only encode and decode.
 Safe state: every duty and every axis velocity zero; a servo holds.
 
-Every value changes while the node runs. A live one (lock.*, the axis limits, timing.*,
+Every value changes while the node runs. A live one (lock.*, the axis speed limit, timing.*,
 restart_delay) applies at once; the locks keep holding. A restart one (the motor map, the servos,
 the axis boards, gear ratios, offsets and inverts, odrive.*) rebuilds the parts once, restart_delay
 after the first change: every commanded board gets its stop first, on the topics in use, then the
@@ -63,16 +63,15 @@ FIXED = (
         for a in AXES
         for k in ("board", "gear_ratio", "zero_offset_turns", "invert")
     ),
-    *(f"odrive.{k}" for k in ("closed_loop_state", "position_mode", "velocity_mode")),
+    *(f"odrive.{k}" for k in ("closed_loop_state", "velocity_mode")),
     "odrive.passthrough_input",
     "odrive.success_result",
-    "odrive.max_feedforward",
 )
 LIVE = (
     "restart_delay",
     "lock.require_zero_after_stop",
     "lock.max_command_age",
-    *(f"axes.{a}.{k}" for a in AXES for k in ("max_velocity", "min_position", "max_position")),
+    *(f"axes.{a}.max_velocity" for a in AXES),
     *(
         f"timing.{k}"
         for k in (
@@ -84,13 +83,12 @@ LIVE = (
         )
     ),
 )
-SIGNED = ("sign", "zero_offset_turns", "min_position", "max_position")
+SIGNED = ("sign", "zero_offset_turns")
 POSITIVE = (
     "gear_ratio",
     "status_timeout",
     "start_retry_period",
     "health_timeout",
-    "max_feedforward",
     "restart_delay",
 )
 
@@ -232,15 +230,11 @@ class ArmBoardsNode(Node):
             zero_offset_turns=number(f"axes.{axis}.zero_offset_turns"),
             direction=-1.0 if self._value(f"axes.{axis}.invert") else 1.0,
             max_velocity=number(f"axes.{axis}.max_velocity"),
-            min_position=number(f"axes.{axis}.min_position"),
-            max_position=number(f"axes.{axis}.max_position"),
             closed_loop_state=int(self._value("odrive.closed_loop_state")),
-            position_mode=int(self._value("odrive.position_mode")),
             velocity_mode=int(self._value("odrive.velocity_mode")),
             passthrough_input=int(self._value("odrive.passthrough_input")),
             status_timeout=number("timing.status_timeout"),
             mode_resend_period=number("timing.mode_resend_period"),
-            max_feedforward=number("odrive.max_feedforward"),
         )
 
     def _lock_values(self):
@@ -275,8 +269,6 @@ class ArmBoardsNode(Node):
         for axis, odrive in self._axes.items():
             odrive.configure(
                 max_velocity=float(self._value(f"axes.{axis}.max_velocity")),
-                min_position=float(self._value(f"axes.{axis}.min_position")),
-                max_position=float(self._value(f"axes.{axis}.max_position")),
                 status_timeout=float(self._value("timing.status_timeout")),
                 mode_resend_period=float(self._value("timing.mode_resend_period")),
             )
