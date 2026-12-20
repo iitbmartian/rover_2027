@@ -66,6 +66,10 @@ class WheelTrack:
         self.steer_current = math.nan
         self.limit1 = False  # steering end stop of direction 0 pressed
         self.limit2 = False
+        self.switches = (
+            -1,
+            -1,
+        )  # limit1 and limit2 as the board sent them: 1, 0 or -1 not reported
         self.magnet_ok = False  # the steering filter has a magnet angle
         self.magnet_seen = False  # the newest steering frame carried a magnet angle
         self.rate_ok = False  # the newest steering frame carried a rate
@@ -139,6 +143,7 @@ class WheelTrack:
         Returns True when the state carried a sample newer than the one before.
         """
         self.limit1, self.limit2 = steer.limit1 == 1, steer.limit2 == 1
+        self.switches = (int(steer.limit1), int(steer.limit2))
         self.drive_current, self.steer_current = drive.current, steer.current
         if t is None or t == self._sample:
             return False

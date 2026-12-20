@@ -19,6 +19,8 @@ SPEED_IMPLAUSIBLE = "speed_implausible"
 GYRO_MISSING = "gyro_missing"
 NOT_CALIBRATED = "not_calibrated"
 LIMIT_PRESSED = "limit_pressed"
+# the two switches of a steering joint, as the board reports each
+PRESSED, RELEASED, NOT_REPORTED = "pressed", "released", "not_reported"
 # the commands row
 SENDING = "sending"
 BRAKE = "brake"
@@ -47,9 +49,9 @@ JOINT_ORDER = (
     (MAGNET_MISSING, DiagnosticStatus.ERROR),
     (SENSORS_DISAGREE, DiagnosticStatus.ERROR),
     (SPEED_IMPLAUSIBLE, DiagnosticStatus.ERROR),
+    (LIMIT_PRESSED, DiagnosticStatus.WARN),  # before the two that are there until a person acts
     (GYRO_MISSING, DiagnosticStatus.WARN),
     (NOT_CALIBRATED, DiagnosticStatus.WARN),
-    (LIMIT_PRESSED, DiagnosticStatus.WARN),
 )
 COMMAND_ORDER = (
     (BRAKE, DiagnosticStatus.WARN),
@@ -75,7 +77,19 @@ class JointFacts:
     speed_ok: bool = True  # the speed is a plausible one
     gyro: bool = True  # the steering frame carries a rate
     calibrated: bool = False  # a person verified what was measured of this joint
-    limit: bool = False  # an end stop is pressed
+    limit1: int = -1  # the end stop of direction 0: 1 pressed, 0 released, -1 not reported
+    limit2: int = -1  # the end stop of direction 1
+    cut: str = ""  # in words: the duty into a pressed end stop that is being cut, else empty
+
+    @property
+    def limit(self):
+        """Whether an end stop is pressed."""
+        return self.limit1 == 1 or self.limit2 == 1
+
+    @staticmethod
+    def switch(value):
+        """PRESSED, RELEASED or NOT_REPORTED for the 1, 0 or -1 of the board."""
+        return {1: PRESSED, 0: RELEASED}.get(value, NOT_REPORTED)
 
 
 class JointReasons:
@@ -89,6 +103,13 @@ class JointReasons:
     @staticmethod
     def joint(facts):
         """(level, reason) of the first reason that holds, (OK, "ok") when none does."""
+        found = JointReasons.holding(facts)
+        return found[0] if found else (DiagnosticStatus.OK, OK)
+
+    @staticmethod
+    def holding(facts):
+        """[(level, reason)] of every reason that holds, in the order they are looked at. The
+        first is the headline of the joint's row."""
         holds = {
             NO_STATE: not facts.heard,
             BOARD_NOT_READY: not facts.ready,
@@ -100,10 +121,7 @@ class JointReasons:
             NOT_CALIBRATED: not facts.calibrated,
             LIMIT_PRESSED: facts.limit,
         }
-        for reason, level in JOINT_ORDER:
-            if holds[reason]:
-                return level, reason
-        return DiagnosticStatus.OK, OK
+        return [(level, reason) for reason, level in JOINT_ORDER if holds[reason]]
 
     @staticmethod
     def commands(brake, effort, boards_ready):

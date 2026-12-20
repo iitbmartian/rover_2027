@@ -7,7 +7,7 @@ from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from rover_node_kit.node.topic_names import JOINT_HEALTH
 
 from rover_drive_joints.health.joint_publication import JointPublication
-from rover_drive_joints.health.joint_reasons import OK, WORDS
+from rover_drive_joints.health.joint_reasons import NOT_REPORTED, OK, WORDS
 
 TOP_ROW = "joint_states"
 
@@ -26,6 +26,10 @@ class JointRow:
     angle: float = math.nan  # the steering angle or the accumulated wheel angle
     speed: float = math.nan
     age: float = math.nan  # s since its newest sample
+    reasons: tuple = ()  # every reason that holds, the headline first; empty: only `reason`
+    limit1: str = NOT_REPORTED  # pressed, released or not_reported
+    limit2: str = NOT_REPORTED
+    note: str = ""  # in words, what the node does about it: a duty it cuts
 
 
 class JointHealthReport:
@@ -66,8 +70,14 @@ class JointHealthReport:
             KeyValue(key="angle", value=f"{row.angle:.6f}"),
             KeyValue(key="speed", value=f"{row.speed:.6f}"),
             KeyValue(key="age", value=f"{row.age:.3f}"),
+            KeyValue(key="reasons", value=",".join(row.reasons or (row.reason,))),
+            KeyValue(key="limit1", value=row.limit1),
+            KeyValue(key="limit2", value=row.limit2),
         ]
         message = row.reason if row.reason != OK else OK
+        if row.note:
+            values.append(KeyValue(key="note", value=row.note))
+            message = f"{message}: {row.note}"
         return DiagnosticStatus(
             name=name, hardware_id=row.board, level=row.level, message=message, values=values
         )

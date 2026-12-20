@@ -35,5 +35,6 @@ class WheelFacts:
             speed_ok=abs(track.angle_rate) <= self.max_speed,
             gyro=track.rate_ok,
             calibrated=track.steer_calibrated,
-            limit=track.limit1 or track.limit2,
+            limit1=track.switches[0],
+            limit2=track.switches[1],
         )

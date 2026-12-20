@@ -26,11 +26,13 @@ arrives. A rebuild that fails keeps the old parts, the zero duties and the wait.
 engaged through it.
 """
 
+from dataclasses import replace
+
 from rclpy.clock import ClockType
 from rclpy.time import Time
 from rover_drive_adapter_kit.adapter_node import AdapterNode
 from rover_drive_joints.health.joint_health_report import JointRow
-from rover_drive_joints.health.joint_reasons import JointReasons
+from rover_drive_joints.health.joint_reasons import JointFacts, JointReasons
 from rover_drive_joints.joint_names import JOINTS
 from rover_node_kit.node.live_changes import RestartRun, ZeroWait
 from rover_node_kit.node.live_parameters import LiveParameters
@@ -379,8 +381,15 @@ class WheelJointsNode(AdapterNode):
         seconds = now.nanoseconds * 1e-9
         rows = {}
         for joint in JOINTS:
-            level, reason = JointReasons.joint(self.facts.of(joint, seconds))
-            rows[joint] = self.row(joint, level, reason, joint.split("_")[0], now)
+            facts = self.facts.of(joint, seconds)
+            level, reason = JointReasons.joint(facts)
+            row = self.row(joint, level, reason, joint.split("_")[0], now)
+            rows[joint] = replace(
+                row,
+                reasons=tuple(why for _, why in JointReasons.holding(facts)),
+                limit1=JointFacts.switch(facts.limit1),
+                limit2=JointFacts.switch(facts.limit2),
+            )
         return rows
 
     def extra_rows(self, now):
