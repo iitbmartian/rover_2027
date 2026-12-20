@@ -12,7 +12,9 @@ The ROS side was compared with the `rover_2027` branches `main` and `drive-new-s
 
 ## 1. Basics
 
-- 500 kbit/s, standard 11 bit ids, little endian (low byte first).
+- 500 kbit/s. Set by `BITRATE` in each `board_config.h` (500000, 250000, 150000 or 125000; 150000 really runs at 148148).
+  All boards on a bus and the Pi must match.
+- Standard 11 bit ids, little endian (low byte first).
 - `id = node << 5 | type`
 - Every board sends its sensor frames every 10 ms and stops its motors after 200 ms without a motor command.
 
@@ -98,8 +100,8 @@ Motor 2 comes first: that is the order the wheels always had.
 - A positive duty sets the DIR pin high, as direction 1 did in the old frames.
 - 200 ms without a command stops the motors.
 - Wheels (steering) and link base: the switches stop the motor on the board. PB2 blocks direction 0 (negative duty),
-  PB10 blocks direction 1 (positive duty). `Blackpill_Wheel_Node_BR_F401` (back right) has the two swapped: PB10
-  blocks direction 0 and PB2 direction 1. Its bits 6 and 7 and its limit1 and limit2 swap too, so on every board
+  PB10 blocks direction 1 (positive duty). `Blackpill_Wheel_Node_BR_F401` and `_BL_F401` (back wheels) have the two swapped: PB10
+  blocks direction 0 and PB2 direction 1. Their bits 6 and 7 and their limit1 and limit2 swap too, so on every board
   bit 6 and limit1 belong to direction 0.
 - Gripper servo: 0 = 1000 us, 255 = 2000 us. It gets no pulse until the first command. **With sequence 0, and when
   commands stop, the servo holds its position:** byte 5 of a safe frame is ignored, so a stop can't drop the load.
@@ -222,4 +224,8 @@ Lift the wheels and keep the power stop in reach.
 | Raw current with the motors off | This is the reading at 0 A that `configs/can/current_sensors.yaml` has to give (128 with the placeholder values) |
 | `candump can0` and `candump can1`: is each sensor id there about 100 times per second? | Confirms node ids and rate |
 
-Bus load, worst case with bit stuffing: about 30 % on can0 for the sensor frames and 100 Hz commands of four wheels.
+Bus load, worst case with bit stuffing: about 30 % on can0 for the sensor frames and 100 Hz commands of four wheels. At
+`BITRATE` 150000 it would be about 101 %, at 250000 about 60 %.
+
+Changing `BITRATE` also needs `bitrate` in ROS `configs/can/buses.yaml` (148148 for 150000). It is part of the wheels'
+config hash, so their `CONFIG_HASH` then has to be recalculated.

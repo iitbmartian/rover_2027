@@ -8,7 +8,7 @@
 #define PROTOCOL_VERSION (3)
 #define NODE_ID (2)
 #define ID_SHIFT (5)
-#define BITRATE (500000)
+#define BITRATE (500000)        /* CAN bit/s: 500000, 250000, 150000 (really 148148) or 125000. Same on every board and the Pi */
 #define COMMAND_TIMEOUT_MS (200)
 #define BOARD_PERIOD_MS (10)
 #define RESTARTED_HOLD_MS (1000)
