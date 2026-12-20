@@ -3,7 +3,7 @@
 <package format="3">
   <name>rover_arm_control</name>
   <version>0.1.0</version>
-  <description>Arm control: the arm mode, and arm/jog to the arm command topics in joint mode.</description>
+  <description>Arm control: the arm mode, the stick and single joint runs in joint mode, and the IK in ik mode.</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
@@ -16,6 +16,8 @@
   <depend>rover_arm_kinematics</depend>
   <depend>rover_msgs</depend>
   <depend>rover_node_kit</depend>
+  <exec_depend>mrt_arm_description</exec_depend>
+  <exec_depend>diagnostic_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>rcl_interfaces</exec_depend>
   <exec_depend>std_msgs</exec_depend>

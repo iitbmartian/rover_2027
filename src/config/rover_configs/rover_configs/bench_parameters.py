@@ -2,7 +2,7 @@
 
 The bench node, `bench`, gets the forms of configs/bench/boards.yaml as flat dotted keys: the
 boards in the order of the buttons, and per board its message, boxes and topics. An ODrive axis
-also needs the CANSimple numbers of configs/arm/boards.yaml that bring it into closed loop.
+also needs the CANSimple numbers of configs/joints/arm/arm.yaml that bring it into closed loop.
 
 The bench sends each run to the command mux of the board, on the topic configs/can/mux.yaml gives it
 (CommandMuxParameters). It also gets the name of that mux node and its bench_hold (`mux_hold`), to
@@ -17,7 +17,7 @@ from rover_configs.command_mux_parameters import CommandMuxParameters
 from rover_configs.config_error import ConfigError
 from rover_configs.loader import Section
 
-FORMS_FILE, ARM_FILE = "bench/boards.yaml", "arm/boards.yaml"
+FORMS_FILE, ARM_FILE = "bench/boards.yaml", "joints/arm/arm.yaml"
 ODRIVE_NUMBERS = ("closed_loop_state", "velocity_mode", "passthrough_input")
 ODRIVE_TIMES = ("mode_resend_period", "start_retry_period", "status_timeout")
 
@@ -27,7 +27,7 @@ class BenchParameters:
 
     Args:
         config: the RoverConfig of configs/can.
-        root: the configs folder that holds bench/boards.yaml and arm/boards.yaml.
+        root: the configs folder that holds bench/boards.yaml and joints/arm/arm.yaml.
 
     Example:
         >>> found = BenchParameters(ConfigLoader().load(), "configs").nodes()  # doctest: +SKIP
@@ -86,10 +86,9 @@ class BenchParameters:
         return found
 
     def _odrive(self):
-        values = self._read(ARM_FILE)["arm_boards"]["ros__parameters"]
-        numbers, timing = values["odrive"], values["timing"]
+        numbers = self._read(ARM_FILE)["arm_joints"]["ros__parameters"]["odrive"]
         found = {f"odrive.{name}": int(numbers[name]) for name in ODRIVE_NUMBERS}
-        found.update({f"odrive.{name}": float(timing[name]) for name in ODRIVE_TIMES})
+        found.update({f"odrive.{name}": float(numbers[name]) for name in ODRIVE_TIMES})
         return found
 
     def _brake_topic(self):

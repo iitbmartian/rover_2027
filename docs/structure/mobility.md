@@ -122,4 +122,5 @@ Every command passes these checks on its way to a wheel.
 
 The shoulder and the elbow run on ODrives, which have no such firmware. The CAN driver on the Raspberry Pi sends them
 speed 0 after `command_timeout` (0.2 s, `configs/can/driver.yaml`). When the Pi itself stops, only the watchdog of the
-ODrive can stop the axis. Whether it is on is unknown: a person checks it on both ODrives.
+ODrive can stop the axis. It is on (0.5 s) in the settings kept in `configs/joints/arm/odrive/`, and works once a person
+has written them to both ODrives.

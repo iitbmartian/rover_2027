@@ -70,7 +70,7 @@ public:
   }
 };
 
-// The CANSimple numbers and periods of configs/arm/boards.yaml that bring an axis into closed loop.
+// The CANSimple numbers and periods of configs/joints/arm/arm.yaml that bring an axis into closed loop.
 struct AxisNumbers
 {
   int32_t closed_loop_state = -1;   // closed loop, in Set_Axis_State and in axis_state
@@ -149,13 +149,14 @@ private:
     command.input_mode = numbers_.passthrough_input;
   }
 
-  // A command that sets nothing: every integer -1, every float NaN.
+  // A command that sets nothing: every integer -1, the velocity and the position NaN. The gains and
+  // the limits are none by default.
   static Command none()
   {
     const double nan = std::numeric_limits<double>::quiet_NaN();
     Command command;
     command.requested_state = command.control_mode = command.input_mode = -1;
-    command.input_velocity = nan;
+    command.input_velocity = command.input_position = nan;
     return command;
   }
 

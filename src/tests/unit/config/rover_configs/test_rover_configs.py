@@ -100,7 +100,8 @@ def test_unconfirmed_values_are_none_and_listed(config):
 
 
 def test_a_missing_value_names_the_file_and_key(copy):
-    edit(copy / "can" / "boards.yaml", "        type: 9\n", "")
+    motors = "      motors:\n        direction: tx\n"
+    edit(copy / "can" / "boards.yaml", motors + "        type: 9\n", motors)
     match = r"boards\.yaml: classes\.stm32\.frames\.motors\.type is missing"
     with pytest.raises(ConfigError, match=match):
         ConfigLoader(copy).load()

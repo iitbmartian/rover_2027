@@ -25,7 +25,8 @@ By default the wheel boards are on `can0` and the arm boards on `can1`. To move 
 | `can/names.yaml` | every topic and service name of the CAN nodes but the `rx`, `tx` and `health` topics of a board (those are `defaults.topics` of `can/boards.yaml`), a block for each node or class | the CAN nodes, board node launches, `rover_fakes`, `rover can` |
 | `can/supervisor.yaml`, `can/aggregator.yaml` | settings of `can_supervisor` and `can_doctor`; the groups of `rqt_robot_monitor` | `can.launch.py`, the CAN command line tools |
 | `can/launch.yaml` | what `can.launch.py` itself needs: respawn delay, name of the container | `can.launch.py` through `LaunchFiles` |
-| `arm/boards.yaml` | what the arm decides about its boards: the board motor and sign of each wrist and link base motor, the zero lock, the gear ratio, zero offset and limits of each ODrive axis, and the CANSimple numbers of the start sequence | `arm_boards` |
+| `arm/boards.yaml` | what the arm decides about its boards: the board motor and sign of each wrist, link base and gripper motor, and the zero lock | `arm_boards` |
+| `joints/arm/` | the shoulder and the elbow: gear ratios, signs, limits, gains, timeouts, the zero pose, and the stored settings of both ODrives ([joints/arm/README.md](joints/arm/README.md)) | `arm_joints`, and the Bench for the ODrive numbers |
 | `bench/boards.yaml` | the boards a person may run by hand, in the order of the buttons, and per class the message of the board and the boxes of the form: motor1, motor2, servo or input_velocity; no limit of duty or time | `rover bench` and the bench node |
 | [`rover_configs`](../src/config/rover_configs/README.md) | the library: `ConfigLoader`, `CanParameters`, `ConsistencyCheck`, wheel board code | launch files, tools, tests |
 
@@ -36,7 +37,8 @@ board facts only (bus, node id, class, frame layouts and their decode and encode
 calibration) and is the only place for each board's topic names (`defaults.topics`). `wheel_joints` of
 `rover_joints` owns the wheels' signs, counts, duty limits and timeouts, in `joints/mobility/`
 (a simulator's adapter has its own, in the simulator's package).
-`arm_boards` of `rover_arm_control` owns the arm's, in `arm/boards.yaml`. The wheel firmware's invert bits and zeros
+`arm_joints` of `rover_joints` owns those of the shoulder and the elbow, in `joints/arm/`.
+`arm_boards` of `rover_arm_control` owns those of the other arm motors, in `arm/boards.yaml`. The wheel firmware's invert bits and zeros
 stay in `can/boards.yaml` (`calibration`): they are flashed onto the board through the generated header and
 `config_hash`, and the board node never applies them.
 
@@ -58,6 +60,7 @@ are `config/brake.yaml` of [rover_teleop](../src/controls/teleop/rover_teleop/RE
 
 `joints/mobility/` holds the wheel hardware of the real rover that `wheel_joints` reads: the motor map, signs, counts and
 timeouts in `wheels.yaml`, and the calibration the two calibration windows write ([joints/mobility/README.md](joints/mobility/README.md)).
+`joints/arm/` is the same for the two ODrive joints of the arm, read by `arm_joints` ([joints/arm/README.md](joints/arm/README.md)).
 
 ## Stack
 
@@ -67,7 +70,7 @@ timeouts in `wheels.yaml`, and the calibration the two calibration windows write
 ## Arm
 
 `arm/` holds the tuned settings of the arm controls as ROS parameter files: the top values, ramps and wrist mix,
-the arm modes, and the names ([arm/README.md](arm/README.md)). Like `mobility/`, they are not CAN data, and `ConfigFiles`
+the arm modes, the speeds of the IK and of single joint runs, and the names ([arm/README.md](arm/README.md)). Like `mobility/`, they are not CAN data, and `ConfigFiles`
 finds a file by its path.
 
 ## Where a node gets its values

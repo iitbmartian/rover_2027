@@ -9,7 +9,7 @@ from the repo, so a change here reaches everyone.
 | `DriveStatus` | What the drive is doing and why: state, brake, steering mode and the wheels with old feedback, for `mobility/state` |
 | `Stm32BoardState`, `Stm32ServoBoardState`, `Stm32MotorState` | One STM32 board's report on `hw/<board>/state`: two motors for the class `stm32` (wheels, wrist, link base), one for `stm32_servo` (the gripper). A motor has the current in amps, two limit switches and the raw sensor frame (encoder count, magnet angle, gyro rate, board time). Blank: NaN for floats, -1 for integers |
 | `Stm32BoardCommand`, `Stm32ServoBoardCommand`, `Stm32MotorCommand` | What one STM32 board is to do on `hw/<board>/command`: a duty (-1 to 1) per motor, and for the gripper one motor and the servo position |
-| `OdriveBoardState`, `OdriveBoardCommand` | One ODrive axis's heartbeat on `hw/<board>/state`, and its CANSimple command on `hw/<board>/command` |
+| `OdriveBoardState`, `OdriveBoardCommand` | One ODrive axis's heartbeat, position and speed on `hw/<board>/state`, and its CANSimple command on `hw/<board>/command`: axis state, control mode, speed, position, gains and limits |
 | `BoardHeartbeat` | One board's heartbeat and readiness on `hw/<board>/health`, from its node in `rover_can_boards` |
 | `ArmStatus` | What the arm controls do and why, for `arm/state` |
 | `SteerModes`, `SteerModeRoles` | The steering modes the drive offers and what each asks of the operator, for `mobility/steer_modes` |
@@ -27,10 +27,13 @@ from the repo, so a change here reaches everyone.
 | `CanControl` | Start, stop, restart or ask about the CAN bus or single boards: `can_manager` for its bus, `can_supervisor` for every bus (`bus` names one) |
 | `SetSteerMode` | Changes the steering mode, served by `swerve_kinematics` as `mobility/set_steer_mode` |
 | `SetArmMode` | Changes the arm mode, served by `arm_mode` of `rover_arm_control` as `arm/set_mode` |
+| `ArmSetZero` | Tells the shoulder or the elbow the angle it stands at, served by `arm_joints` of `rover_joints` as `arm/set_zero` |
 
 | Action | Purpose |
 |---|---|
 | `BenchRun` | Runs one board by hand for a time with raw values, served by the `bench` node of `rover_bench` as `bench/run`; a cancel stops it |
+| `ArmMove` | Moves the tool of the arm to a position, served by `arm_ik` of `rover_arm_control` as `arm/move`. It can also only check the move |
+| `ArmJointRun` | Runs one arm joint alone, by speed or to an angle, served by `arm_joint_control` as `arm/run_joint` |
 
 The brake service `safety/brake_request` uses `std_srvs/srv/SetBool`, so it has no file here.
 

@@ -1,0 +1,400 @@
+<?xml version="1.0"?>
+<robot name="mrt_arm">
+
+  <material name="dark_grey">
+    <color rgba="0.25 0.27 0.30 1.0"/>
+  </material>
+  <material name="silver">
+    <color rgba="0.70 0.72 0.75 1.0"/>
+  </material>
+  <material name="blue_anodized">
+    <color rgba="0.18 0.38 0.68 1.0"/>
+  </material>
+  <material name="orange_accent">
+    <color rgba="0.85 0.38 0.12 1.0"/>
+  </material>
+
+  <link name="world"/>
+
+  <link name="base_link">
+    <inertial>
+      <origin xyz="-0.098056 0.069938 0.009212" rpy="0 0 0"/>
+      <mass value="1.70036"/>
+      <inertia ixx="0.00465499" ixy="0.00272437" ixz="-0.00347397" iyy="0.08179937" iyz="0.00180031" izz="0.08253094"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/visual/base_link.stl"/>
+      </geometry>
+      <material name="dark_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/collision/base_link.stl"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="linear_carriage_link">
+    <inertial>
+      <origin xyz="-0.068706 0.015667 -0.052762" rpy="0 0 0"/>
+      <mass value="1.46524"/>
+      <inertia ixx="0.00385474" ixy="-0.00095704" ixz="-0.00183905" iyy="0.00930889" iyz="-0.00046259" izz="0.00885508"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/visual/linear_carriage_link.stl"/>
+      </geometry>
+      <material name="silver"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/collision/linear_carriage_link.stl"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="upper_arm_link">
+    <inertial>
+      <origin xyz="-0.012853 0.000145 -0.224885" rpy="0 0 0"/>
+      <mass value="1.50159"/>
+      <inertia ixx="0.04242579" ixy="-1.36e-06" ixz="0.00223873" iyy="0.04309988" iyz="-6.184e-05" izz="0.00438665"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/visual/upper_arm_link.stl"/>
+      </geometry>
+      <material name="blue_anodized"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/collision/upper_arm_link.stl"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="forearm_link">
+    <inertial>
+      <origin xyz="0.000767 0.320619 0.063365" rpy="0 0 0"/>
+      <mass value="2.66171"/>
+      <inertia ixx="0.06089388" ixy="9.406e-05" ixz="-0.00125526" iyy="0.01211339" iyz="-0.01082883" izz="0.06495473"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/visual/forearm_link.stl"/>
+      </geometry>
+      <material name="silver"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/collision/forearm_link.stl"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="wrist_pitch_link">
+    <inertial>
+      <origin xyz="-1e-06 0.008311 0.00163" rpy="0 0 0"/>
+      <mass value="0.10452"/>
+      <inertia ixx="3.685e-05" ixy="0.0" ixz="0.0" iyy="0.00011822" iyz="-1.52e-06" izz="0.00012569"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/visual/wrist_pitch_link.stl"/>
+      </geometry>
+      <material name="dark_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/collision/wrist_pitch_link.stl"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="gripper_base_link">
+    <inertial>
+      <origin xyz="-0.017886 0.049742 0.013502" rpy="0 0 0"/>
+      <mass value="1.30833"/>
+      <inertia ixx="0.00409619" ixy="-0.00053957" ixz="1.953e-05" iyy="0.00459282" iyz="-0.00050295" izz="0.00710334"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/visual/gripper_base_link.stl"/>
+      </geometry>
+      <material name="orange_accent"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/collision/gripper_base_link.stl"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="gripper_moving_jaw_link">
+    <inertial>
+      <origin xyz="0.001512 0.065409 0.01283" rpy="0 0 0"/>
+      <mass value="0.19629"/>
+      <inertia ixx="0.00038767" ixy="-1.449e-05" ixz="-2.84e-06" iyy="3.865e-05" iyz="-6.856e-05" izz="0.00037483"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/visual/gripper_moving_jaw_link.stl"/>
+      </geometry>
+      <material name="dark_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/collision/gripper_moving_jaw_link.stl"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="wrist_left_worm_link">
+    <inertial>
+      <origin xyz="-0.0 0.000154 -0.000785" rpy="0 0 0"/>
+      <mass value="0.08966"/>
+      <inertia ixx="4.662e-05" ixy="0.0" ixz="0.0" iyy="1e-05" iyz="-7.25e-06" izz="4.45e-05"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/visual/wrist_left_worm_link.stl"/>
+      </geometry>
+      <material name="orange_accent"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/collision/wrist_left_worm_link.stl"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="wrist_right_worm_link">
+    <inertial>
+      <origin xyz="-0.0 0.000154 -0.000785" rpy="0 0 0"/>
+      <mass value="0.08966"/>
+      <inertia ixx="4.662e-05" ixy="0.0" ixz="0.0" iyy="1e-05" iyz="-7.25e-06" izz="4.45e-05"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/visual/wrist_right_worm_link.stl"/>
+      </geometry>
+      <material name="orange_accent"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://mrt_arm_description/meshes/collision/wrist_right_worm_link.stl"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="world_to_base" type="fixed">
+    <parent link="world"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0.095" rpy="3.14159265 0 0"/>
+  </joint>
+
+  <joint name="linear_base_joint" type="prismatic">
+    <parent link="base_link"/>
+    <child link="linear_carriage_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-0.22" upper="0.18" effort="200.0" velocity="0.3"/>
+    <dynamics damping="5.0" friction="0.5"/>
+  </joint>
+
+  <joint name="shoulder_pitch_joint" type="revolute">
+    <parent link="linear_carriage_link"/>
+    <child link="upper_arm_link"/>
+    <origin xyz="0 0 -0.07676" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-1.5708" upper="1.5708" effort="150.0" velocity="1.5"/>
+    <dynamics damping="2.0" friction="0.3"/>
+  </joint>
+
+  <joint name="elbow_pitch_joint" type="revolute">
+    <parent link="upper_arm_link"/>
+    <child link="forearm_link"/>
+    <origin xyz="0 0 -0.50000" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-2.0" upper="2.0" effort="100.0" velocity="2.0"/>
+    <dynamics damping="1.5" friction="0.2"/>
+  </joint>
+
+  <joint name="wrist_pitch_joint" type="revolute">
+    <parent link="forearm_link"/>
+    <child link="wrist_pitch_link"/>
+    <origin xyz="0.00092 0.42893 0.08472" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-1.5708" upper="1.5708" effort="43.56" velocity="1.7"/>
+    <dynamics damping="0.5" friction="0.1"/>
+  </joint>
+
+  <joint name="wrist_roll_joint" type="continuous">
+    <parent link="wrist_pitch_link"/>
+    <child link="gripper_base_link"/>
+    <origin xyz="0 0.03958 0.00776" rpy="0 0 0"/>
+    <axis xyz="0.0 0.981304 0.192466"/>
+    <limit effort="53.24" velocity="1.5"/>
+    <dynamics damping="0.3" friction="0.05"/>
+  </joint>
+
+  <!-- Fingertips, on the roll axis (0.2 m from gripper_base_link), so the position does not depend
+       on the wrist roll. This is the point the IK (arm_control/arm_ik) places. -->
+  <link name="tool_link"/>
+  <joint name="tool_joint" type="fixed">
+    <parent link="gripper_base_link"/>
+    <child link="tool_link"/>
+    <origin xyz="0 0.196261 0.038493" rpy="0 0 0"/>
+  </joint>
+
+  <joint name="gripper_joint" type="prismatic">
+    <parent link="gripper_base_link"/>
+    <child link="gripper_moving_jaw_link"/>
+    <origin xyz="-0.03926 0.05106 0.01001" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-0.09" upper="0.02" effort="20.0" velocity="0.2"/>
+    <dynamics damping="1.0" friction="0.1"/>
+  </joint>
+
+  <joint name="wrist_left_worm_joint" type="continuous">
+    <parent link="forearm_link"/>
+    <child link="wrist_left_worm_link"/>
+    <origin xyz="-0.06609 0.42980 0.04413" rpy="0 0 0"/>
+    <axis xyz="0.0 0.981304 0.192466"/>
+    <limit effort="1.0" velocity="49.0"/>
+    <dynamics damping="0.05" friction="0.01"/>
+  </joint>
+
+  <joint name="wrist_right_worm_joint" type="continuous">
+    <parent link="forearm_link"/>
+    <child link="wrist_right_worm_link"/>
+    <origin xyz="0.06820 0.41441 0.12263" rpy="0 0 0"/>
+    <axis xyz="0.0 0.981304 0.192466"/>
+    <limit effort="1.0" velocity="49.0"/>
+    <dynamics damping="0.05" friction="0.01"/>
+  </joint>
+
+  <gazebo reference="base_link">
+    <material>Gazebo/DarkGrey</material>
+    <self_collide>false</self_collide>
+  </gazebo>
+  <gazebo reference="linear_carriage_link">
+    <material>Gazebo/Grey</material>
+    <self_collide>false</self_collide>
+  </gazebo>
+  <gazebo reference="upper_arm_link">
+    <material>Gazebo/Blue</material>
+    <self_collide>false</self_collide>
+  </gazebo>
+  <gazebo reference="forearm_link">
+    <material>Gazebo/Grey</material>
+    <self_collide>false</self_collide>
+  </gazebo>
+  <gazebo reference="wrist_pitch_link">
+    <material>Gazebo/DarkGrey</material>
+    <self_collide>false</self_collide>
+  </gazebo>
+  <gazebo reference="gripper_base_link">
+    <material>Gazebo/Orange</material>
+    <self_collide>false</self_collide>
+  </gazebo>
+  <gazebo reference="gripper_moving_jaw_link">
+    <material>Gazebo/DarkGrey</material>
+    <self_collide>false</self_collide>
+  </gazebo>
+  <gazebo reference="wrist_left_worm_link">
+    <material>Gazebo/Orange</material>
+    <self_collide>false</self_collide>
+  </gazebo>
+  <gazebo reference="wrist_right_worm_link">
+    <material>Gazebo/Orange</material>
+    <self_collide>false</self_collide>
+  </gazebo>
+
+  <ros2_control name="GazeboSimSystem" type="system">
+    <hardware>
+      <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+    </hardware>
+    <joint name="linear_base_joint">
+      <command_interface name="position"/>
+      <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="shoulder_pitch_joint">
+      <command_interface name="position"/>
+      <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="elbow_pitch_joint">
+      <command_interface name="position"/>
+      <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="wrist_pitch_joint">
+      <command_interface name="position"/>
+      <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="wrist_roll_joint">
+      <command_interface name="position"/>
+      <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="wrist_left_worm_joint">
+      <command_interface name="position"/>
+      <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="wrist_right_worm_joint">
+      <command_interface name="position"/>
+      <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="gripper_joint">
+      <command_interface name="position"/>
+      <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+  </ros2_control>
+
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>package://mrt_arm_description/config/mrt_arm_controllers.yaml</parameters>
+    </plugin>
+  </gazebo>
+
+  <transmission name="differential_wrist_transmission">
+    <type>transmission_interface/DifferentialTransmission</type>
+    <joint name="wrist_pitch_joint">
+      <hardwareInterface>hardware_interface/PositionJointInterface</hardwareInterface>
+    </joint>
+    <joint name="wrist_roll_joint">
+      <hardwareInterface>hardware_interface/PositionJointInterface</hardwareInterface>
+    </joint>
+    <actuator name="wrist_left_worm_actuator">
+      <mechanicalReduction>30.0</mechanicalReduction>
+    </actuator>
+    <actuator name="wrist_right_worm_actuator">
+      <mechanicalReduction>30.0</mechanicalReduction>
+    </actuator>
+  </transmission>
+
+</robot>

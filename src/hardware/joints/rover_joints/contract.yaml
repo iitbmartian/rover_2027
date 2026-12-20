@@ -8,10 +8,22 @@ subscribes:
   - {topic: hw/br/state, type: rover_msgs/msg/Stm32BoardState, by: wheel_joints, qos: "reliable", note: "depth state_depth; of br, from its board node"}
   - {topic: hw/bl/state, type: rover_msgs/msg/Stm32BoardState, by: wheel_joints, qos: "reliable", note: "depth state_depth; of bl, from its board node"}
   - {topic: hw/*/health, type: rover_msgs/msg/BoardHeartbeat, by: wheel_joints, qos: "reliable, transient local", note: "of fr, fl, br, bl; a board counts while its newest report is ready and not older than health_timeout"}
+  - {topic: arm/joint_cmd, type: sensor_msgs/msg/JointState, by: arm_joints, note: "from arm_joint_control, by URDF name: a NaN position asks for velocity control at velocity (rad/s), a finite one for position control (rad) with velocity as feed forward. Older than command_timeout counts as let go; a NaN position with velocity 0 is the zero that unlocks a joint"}
+  - {topic: safety/brake, type: std_msgs/msg/Bool, by: arm_joints, note: "true: both joints stop, and go to rest on their mechanical brakes after hold_time; a zero command has to follow the release"}
+  - {topic: hw/shoulder/health, type: rover_msgs/msg/BoardHeartbeat, by: arm_joints, qos: "reliable, transient local", note: "the joint moves only while its board is ready in a report younger than health_timeout"}
+  - {topic: hw/elbow/health, type: rover_msgs/msg/BoardHeartbeat, by: arm_joints, qos: "reliable, transient local", note: "as hw/shoulder/health"}
+  - {topic: hw/shoulder/state, type: rover_msgs/msg/OdriveBoardState, by: arm_joints, qos: "reliable", note: "depth 5; axis state, error and estimates in motor turns, from its board node"}
+  - {topic: hw/elbow/state, type: rover_msgs/msg/OdriveBoardState, by: arm_joints, qos: "reliable", note: "depth 5; as hw/shoulder/state"}
 publishes:
+  - {topic: arm/joint_states, type: sensor_msgs/msg/JointState, by: arm_joints, note: "shoulder_pitch_joint and elbow_pitch_joint, rad and rad/s, with each new estimate of an ODrive; a joint without a zero or with old data is left out. stamp: the estimate that came in"}
+  - {topic: arm/joint_health, type: diagnostic_msgs/msg/DiagnosticArray, by: arm_joints, note: "one row per joint with mode (rest, starting, velocity, position, fault), reason, zero, position, velocity, lower and upper (its limits), turns, age, axis_state and axis_error, every health_period and on a change of mode or reason"}
+  - {topic: hw/shoulder/controls_command, type: rover_msgs/msg/OdriveBoardCommand, by: arm_joints, qos: "reliable", note: "depth 1; the start of the axis, its set points at update_rate while it runs, the gains on a change and at a start, and the idle state at rest. An input of the board node's command mux"}
+  - {topic: hw/elbow/controls_command, type: rover_msgs/msg/OdriveBoardCommand, by: arm_joints, qos: "reliable", note: "as hw/shoulder/controls_command"}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: wheel_joints, note: "the eight joints: steering angle and rate, wheel angle and speed, as the calibrated sensors and the steering filter give them; published only when all four steering joints are usable; a drive joint with no usable value is left out"}
   - {topic: mobility/joint_health, type: diagnostic_msgs/msg/DiagnosticArray, by: wheel_joints, note: "a top row joint_states (published, or not published and which steering joints held it back), one row per joint with angle, speed, age, reason and words, and one for the commands, every cycle; nothing in mobility reads it"}
   - {topic: hw/fr/controls_command, type: rover_msgs/msg/Stm32BoardCommand, by: wheel_joints, qos: "reliable", note: "depth command_depth; of fr: the duty of motor1 (steering) and motor2 (drive), signed and scaled; nothing for a board that is not ready; a restart parameter sends zero duty here first and holds zeros until a zero effort. An input of the board node's command mux"}
   - {topic: hw/fl/controls_command, type: rover_msgs/msg/Stm32BoardCommand, by: wheel_joints, qos: "reliable", note: "depth command_depth; of fl, as fr"}
   - {topic: hw/br/controls_command, type: rover_msgs/msg/Stm32BoardCommand, by: wheel_joints, qos: "reliable", note: "depth command_depth; of br, as fr"}
   - {topic: hw/bl/controls_command, type: rover_msgs/msg/Stm32BoardCommand, by: wheel_joints, qos: "reliable", note: "depth command_depth; of bl, as fr"}
+services:
+  - {name: arm/set_zero, type: rover_msgs/srv/ArmSetZero, by: arm_joints, note: "the angle a joint stands at now; refused while it is not at rest or its data is old"}

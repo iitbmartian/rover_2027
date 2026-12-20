@@ -1,6 +1,6 @@
-"""arm_joint_control turns arm/jog into the seven arm motors and the gripper servo on
-arm/motor_command in joint mode, and holds the arm still on a brake, a silent jog and in any other
-mode."""
+"""arm_joint_control turns arm/jog into the duty motors and the gripper servo on arm/motor_command
+and the two joints on arm/joint_cmd in joint mode, passes the targets of the IK on in ik mode, and
+holds the arm still on a brake, a silent jog and in any other mode."""
 
 import math
 
@@ -14,8 +14,9 @@ from test_arm_mode import build
 
 pytestmark = pytest.mark.ros
 
-TOPICS = {"arm/motor_command": JointState}
-MOTORS = ["wrist_l", "wrist_r", "base_1", "base_2", "shoulder", "elbow", "gripper", "gripper_servo"]
+TOPICS = {"arm/motor_command": JointState, "arm/joint_cmd": JointState}
+MOTORS = ["wrist_l", "wrist_r", "base_1", "base_2", "gripper", "gripper_servo"]
+JOINTS = ["shoulder_pitch_joint", "elbow_pitch_joint"]
 
 
 class Operator:
@@ -46,6 +47,11 @@ class Operator:
         """The newest arm/motor_command value of one motor, None before any."""
         state = self.last("arm/motor_command")
         return None if state is None else state.velocity[MOTORS.index(name)]
+
+    def joint(self, name):
+        """The newest speed of the shoulder or the elbow on arm/joint_cmd, None before any."""
+        state = self.last("arm/joint_cmd")
+        return None if state is None else state.velocity[JOINTS.index(f"{name}_pitch_joint")]
 
 
 def jog(**axes):
@@ -91,9 +97,13 @@ def test_a_jog_reaches_the_motors_scaled_mixed_and_unsigned(ros):
         state = operator.last("arm/motor_command")
         assert list(state.name) == MOTORS
         assert list(state.velocity) == pytest.approx(
-            [0.3, 0.3, 0.3, 0.3, 0.03, -0.03, 0.0, math.nan], nan_ok=True
+            [0.3, 0.3, 0.3, 0.3, 0.0, math.nan], nan_ok=True
         )
         assert state.header.stamp.sec > 0
+        joints = operator.last("arm/joint_cmd")
+        assert list(joints.name) == JOINTS
+        assert list(joints.velocity) == pytest.approx([0.03, -0.03])
+        assert all(map(math.isnan, joints.position))  # the stick gives speeds, no positions
 
 
 def test_roll_and_pitch_together_never_drive_a_wrist_motor_past_one_alone(ros):
@@ -126,7 +136,7 @@ def test_a_brake_sends_zeros_and_a_held_jog_waits_for_rest_after_it(ros):
             assert operator.probe.count(topic) == count + 1, topic
         assert wrist_is(operator, 0.0, 0.0)
         assert (operator.motor("base_1"), operator.motor("base_2")) == (0.0, 0.0)
-        assert (operator.motor("shoulder"), operator.motor("elbow")) == (0.0, 0.0)
+        assert (operator.joint("shoulder"), operator.joint("elbow")) == (0.0, 0.0)
         operator.jog = jog(base=1)
         wait_for(lambda: operator.motor("base_1") > 0.0, 10, "the next jog")
 
@@ -171,3 +181,34 @@ def test_without_a_mode_the_arm_holds_still(ros):
         operator.jog = jog(base=1)
         assert quiet(operator, 0.5)
         assert operator.probe.count("arm/motor_command") == 0
+
+
+def test_the_targets_of_the_ik_pass_in_ik_mode_alone_and_not_through_the_brake(ros):
+    operator = Operator()
+    targets = operator.probe.create_publisher(JointState, "arm/joint_targets", 10)
+    target = JointState(name=JOINTS, position=[0.1, 0.2], velocity=[0.01, 0.02])
+    control = node()
+    with ros.running(operator.probe, control):
+
+        def passes():
+            before = operator.probe.count("arm/joint_cmd")
+            for _ in range(5):
+                targets.publish(target)
+            settle(0.3)
+            return operator.probe.count("arm/joint_cmd") - before
+
+        operator.mode("joint")
+        wait_for(lambda: control.mode == "joint", 10, "the mode")
+        assert passes() == 0
+        operator.mode("ik")
+        wait_for(lambda: control.mode == "ik", 10, "the mode")
+        assert passes() == 5
+        assert list(operator.last("arm/joint_cmd").position) == [0.1, 0.2]
+        operator.brake.publish(Bool(data=True))
+        wait_for(lambda: control.brake, 10, "the brake")
+        assert passes() == 0
+        operator.brake.publish(Bool(data=False))
+        wait_for(lambda: not control.brake, 10, "the release")
+        operator.mode("joint")  # the last target ends here
+        wait_for(lambda: operator.joint("elbow") == 0.0, 10, "the zero")
+        assert all(map(math.isnan, operator.last("arm/joint_cmd").position))

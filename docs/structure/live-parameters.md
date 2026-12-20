@@ -45,7 +45,7 @@ rows["health_period"] = live(Checks::above_zero("health_period"));
 rows["node_id"] = restart(Checks::whole_number("node_id", 0, 255));
 ```
 
-The Python adapters of the boards (`wheel_joints`, `arm_boards`) use the same rows. `rover_node_kit` holds the
+The Python adapters of the boards (`wheel_joints`, `arm_joints`, `arm_boards`) use the same rows. `rover_node_kit` holds the
 checks, the table of a node, the restart burst and the wait for a zero (`node/live_changes.py`) and their rclpy
 wiring (`node/live_parameters.py`); each node has its table next to its logic. A change is checked whole, so a pair
 such as a start effort below a stop effort is judged with the values the change would leave.
@@ -53,11 +53,12 @@ such as a start effort below a stop effort is judged with the values the change 
 | Node | Live, applied at once | Restart, rebuilt `restart_delay` after the first change |
 |---|---|---|
 | `wheel_joints` (`WheelParameterTable`) | duties, efforts, timeouts and rates, `limit_guard`, `joints.<joint>.deadband`, the drive speed average, `steer_filter.*`, and every value of `calibration/` | `require_health`, the depths, `topics.*`, `board_motor`, `joints.<joint>.cmd_sign`, `read_sign` and `read_scale` |
-| `arm_boards` (`ArmParameterTable`) | `lock.*`, the axis limits, `timing.*`, `restart_delay` | `motors.*`, `axes.<axis>.board`, `gear_ratio`, `zero_offset_turns`, `invert`, `odrive.*` |
+| `arm_joints` (`ArmJointsTable`) | angle limits, top speeds, the gains and limits of the ODrives, the zero pose, every time but those of `odrive.*` | `joint`, `board`, `gear_ratio`, `encoder`, `sign`, `zero.kept`, `zero.turns`, `topics.*`, `odrive.*` |
+| `arm_boards` (`ArmParameterTable`) | `lock.*`, `timing.*`, `restart_delay` | `motors.*`, `servos.*` |
 
-Both stop their boards before a restart rebuilds anything: every commanded board gets its zero duty or zero axis
+All three stop their boards before a restart rebuilds anything: every commanded board gets its zero duty or zero axis
 velocity on the topics in use, the node then refuses motion until a zero command arrives (`wheel_joints`: every
-effort at or below `stop_effort`; `arm_boards`: every `arm/motor_command` value zero), and a rebuild that fails keeps
+effort at or below `stop_effort`; `arm_joints`: a zero for that joint; `arm_boards`: every `arm/motor_command` value zero), and a rebuild that fails keeps
 the old parts, the stops and the wait. A brake stays engaged across it.
 
 These nodes take their live values at once and refuse the ones they use at start only, with the words "read at start":

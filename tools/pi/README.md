@@ -198,9 +198,10 @@ rover bench stop                        # every board the bench runs
 - The Bench writes `hw/<board>/bench_command`; the board's command mux gives it priority over the controls while it
   sends, and hands the board back when the run is over. The boards and values are in
   [configs/bench/boards.yaml](../../configs/bench/boards.yaml); the signs stay in `configs/joints/mobility/wheels.yaml` (wheels) and
-  `configs/arm/boards.yaml` (arm).
+  `configs/arm/boards.yaml` and `configs/joints/arm/arm.yaml` (arm).
 - Shoulder and elbow start in closed loop at zero speed, then turn. After the run they **hold** (zero speed, still in
-  closed loop). The arm's signs, zeros and limits are not verified yet: start low, one motor at a time.
+  closed loop). The Bench knows no angle limits: for the shoulder and the elbow `arm/run_joint` is safer
+  once their zeros are set. The arm's signs and limits are not verified yet: start low, one motor at a time.
 - The Bench pages of the dashboard and the panel (F3) use the same action, with lower limits
   ([pages.yaml](bench/pages.yaml)).
 

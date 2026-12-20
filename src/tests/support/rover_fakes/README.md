@@ -1,12 +1,13 @@
 # rover_fakes
 
 Stand-ins for hardware, for tests and bench checks. It sits in the `tests` group, takes the arguments of `mobility.launch.py` of `rover_bringup` for the
-mock stack, and has four launch files that start only fakes or a drive stack on them.
+mock stack, and has five launch files that start only fakes or a drive stack on them.
 
 | Launch file | Starts |
 |---|---|
 | `mock.launch.py` | the drive stack of `rover_bringup` `mobility.launch.py` with `mock_adapter` and the robot model beside it (the job of `joints.launch.py` on the other targets), the brake and the operator input. Wheel odometry publishes `odom`, as no estimator runs |
 | `bench.launch.py` | the real rover's drive stack (`wheel_joints`), the board nodes `fr_board` ... `bl_board` and `fake_wheels` |
+| `arm.launch.py` | the whole arm stack (`arm_joints`, the arm controls with the IK, the brake) on `fake_arm`, with both zeros set. `input:=keyboard` adds the keyboard window |
 | `unity.launch.py` | the drive stack on a fake Unity: `joints.launch.py domain:=unity` and `mobility.launch.py parameters:=unity`, with the file of the Unity mode in `extra_params`. A test process (`fake_unity.py`) stands in for Unity. No brake or teleop runs here |
 | `fakes.launch.py` | one fake alone: `node:=mock_adapter` (default) or `node:=fake_wheels` |
 
@@ -21,6 +22,20 @@ mock stack, and has four launch files that start only fakes or a drive stack on 
 timeout, sends the sensors frame at the board period and a limit frame on a change, so the real board
 nodes of `rover_can_boards` and `wheel_joints` run on it. The CAN tests put `FakeWheelBoard` on `vcan0`
 through `src/tests/support/fakes/firmware_boards.py`.
+
+## Fake arm
+
+`fake_arm` stands in for the shoulder and elbow ODrives, their board nodes and their command muxes. It takes
+`hw/<b>/controls_command` and publishes `hw/<b>/state` and `hw/<b>/health`, so `arm_joints`, the arm controls and the
+IK run on it without a bus. `FakeOdrive` (`rover_fakes/arm/fake_odrive.py`) holds the axis: its states, its watchdog,
+an error, a stuck motor and a restart. It moves as told at once; it has no load, so it shows no tuning.
+
+```bash
+ros2 launch rover_fakes arm.launch.py
+ros2 service call /arm/set_mode rover_msgs/srv/SetArmMode "{mode: ik}"
+ros2 action send_goal /arm/move rover_msgs/action/ArmMove "{y: -0.45, z: 0.2}" --feedback
+rviz2 -f arm/base_link          # add RobotModel with the topic arm/robot_description and the TF prefix arm
+```
 
 ## Mock drive adapter
 

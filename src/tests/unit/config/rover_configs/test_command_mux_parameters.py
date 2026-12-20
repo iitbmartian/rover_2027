@@ -57,9 +57,14 @@ def test_every_mux_gets_the_times_of_the_file(muxes):
 
 @pytest.mark.parametrize("board", ARM)
 def test_the_arm_sends_where_its_mux_listens(muxes, board):
-    names = yaml.safe_load((CONFIGS / "arm" / "names.yaml").read_text(encoding="utf-8"))
-    renamed = next(v[f"hw/{board}/command"] for v in names.values() if f"hw/{board}/command" in v)
-    assert renamed == muxes[f"{board}_command_mux"]["controls_topic"]
+    if board in ("shoulder", "elbow"):  # moved by arm_joints
+        text = (CONFIGS / "joints" / "arm" / "arm.yaml").read_text(encoding="utf-8")
+        topics = yaml.safe_load(text)["arm_joints"]["ros__parameters"]["topics"]
+        sends = topics["command"].replace("{b}", board)
+    else:
+        names = yaml.safe_load((CONFIGS / "arm" / "names.yaml").read_text(encoding="utf-8"))
+        sends = names["names"][f"hw/{board}/command"]
+    assert sends == muxes[f"{board}_command_mux"]["controls_topic"]
 
 
 class Edited:

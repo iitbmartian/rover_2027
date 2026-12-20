@@ -99,8 +99,8 @@ def test_logs_are_read_where_it_runs(laptop):
     session, _, remote = laptop({"pi": ["nav"]})
     session.logs_elsewhere("nav", False, False)
     assert remote.sent == [("pi", "logs", ("nav",))]
-    session.up(["arm"], on="laptop")
-    assert session.logs_elsewhere("arm", False, False) is None
+    session.up(["bench"], on="laptop")
+    assert session.logs_elsewhere("bench", False, False) is None
 
 
 def test_a_process_that_runs_elsewhere_is_refused_and_nothing_starts(laptop):

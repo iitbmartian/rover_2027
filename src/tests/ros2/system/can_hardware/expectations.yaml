@@ -554,8 +554,8 @@ outside_inputs:
   /hw/wrist/controls_command: arm_boards of rover_arm_control (arm_nodes.launch.py)
   /hw/base/controls_command: arm_boards of rover_arm_control (arm_nodes.launch.py)
   /hw/gripper/controls_command: arm_boards of rover_arm_control (arm_nodes.launch.py)
-  /hw/shoulder/controls_command: arm_boards of rover_arm_control (arm_nodes.launch.py)
-  /hw/elbow/controls_command: arm_boards of rover_arm_control (arm_nodes.launch.py)
+  /hw/shoulder/controls_command: arm_joints of rover_joints (arm_joints.launch.py)
+  /hw/elbow/controls_command: arm_joints of rover_joints (arm_joints.launch.py)
   /hw/fr/bench_command: the Bench
   /hw/fl/bench_command: the Bench
   /hw/br/bench_command: the Bench

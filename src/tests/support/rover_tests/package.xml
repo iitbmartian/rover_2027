@@ -32,6 +32,7 @@
   <test_depend>rover_can_boards</test_depend>
   <test_depend>rover_can_bus</test_depend>
   <test_depend>rover_configs</test_depend>
+  <test_depend>mrt_arm_description</test_depend>
   <test_depend>rover_description</test_depend>
   <test_depend>rover_ekf</test_depend>
   <test_depend>rover_fakes</test_depend>

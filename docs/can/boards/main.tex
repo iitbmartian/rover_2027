@@ -52,7 +52,7 @@ exception is a restart of the node, after which it sends the safe frames of its 
 board node & decoding and encoding with the protocol's scaling; the heartbeat and its verdict; the safe frames at a restart\\
 command mux, one per board & who drives the board: the brake first, then the Bench, then the controls; the stop on \tp{hw/<board>/command} while the brake is engaged\\
 control package of the wheels & deadband, maximum duty, start and stop effort, send pacing, the effort timeout, the health gate, which motor steers and which drives, the sign of each duty\\
-control package of the arm & the map from arm motors to board motors and its signs, the zero lock, the command age, the ODrive start sequence, turns from gear ratio and offset, limits\\
+joints and control package of the arm & \tp{arm\_joints}: gears, signs, zeros, limits, gains and the start of the ODrives; \tp{arm\_boards}: the map from the other arm motors to board motors and its signs, the zero lock, the command age\\
 \tp{configs/can/boards.yaml} & board facts only: bus, node id, class, frame layouts with their decode and encode rules, and the firmware's own calibration, which is flashed onto the board and never applied by the node\\
 \tp{rover_can_bus} & the bus: one driver and one manager per bus, the transmit queue, the command watchdog, the health of the bus from its frames\\
 \bottomrule

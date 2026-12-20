@@ -56,6 +56,10 @@ def test_the_placeholders_become_the_exact_names(monkeypatch):
         "jog": "arm/jog",
         "mode_in_use": "arm/mode",
         "motor_command": "arm/motor_command",
+        "joint_cmd": "arm/joint_cmd",
+        "joint_targets": "arm/joint_targets",
+        "joint_states": "arm/joint_states",
+        "joint_health": "arm/joint_health",
     }
 
 
@@ -65,15 +69,24 @@ def test_arm_boards_loads_the_boards_file_and_names_every_board_topic(monkeypatc
     remaps = dict(seen["remappings"])
     assert remaps["motor_command"] == "arm/motor_command"
     assert remaps["arm_state"] == "arm/state"
-    for board in ("wrist", "base", "gripper", "shoulder", "elbow"):
+    for board in ("wrist", "base", "gripper"):
         assert remaps[f"{board}_command"] == f"hw/{board}/controls_command"
         assert remaps[f"{board}_health"] == f"hw/{board}/health"
-    assert remaps["shoulder_state"] == "hw/shoulder/state"
+    assert not any(name.startswith(("shoulder", "elbow")) for name in remaps)  # arm_joints has them
+
+
+def test_the_ik_loads_its_file_and_meets_the_joint_control_on_its_targets(monkeypatch):
+    seen = started(monkeypatch)
+    assert [Path(p).name for p in seen["arm_ik"]["parameters"][:1]] == ["ik.yaml"]
+    targets = [
+        dict(seen[n]["remappings"])["joint_targets"] for n in ("arm_ik", "arm_joint_control")
+    ]
+    assert targets == ["arm/joint_targets"] * 2
 
 
 def test_on_the_rover_every_arm_board_command_goes_to_the_boards_command_mux(monkeypatch):
     remaps = started(monkeypatch)["arm_boards"]["remappings"]
-    for board in ("wrist", "base", "gripper", "shoulder", "elbow"):
+    for board in ("wrist", "base", "gripper"):
         assert (f"hw/{board}/command", f"hw/{board}/controls_command") in remaps
 
 

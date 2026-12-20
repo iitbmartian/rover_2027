@@ -62,10 +62,11 @@ def test_the_commands_are_sent_in_the_frames_of_the_layout_of_configs(board):
     seen = set()
     for case in BoardCaseBook.of(board).tx:
         for frame in case.expect:
-            if frame.type in layouts:  # type 12, the position, is not in configs
-                assert len(frame.data) == layouts[frame.type].length, case.id
-                seen.add(frame.type)
-    assert seen == set(layouts)
+            assert len(frame.data) == layouts[frame.type].length, case.id
+            seen.add(frame.type)
+    # state, mode, position and velocity: what the old nodes sent. The gains, the limits and the
+    # clearing of errors came later and have their bytes in test_board_cases.py
+    assert seen == {7, 11, 12, 13}
 
 
 def test_the_chain_and_heartbeat_books_have_the_sections_the_tests_read():

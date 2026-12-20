@@ -9,9 +9,11 @@ It includes rover_can_bus can.launch.py (the driver and manager of each bus and 
 rover_can_boards boards.launch.py (one node and one command mux per board), rover_bench
 bench.launch.py (the action server bench/run, for a person running a board by hand) and, when a
 wheel board is among the boards, joints.launch.py domain:=hardware (wheel_joints: raw board states
-to joint states, efforts to duties, and robot_state_publisher with the model). The buses are those
-of buses:=, or the buses of the boards chosen. It starts no controls: teleop.launch.py of
-rover_teleop (the brake and the operator input) and mobility.launch.py run beside it.
+to joint states, efforts to duties, and robot_state_publisher with the model). With the shoulder or
+the elbow among the boards it also includes rover_joints arm_joints.launch.py (arm_joints and the
+model of the arm). The buses are those of buses:=, or the buses of the boards chosen. It starts no
+controls: teleop.launch.py of rover_teleop (the brake and the operator input) and mobility.launch.py
+run beside it.
 """
 
 from pathlib import Path
@@ -23,6 +25,8 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from rover_configs import LaunchFiles
 from rover_node_kit.values.wheels import WHEELS
+
+ARM_JOINTS = ("shoulder", "elbow")  # the boards of arm_joints
 
 
 def share(package, *parts):
@@ -61,7 +65,11 @@ class HardwareLaunch:
             ("respawn", "true", "restart a process when it dies"),
             ("params", "", "parameter files of the board nodes, comma separated"),
             ("overrides", "", "one file of blocks under node names for the board nodes"),
-            ("joints_params", "", "parameter files of wheel_joints, comma separated"),
+            (
+                "joints_params",
+                "",
+                "parameter files of wheel_joints and arm_joints, comma separated",
+            ),
             ("names", "", "a file renaming some topics of configs/mobility/names.yaml"),
         ]
 
@@ -107,6 +115,7 @@ class HardwareLaunch:
             ),
             include("rover_bench", "bench.launch.py", respawn=value("respawn")),
             *self._joints(boards, value),
+            *self._arm_joints(boards, value),
         ]
 
     @staticmethod
@@ -125,6 +134,23 @@ class HardwareLaunch:
             "model_joint_states": "",
         }
         path = share("rover_bringup", "launch", "joints.launch.py")
+        source = PythonLaunchDescriptionSource(path)
+        return [IncludeLaunchDescription(source, launch_arguments=given.items())]
+
+    @staticmethod
+    def _arm_joints(boards, value):
+        """The shoulder and the elbow, unless the boards chosen hold neither. Every argument is
+        given, for the reason of _joints."""
+        if boards and not set(boards) & set(ARM_JOINTS):
+            return []
+        given = {
+            "params": value("joints_params"),
+            "late_params": "",
+            "names": value("names"),
+            "use_sim_time": "false",
+            "model": "true",
+        }
+        path = share("rover_joints", "launch", "arm_joints.launch.py")
         source = PythonLaunchDescriptionSource(path)
         return [IncludeLaunchDescription(source, launch_arguments=given.items())]
 

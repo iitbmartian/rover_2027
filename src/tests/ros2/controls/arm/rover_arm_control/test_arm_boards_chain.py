@@ -1,15 +1,15 @@
 """The arm chain against the chain cases of support/board_cases/chains.yaml: arm/jog through
-arm_joint_control in joint mode and arm_boards to the commands on hw/<board>/command, with fake
-board topics. A case gives the duties of a wrist or base board as a direction byte and a PWM byte
-for each motor, checked on motor1.duty and motor2.duty, and an ODrive as the bytes of its input_vel
-frame, checked on input_velocity."""
+arm_joint_control in joint mode, then arm_boards to the commands on hw/<board>/command, and
+arm_joints to the ODrives of a fake arm. A case gives the duties of a wrist or base board as a
+direction byte and a PWM byte for each motor, checked on motor1.duty and motor2.duty, and an ODrive
+as the bytes of its input_vel frame, checked on the speed at which its motor turns."""
 
-import math
 import struct
 import time
 
 import pytest
-from arm_boards_rig import BOARDS, ODRIVES, PAIRS, ArmBoardsRig
+from arm_boards_rig import BOARDS, PAIRS, ArmBoardsRig
+from arm_joints_rig import make_arm_joints
 from board_case_book import BoardCaseBook, case_file, frame_bytes
 from rclpy.parameter import Parameter
 from rover_arm_control.boards.arm_boards_node import ArmBoardsNode
@@ -39,16 +39,15 @@ def velocity_of(text):
 
 
 def matches(rig, board, text):
-    """True when the newest motion command of a board is what the frame bytes say."""
+    """True when a board does what the frame bytes say: its newest command, or its motor's speed."""
+    if board in rig.arm.drives:
+        return rig.turn_rate(board) == pytest.approx(velocity_of(text), rel=1e-6, abs=1e-12)
     command = rig.last(board)
     if command is None:
         return False
-    if board in PAIRS:
-        got = (command.motor1.duty, command.motor2.duty)
-        return all(
-            abs(g - w) <= PWM_STEP / 2 + 1e-9 for g, w in zip(got, duties_of(text), strict=True)
-        )
-    return command.input_velocity == pytest.approx(velocity_of(text), rel=1e-6, abs=1e-12)
+    assert board in PAIRS
+    got = (command.motor1.duty, command.motor2.duty)
+    return all(abs(g - w) <= PWM_STEP / 2 + 1e-9 for g, w in zip(got, duties_of(text), strict=True))
 
 
 def on_the_bus(rig, expect, timeout=10.0):
@@ -58,20 +57,6 @@ def on_the_bus(rig, expect, timeout=10.0):
     )
     settle(0.3)
     assert [b for b, d in expect.items() if not matches(rig, b, d)] == []
-
-
-def start_fields(frames):
-    """(requested_state, control_mode, input_mode) of the start frames: type 7 and type 11."""
-    state = next(frame_bytes(d) for kind, d in frames if kind == 7)
-    mode = next(frame_bytes(d) for kind, d in frames if kind == 11)
-    return struct.unpack("<I", state[:4])[0], *struct.unpack("<II", mode[:8])
-
-
-def mode_fields(frame):
-    """(control_mode, input_mode) of a controller mode frame."""
-    kind, data = frame
-    assert kind == 11
-    return struct.unpack("<II", frame_bytes(data)[:8])
 
 
 def joint_control():
@@ -88,21 +73,15 @@ def arm_boards(**params):
 @pytest.fixture
 def arm(ros):
     rig = ArmBoardsRig()
-    nodes = (joint_control(), arm_boards())
-    try:
-        with ros.running(rig.probe, *nodes):
-            rig.mode("joint")
-            settle(1.0)  # the states of the ODrives confirm their start
-            yield rig
-    finally:
-        for node in nodes:
-            node.destroy_node()
+    with ros.running(rig.probe, rig.arm, joint_control(), arm_boards(), make_arm_joints()):
+        rig.mode("joint")
+        settle(1.0)  # the health of every board is heard
+        yield rig
 
 
 def unlock(rig, boards=BOARDS):
     """The stick at rest: arm_joint_control sends one zero, and arm_boards sends it on to the
-    boards that are ready. An ODrive that is not ready is sent no velocity, so it is left out of
-    `boards`."""
+    boards that are ready."""
     rig.jog = {}
     wait_for(lambda: all(rig.last(b) is not None for b in boards), 10.0, "the zero")
     settle(0.5)
@@ -148,60 +127,15 @@ def test_a_brake_stops_every_board_and_a_zero_after_it_unlocks_the_arm(arm):
 
 
 @pytest.mark.limit(90)
-def test_the_odrive_is_started_and_follows_the_jog_once_ready(ros):
-    case = CASES["odrive_start"]
-    rig = ArmBoardsRig()
-    rig.status = {"shoulder": "none", "elbow": "none"}
-    nodes = (joint_control(), arm_boards())
-    try:
-        with ros.running(rig.probe, *nodes):
-            rig.mode("joint")
-            wait_for(lambda: len(rig.commands("shoulder")) >= 2, 10.0, "the start sequence")
-            rig.jog = {}
-            settle(0.5)
-            rig.jog = case["jog"]
-            settle(1.0)
-            assert rig.motions("shoulder") == []  # not ready: no velocity
-            first = rig.commands("shoulder")[0]
-            assert (first.requested_state, first.control_mode, first.input_mode) == start_fields(
-                case["start_frames"]
-            )
-            assert math.isnan(first.input_velocity)
-            rig.status = {"shoulder": "ready", "elbow": "ready"}
-            on_the_bus(rig, case["then"])
-    finally:
-        for node in nodes:
-            node.destroy_node()
-
-
-@pytest.mark.limit(90)
-def test_an_axis_that_is_not_ready_gets_no_velocity_and_the_other_axis_goes_on(arm):
+def test_an_axis_that_is_not_ready_stays_idle_and_the_other_axis_goes_on(arm):
     case = CASES["axis_not_ready"]
-    arm.status[case["idle"]] = "idle"
+    arm.arm.ready[case["idle"]] = False
     settle(1.0)
-    unlock(arm, [b for b in BOARDS if b != case["idle"]])
+    unlock(arm)
     arm.jog = case["jog"]
     on_the_bus(arm, case["expect"])
     settle(case["quiet_for"])
-    count = len(arm.motions(case["idle"]))
-    settle(case["quiet_for"])
-    assert len(arm.motions(case["idle"])) == count
-    assert all(m.input_velocity == 0.0 for m in arm.motions(case["idle"]))
-    waiting = arm.state().waiting
-    assert f"{case['idle']}: axis state 1" in waiting
-
-
-@pytest.mark.limit(90)
-def test_the_velocity_mode_is_sent_again_while_the_jog_is_held(arm):
-    case = CASES["mode_resend"]
-    unlock(arm)
-    arm.jog = case["jog"]
-    settle(case["hold"])
-    wanted = mode_fields(case["mode_frame"])
-    modes = [
-        (m.control_mode, m.input_mode) for m in arm.motions("shoulder") if m.control_mode != -1
-    ]
-    assert modes.count(wanted) >= case["mode_frames_at_least"]
+    assert (arm.arm.drives[case["idle"]].state, arm.turn_rate(case["idle"])) == (1, 0.0)
 
 
 @pytest.mark.limit(90)
@@ -224,7 +158,6 @@ def test_a_board_that_loses_its_health_needs_a_zero_before_it_moves_again(arm):
     arm.jog = {"base": 1.0}
     on_the_bus(arm, {"base": "014d 014d"})
     assert sorted(arm.state().ready_boards) == sorted(BOARDS)
-    assert set(ODRIVES) <= set(arm.state().ready_boards)
 
 
 @pytest.mark.limit(90)

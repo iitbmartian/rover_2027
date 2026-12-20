@@ -178,5 +178,8 @@ def test_the_files_of_the_other_nodes_are_those_of_their_packages():
             health[start : health.index("\n}", start) + 2].replace("(", "[").replace(")", "]")
         ),
     }
+    launch = (REPO / "src/hardware/joints/rover_joints/launch/arm_joints.launch.py").read_text()
     given = yaml.safe_load(NODES.read_text())["more_nodes"]
+    arm_joints = given.pop("arm_joints")
+    assert arm_joints and all(file.removeprefix("configs/") in launch for file in arm_joints)
     assert given == {n: [f"configs/{f}" for f in files] for n, files in wanted.items() if files}

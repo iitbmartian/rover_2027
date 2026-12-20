@@ -1,0 +1,16 @@
+# Moves the tool of the arm to a position with the shoulder and the elbow. Served by arm_ik of rover_arm_control as
+# arm/move, in the arm mode ik. The whole move is planned and checked before the arm moves. A new goal is refused
+# while one runs. A cancel slows the arm down along its path. The brake, lost joint states and a joint fault end it.
+float64 y              # m, forward and up of the arm's base_link, as in the URDF
+float64 z              # m
+float64 speed          # m/s of the tool, 0: tool.speed of configs/arm/nodes/ik.yaml
+bool straight          # true: the tool follows a straight line; false: both joints move together
+bool check_only        # true: plan and answer, without moving
+---
+bool success           # true: the tool is there, or check_only and it can get there
+string message         # the reason when not
+float64 duration       # s the planned move takes, 0 without a plan
+---
+float64 remaining      # s left of the move
+float64 y              # m, where the tool is now
+float64 z              # m

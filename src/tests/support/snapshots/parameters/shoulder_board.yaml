@@ -37,14 +37,63 @@ shoulder_board:
     rx.heartbeat.field.procedure_result.type: uint8
     rx_frames:
     - heartbeat
+    - encoder_estimates
     rx.heartbeat.period: 0.1
     rx.heartbeat.field.axis_error.unit: bits
     rx.heartbeat.field.axis_state.unit: state
     rx.heartbeat.field.procedure_result.unit: state
+    rx.encoder_estimates.type: 9
+    rx.encoder_estimates.length: 8
+    rx.encoder_estimates.fields:
+    - position_estimate
+    - velocity_estimate
+    rx.encoder_estimates.field.position_estimate.offset: 0
+    rx.encoder_estimates.field.position_estimate.type: float32
+    rx.encoder_estimates.field.position_estimate.unit: turn
+    rx.encoder_estimates.field.velocity_estimate.offset: 4
+    rx.encoder_estimates.field.velocity_estimate.type: float32
+    rx.encoder_estimates.field.velocity_estimate.unit: turn/s
     tx_frames:
+    - clear_errors
+    - pos_gain
+    - vel_gains
+    - limits
     - axis_state
     - controller_mode
+    - input_pos
     - input_vel
+    tx.clear_errors.type: 24
+    tx.clear_errors.length: 8
+    tx.clear_errors.send_when: clear_errors
+    tx.pos_gain.type: 26
+    tx.pos_gain.length: 4
+    tx.pos_gain.fields:
+    - pos_gain
+    tx.pos_gain.field.pos_gain.offset: 0
+    tx.pos_gain.field.pos_gain.type: float32
+    tx.pos_gain.field.pos_gain.unit: (turn/s)/turn
+    tx.vel_gains.type: 27
+    tx.vel_gains.length: 8
+    tx.vel_gains.fields:
+    - vel_gain
+    - vel_integrator_gain
+    tx.vel_gains.field.vel_gain.offset: 0
+    tx.vel_gains.field.vel_gain.type: float32
+    tx.vel_gains.field.vel_gain.unit: Nm/(turn/s)
+    tx.vel_gains.field.vel_integrator_gain.offset: 4
+    tx.vel_gains.field.vel_integrator_gain.type: float32
+    tx.vel_gains.field.vel_integrator_gain.unit: Nm/turn
+    tx.limits.type: 15
+    tx.limits.length: 8
+    tx.limits.fields:
+    - velocity_limit
+    - current_limit
+    tx.limits.field.velocity_limit.offset: 0
+    tx.limits.field.velocity_limit.type: float32
+    tx.limits.field.velocity_limit.unit: turn/s
+    tx.limits.field.current_limit.offset: 4
+    tx.limits.field.current_limit.type: float32
+    tx.limits.field.current_limit.unit: A
     tx.axis_state.type: 7
     tx.axis_state.length: 4
     tx.axis_state.fields:
@@ -65,6 +114,18 @@ shoulder_board:
     tx.controller_mode.field.input_mode.offset: 4
     tx.controller_mode.field.input_mode.type: uint32
     tx.controller_mode.field.input_mode.unit: state
+    tx.input_pos.type: 12
+    tx.input_pos.length: 8
+    tx.input_pos.fields:
+    - input_position
+    - velocity_feedforward
+    tx.input_pos.field.input_position.offset: 0
+    tx.input_pos.field.input_position.type: float32
+    tx.input_pos.field.input_position.unit: turn
+    tx.input_pos.field.velocity_feedforward.offset: 4
+    tx.input_pos.field.velocity_feedforward.type: int16
+    tx.input_pos.field.velocity_feedforward.scale: 0.001
+    tx.input_pos.field.velocity_feedforward.unit: turn/s
     tx.input_vel.type: 13
     tx.input_vel.length: 8
     tx.input_vel.fields:

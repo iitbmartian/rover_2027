@@ -1,6 +1,6 @@
 # firmware skills
 
-STM32 and ESP32 board code and its CAN frames. A person flashes, powers and tests every board.
+STM32 and ESP32 board code, its CAN frames, and the ODrive S1 motor controller. A person flashes, powers and tests every board.
 
 Back to the [skill index](../../../CLAUDE.md#skills).
 
@@ -13,6 +13,7 @@ Back to the [skill index](../../../CLAUDE.md#skills).
 | [firmware:esp32-change](#firmwareesp32-change) | [SKILL.md](skills/esp32-change/SKILL.md) |
 | [firmware:stm32](#firmwarestm32) | [SKILL.md](skills/stm32/SKILL.md) |
 | [firmware:esp32](#firmwareesp32) | [SKILL.md](skills/esp32/SKILL.md) |
+| [firmware:odrive-s1](#firmwareodrive-s1) | [SKILL.md](skills/odrive-s1/SKILL.md) |
 
 ## firmware:structure
 
@@ -164,3 +165,28 @@ Offline knowledge for the classic ESP32 on the Arduino core 3.3.x with arduino-c
 | [storage-power.md](skills/esp32/references/storage-power.md) | for saved settings, files, sleep and brownout |
 | [libraries.md](skills/esp32/references/libraries.md) | before adding a sensor, servo or motor library |
 | [debugging.md](skills/esp32/references/debugging.md) | for a crash, reset, hang, build or upload failure |
+
+## firmware:odrive-s1
+
+ODrive S1 knowledge for firmware and Python package 0.6.11: wiring, setup, CANSimple, control, homing and errors.
+
+**When:** An ODrive is wired, configured, commanded over CAN or USB, refuses closed loop or reports an error.
+
+**Steps**
+
+1. Read the firmware version, motor, encoder and gear ratio.
+2. Open the reference for the task.
+3. Set limits, calibrate, save, then try velocity mode before position mode.
+4. Test host code against a fake axis.
+
+**The person:** Wires, powers, calibrates and runs the axis, with the joint supported.
+
+**Outputs:** Settings or code for the version in use, with hardware behaviour reported as untested.
+
+| File | Open it |
+|---|---|
+| [hardware.md](skills/odrive-s1/references/hardware.md) | for ratings, power, connectors, CAN wiring and encoders |
+| [setup.md](skills/odrive-s1/references/setup.md) | for the Python package, configuration, calibration and backup |
+| [can.md](skills/odrive-s1/references/can.md) | for frames, node ids, bus load and the watchdog |
+| [control.md](skills/odrive-s1/references/control.md) | for modes, gear ratio, zero, homing, limits and tuning |
+| [debugging.md](skills/odrive-s1/references/debugging.md) | for error bits, procedure results and symptoms |

@@ -3,7 +3,7 @@
 <package format="3">
   <name>rover_joints</name>
   <version>0.1.0</version>
-  <description>The wheel joints of the real rover: raw board values to joint states, and the calibration of their sensors.</description>
+  <description>The wheel and arm joints of the real rover: raw board values to joint states, and the calibration of the wheel sensors.</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
 
@@ -13,9 +13,11 @@
   <depend>rover_drive_joints</depend>
   <depend>rover_msgs</depend>
   <depend>rover_node_kit</depend>
+  <exec_depend>ament_index_python</exec_depend>
   <exec_depend>diagnostic_msgs</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
+  <exec_depend>mrt_arm_description</exec_depend>
   <exec_depend>python3-matplotlib</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
   <exec_depend>python3-yaml</exec_depend>

@@ -1,7 +1,20 @@
-# arm_joint_control: turns arm/jog into arm/motor_command in joint mode.
+# arm_joint_control: turns arm/jog into arm/motor_command and arm/joint_cmd in joint mode, and runs one joint alone
+# for arm/run_joint.
 # Loaded after limits.yaml.
 arm_joint_control:
   ros__parameters:
     update_rate: 50.0           # Hz, commands are sent this often while the arm moves
     jog_timeout: 0.5            # s without arm/jog before the arm ramps down with arm_stop_ramp
     idle_zeros: 5               # zeros sent before an idle arm goes quiet, so the boards' own timeouts take over
+    state_timeout: 0.5          # s, older arm/joint_states and arm/joint_health count as none
+    run:                        # what arm/run_joint may do
+      speed: 0.1                # rad/s on the way to an angle, when the goal gives none
+      top_speed: 0.5            # rad/s, a goal above it is refused. The velocity_limit of the shoulder is 0.63
+      acceleration: 0.5         # rad/s^2
+      time_limit: 60.0          # s
+    motion:                     # the same keys as in ik.yaml
+      unlock: 0.1               # s of zero commands that unlock the joint before it starts
+      engage_timeout: 5.0       # s for the joint to reach closed loop, above start_timeout of configs/joints/arm/arm.yaml
+      stop: 0.5                 # s a cancelled run takes to come to rest
+      settle_timeout: 1.5       # s for the joint to arrive after the end of its path
+      goal_tolerance: 0.01      # rad from the goal that still counts as there

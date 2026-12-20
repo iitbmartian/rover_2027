@@ -136,12 +136,24 @@ def test_the_gripper_has_one_motor_and_a_servo_byte_and_no_second_sensor_frame(n
 
 def test_an_odrive_decodes_its_heartbeat_and_encodes_its_command_frames(nodes):
     found = nodes["shoulder_board"]
-    assert found["rx_frames"] == ["heartbeat"]
-    assert found["tx_frames"] == ["axis_state", "controller_mode", "input_vel"]
+    assert found["rx_frames"] == ["heartbeat", "encoder_estimates"]
+    assert found["tx_frames"] == [
+        "clear_errors",
+        "pos_gain",
+        "vel_gains",
+        "limits",
+        "axis_state",
+        "controller_mode",
+        "input_pos",
+        "input_vel",
+    ]
+    assert found["tx.clear_errors.send_when"] == "clear_errors"
+    assert found["tx.input_pos.field.velocity_feedforward.scale"] == 0.001
+    assert "tx.input_pos.safe" not in found  # a position is no stop
     assert found["tx.controller_mode.cancels"] == ["input_vel"]
     assert found["tx.input_vel.at_start"] is False
     assert found["tx.input_vel.field.input_velocity.type"] == "float32"
-    assert not [k for k in found if k.startswith(("tx.estop", "tx.input_pos"))]
+    assert not [k for k in found if k.startswith("tx.estop")]
 
 
 def test_the_message_pair_picks_the_program(config):

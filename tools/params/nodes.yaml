@@ -1,9 +1,11 @@
 # Nodes that the static dump of the drive stack leaves out, and their files in the order they load: NODE_FILES of
-# rover_arm_control and rover_health, kept equal by a test.
+# rover_arm_control and rover_health, and FILES of arm_joints.launch.py, kept equal by a test.
 more_nodes:
   arm_mode: [configs/arm/modes.yaml]
   arm_joint_control: [configs/arm/limits.yaml, configs/arm/nodes/joint.yaml]
   arm_boards: [configs/arm/boards.yaml]
+  arm_ik: [configs/arm/nodes/ik.yaml]
+  arm_joints: [configs/joints/arm/arm.yaml, configs/joints/arm/calibration/zero.yaml]
   power_box_bridge: [configs/health/power_box.yaml, configs/health/nodes/power_box_bridge.yaml]
   computer_monitor: [configs/health/computers.yaml, configs/health/nodes/computer_monitor.yaml]
   computer_health: [configs/health/limits.yaml, configs/health/nodes/computer_health.yaml]

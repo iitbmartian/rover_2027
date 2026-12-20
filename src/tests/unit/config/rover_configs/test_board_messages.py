@@ -8,7 +8,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[5]
 sys.path.insert(0, str(REPO / "src" / "config" / "rover_configs"))
 
-from rover_configs.board_messages import COMMAND, MOTOR_STATE, STATE  # noqa: E402
+from rover_configs.board_messages import COMMAND, FLAGS, MOTOR_STATE, STATE  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
@@ -27,8 +27,9 @@ def test_the_servo_board_has_the_sensor_fields_of_one_motor_only():
 
 
 @pytest.mark.parametrize("name", REMOVED)
-def test_a_value_the_boards_do_not_compute_has_no_field(name):
-    assert not any(field.endswith(name) for fields in STATE.values() for field in fields)
+def test_a_value_the_stm32_boards_do_not_compute_has_no_field(name):
+    ours = STATE["stm32"] | STATE["stm32_servo"]
+    assert not any(field.endswith(name) for field in ours)
 
 
 def test_the_current_and_the_limit_switches_stay():
@@ -40,6 +41,8 @@ def test_only_a_servo_board_command_carries_a_servo_position():
     assert "servo" not in COMMAND["stm32"] and "servo" not in COMMAND["odrive"]
 
 
-def test_an_odrive_command_has_the_velocity_and_no_position_or_estop():
-    assert "input_velocity" in COMMAND["odrive"]
-    assert not {"input_position", "velocity_feedforward", "estop"} & COMMAND["odrive"]
+def test_an_odrive_reports_its_estimates_and_takes_a_velocity_or_a_position_but_no_estop():
+    assert {"position_estimate", "velocity_estimate"} <= STATE["odrive"]
+    assert {"input_velocity", "input_position", "velocity_feedforward"} <= COMMAND["odrive"]
+    assert "estop" not in COMMAND["odrive"]
+    assert "clear_errors" in FLAGS

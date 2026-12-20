@@ -1,7 +1,7 @@
 # Limits of the arm in joint mode: what a full deflection of each axis means, how fast it ramps, and
 # how the wrist and link base axes become motors. Read by arm_joint_control of rover_arm_control.
 # The values are slow on purpose: a first test runs with the arm free to move and the hardware e-stop in reach.
-# arm_boards refuses a velocity above the max_velocity of its axis in boards.yaml.
+# arm_joints cuts the shoulder and the elbow at the max_velocity of configs/joints/arm/arm.yaml.
 # Every arm board stops on silence.
 /**:
   ros__parameters:

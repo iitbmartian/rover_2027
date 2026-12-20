@@ -43,6 +43,7 @@ def velocity(value):
     message = OdriveBoardCommand()
     message.requested_state = message.control_mode = message.input_mode = -1
     message.input_velocity = value
+    message.input_position = float("nan")
     return message
 
 

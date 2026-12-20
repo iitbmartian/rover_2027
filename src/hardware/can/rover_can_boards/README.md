@@ -29,8 +29,8 @@ The mux says who drives on `hw/<board>/command_source`, a latched `std_msgs/Stri
 `rover_bench`. Simulators start neither: they take `hw/<board>/command` directly.
 
 Who owns what: the board node decodes and encodes only. `wheel_joints` of rover_joints owns the mobility
-physics and safety of the wheels, and `arm_boards` of rover_arm_control the arm's (motor map and signs, zero lock,
-ODrive start sequence). `configs/can/boards.yaml` holds board facts only and is the one place for each board's topic
+physics and safety of the wheels, `arm_joints` of rover_joints the ODrives' (gears,
+signs, zeros, gains, start sequence), and `arm_boards` of rover_arm_control the arm's other boards (motor map, signs, zero lock). `configs/can/boards.yaml` holds board facts only and is the one place for each board's topic
 names. [boards](../../../../docs/hardware/boards.md) describes each board class and how to add a board or a class.
 
 ## Usage

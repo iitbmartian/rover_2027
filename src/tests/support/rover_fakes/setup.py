@@ -19,6 +19,7 @@ setup(
     entry_points={
         "console_scripts": [
             "mock_adapter = rover_fakes.mock.mock_adapter_node:main",
+            "fake_arm = rover_fakes.arm.fake_arm_node:main",
             "fake_wheels = rover_fakes.wheels.fake_wheels_node:main",
             "fake_power_box = rover_fakes.power_box.fake_power_box_node:main",
         ]

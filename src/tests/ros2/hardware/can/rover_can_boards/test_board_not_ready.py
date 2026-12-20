@@ -78,6 +78,7 @@ def velocity(value=float("nan"), state=-1):
     message.requested_state = state
     message.control_mode = message.input_mode = -1
     message.input_velocity = value
+    message.input_position = float("nan")
     return message
 
 

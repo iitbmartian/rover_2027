@@ -27,7 +27,21 @@ OdriveBoardCommand axis()
 {
   OdriveBoardCommand command;
   command.requested_state = command.control_mode = command.input_mode = -1;
-  command.input_velocity = kNone;
+  command.input_velocity = command.input_position = kNone;
+  return command;
+}
+
+OdriveBoardCommand position(double value)
+{
+  OdriveBoardCommand command = axis();
+  command.input_position = value;
+  return command;
+}
+
+OdriveBoardCommand rest()
+{
+  OdriveBoardCommand command = axis();
+  command.requested_state = OdriveFields::kIdleState;
   return command;
 }
 
@@ -96,6 +110,36 @@ TEST(StopCommand, AModeTogetherWithAVelocityKeepsTheStopDue)
   command.input_mode = 1;
   stop.sent(command);
   EXPECT_TRUE(stop.due().has_value());
+}
+
+TEST(StopCommand, AnAxisInPositionIsToldTheVelocityModeWithVelocityZero)
+{
+  StopCommand<OdriveBoardCommand> stop;
+  stop.sent(position(4.0));
+  const auto command = stop.due();
+  ASSERT_TRUE(command.has_value());
+  EXPECT_EQ(command->control_mode, 2);
+  EXPECT_EQ(command->input_mode, 1);
+  EXPECT_EQ(command->input_velocity, 0.0);
+  EXPECT_FALSE(OdriveFields::has_position(*command));
+  EXPECT_TRUE(OdriveFields::is_zero(*command));
+}
+
+TEST(StopCommand, AnAxisAtRestIsToldNothing)
+{
+  StopCommand<OdriveBoardCommand> stop;
+  stop.sent(position(4.0));
+  stop.sent(rest());
+  EXPECT_FALSE(stop.due().has_value());
+}
+
+TEST(StopCommand, RestIsAZeroAndAPositionIsNone)
+{
+  EXPECT_TRUE(OdriveFields::is_zero(rest()));
+  EXPECT_TRUE(OdriveFields::is_rest(rest()));
+  EXPECT_FALSE(OdriveFields::is_zero(position(0.0)));
+  EXPECT_FALSE(OdriveFields::is_zero(axis()));
+  EXPECT_FALSE(Stm32Fields::is_rest(Stm32BoardCommand()));
 }
 
 }  // namespace

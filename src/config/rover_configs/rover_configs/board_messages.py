@@ -26,6 +26,8 @@ STATE = {
             "axis_error",
             "axis_state",
             "procedure_result",
+            "position_estimate",
+            "velocity_estimate",
         )
     ),
 }
@@ -44,8 +46,15 @@ COMMAND = {
             "control_mode",
             "input_mode",
             "input_velocity",
+            "input_position",
+            "velocity_feedforward",
+            "pos_gain",
+            "vel_gain",
+            "vel_integrator_gain",
+            "velocity_limit",
+            "current_limit",
         )
     ),
 }
-# the command fields that are bools: a `send_when` names one of them; no board has one now
-FLAGS = frozenset()
+# the command fields that are bools: a `send_when` names one of them
+FLAGS = frozenset(("clear_errors",))

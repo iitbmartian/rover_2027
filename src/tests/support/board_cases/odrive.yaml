@@ -2,7 +2,7 @@
 # and ArmCommand to the CANSimple frames. Those nodes and both messages are removed; the cases are kept
 # as the record of that behaviour, and `views` names the field of OdriveBoardState or OdriveBoardCommand
 # that each of their values became. The old actuator clamped a velocity feed forward to the int16 of
-# its frame (as the largest value in that direction); OdriveAxis of arm_boards does the same.
+# its frame (as the largest value in that direction); OdriveAxis of arm_joints sends the same.
 #   heartbeat (type 1, 6 bytes): axis_error uint32, axis_state uint8, procedure_result uint8;
 #     ready is closed loop (state 8), no error, result 0, heard within 0.5 s
 #   axis_state (type 7): requested state uint32 (closed loop is 8)
@@ -11,7 +11,7 @@
 #   input_vel (type 13): velocity float32 turn/s, 4 zero bytes
 # The old node of an axis read pos1/vel1 (shoulder) or pos2/vel2 (elbow) of ArmCommand. Before a
 # first zero command (position_control false, velocity 0) it refuses commands. The encoder
-# estimates (type 9) were not read.
+# estimates (type 9) were not read; their cases are those of the new class.
 class: odrive
 
 views:
@@ -21,6 +21,8 @@ views:
   OdriveStatus.axis: board
   OdriveStatus.ready: health.ready
   OdriveStatus.heartbeat_lost: health.last_age
+  OdriveStatus.position: position_estimate
+  OdriveStatus.velocity: velocity_estimate
   ArmCommand.pos_vel: input_position (set) or input_velocity (set)
   ArmCommand.pos: input_position
   ArmCommand.vel: input_velocity, or velocity_feedforward with a position
@@ -69,10 +71,17 @@ rx:
     type: 1
     data: "0000 0000 08"
     expect: {}
-  - id: encoder_estimates_type_not_listed
-    note: the new class reads them into position_estimate and velocity_estimate
+  - id: encoder_estimates
+    note: the old nodes did not read them; turns and turn/s as float32
     type: 9
-    data: "0000 c842 0000 4842"
+    data: "0000 c842 0000 48c2"
+    stamp: [9, 0]
+    expect:
+      OdriveStatus:
+        - {position: 100.0, velocity: -50.0, stamp: [9, 0]}
+  - id: encoder_estimates_short_frame
+    type: 9
+    data: "0000 c842 0000 48"
     expect: {}
 
 tx:

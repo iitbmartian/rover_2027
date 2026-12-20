@@ -16,7 +16,7 @@
 #     pi: {user: <user>, checkout: <folder of the repository there>}
 # An `address:` there is used instead of the number, for example on another network.
 computers:
-  pi:     {number: 101, provides: [can], processes: [can, boards, joints, bench, brake, loops, drive, arm, localization, nav, health]}
+  pi:     {number: 101, provides: [can], processes: [can, boards, joints, arm_joints, bench, brake, loops, drive, arm, localization, nav, health]}
   jetson: {provides: [gpu, zed], processes: []}   # no number yet
   nuc:    {provides: [], processes: []}   # no number yet
   laptop: {provides: [joystick], processes: [teleop]}

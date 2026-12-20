@@ -75,6 +75,17 @@ processes:
         nodes: [wheel_joints, robot_state_publisher]
         argument: ""
 
+  arm_joints:  # ODrive turns of the shoulder and the elbow to joint states, joint commands to axis commands
+    description: arm joints
+    needs: [boards]
+    launch:
+      - package: rover_joints
+        file: arm_joints.launch.py
+        args: []
+        # the model of the arm rides with the joints, its frames start with arm/
+        nodes: [arm_joints, arm_model_joints, arm_state_publisher]
+        argument: ""
+
   bench:  # a person runs one board by hand: rover bench
     description: bench
     needs: [boards]
@@ -147,9 +158,9 @@ processes:
             args: []
             also: [twist_mux, mock_adapter, brake, robot_state_publisher]
 
-  arm:  # arm joint control
+  arm:  # the stick, single joint runs and the IK
     description: arm control
-    needs: [boards]
+    needs: [arm_joints]
     launch:
       - package: rover_arm_control
         file: arm_nodes.launch.py
@@ -237,7 +248,7 @@ processes:
   sim:  # the simulator: stands in for can, boards and joints (its adapter emulates them); no bench
     description: simulator
     needs: []
-    stands_in_for: [can, boards, joints, bench]
+    stands_in_for: [can, boards, joints, arm_joints, bench]
     launch:
       - package: rover_bringup
         file: sim.launch.py

@@ -43,7 +43,8 @@ class RosLink:
         for board, kind in ARM_STATES.items():
             heard = self._on_axis if kind is OdriveBoardState else self._on_arm_board
             node.create_subscription(kind, f"hw/{board}/state", heard, LIVE)
-        node.create_subscription(JointState, topics["arm_command"], self._on_arm_command, LIVE)
+        for name in ("arm_command", "arm_joint_command"):
+            node.create_subscription(JointState, topics[name], self._on_arm_command, LIVE)
         for bus in buses:  # the dashboard names the drive bus; the others have the same form
             topic = topics["can_health"].replace("can0", bus)
             node.create_subscription(CanHealth, topic, self._on_bus(bus), LIVE)

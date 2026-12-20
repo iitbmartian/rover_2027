@@ -136,21 +136,9 @@ arm_chain:
     moving: {base: "014d 014d", shoulder: "4576 f43e 0000 0000"}
     braked: {wrist: "0000 0000", base: "0000 0000", shoulder: "0000 0000 0000 0000", elbow: "0000 0000 0000 0000"}
     within: 1.0
-  odrive_start:
-    note: with no heartbeat status the ODrive nodes send the start sequence (closed loop, velocity mode) and no velocity; once the axis is ready the jog reaches it
-    start_frames: [[7, "0800 0000"], [11, "0200 0000 0100 0000"]]
-    jog: {shoulder: 1.0}
-    then: {shoulder: "4576 f43e 0000 0000"}
   axis_not_ready:
-    note: an axis that says idle gets no velocity while the other axis follows its jog
+    note: an axis whose board is not ready stays idle while the other axis follows its jog
     idle: shoulder
     jog: {shoulder: 1.0, elbow: 1.0}
     expect: {elbow: "4576 743e 0000 0000"}
     quiet_for: 1.0
-  mode_resend:
-    note: with the jog held the velocity mode is sent again every 1.0 s (mode_resend_period)
-    jog: {shoulder: 1.0}
-    hold: 2.5
-    mode_frame: [11, "0200 0000 0100 0000"]
-    # derive on CI: timing, one at the unlock and one more each 1.0 s of the hold
-    mode_frames_at_least: 2

@@ -24,12 +24,11 @@ CURRENT = {
 @pytest.mark.parametrize(
     "name",
     [
-        "lock.require_zero_after_stop", "lock.max_command_age", "axes.shoulder.max_velocity",
-        "timing.status_timeout", "timing.mode_resend_period", "timing.start_retry_period",
-        "timing.unheard_warning", "timing.health_timeout", "restart_delay",
+        "lock.require_zero_after_stop", "lock.max_command_age", "timing.status_period",
+        "timing.health_timeout", "restart_delay",
     ],
 )  # fmt: skip
-def test_the_lock_the_limits_and_the_timing_are_live(name):
+def test_the_lock_and_the_timing_are_live(name):
     assert TABLE.rows[name][0] == LIVE
 
 
@@ -37,30 +36,25 @@ def test_the_lock_the_limits_and_the_timing_are_live(name):
     "name",
     [
         "motors.wrist_l.board", "motors.wrist_l.motor", "motors.base_2.sign",
-        "axes.shoulder.board", "axes.shoulder.gear_ratio", "axes.elbow.zero_offset_turns",
-        "axes.elbow.invert", "odrive.closed_loop_state",
-        "odrive.success_result",
+        "servos.gripper_servo.board", "servos.gripper_servo.invert",
     ],
 )  # fmt: skip
-def test_the_motor_map_the_gear_the_offsets_the_inverts_and_the_odrive_numbers_restart(name):
+def test_the_motor_map_and_the_servos_restart(name):
     assert TABLE.rows[name][0] == RESTART
 
 
 @pytest.mark.parametrize(
     "changed",
     [
-        {"axes.elbow.max_velocity": -1.0},
-        {"timing.status_timeout": 0.0},
+        {"timing.status_period": 0.0},
         {"timing.health_timeout": math.nan},
         {"lock.max_command_age": -1.0},
         {"lock.require_zero_after_stop": 1},
         {"restart_delay": math.inf},
-        {"axes.shoulder.gear_ratio": 0.0},
-        {"axes.shoulder.invert": "yes"},
+        {"servos.gripper_servo.invert": "yes"},
         {"motors.wrist_l.sign": 0.5},
         {"motors.wrist_l.motor": "motor2"},  # wrist_r drives it
-        {"odrive.velocity_mode": 300},
-        {"axes.unknown.gear_ratio": 3.0},
+        {"axes.shoulder.gear_ratio": 3.0},  # of arm_joints
     ],
 )
 def test_a_bad_value_is_refused_with_its_reason(changed):
@@ -68,6 +62,6 @@ def test_a_bad_value_is_refused_with_its_reason(changed):
 
 
 def test_values_that_fit_pass_and_a_swap_of_two_motors_is_one_change():
-    assert TABLE.refusal({"axes.elbow.max_velocity": 3.0}, CURRENT) == ""
+    assert TABLE.refusal({"lock.max_command_age": 0.3}, CURRENT) == ""
     swap = {"motors.wrist_l.motor": "motor2", "motors.wrist_r.motor": "motor1"}
     assert TABLE.refusal(swap, CURRENT) == ""

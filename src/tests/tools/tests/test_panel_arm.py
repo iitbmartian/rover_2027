@@ -41,7 +41,8 @@ def test_every_arm_board_has_a_view_before_anything_is_heard(arm):
 
 def test_a_board_shows_its_encoder_current_switch_and_command(arm):
     arm.board("wrist", {"M1": (500.0, 65536.0, 0.4, 0, 0), "M2": (7.0, 65536.0, NAN, 0, 1)})
-    arm.command({"wrist_r": -0.2, "shoulder": 0.3})
+    arm.command({"wrist_r": -0.2})
+    arm.command({"shoulder_pitch_joint": 0.3})
     first, second = view(arm, "wrist").motors
     assert (first.place, first.amps, first.asked, first.pressed) == (500.0, 0.4, None, ())
     assert (second.place, second.amps, second.asked, second.pressed) == (7.0, None, -0.2, (2,))

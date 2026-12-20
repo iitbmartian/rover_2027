@@ -1,9 +1,10 @@
-"""arm_ik warns while the operator jogs in ik mode, and publishes nothing."""
+"""arm_ik warns while the operator jogs in ik mode, and publishes no targets without a move."""
 
 import pytest
 from rover_msgs.msg import ArmJog
 from rover_node_kit.node.qos import LATCHED
-from rover_test_utils import Probe, wait_for
+from rover_test_utils import Probe, settle, wait_for
+from sensor_msgs.msg import JointState
 from std_msgs.msg import String
 from test_arm_mode import build
 
@@ -15,6 +16,7 @@ def test_a_jog_in_ik_mode_is_warned_about_at_most_every_5_s(ros, monkeypatch):
     warnings = []
     monkeypatch.setattr(node, "warn", lambda text: warnings.append(text))
     probe = Probe("arm_operator")
+    probe.listen("arm/joint_targets", JointState)
     mode = probe.create_publisher(String, "arm/mode", LATCHED)
     jog = probe.create_publisher(ArmJog, "arm/jog", 10)
     with ros.running(probe, node):
@@ -25,6 +27,6 @@ def test_a_jog_in_ik_mode_is_warned_about_at_most_every_5_s(ros, monkeypatch):
             jog.publish(ArmJog(base=1.0))
         wait_for(lambda: warnings, 10, "the warning")
         jog.publish(ArmJog())
-        published = node.get_publisher_names_and_types_by_node("arm_ik", "/")
-    assert warnings == ["arm mode ik: IK is not mapped yet, the arm holds still"]
-    assert sorted(name for name, _ in published) == ["/parameter_events", "/rosout"]
+        settle(0.3)
+    assert warnings == ["arm mode ik: the stick does not move the arm, arm/move does"]
+    assert probe.count("arm/joint_targets") == 0

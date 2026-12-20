@@ -4,7 +4,10 @@ status: active
 subscribes:
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: mock, note: "the efforts of the drive, the duties of eight simulated motors; zero after effort_timeout"}
   - {topic: can/*/tx, type: rover_msgs/msg/CanFrame, by: wheels, note: "of fr, fl, br, bl: the frames the board nodes send, commands and heartbeat requests"}
+  - {topic: hw/*/controls_command, type: rover_msgs/msg/OdriveBoardCommand, by: arm, note: "of shoulder, elbow: the axis commands of arm_joints, in turns and turns/s"}
 publishes:
+  - {topic: hw/*/state, type: rover_msgs/msg/OdriveBoardState, by: arm, note: "of shoulder, elbow: turns, axis state and errors, at 10 Hz as the stored ODrive settings send them"}
+  - {topic: hw/*/health, type: rover_msgs/msg/BoardHeartbeat, by: arm, qos: "reliable, transient local", note: "of shoulder, elbow"}
   - {topic: can/*/rx, type: rover_msgs/msg/CanFrame, by: wheels, note: "of fr, fl, br, bl: heartbeat replies, sensors frames at the board period and limit frames on a change"}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: mock, note: "the eight joints of the drive, in rad and rad/s, as the target gives them"}
   - {topic: mobility/joint_health, type: diagnostic_msgs/msg/DiagnosticArray, by: mock, note: "one row per joint and the top row joint_states, from the same rules as wheel_joints"}
