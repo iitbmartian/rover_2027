@@ -32,12 +32,13 @@ TEST(CommandMaker, Stm32DutiesGoOutAsTyped)
   EXPECT_EQ(command->motor2.duty, 0.25);
 }
 
-TEST(CommandMaker, Stm32MotorNotGivenIsNone)
+// Duty 0, not NaN: the board node refuses a NaN beside a duty that is not zero.
+TEST(CommandMaker, Stm32MotorNotGivenGetsDutyZero)
 {
   CommandMaker<Stm32BoardCommand> maker;
   const auto command = maker.make({{"motor2", 0.1}}, 0.0);
   ASSERT_TRUE(command.has_value());
-  EXPECT_TRUE(std::isnan(command->motor1.duty));
+  EXPECT_EQ(command->motor1.duty, 0.0);
   EXPECT_EQ(command->motor2.duty, 0.1);
 }
 
