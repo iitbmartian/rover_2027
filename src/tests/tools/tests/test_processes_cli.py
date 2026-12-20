@@ -268,7 +268,7 @@ def test_the_wheel_joints_and_the_description_are_one_launch_on_the_rover(dry):
 
 
 def test_a_plan_shows_the_order_and_the_computers_and_starts_nothing(dry):
-    code, lines = dry("up", "teleop", "--plan", "--computer", "laptop")
+    code, lines = dry("up", "drive", "teleop", "--plan", "--computer", "laptop")
     rows = [line.split() for line in lines]
     assert code == 0 and not commands(lines)
     assert [(r[1], r[2]) for r in rows] == [
