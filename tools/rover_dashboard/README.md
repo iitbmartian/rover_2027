@@ -15,7 +15,7 @@ Once per laptop:
 
 ```bash
 sudo apt install ros-jazzy-foxglove-bridge   # the bridge between ROS and the browser
-node --version                               # Node.js 20 or newer, with npm
+node --version                               # Node.js 20.19 or newer, with npm
 rover build                                  # the rover's message types
 rover up <user>@<pi-address> --setup         # an SSH key, and CAN at every boot of the Pi; asks for its password
 ```

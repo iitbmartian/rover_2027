@@ -66,7 +66,7 @@ rover stack joy                # the Logitech F310: Start releases and engages t
 
 ### Dashboard and panel
 
-Two screens show and run the rover from the laptop. Both need `rover build` here; the dashboard also needs Node.js 20 and
+Two screens show and run the rover from the laptop. Both need `rover build` here; the dashboard also needs Node.js 20.19 and
 `ros-jazzy-foxglove-bridge`.
 
 ```bash

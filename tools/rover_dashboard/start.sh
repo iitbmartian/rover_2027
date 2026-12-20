@@ -33,7 +33,7 @@ if ! ros2 pkg prefix foxglove_bridge > /dev/null 2>&1; then
   exit 1
 fi
 if ! command -v npm > /dev/null; then
-  echo "npm is missing: install Node.js 20 or newer" >&2
+  echo "npm is missing: install Node.js 20.19 or newer" >&2
   exit 1
 fi
 
