@@ -1,11 +1,13 @@
 """The cameras of the rover: a driver per camera, the tiler and the servo node. Runs on the Jetson.
 
 ros2 launch rover_cameras cameras.launch.py params:=/path/cameras_local.yaml
+ros2 launch rover_cameras cameras.launch.py gui:=true   # and the viewer window, needs a screen
 
 The camera list is camera_names of configs/cameras/cameras.yaml, or of the last params file that
 gives one. hw_decode:=true or false sets the decoder of every camera and beats the files; empty
-leaves it to them. The arguments params, late_params, names and use_sim_time are those of
-NodeSettings in rover_node_kit.
+leaves it to them. gui:=true also starts camera_viewer, the node of camera_viewer.launch.py; it is
+off unless asked, since the Jetson has no screen. The arguments params, late_params, names and
+use_sim_time are those of NodeSettings in rover_node_kit.
 """
 
 from pathlib import Path
@@ -15,6 +17,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction, SetEnvironmentVariable
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from rover_cameras.view.viewer_launch import ViewerLaunch
 from rover_configs import ConfigFiles
 from rover_node_kit.launch.node_settings import NodeSettings
 
@@ -41,6 +44,7 @@ def decoder_override(value):
 
 def start(context):
     decoder = decoder_override(LaunchConfiguration("hw_decode").perform(context))
+    gui = ViewerLaunch.wanted(LaunchConfiguration("gui").perform(context))
     settings = NodeSettings.read(context)
     own = str(ConfigFiles().path("cameras/cameras.yaml"))
     parameters = settings.parameters([own])
@@ -61,7 +65,8 @@ def start(context):
         node("camera_driver", f"camera_driver_{name}", [{"camera_name": name}, *decoder])
         for name in camera_names([own, *settings.params, *settings.late_params])
     ]
-    return [*drivers, node("camera_tiler", "camera_tiler"), node("camera_servo", "camera_servo")]
+    nodes = [*drivers, node("camera_tiler", "camera_tiler"), node("camera_servo", "camera_servo")]
+    return [*nodes, ViewerLaunch.node(settings)] if gui else nodes
 
 
 def generate_launch_description():
@@ -73,6 +78,11 @@ def generate_launch_description():
                 "hw_decode",
                 default_value="",
                 description="true: the Jetson's decoder for every camera; false: software",
+            ),
+            DeclareLaunchArgument(
+                "gui",
+                default_value="false",
+                description="true: also open the viewer window, which needs a screen",
             ),
             *NodeSettings.arguments(),
             OpaqueFunction(function=start),

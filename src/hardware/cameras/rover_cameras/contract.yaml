@@ -3,6 +3,9 @@ package: rover_cameras
 status: active
 subscribes:
   - {topic: cameras/cam1/compressed, type: sensor_msgs/msg/CompressedImage, qos: "best effort, depth 5", by: tiler, note: "one per camera, cameras/<name>/compressed"}
+  - {topic: cameras/tiled/compressed, type: sensor_msgs/msg/CompressedImage, qos: "best effort, depth 5", by: viewer, note: "the picture of the window"}
+  - {topic: cameras/tiled/names, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", by: viewer}
+  - {topic: cameras/tiled/mode, type: std_msgs/msg/Int32, qos: "reliable, transient local, depth 1", by: viewer}
 publishes:
   - {topic: cameras/cam1/compressed, type: sensor_msgs/msg/CompressedImage, qos: "best effort, depth 5", frame: cam1, by: driver, note: "one per camera, cameras/<name>/compressed; stays on the rover"}
   - {topic: cameras/tiled/compressed, type: sensor_msgs/msg/CompressedImage, qos: "best effort, depth 5", frame: tiled, by: tiler, note: "all cameras in one picture, the only image that crosses the radio"}

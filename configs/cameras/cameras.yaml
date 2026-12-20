@@ -38,3 +38,17 @@ camera_servo:
     servo_timeout: 3.0 # s
     max_step_deg: 5 # largest single move. A larger one browns the board out; 5 is also the limit
     step_delay: 0.2 # s between steps
+
+camera_viewer:
+  ros__parameters:
+    window_name: Rover cameras
+    display_rate: 20.0 # Hz the window is drawn and the keys are read
+    jog_step_deg: 2.0 # one arrow key press; camera_servo still moves in steps of at most 5
+    stale_after: 1.0 # s without a picture before the window says NO PICTURE
+    empty_width: 960 # px of the window before the first picture
+    empty_height: 540
+    arrow_keys: # cv2.waitKeyEx codes (X11 key codes). Only change them if a key does nothing
+      left: 65361
+      right: 65363
+      up: 65362
+      down: 65364

@@ -32,7 +32,7 @@ some of these launch files, and a person starts the others beside them. A planne
 | `rover_health` | hardware | `health.launch.py`: the readers, the managers and the summary | [README](../../src/hardware/rover_health/README.md) |
 | `rover_joints` | hardware/joints | `joints.launch.py`: `wheel_joints`, included by `hardware.launch.py`; `rover calibrate sensors` and `rover calibrate filter` open the calibration windows | [README](../../src/hardware/joints/rover_joints/README.md) |
 | `rover_joy` | hardware/input | `joy.launch.py` | [README](../../src/hardware/input/rover_joy/README.md) |
-| `rover_cameras` | hardware/cameras | `cameras.launch.py` | [README](../../src/hardware/cameras/rover_cameras/README.md) |
+| `rover_cameras` | hardware/cameras | `cameras.launch.py` (`gui:=true` adds the viewer), `camera_viewer.launch.py` | [README](../../src/hardware/cameras/rover_cameras/README.md) |
 | `rover_comms` | hardware/comms | `comms.launch.py` (`host:=` names the computer) | [README](../../src/hardware/comms/rover_comms/README.md) |
 | `rover_drive_control` | controls/mobility | none: `rover_bringup` `mobility.launch.py` starts its nodes | [README](../../src/controls/mobility/rover_drive_control/README.md), [how mobility is built](mobility.md) |
 | `rover_drive_kinematics` | controls/mobility | none, a library | [README](../../src/controls/mobility/rover_drive_kinematics/README.md) |

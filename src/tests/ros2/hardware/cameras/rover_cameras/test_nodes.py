@@ -12,6 +12,7 @@ from action_msgs.msg import GoalStatus
 from ament_index_python.packages import get_package_share_directory
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from fake_servo_board import FakeServoBoard
+from fake_window import FakeWindow
 from rclpy.action import ActionClient
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.parameter import Parameter
@@ -21,6 +22,7 @@ from rover_cameras.jpeg import JpegCodec
 from rover_cameras.servo.board import ServoBoard
 from rover_cameras.servo.camera_servo_node import CameraServoNode
 from rover_cameras.tile.camera_tiler_node import CameraTilerNode
+from rover_cameras.view.camera_viewer_node import CameraViewerNode
 from rover_configs import ConfigFiles
 from rover_msgs.action import JogCameraServo
 from rover_msgs.srv import SelectCameraMode
@@ -194,6 +196,108 @@ def test_a_click_selects_the_camera_and_a_late_listener_is_told(ros):
             assert late.wait_for_messages("cameras/tiled/mode")[-1].data == 2
 
 
+LEFT, UP, RIGHT, DOWN = 65361, 65362, 65363, 65364  # cv2.waitKeyEx codes of the arrows
+
+
+def viewer(window, quits=None, **values):
+    on_quit = None if quits is None else lambda: quits.append(True)
+    return CameraViewerNode(
+        make_window=lambda title: window,
+        on_quit=on_quit,
+        parameter_overrides=overrides("camera_viewer", **values),
+    )
+
+
+def live(window):
+    """True once the window shows a picture that is not announced as missing."""
+    return bool(window.caption) and not window.caption.startswith("NO PICTURE")
+
+
+def test_the_viewer_shows_the_picture_with_what_the_tiler_says(ros):
+    window = FakeWindow()
+    probe = Probe("viewer_probe")
+    names = probe.create_publisher(String, "cameras/tiled/names", LATCHED)
+    mode = probe.create_publisher(Int32, "cameras/tiled/mode", LATCHED)
+    names.publish(String(data="cam1,cam2"))
+    mode.publish(Int32(data=2))
+    probe.every(0.05, lambda: frame(120), CompressedImage, "cameras/tiled/compressed",
+                qos_profile_sensor_data)  # fmt: skip
+    with ros.running(probe, viewer(window)):
+        wait_for(lambda: window.caption and "cam2 large" in window.caption, 5, "the caption")
+        wait_for(lambda: live(window), 5, "a live picture")
+        image = window.shown[-1][0]
+        assert image.shape == (90, 160, 3) and abs(int(image[50, 80, 0]) - 120) < 8
+
+
+def test_the_viewer_says_so_when_no_picture_comes(ros):
+    window = FakeWindow()
+    with ros.running(viewer(window, stale_after=0.2)):
+        wait_for(lambda: window.caption, 5, "a first drawing")
+        assert window.caption.startswith("NO PICTURE")
+        assert window.shown[0][0].shape == (540, 960, 3)  # the empty one
+
+
+def test_a_click_on_the_viewer_selects_the_camera_at_the_tiler(ros):
+    window = FakeWindow()
+    probe = tiled_probe()
+    with ros.running(probe, tiler(), viewer(window)):
+        wait_for(lambda: live(window), 8, "a picture in the window")
+        wait_for(lambda: "grid" in window.caption, 5, "the mode")
+        window.click(0.75, 0.5)
+        wait_for(lambda: probe.messages("cameras/tiled/mode")[-1].data == 2, 5, "mode 2")
+        wait_for(lambda: "cam2 large" in window.caption, 5, "the caption of mode 2")
+        window.click(5.0, 0.5)  # a miss only reaches the log
+        window.click(0.25, 0.5)  # the large view goes back to the grid
+        wait_for(lambda: probe.messages("cameras/tiled/mode")[-1].data == 0, 5, "the grid")
+
+
+def test_the_arrows_turn_the_target_camera_and_the_digits_pick_it(ros):
+    cam1, cam2 = FakeServoBoard(angle=100), FakeServoBoard(angle=100)
+    window = FakeWindow()
+    node = servo({"cam1": cam1, "cam2": cam2})
+    try:
+        with ros.running(tiler(), viewer(window), node):
+            node.first_read.join(timeout=5)  # a jog is refused while the angles are first read
+            wait_for(lambda: live(window) and "arrows turn cam1" in window.caption, 8, "names")
+            window.press(RIGHT)  # pan, 2 degrees
+            wait_for(lambda: cam1.angles[1] == 102, 8, "cam1 panned")
+            window.press(ord("2"))
+            wait_for(lambda: "arrows turn cam2" in window.caption, 5, "cam2 as target")
+            window.press(UP)  # tilt
+            wait_for(lambda: cam2.angles[2] == 102, 8, "cam2 tilted")
+            window.press(ord("9"))  # there is no ninth camera: the target stays
+            wait_for(lambda: not window._keys, 5, "the key read")
+            assert "arrows turn cam2" in window.caption
+        assert cam1.angles == {1: 102, 2: 100} and cam2.angles == {1: 100, 2: 102}
+    finally:
+        cam1.close()
+        cam2.close()
+
+
+def test_a_key_with_no_server_listening_is_dropped_not_queued(ros):
+    window = FakeWindow()
+    probe = Probe("names_probe")
+    probe.create_publisher(String, "cameras/tiled/names", LATCHED).publish(String(data="cam1"))
+    with ros.running(probe, viewer(window)):
+        wait_for(lambda: "arrows turn cam1" in (window.caption or ""), 5, "names")
+        window.press(LEFT)
+        wait_for(lambda: not window._keys, 5, "the key read")
+        window.click(0.5, 0.5)  # no picture yet, nobody to answer: nothing happens
+        wait_for(lambda: not window._clicks, 5, "the click read")
+
+
+def test_q_or_closing_the_window_quits_once(ros):
+    window, quits = FakeWindow(), []
+    with ros.running(viewer(window, quits)):
+        wait_for(lambda: window.caption, 5, "a first drawing")
+        assert quits == []
+        window.press(ord("q"))
+        window.open = False
+        wait_for(lambda: quits, 5, "the quit")
+        wait_for(lambda: not window._keys, 5, "the key read")
+    assert quits == [True] and window.closed
+
+
 @contextmanager
 def on_threads(node):
     """Spin as camera_servo runs: on several threads, so a cancel arrives while a jog executes."""
@@ -270,12 +374,13 @@ def test_a_cancelled_jog_stops_where_it_is(ros, board):
     assert answer.result.angle == pytest.approx(math.radians(board.angles[1]))
 
 
-@pytest.mark.parametrize("group", ["driver", "tiler", "servo"])
+@pytest.mark.parametrize("group", ["driver", "tiler", "servo", "viewer"])
 def test_each_node_matches_the_contract(ros, board, group):
     make = {
         "driver": driver,
         "tiler": lambda: tiler(camera_names=["cam1"]),
         "servo": lambda: servo({"cam1": board}),
+        "viewer": lambda: viewer(FakeWindow()),
     }[group]
     watcher = Probe("contract_watcher")
     with ros.running(watcher, make()):
@@ -288,6 +393,7 @@ def test_the_parameter_file_has_no_misspelt_names(ros, board):
         "camera_driver": driver(),
         "camera_tiler": tiler(),
         "camera_servo": servo({"cam1": board}),
+        "camera_viewer": viewer(FakeWindow()),
     }
     shared = yaml.safe_load(FILE.read_text())["/**"]["ros__parameters"]
     try:
@@ -310,6 +416,8 @@ def test_the_parameter_file_has_no_misspelt_names(ros, board):
         (tiler, {"tile_width": -1}),
         (driver, {"read_timeout": 0.0}),
         (driver, {"camera_name": "cam99"}),
+        (lambda **bad: viewer(FakeWindow(), **bad), {"display_rate": 0.0}),
+        (lambda **bad: viewer(FakeWindow(), **bad), {"jog_step_deg": -2.0}),
     ],
 )
 def test_a_wrong_setting_stops_the_node_at_start(ros, make, bad):
