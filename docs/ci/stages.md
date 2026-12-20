@@ -49,7 +49,7 @@ turns off the copyright check, since no file carries a copyright line.
 
 ## 2 unit
 
-<p align="center"><img src="diagrams/unit-steps.svg" alt="Steps of 2 unit: install, create vcan0, build, test repository tools, Python units and C++ units, then check CAN skips and keep results."></p>
+<p align="center"><img src="diagrams/unit-steps.svg" alt="Steps of 2 unit: install, create vcan0, build, test repository tools, the terminal panel, Python units and C++ units, then check CAN skips and keep results."></p>
 
 Steps: install dependencies, create `vcan0`, build, test the repository tools, Python units and C++ units. The CAN
 skip check and the upload of results run always.
@@ -59,6 +59,7 @@ skip check and the upload of results run always.
 | dependencies install | `tools/rover setup --ci` | a dependency cannot be installed |
 | the [selected packages](selection.md#what-a-targeted-run-builds) build | `rover build` | a build error |
 | the rules and runners themselves | `python3 -m pytest src/tests/tools/tests` | a test fails |
+| the screens of the terminal panel, when everything or `rover_configs` is selected | `~/.rover/venv/bin/python -m pytest src/tests/tools/panel`, after `rover setup --panel` | a test fails |
 | Python units | `rover test --layer unit [package ...]` | a test fails, or a package with unit tests runs none |
 | C++ units | `python3 src/tests/tools/run/gtest.py unit [--packages ...]` | a test fails, or a target runs none |
 | CAN tests ran | the step greps the result files | a test was skipped with `no vcan0 interface` |

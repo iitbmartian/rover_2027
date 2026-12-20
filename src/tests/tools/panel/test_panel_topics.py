@@ -10,7 +10,7 @@ from textual.widgets import Static
 from panel.app import PanelApp
 from panel.data.hub import FakeHub
 from panel.data.topics_data import TopicFilter, TopicView, TopicWords
-from panel.screens.topics import TopicsScreen
+from panel.screens.topics import ECHO_EVERY, TopicsScreen
 from panel.widgets.box import Box
 from panel.widgets.modals import Confirm
 from panel.widgets.topics_table import TopicTable
@@ -88,6 +88,7 @@ def test_enter_echoes_the_selected_topic_at_most_five_times_a_second():
         table.move_cursor(row=table.names.index("/cmd_vel"))
         await pilot.pause(0.1)
         hub.topics.calls.clear()
+        began = time.monotonic()
         await pilot.press("enter")
         await pilot.pause(0.1)
         body = str(app.query_one("#t-body", Static).render())
@@ -95,7 +96,8 @@ def test_enter_echoes_the_selected_topic_at_most_five_times_a_second():
         assert "Echo: /cmd_vel" in str(app.query_one("#t-echo", Box).border_title)
         await pilot.pause(1.0)
         asked = [c for c in hub.topics.calls if c[0] == "message"]
-        assert 1 <= len(asked) <= 6
+        most = (time.monotonic() - began) / ECHO_EVERY + 1  # waits can take longer
+        assert 1 <= len(asked) <= most
 
     run(check)
 

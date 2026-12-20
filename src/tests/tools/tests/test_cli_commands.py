@@ -157,3 +157,9 @@ def test_a_package_of_the_config_group_is_known(dry):
 def test_setup_resolves_the_dependencies_of_every_package(dry):
     _, lines = dry("setup", "--ci")
     assert any("rosdep install --from-paths src --ignore-src" in line for line in lines)
+
+
+def test_setup_makes_the_panel_environment_alone(dry):
+    code, lines = dry("setup", "--panel")
+    assert code == 0 and any("pip install textual==" in line for line in lines)
+    assert not any("apt-get" in line or "rosdep" in line for line in lines)

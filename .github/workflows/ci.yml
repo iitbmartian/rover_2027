@@ -143,6 +143,16 @@ jobs:
         run: |
           source install/setup.bash
           python3 -m pytest src/tests/tools/tests -q -p no:cacheprovider
+      # rover panel has its own Python environment. A change of tools, of these tests or of configs selects it
+      - name: Test the terminal panel
+        if: needs.scope.outputs.packages == 'all' || contains(needs.scope.outputs.packages, 'rover_configs')
+        shell: bash
+        run: |
+          tools/rover setup --panel
+          ~/.rover/venv/bin/python -m pip install pytest-xdist==3.6.1
+          source install/setup.bash
+          # one file per processor at a time: 1 min instead of 4
+          ~/.rover/venv/bin/python -m pytest src/tests/tools/panel -q -rs -p no:cacheprovider -n auto --dist loadfile
       - name: Test Python units
         # NAMES is a list of package names, split into words on purpose
         run: |
