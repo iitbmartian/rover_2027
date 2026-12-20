@@ -199,6 +199,7 @@ topics:
       base_board: ["reliable, volatile"]
       shoulder_board: ["reliable, volatile"]
       elbow_board: ["reliable, volatile"]
+      gripper_board: ["reliable, volatile"]
     subscribers:
       can_manager_can0: ["reliable, volatile"]
       can_manager_can1: ["reliable, volatile"]
@@ -570,11 +571,11 @@ flow:
   # nominal rates: the periods of support/fakes/firmware_boards.py and the settings files. per: a field
   # that names the source; stamps only go forward within one source (each wheel board has its own rx topic)
   topics:
-    - {name: /hw/fr/state, type: rover_msgs/msg/Stm32BoardState, min_hz: 20.0, max_hz: 65.0, max_age: 0.5, per: board}
-    - {name: /hw/fl/state, type: rover_msgs/msg/Stm32BoardState, min_hz: 20.0, max_hz: 65.0, max_age: 0.5, per: board}
-    - {name: /hw/br/state, type: rover_msgs/msg/Stm32BoardState, min_hz: 20.0, max_hz: 65.0, max_age: 0.5, per: board}
-    - {name: /hw/bl/state, type: rover_msgs/msg/Stm32BoardState, min_hz: 20.0, max_hz: 65.0, max_age: 0.5, per: board}
-    - {name: /hw/wrist/state, type: rover_msgs/msg/Stm32BoardState, min_hz: 2.5, max_hz: 6.5, max_age: 0.5, per: board}
+    - {name: /hw/fr/state, type: rover_msgs/msg/Stm32BoardState, min_hz: 40.0, max_hz: 130.0, max_age: 0.5, per: board}
+    - {name: /hw/fl/state, type: rover_msgs/msg/Stm32BoardState, min_hz: 40.0, max_hz: 130.0, max_age: 0.5, per: board}
+    - {name: /hw/br/state, type: rover_msgs/msg/Stm32BoardState, min_hz: 40.0, max_hz: 130.0, max_age: 0.5, per: board}
+    - {name: /hw/bl/state, type: rover_msgs/msg/Stm32BoardState, min_hz: 40.0, max_hz: 130.0, max_age: 0.5, per: board}
+    - {name: /hw/wrist/state, type: rover_msgs/msg/Stm32BoardState, min_hz: 40.0, max_hz: 130.0, max_age: 0.5, per: board}
     - {name: /hw/base/state, type: rover_msgs/msg/Stm32BoardState, min_hz: 40.0, max_hz: 130.0, max_age: 0.5, per: board}
     - {name: /can/can0/health, type: rover_msgs/msg/CanHealth, min_hz: 1.4, max_hz: 6.0, max_age: 0.5}
     - {name: /can/can1/health, type: rover_msgs/msg/CanHealth, min_hz: 1.4, max_hz: 6.0, max_age: 0.5}

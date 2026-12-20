@@ -35,7 +35,7 @@ topics:
     type: rover_msgs/msg/DriveStatus
     publishers:
       wheel_controller: ["reliable, transient local"]
-    subscribers:
+    subscribers: {}
   - name: /mobility/steer_rate_cmd
     type: std_msgs/msg/Float64
     publishers: {}
@@ -147,7 +147,7 @@ frames:
   target: mock
   messages:
     - {topic: /mobility/wheel_odom, frame: odom, child: base_footprint}
-    - {topic: /mobility/joint_states, frame: base_link, child: ""}
+    - {topic: /mobility/joint_states, frame: "", child: ""}
 stop:
   drive: {speed: 0.3, rate: 20.0, moving: 0.15}  # m/s, Hz, m/s of wheel odometry
   moving_wheel: 0.5  # rad/s of a wheel speed setpoint
