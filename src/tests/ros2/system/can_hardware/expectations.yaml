@@ -271,22 +271,22 @@ topics:
       base_board: ["reliable, volatile"]
     subscribers: {}
   - name: /hw/shoulder/command
-    type: rover_msgs/msg/OdriveAxisCommand
+    type: rover_msgs/msg/OdriveBoardCommand
     publishers: {}
     subscribers:
       shoulder_board: ["reliable, volatile"]
   - name: /hw/elbow/command
-    type: rover_msgs/msg/OdriveAxisCommand
+    type: rover_msgs/msg/OdriveBoardCommand
     publishers: {}
     subscribers:
       elbow_board: ["reliable, volatile"]
   - name: /hw/shoulder/state
-    type: rover_msgs/msg/OdriveAxisState
+    type: rover_msgs/msg/OdriveBoardState
     publishers:
       shoulder_board: ["reliable, volatile"]
     subscribers: {}
   - name: /hw/elbow/state
-    type: rover_msgs/msg/OdriveAxisState
+    type: rover_msgs/msg/OdriveBoardState
     publishers:
       elbow_board: ["reliable, volatile"]
     subscribers: {}

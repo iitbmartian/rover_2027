@@ -15,8 +15,8 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
     BoardHeartbeat,
     CanFrame,
-    OdriveAxisCommand,
-    OdriveAxisState,
+    OdriveBoardCommand,
+    OdriveBoardState,
     Stm32BoardCommand,
     Stm32BoardState,
 )
@@ -41,8 +41,8 @@ class BoardSide(Probe):
         super().__init__(f"{board}_cases")
         self.board = board
         self.odrive = board in ("shoulder", "elbow")
-        self.state_type = OdriveAxisState if self.odrive else Stm32BoardState
-        self.command_type = OdriveAxisCommand if self.odrive else Stm32BoardCommand
+        self.state_type = OdriveBoardState if self.odrive else Stm32BoardState
+        self.command_type = OdriveBoardCommand if self.odrive else Stm32BoardCommand
         self.feed = self.create_publisher(CanFrame, f"can/{board}/rx", 100)
         self.command = self.create_publisher(self.command_type, f"hw/{board}/command", 10)
         self.brake = self.create_publisher(Bool, "safety/brake", LATCHED)
@@ -211,7 +211,7 @@ def test_the_commands_of_the_book_give_the_bytes_of_the_book(ros, tmp_path, boar
 
 
 def odrive_message(**values):
-    message = OdriveAxisCommand()
+    message = OdriveBoardCommand()
     message.requested_state = message.control_mode = message.input_mode = -1
     message.input_position = message.velocity_feedforward = message.input_velocity = float("nan")
     for name, value in values.items():

@@ -47,6 +47,13 @@ TEST_F(ParameterReaderTest, a_value_that_is_not_set_is_named_with_its_file)
   }
 }
 
+TEST_F(ParameterReaderTest, a_file_in_a_folder_is_named_from_configs)
+{
+  const rover_can_bus::ParameterNotSet error("tick_period", "bench/boards.yaml");
+  EXPECT_STREQ(
+    error.what(), "parameter tick_period is not set; it belongs in configs/bench/boards.yaml");
+}
+
 TEST_F(ParameterReaderTest, an_optional_value_is_empty_until_it_is_set)
 {
   rclcpp::Node node("parameter_reader_optional_test");

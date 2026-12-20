@@ -61,6 +61,23 @@ FrameRule wheel_motors()
   return rule;
 }
 
+// The gripper's motors frame: the wheel's, without the duty of a second motor, and a servo byte. The
+// bytes 0 and 1 are the ones of that duty: no field claims them, so they stay 0.
+FrameRule gripper_motors()
+{
+  FrameRule rule;
+  rule.name = "motors";
+  rule.type = 9;
+  rule.length = 6;
+  rule.fields = {field("motor1.duty", 2, Type::kInt16), field("sequence", 4, Type::kUint8),
+    field("servo", 5, Type::kUint8)};
+  rule.fields[0].full = 1000.0;
+  rule.fields[1].counter = std::make_pair(1, 255);
+  rule.fields[2].full = 255.0;
+  rule.safe = {0, 0, 0, 0, 0, 0};
+  return rule;
+}
+
 // The wrist's motors frame: uint8 pwm at 255 with a direction byte before it.
 FrameRule wrist_motors()
 {
@@ -95,6 +112,15 @@ TEST(FrameEncoder, FullGivesTheRawValueRoundedToTheNearest)
   const Encoding negative = encoder.encode(lookup({{"motor2.duty", -0.25}, {"motor1.duty", 0.0}}));
   EXPECT_EQ(first_bytes(negative.frames[0])[0], 0x06);
   EXPECT_EQ(first_bytes(negative.frames[0])[1], 0xff);
+}
+
+TEST(FrameEncoder, BytesThatNoFieldClaimsGoOutAsZero)
+{
+  FrameEncoder encoder({gripper_motors()});
+  const Encoding found = encoder.encode(lookup({{"motor1.duty", 0.5}, {"servo", 1.0}}));
+  ASSERT_EQ(found.frames.size(), 1u);
+  EXPECT_EQ(
+    first_bytes(found.frames[0]), (std::vector<uint8_t>{0x00, 0x00, 0xf4, 0x01, 0x01, 0xff}));
 }
 
 TEST(FrameEncoder, TheCounterAdvancesPerFrameSentAndWrapsFromLastToFirst)
@@ -276,6 +302,37 @@ TEST(SafeFrames, AFrameWithoutSafeBytesGivesNone)
 {
   SafeFrames safe({estop()});
   EXPECT_TRUE(safe.due().empty());
+}
+
+TEST(FrameEncoder, AMaskedFieldsShareAByteWithoutOverwritingEachOther)
+{
+  FrameRule rule;
+  rule.name = "flags";
+  rule.type = 12;
+  rule.length = 1;
+  rule.fields = {field("a.time", 0, Type::kUint8), field("a.limit1", 0, Type::kUint8),
+    field("a.limit2", 0, Type::kUint8)};
+  rule.fields[0].field.mask = 0x3F;
+  rule.fields[1].field.mask = 0x40;
+  rule.fields[2].field.mask = 0x80;
+  FrameEncoder encoder({rule});
+  const Encoding out = encoder.encode(lookup({{"a.time", 37}, {"a.limit1", 0}, {"a.limit2", 1}}));
+  ASSERT_EQ(out.frames.size(), 1u);
+  EXPECT_EQ(first_bytes(out.frames[0]), (std::vector<uint8_t>{0xa5}));
+}
+
+TEST(FrameEncoder, AValueThatDoesNotFitItsMaskRefusesTheCommand)
+{
+  FrameRule rule;
+  rule.name = "flags";
+  rule.type = 12;
+  rule.length = 1;
+  rule.fields = {field("a.time", 0, Type::kUint8)};
+  rule.fields[0].field.mask = 0x3F;
+  FrameEncoder encoder({rule});
+  const Encoding out = encoder.encode(lookup({{"a.time", 64}}));
+  EXPECT_TRUE(out.frames.empty());
+  EXPECT_FALSE(out.refusal.empty());
 }
 
 }  // namespace

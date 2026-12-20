@@ -1,6 +1,6 @@
 """One ODrive axis: the start sequence, readiness from its status, and the command of its part of an
 arm command. The cases of the stage 1 ODrive node; a frame there is the fields of
-an OdriveAxisCommand here, in motor turns."""
+an OdriveBoardCommand here, in motor turns."""
 
 import math
 

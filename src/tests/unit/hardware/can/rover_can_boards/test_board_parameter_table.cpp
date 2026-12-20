@@ -25,16 +25,18 @@ using rclcpp::ParameterValue;
 const std::vector<std::string> kNames = {
   "board", "node_id", "rx_topic", "tx_topic", "health_topic", "diagnostics_topic", "rx_depth",
   "tx_depth", "diagnostics_rate", "health_period", "restart_delay", "state_topic",
-  "command_topic", "brake_topic", "state_depth", "command_depth", "accept_commands",
+  "command_topic", "state_depth", "command_depth", "accept_commands",
   "dump_service", "trace.direction", "trace.throttle", "event_log_size", "heartbeat.reply",
   "heartbeat.timeout", "heartbeat.request", "heartbeat.period", "heartbeat.value_max",
   "rx.heartbeat_reply.type", "rx.heartbeat_reply.length", "rx.heartbeat_reply.fields",
+  "rx.motor1_sensors.period",
   "rx.heartbeat_reply.field.sum.offset", "rx.heartbeat_reply.field.sum.type", "tx.heartbeat.type",
   "tx.heartbeat.length", "status.field", "status.names", "ready.conditions",
   "ready.protocol.field", "ready.protocol.equals", "ready.fresh_start.status",
   "ready.fresh_start.clear", "ready.fresh_start.reason", "rx_frames", "tx_frames",
-  "rx.sensors.field.motor1.angle.scale", "rx.sensors.field.motor1.angle.invalid",
-  "rx.sensors.field.motor1.angle.range", "rx.sensors.field.motor1.angle.unit",
+  "rx.sensors.field.motor1.encoder.scale", "rx.sensors.field.motor1.encoder.invalid",
+  "rx.sensors.field.motor1.encoder.range", "rx.sensors.field.motor1.encoder.unit",
+  "rx.sensors.field.motor1.encoder.mask",
   "tx.motors.field.motor1.duty.full", "tx.motors.field.motor1.duty.sign_offset",
   "tx.motors.field.seq.counter", "tx.motors.field.mode.constant", "tx.motors.safe",
   "tx.motors.at_start", "tx.estop.send_when", "tx.input_vel.unless", "tx.controller_mode.cancels",
@@ -84,10 +86,11 @@ TEST(BoardParameterTable, IdsTopicsDepthsAndFrameRulesRestart)
 {
   const auto found = table();
   for (const char * name :
-    {"board", "node_id", "rx_topic", "brake_topic", "dump_service", "rx_depth", "command_depth",
+    {"board", "node_id", "rx_topic", "command_topic", "dump_service", "rx_depth", "command_depth",
       "accept_commands", "heartbeat.reply", "heartbeat.request", "heartbeat.value_max",
       "status.names", "ready.conditions", "ready.protocol.equals", "rx_frames", "tx_frames",
-      "rx.heartbeat_reply.type", "rx.sensors.field.motor1.angle.scale", "tx.motors.safe"})
+      "rx.heartbeat_reply.type", "rx.motor1_sensors.period",
+      "rx.sensors.field.motor1.encoder.scale", "tx.motors.safe"})
   {
     EXPECT_EQ(found.at(name).kind, ParameterKind::kRestart) << name;
   }
@@ -95,11 +98,12 @@ TEST(BoardParameterTable, IdsTopicsDepthsAndFrameRulesRestart)
 
 TEST(BoardParameterTable, ANameWithoutARowIsRefused)
 {
-  EXPECT_THROW(BoardParameterTable::build({"brake_depth"}), std::invalid_argument);
-  EXPECT_THROW(BoardParameterTable::build({"rx.sensors.field.motor1.angle.shade"}),
+  EXPECT_THROW(BoardParameterTable::build({"brake_topic"}), std::invalid_argument);
+  EXPECT_THROW(BoardParameterTable::build({"rx.sensors.field.motor1.encoder.shade"}),
     std::invalid_argument);
   EXPECT_THROW(BoardParameterTable::build({"ready.protocol.colour"}), std::invalid_argument);
   EXPECT_THROW(BoardParameterTable::build({"tx.motors.speed"}), std::invalid_argument);
+  EXPECT_THROW(BoardParameterTable::build({"tx.motors.period"}), std::invalid_argument);
 }
 
 TEST(BoardParameterTable, ANameAskedTwiceGivesOneEntry)
@@ -147,7 +151,7 @@ TEST(BoardParameterTable, TheRestartValuesOfTheNodeAreChecked)
   EXPECT_EQ(refusal("rx_topic", ParameterValue(std::string("can/fr/rx"))), "");
   EXPECT_NE(refusal("rx_topic", ParameterValue(std::string("can fr"))), "");
   EXPECT_NE(refusal("rx_topic", ParameterValue(std::string(""))), "");
-  EXPECT_NE(refusal("brake_topic", ParameterValue(std::string("safety//brake"))), "");
+  EXPECT_NE(refusal("command_topic", ParameterValue(std::string("hw//command"))), "");
   EXPECT_NE(refusal("dump_service", ParameterValue(std::string("9dump"))), "");
   EXPECT_NE(refusal("board", ParameterValue(std::string(""))), "");
   EXPECT_NE(refusal("accept_commands", ParameterValue(int64_t{1})), "");
@@ -160,15 +164,23 @@ TEST(BoardParameterTable, TheFrameAndFieldRulesAreChecked)
   EXPECT_EQ(refusal("rx.heartbeat_reply.type", ParameterValue(int64_t{6})), "");
   EXPECT_NE(refusal("rx.heartbeat_reply.type", ParameterValue(int64_t{300})), "");
   EXPECT_NE(refusal("tx.heartbeat.length", ParameterValue(int64_t{9})), "");
+  const std::string period = "rx.motor1_sensors.period";
+  EXPECT_EQ(refusal(period, ParameterValue(0.01)), "");
+  EXPECT_EQ(refusal(period, ParameterValue(0.0)), "");  // not periodic: published at once
+  EXPECT_NE(refusal(period, ParameterValue(-0.01)), "");
+  EXPECT_NE(refusal(period, ParameterValue(kNan)), "");
   const std::string type = "rx.heartbeat_reply.field.sum.type";
   EXPECT_EQ(refusal(type, ParameterValue(std::string("uint16"))), "");
   EXPECT_NE(refusal(type, ParameterValue(std::string("uint7"))), "");
   EXPECT_NE(refusal("rx.heartbeat_reply.field.sum.offset", ParameterValue(int64_t{8})), "");
-  EXPECT_NE(refusal("rx.sensors.field.motor1.angle.scale", ParameterValue(0.0)), "");
-  EXPECT_NE(refusal("rx.sensors.field.motor1.angle.scale", ParameterValue(kNan)), "");
-  EXPECT_EQ(refusal("rx.sensors.field.motor1.angle.scale", ParameterValue(-0.001)), "");
+  EXPECT_NE(refusal("rx.sensors.field.motor1.encoder.scale", ParameterValue(0.0)), "");
+  EXPECT_NE(refusal("rx.sensors.field.motor1.encoder.scale", ParameterValue(kNan)), "");
+  EXPECT_EQ(refusal("rx.sensors.field.motor1.encoder.scale", ParameterValue(-0.001)), "");
   EXPECT_NE(refusal("tx.motors.field.motor1.duty.full", ParameterValue(-255.0)), "");
-  EXPECT_NE(refusal("rx.sensors.field.motor1.angle.range", ParameterValue(int64_t{0})), "");
+  EXPECT_NE(refusal("rx.sensors.field.motor1.encoder.range", ParameterValue(int64_t{0})), "");
+  EXPECT_EQ(refusal("rx.sensors.field.motor1.encoder.mask", ParameterValue(int64_t{0x3F})), "");
+  EXPECT_NE(refusal("rx.sensors.field.motor1.encoder.mask", ParameterValue(int64_t{0})), "");
+  EXPECT_NE(refusal("rx.sensors.field.motor1.encoder.mask", ParameterValue(int64_t{1} << 33)), "");
   EXPECT_NE(refusal("tx.motors.field.motor1.duty.sign_offset", ParameterValue(int64_t{-1})), "");
   EXPECT_EQ(refusal("tx.motors.field.seq.counter",
     ParameterValue(std::vector<int64_t>{1, 255})), "");

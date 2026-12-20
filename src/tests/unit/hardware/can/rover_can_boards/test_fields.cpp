@@ -7,25 +7,33 @@
 
 #include "rover_can_boards/odrive/odrive_fields.hpp"
 #include "rover_can_boards/stm32/stm32_fields.hpp"
+#include "rover_can_boards/stm32/stm32_servo_fields.hpp"
 
 namespace
 {
 
 using rover_can_boards::OdriveFields;
 using rover_can_boards::Stm32Fields;
+using rover_can_boards::Stm32ServoFields;
 
 TEST(Stm32Fields, ABlankStateHasNanFloatsAndMinusOneIntegers)
 {
   const auto state = Stm32Fields::blank_state();
-  EXPECT_TRUE(std::isnan(state.motor1.angle));
-  EXPECT_TRUE(std::isnan(state.motor2.angle_range));
-  EXPECT_TRUE(std::isnan(state.motor2.velocity));
+  EXPECT_TRUE(std::isnan(state.motor1.encoder.count));
+  EXPECT_TRUE(std::isnan(state.motor2.encoder.range));
+  EXPECT_TRUE(std::isnan(state.motor2.imu.gyro_rate));
   EXPECT_TRUE(std::isnan(state.motor1.current));
   EXPECT_EQ(state.motor1.limit1, -1);
   EXPECT_EQ(state.motor2.limit2, -1);
-  EXPECT_EQ(state.sensors.magnetic_encoder_status, -1);
-  EXPECT_EQ(state.sensors.imu_ok, -1);
-  EXPECT_EQ(state.sensors.i2c_errors, -1);
+  for (const auto * motor : {&state.motor1, &state.motor2}) {
+    EXPECT_TRUE(std::isnan(motor->board_time));
+    EXPECT_TRUE(std::isnan(motor->board_time_range));
+    EXPECT_TRUE(std::isnan(motor->encoder.count));
+    EXPECT_TRUE(std::isnan(motor->encoder.range));
+    EXPECT_TRUE(std::isnan(motor->magnetic_encoder.count));
+    EXPECT_TRUE(std::isnan(motor->magnetic_encoder.range));
+    EXPECT_TRUE(std::isnan(motor->imu.gyro_rate));
+  }
 }
 
 TEST(Stm32Fields, EveryStateFieldCanBeSetByNameAndLandsInItsField)
@@ -36,18 +44,41 @@ TEST(Stm32Fields, EveryStateFieldCanBeSetByNameAndLandsInItsField)
   for (const std::string & name : Stm32Fields::state_names()) {
     EXPECT_TRUE(Stm32Fields::set_state(state, name, 1.0, stamp)) << name;
   }
-  EXPECT_EQ(state.motor1.angle, 1.0);
-  EXPECT_EQ(state.motor1.angle_range, 1.0);
-  EXPECT_EQ(state.motor2.velocity, 1.0);
+  EXPECT_EQ(state.motor1.encoder.count, 1.0);
+  EXPECT_EQ(state.motor1.magnetic_encoder.range, 1.0);
+  EXPECT_EQ(state.motor2.imu.gyro_rate, 1.0);
   EXPECT_EQ(state.motor2.current, 1.0);
   EXPECT_EQ(state.motor1.limit1, 1);
   EXPECT_EQ(state.motor2.limit2, 1);
-  EXPECT_EQ(state.sensors.magnetic_encoder_status, 1);
-  EXPECT_EQ(state.sensors.imu_status, 1);
-  EXPECT_EQ(state.sensors.imu_ok, 1);
-  EXPECT_EQ(state.sensors.i2c_errors, 1);
   EXPECT_EQ(state.motor1.stamp.sec, 7);
-  EXPECT_EQ(state.sensors.stamp.sec, 7);
+  EXPECT_EQ(state.motor1.board_time, 1.0);
+  EXPECT_EQ(state.motor1.board_time_range, 1.0);
+  EXPECT_EQ(state.motor2.encoder.count, 1.0);
+  EXPECT_EQ(state.motor2.encoder.range, 1.0);
+  EXPECT_EQ(state.motor1.magnetic_encoder.count, 1.0);
+  EXPECT_EQ(state.motor2.magnetic_encoder.range, 1.0);
+  EXPECT_EQ(state.motor1.imu.gyro_rate, 1.0);
+}
+
+TEST(Stm32Fields, TheSensorFieldsAreNamedPerMotorAndKeepTheirNan)
+{
+  auto state = Stm32Fields::blank_state();
+  EXPECT_TRUE(Stm32Fields::set_state(state, "motor2.magnetic_encoder", 1024.0, {}));
+  EXPECT_EQ(state.motor2.magnetic_encoder.count, 1024.0);
+  EXPECT_TRUE(std::isnan(state.motor1.magnetic_encoder.count));
+  Stm32Fields::set_state(state, "motor2.magnetic_encoder", std::nan(""), {});
+  EXPECT_TRUE(std::isnan(state.motor2.magnetic_encoder.count));
+}
+
+TEST(Stm32Fields, ASensorValueMovesTheStampButARangeDoesNot)
+{
+  auto state = Stm32Fields::blank_state();
+  builtin_interfaces::msg::Time stamp;
+  stamp.sec = 5;
+  Stm32Fields::set_state(state, "motor1.encoder_range", 65536.0, stamp);
+  EXPECT_EQ(state.motor1.stamp.sec, 0);
+  Stm32Fields::set_state(state, "motor1.encoder", 12.0, stamp);
+  EXPECT_EQ(state.motor1.stamp.sec, 5);
 }
 
 TEST(Stm32Fields, ALimitIsOneForAnyValueButZeroAndMinusOneForNan)
@@ -73,10 +104,10 @@ TEST(Stm32Fields, ALimitDoesNotMoveTheStampOfTheMotorsValues)
 TEST(Stm32Fields, AnUnknownStateNameIsRefusedAndChangesNothing)
 {
   auto state = Stm32Fields::blank_state();
-  for (const char * name : {"motor3.angle", "motor1.duty", "motor1.", "angle", "sensors.x", ""}) {
+  for (const char * name : {"motor3.encoder", "motor1.duty", "motor1.", "angle", "sensors.x", ""}) {
     EXPECT_FALSE(Stm32Fields::set_state(state, name, 1.0, {})) << name;
   }
-  EXPECT_TRUE(std::isnan(state.motor1.angle));
+  EXPECT_TRUE(std::isnan(state.motor1.encoder.count));
 }
 
 TEST(Stm32Fields, EveryCommandFieldIsReadByNameAndNotSetIsEmpty)
@@ -84,27 +115,51 @@ TEST(Stm32Fields, EveryCommandFieldIsReadByNameAndNotSetIsEmpty)
   Stm32Fields::Command command;
   command.motor1.duty = 0.25;
   command.motor2.duty = std::nan("");
-  command.request_check = true;
   EXPECT_EQ(Stm32Fields::command_value(command, "motor1.duty"), 0.25);
   EXPECT_FALSE(Stm32Fields::command_value(command, "motor2.duty").has_value());
-  EXPECT_EQ(Stm32Fields::command_value(command, "request_check"), 1.0);
-  command.request_check = false;
-  EXPECT_FALSE(Stm32Fields::command_value(command, "request_check").has_value());
   EXPECT_FALSE(Stm32Fields::command_value(command, "motor3.duty").has_value());
   for (const std::string & name : Stm32Fields::command_names()) {
     EXPECT_NE(name, "");
   }
 }
 
-TEST(Stm32Fields, TheLabelNamesTheBoardTheFrameAndTheStamp)
+TEST(Stm32Fields, TheLabelNamesTheBoardAndTheStamp)
 {
   auto state = Stm32Fields::blank_state();
   builtin_interfaces::msg::Time stamp;
   stamp.sec = 9;
-  Stm32Fields::label(state, "fr", "sensors", stamp);
+  Stm32Fields::label(state, "fr", stamp);
   EXPECT_EQ(state.board, "fr");
-  EXPECT_EQ(state.frame, "sensors");
   EXPECT_EQ(state.header.stamp.sec, 9);
+}
+
+TEST(Stm32ServoFields, TheStateHasOneMotorAndRefusesTheSecond)
+{
+  auto state = Stm32ServoFields::blank_state();
+  EXPECT_TRUE(std::isnan(state.motor1.encoder.count));
+  EXPECT_EQ(state.motor1.limit1, -1);
+  for (const std::string & name : Stm32ServoFields::state_names()) {
+    EXPECT_TRUE(Stm32ServoFields::set_state(state, name, 1.0, {})) << name;
+    EXPECT_EQ(name.compare(0, 7, "motor1."), 0) << name;
+  }
+  EXPECT_FALSE(Stm32ServoFields::set_state(state, "motor2.encoder", 1.0, {}));
+  EXPECT_EQ(state.motor1.encoder.count, 1.0);
+}
+
+TEST(Stm32ServoFields, ASetServoPositionIsNoStopAndBelowZeroIsNone)
+{
+  Stm32ServoFields::Command command;
+  EXPECT_LT(command.servo, 0.0);  // the default: none, the servo holds
+  EXPECT_FALSE(Stm32ServoFields::command_value(command, "servo").has_value());
+  command.motor1.duty = 0.0;
+  EXPECT_TRUE(Stm32ServoFields::is_zero(command));
+  command.servo = 0.0;
+  EXPECT_EQ(Stm32ServoFields::command_value(command, "servo"), 0.0);
+  EXPECT_FALSE(Stm32ServoFields::is_zero(command));
+  command.servo = 0.4;
+  command.motor1.duty = 0.25;
+  EXPECT_EQ(Stm32ServoFields::command_value(command, "motor1.duty"), 0.25);
+  EXPECT_FALSE(Stm32ServoFields::command_value(command, "motor2.duty").has_value());
 }
 
 TEST(OdriveFields, ABlankStateHasMinusOneIntegersAndNanEstimates)
@@ -138,7 +193,7 @@ TEST(OdriveFields, AnUnknownStateNameIsRefused)
 {
   auto state = OdriveFields::blank_state();
   EXPECT_FALSE(OdriveFields::set_state(state, "axis_status", 1.0, {}));
-  EXPECT_FALSE(OdriveFields::set_state(state, "motor1.angle", 1.0, {}));
+  EXPECT_FALSE(OdriveFields::set_state(state, "motor1.encoder", 1.0, {}));
 }
 
 TEST(OdriveFields, EveryCommandFieldIsReadByNameAndNotSetIsEmpty)

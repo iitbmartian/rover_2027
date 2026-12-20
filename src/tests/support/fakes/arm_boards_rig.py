@@ -15,8 +15,8 @@ from rover_msgs.msg import (
     ArmJog,
     ArmStatus,
     BoardHeartbeat,
-    OdriveAxisCommand,
-    OdriveAxisState,
+    OdriveBoardCommand,
+    OdriveBoardState,
     Stm32BoardCommand,
 )
 from rover_node_kit.node.qos import LATCHED
@@ -37,7 +37,7 @@ class ArmBoardsRig:
         self.status = {"shoulder": "ready", "elbow": "ready"}  # ready, idle or none
         self.healthy = dict.fromkeys(BOARDS, True)
         for board in BOARDS:
-            kind = Stm32BoardCommand if board in PAIRS else OdriveAxisCommand
+            kind = Stm32BoardCommand if board in PAIRS else OdriveBoardCommand
             self.probe.listen(f"hw/{board}/command", kind, 5000)
         self.probe.listen("arm/state", ArmStatus, LATCHED)
         self.jogs = self.probe.create_publisher(ArmJog, "arm/jog", 10)
@@ -49,7 +49,7 @@ class ArmBoardsRig:
             for b in BOARDS
         }
         self.states = {
-            b: self.probe.create_publisher(OdriveAxisState, f"hw/{b}/state", 10) for b in ODRIVES
+            b: self.probe.create_publisher(OdriveBoardState, f"hw/{b}/state", 10) for b in ODRIVES
         }
         self.probe.create_timer(0.05, self._jog)
         self.probe.create_timer(0.1, self._report)
@@ -67,7 +67,7 @@ class ArmBoardsRig:
         for board, says in self.status.items():
             if says != "none":
                 ready = says == "ready"
-                state = OdriveAxisState(
+                state = OdriveBoardState(
                     board=board,
                     frame="heartbeat",
                     axis_error=0,

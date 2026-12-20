@@ -9,10 +9,11 @@ can_bus_can1:
     - shoulder
     - elbow
     - base
+    - gripper
     device:
       wrist:
         node_id: 9
-        class: wrist
+        class: stm32
         tx_depth: 4
       shoulder:
         node_id: 6
@@ -23,48 +24,45 @@ can_bus_can1:
         class: odrive
         tx_depth: 4
       base:
-        node_id: 8
-        class: base
+        node_id: 5
+        class: stm32
+        tx_depth: 4
+      gripper:
+        node_id: 10
+        class: stm32_servo
         tx_depth: 4
     classes:
-    - wrist
+    - stm32
     - odrive
-    - base
+    - stm32_servo
     restart_ms: 100
     txqueuelen: 4
     rx_topic: can/{device}/rx
     tx_topic: can/{device}/tx
     class:
-      wrist:
+      stm32:
         tx:
         - motors
         - heartbeat
         motors:
-          type: 18
+          type: 9
           kind: command
-          length: 4
+          length: 5
           safe:
           - 0
           - 0
           - 0
           - 0
+          - 0
         heartbeat:
-          type: 0
+          type: 2
           kind: command
           length: 2
       odrive:
         tx:
-        - estop
         - axis_state
         - controller_mode
-        - input_pos
         - input_vel
-        estop:
-          type: 2
-          kind: stop
-          length: 0
-          cancels:
-          - input_vel
         axis_state:
           type: 7
           kind: event
@@ -72,12 +70,6 @@ can_bus_can1:
         controller_mode:
           type: 11
           kind: event
-          length: 8
-          cancels:
-          - input_vel
-        input_pos:
-          type: 12
-          kind: command
           length: 8
           cancels:
           - input_vel
@@ -95,20 +87,22 @@ can_bus_can1:
           - 0
           - 0
           at_start: false
-      base:
+      stm32_servo:
         tx:
         - motors
         - heartbeat
         motors:
-          type: 18
+          type: 9
           kind: command
-          length: 4
+          length: 6
           safe:
           - 0
           - 0
           - 0
           - 0
+          - 0
+          - 0
         heartbeat:
-          type: 0
+          type: 2
           kind: command
           length: 2

@@ -2,8 +2,8 @@
 
 can/<w>/tx (what the board nodes send) -> four FakeWheelBoard -> can/<w>/rx (what the boards send),
 as CanFrame on the topics of the driver. A board answers a heartbeat request with its reply, takes
-the motors frame with its 200 ms timeout, sends the sensors frame at the board period and a limit
-frame when a limit switch changes. As the firmware does, a board reports `restarted` until
+the motors frame with its 200 ms timeout and sends the two motor sensor frames at the board
+period. As the firmware does, a board reports `restarted` until
 restarted_hold after its first heartbeat reply following a boot. The real board nodes of
 rover_can_boards run on it, and wheel_boards on them.
 """
@@ -41,7 +41,7 @@ class FakeWheelsNode(Node):
                 CanFrame, self._topic(tx, w), lambda msg, w=w: self.on_frame(w, msg), FRAME_DEPTH
             )
         self.create_timer(SIM_PERIOD, self.simulate)
-        self.create_timer(self.boards["fl"].settings["board_period"], self.send_sensors)
+        self.create_timer(self.boards["fl"].can.frame("motor1_sensors").period, self.send_sensors)
 
     def _name(self, parameter):
         value = self.declare_parameter(parameter, Parameter.Type.STRING).value
@@ -78,18 +78,18 @@ class FakeWheelsNode(Node):
         self.frames_out[wheel].publish(msg)
 
     def simulate(self):
-        """Move the motors; send the limit frames of a changed switch."""
+        """Move the motors and the limit switches."""
         now = self._seconds()
-        for wheel, board in self.boards.items():
-            for kind, data in board.step(SIM_PERIOD, now):
-                self.send(wheel, kind, data)
+        for board in self.boards.values():
+            board.step(SIM_PERIOD, now)
 
     def send_sensors(self):
-        """The sensors frame of every board that is not silent."""
+        """The two motor sensor frames of every board that is not silent."""
+        now = self._seconds()
         for wheel, board in self.boards.items():
             if not board.silent:
-                kind, data = board.sensors()
-                self.send(wheel, kind, data)
+                for kind, data in board.sensors(now):
+                    self.send(wheel, kind, data)
 
     def _seconds(self):
         return self.get_clock().now().nanoseconds * 1e-9

@@ -1,6 +1,6 @@
 # The ODrive class (shoulder, elbow) as the nodes of stage 1 treated it: heartbeat frames to OdriveStatus
 # and ArmCommand to the CANSimple frames. Those nodes and both messages are removed; the cases are kept
-# as the record of that behaviour, and `views` names the field of OdriveAxisState or OdriveAxisCommand
+# as the record of that behaviour, and `views` names the field of OdriveBoardState or OdriveBoardCommand
 # that each of their values became. The old actuator clamped a velocity feed forward to the int16 of
 # its frame (as the largest value in that direction); OdriveAxis of arm_boards does the same.
 #   heartbeat (type 1, 6 bytes): axis_error uint32, axis_state uint8, procedure_result uint8;

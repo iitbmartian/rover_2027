@@ -74,10 +74,10 @@ TEST(BoardTrace, ALineHasTheBytesAndTheFieldsByNameAndUnit)
   frame.type = 4;
   frame.length = 3;
   frame.data = {0x01, 0xAB, 0x02};
-  frame.values = {{"motor1.current", 0.5, "A"}, {"motor1.angle", 12, ""}};
+  frame.values = {{"motor1.current", 0.5, "A"}, {"motor1.encoder", 12, ""}};
   EXPECT_EQ(
     trace.line(TraceSide::kRx, frame),
-    "fr rx motor_state type 4 length 3 data 01 AB 02 | motor1.current 0.5 A, motor1.angle 12");
+    "fr rx motor_state type 4 length 3 data 01 AB 02 | motor1.current 0.5 A, motor1.encoder 12");
   EXPECT_EQ(trace.line(TraceSide::kTx, frame).substr(0, 5), "fr tx");
 }
 

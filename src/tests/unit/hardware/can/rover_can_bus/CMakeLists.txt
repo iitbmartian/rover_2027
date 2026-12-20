@@ -1,4 +1,5 @@
 find_package(rover_can_bus REQUIRED)
+find_package(std_msgs REQUIRED)
 foreach(name test_board_counters test_bus_stats_message test_config test_cpu_affinity test_driver
     test_driver_dump test_event_log test_frame_trace test_histogram test_tx_queue test_watchdog)
   ament_add_ros_isolated_gtest(rover_can_bus_${name} ${name}.cpp)
@@ -12,10 +13,11 @@ foreach(name test_control test_csv_log test_health)
     target_link_libraries(rover_can_bus_${name} rover_can_bus::rover_can_bus_manager_core)
   endif()
 endforeach()
-foreach(name test_live_parameters test_parameter_reader)
+foreach(name test_live_parameters test_parameter_checks test_parameter_reader test_state_subscription)
   ament_add_ros_isolated_gtest(rover_can_bus_${name} ${name}.cpp)
   if(TARGET rover_can_bus_${name})
-    target_link_libraries(rover_can_bus_${name} rover_can_bus::rover_can_bus_parameters)
+    target_link_libraries(rover_can_bus_${name}
+      rover_can_bus::rover_can_bus_parameters ${std_msgs_TARGETS})
   endif()
 endforeach()
 foreach(name test_codec test_stream test_wheel_names)
@@ -27,7 +29,7 @@ endforeach()
 # the supervisor and the doctor: their rules, checks and collectors, with the fakes of fakes/
 foreach(name test_board_beats test_board_collector test_bus_tracker test_can_doctor
     test_can_messages
-    test_can_summary test_can_supervisor_logic test_command_plan test_controller_collector
+    test_can_summary test_board_layout test_can_supervisor_logic test_command_plan test_controller_collector
     test_direct_rows test_driver_keeper test_flight_recorder test_frame_topics
     test_interface_collector test_open_call test_power_collector test_snapshot_names
     test_status_text)

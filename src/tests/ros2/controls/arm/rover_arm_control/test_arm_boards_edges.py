@@ -7,7 +7,7 @@ import pytest
 from rclpy.parameter import Parameter
 from rover_arm_control.boards import arm_boards_node
 from rover_arm_control.boards.command_lock import Verdict
-from rover_msgs.msg import BoardHeartbeat, OdriveAxisState
+from rover_msgs.msg import BoardHeartbeat, OdriveBoardState
 from test_arm_boards_chain import arm_boards
 
 pytestmark = pytest.mark.ros
@@ -41,13 +41,13 @@ def answer(node, board, verdict):
 
 
 def test_a_message_with_no_stamp_has_no_age(node):
-    assert node._age(OdriveAxisState().status_stamp) is None
+    assert node._age(OdriveBoardState().status_stamp) is None
 
 
 def test_an_axis_state_with_no_status_stamp_is_not_judged(node, monkeypatch):
     judged = []
     monkeypatch.setattr(node, "_report", lambda *args: judged.append(args))
-    node.on_axis_state("shoulder", OdriveAxisState())
+    node.on_axis_state("shoulder", OdriveBoardState())
     assert judged == []
 
 

@@ -12,8 +12,8 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
     BoardHeartbeat,
     CanFrame,
-    OdriveAxisCommand,
-    OdriveAxisState,
+    OdriveBoardCommand,
+    OdriveBoardState,
     Stm32BoardCommand,
     Stm32BoardState,
 )
@@ -38,7 +38,7 @@ def duty(first, second):
 
 
 def velocity(value):
-    message = OdriveAxisCommand()
+    message = OdriveBoardCommand()
     message.requested_state = message.control_mode = message.input_mode = -1
     message.input_position = message.velocity_feedforward = NAN
     message.input_velocity = value
@@ -57,8 +57,8 @@ CASES = {
         "zero": lambda: duty(0.0, 0.0),
     },
     "shoulder": {
-        "state": OdriveAxisState,
-        "command": OdriveAxisCommand,
+        "state": OdriveBoardState,
+        "command": OdriveBoardCommand,
         "type": 13,
         "stop": b"\0" * 8,
         "moving": lambda: velocity(5.0),
