@@ -38,7 +38,7 @@ std::string number(double value)
 
 DiagnosticStatus BoardDiagnostics::status(
   const std::string & node, const std::string & board, const std::string & kind,
-  const BoardCounts & counts, const HeartbeatReport & report, bool brake,
+  const BoardCounts & counts, const HeartbeatReport & report,
   bool waiting_for_zero, const std::vector<FieldUnit> & units)
 {
   DiagnosticStatus status;
@@ -63,6 +63,7 @@ DiagnosticStatus BoardDiagnostics::status(
   add(status, "heartbeat.last_age", number(report.last_age));
   add(status, "rx.frames_seen", std::to_string(counts.frames_seen));
   add(status, "rx.decoded", std::to_string(counts.frames_decoded));
+  add(status, "rx.states_published", std::to_string(counts.states_published));
   add(status, "rx.refused", std::to_string(counts.frames_refused));
   add(status, "rx.last_refusal", counts.last_rx_refusal.empty() ? "none" : counts.last_rx_refusal);
   add(status, "tx.frames_sent", std::to_string(counts.frames_sent));
@@ -72,8 +73,6 @@ DiagnosticStatus BoardDiagnostics::status(
   add(status, "tx.restarts", std::to_string(counts.restarts));
   add(status, "tx.waiting_for_zero", waiting_for_zero ? "yes" : "no");
   add(status, "tx.last_refusal", counts.last_tx_refusal.empty() ? "none" : counts.last_tx_refusal);
-  add(status, "brake.engaged", brake ? "yes" : "no");
-  add(status, "brake.frames_sent", std::to_string(counts.brake_frames_sent));
   for (const FieldUnit & unit : units) {
     const std::size_t dot = unit.first.find('.');
     const std::string side = unit.first.substr(0, dot);

@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "rclcpp/node_interfaces/node_parameters_interface.hpp"
 #include "rover_can_bus/parameters/parameter_entry.hpp"
 
 namespace rover_can_bus
@@ -32,12 +33,20 @@ public:
   static ParameterCheck device_pattern(const std::string & name);
   // A list of cpu numbers, none below zero.
   static ParameterCheck cpu_list(const std::string & name);
+  // A relative or absolute topic or service name: letters, digits, _, / and ~, no empty part.
+  static ParameterCheck topic_name(const std::string & name);
   // One of the given words.
   static ParameterCheck one_of(const std::string & name, std::vector<std::string> words);
   // A list of text whose entries are among the given names; an empty entry is allowed.
   static ParameterCheck names_in(const std::string & name, std::vector<std::string> known);
   // Any value of the declared type.
   static ParameterCheck any();
+
+  // Checks the values that are set now, at the start of a node: LiveParameters checks only a
+  // change. Throws std::invalid_argument with the reason of the first one refused.
+  static void check_set(
+    const rclcpp::node_interfaces::NodeParametersInterface & parameters,
+    const std::vector<ParameterEntry> & entries);
 };
 
 }  // namespace rover_can_bus

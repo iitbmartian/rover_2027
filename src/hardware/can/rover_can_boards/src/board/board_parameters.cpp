@@ -75,7 +75,6 @@ void BoardParameters::read_node()
   above_zero("restart_delay", s.restart_delay);
   s.state_topic = required<std::string>("state_topic", "topic of the board's state");
   s.command_topic = required<std::string>("command_topic", "topic of the board's commands");
-  s.brake_topic = required<std::string>("brake_topic", "topic of the brake");
   s.state_depth = required<int64_t>("state_depth", "history of the state topic");
   in_range("state_depth", s.state_depth, 1, kMaxValue);
   s.command_depth = required<int64_t>("command_depth", "history of the command topic");
@@ -119,6 +118,8 @@ FrameRule BoardParameters::read_rule(const std::string & side, const std::string
     rule.fields.push_back(read_field_rule(prefix, named, spec.length));
   }
   if (side == "rx") {
+    rule.period = optional<double>(prefix + ".period", "s between two frames, 0: none")
+      .value_or(0.0);
     return rule;
   }
   rule.send_when = optional<std::string>(prefix + ".send_when", "bool that sends it").value_or("");
@@ -149,7 +150,11 @@ FieldRule BoardParameters::read_field_rule(
   FieldRule rule;
   rule.name = named.name;
   rule.field = named.field;
-  rule.scale = optional<double>(key + ".scale", "value = raw * scale").value_or(1.0);
+  rule.zero = optional<double>(key + ".zero", "the raw value that reads 0").value_or(0.0);
+  if (!std::isfinite(rule.zero)) {
+    refuse(key + ".zero", "must be a finite number");
+  }
+  rule.scale = optional<double>(key + ".scale", "value = (raw - zero) * scale").value_or(1.0);
   if (!(rule.scale != 0.0 && std::isfinite(rule.scale))) {
     refuse(key + ".scale", "must be a number other than 0");
   }
@@ -259,6 +264,14 @@ NamedField BoardParameters::read_field(const std::string & prefix, const std::st
     refuse(key + ".type", "unknown type " + type);
   }
   found.field.type = *kind;
+  if (const auto mask = optional<int64_t>(key + ".mask", "bits of the raw value that count")) {
+    if (*kind == codec::Type::kFloat32 || *mask < 1 ||
+      *mask >= (int64_t{1} << (8 * codec::size_of(*kind))))
+    {
+      refuse(key + ".mask", "must be 1 and up and fit the type, and not a float32");
+    }
+    found.field.mask = static_cast<uint32_t>(*mask);
+  }
   return found;
 }
 

@@ -30,9 +30,11 @@ struct Encoding
 };
 
 // Frames in the order of the rules. A frame goes out when every command field it reads is set; a
-// frame none of whose fields is set stays out; a frame with only some set refuses the command. A
-// value that does not fit its field refuses the command, and is never wrapped. The counters of
-// the frames advance only when the command is accepted.
+// frame none of whose fields is set stays out. A frame with only some set refuses the command,
+// unless every one of those is 0 and the rule has safe bytes: then these go out, so a stop needs no
+// value for what it leaves as it is (a servo). A value that does not fit its field refuses the
+// command, and is never wrapped. The counters of the frames advance only when the command is
+// accepted, and safe bytes take no number.
 //
 // Example:
 //   FrameEncoder encoder(rules);   // the tx FrameRules of a class

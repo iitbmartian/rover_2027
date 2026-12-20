@@ -37,8 +37,9 @@ Decoding FrameDecoder::take(uint8_t type, const codec::Data & data, int length) 
         return found;
       }
       const bool unknown = item.invalid && *raw == *item.invalid;
+      const double value = (*raw - item.zero) * item.scale;
       found.values.push_back(
-        {item.name, unknown ? std::numeric_limits<double>::quiet_NaN() : *raw * item.scale});
+        {item.name, unknown ? std::numeric_limits<double>::quiet_NaN() : value});
       if (item.range) {
         found.values.push_back({item.name + "_range", *item.range});
       }

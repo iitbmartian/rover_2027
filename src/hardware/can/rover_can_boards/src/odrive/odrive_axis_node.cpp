@@ -7,7 +7,7 @@
 namespace rover_can_boards
 {
 
-// The board node for the boards that speak OdriveAxisState and OdriveAxisCommand.
+// The board node for the boards that speak OdriveBoardState and OdriveBoardCommand.
 class OdriveAxisNode : public BoardNode<OdriveFields>
 {
 public:

@@ -168,7 +168,8 @@ HeartbeatReport HeartbeatCheck::report(double now) const
       out.restarted = static_cast<int>((state->second >> restarted) & 1);
     }
     for (std::size_t bit = 0; bit < rules_.status_names.size(); ++bit) {
-      if (((state->second >> bit) & 1) != 0) {
+      // a bit without a name is not used by the board
+      if (((state->second >> bit) & 1) != 0 && !rules_.status_names[bit].empty()) {
         out.flags.push_back(rules_.status_names[bit]);
       }
     }

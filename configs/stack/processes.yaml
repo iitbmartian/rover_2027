@@ -41,13 +41,15 @@ processes:
         nodes: [can_supervisor, can_manager_can0, can_manager_can1, can_bus_can0, can_bus_can1]
         argument: ""   # buses:= would start a second supervisor, so no partial start
 
-  boards:  # one node per board of configs/can/boards.yaml
+  boards:  # one node per board of configs/can/boards.yaml, with its command mux
     description: board nodes
     needs: [can]
     launch:
       - package: rover_can_boards
         file: boards.launch.py
         args: []
+        # the launch also starts <board>_command_mux beside each board node. The muxes are left out here, as
+        # boards:= cannot start a mux alone; the launch starts a mux again when it dies.
         # all eight boards; tools/pi/rover.sh starts the four wheel boards alone when can1 is down
         nodes: [fr_board, fl_board, br_board, bl_board, wrist_board, shoulder_board, elbow_board, base_board]
         argument: boards

@@ -266,9 +266,9 @@ class CanLaunch:
         """{board: config_hash} of each wheel board, as the launch gives it to <board>_board; {}
         without."""
         try:
-            from rover_configs.wheel_boards.parameter_composer import ParameterComposer
+            from rover_configs.config_hash import ConfigHashes
 
-            return ParameterComposer.installed().config_hashes()
+            return ConfigHashes.installed().all()
         except (ImportError, ValueError, OSError, KeyError):
             return {}
 

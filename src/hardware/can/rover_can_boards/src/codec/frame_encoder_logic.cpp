@@ -1,6 +1,8 @@
 #include "rover_can_boards/codec/frame_encoder.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <string>
 #include <utility>
 #include <vector>
@@ -37,6 +39,31 @@ bool write_field(codec::Data & data, const FieldRule & item, double raw, bool ma
   }
   data[static_cast<std::size_t>(*item.sign_offset)] = std::round(raw) > 0.0 ? 1 : 0;
   return true;
+}
+
+// How many command values a frame reads, and how many of them are set and other than 0.
+struct Reading
+{
+  std::size_t read = 0;
+  std::size_t set = 0;
+  std::size_t moving = 0;
+
+  bool only_zeros() const {return set < read && moving == 0;}
+};
+
+Reading reading_of(const FrameRule & rule, const FrameEncoder::Lookup & value)
+{
+  Reading found;
+  for (const FieldRule & item : rule.fields) {
+    if (!reads_command(item)) {
+      continue;
+    }
+    const auto number = value(item.name);
+    ++found.read;
+    found.set += number ? 1 : 0;
+    found.moving += number && *number != 0.0 ? 1 : 0;
+  }
+  return found;
 }
 
 }  // namespace
@@ -77,15 +104,13 @@ Encoding FrameEncoder::encode(const Lookup & value)
       }
       continue;
     }
-    std::size_t read = 0;
-    std::size_t set = 0;
-    for (const FieldRule & item : rule.fields) {
-      if (reads_command(item)) {
-        ++read;
-        set += value(item.name).has_value() ? 1 : 0;
-      }
+    const Reading values = reading_of(rule, value);
+    if (values.set == 0) {
+      continue;
     }
-    if (set == 0) {
+    if (values.only_zeros() && !rule.safe.empty()) {
+      std::copy(rule.safe.begin(), rule.safe.end(), frame.data.begin());
+      out.frames.push_back(frame);
       continue;
     }
     for (const FieldRule & item : rule.fields) {
@@ -99,8 +124,8 @@ Encoding FrameEncoder::encode(const Lookup & value)
         number = value(item.name);
         if (!number) {
           out.frames.clear();
-          out.refusal = rule.name + ": " + item.name + " is not set, " + std::to_string(set) +
-            " of " + std::to_string(read) + " values are";
+          out.refusal = rule.name + ": " + item.name + " is not set, " + std::to_string(values.set) +
+            " of " + std::to_string(values.read) + " values are";
           return out;
         }
       }

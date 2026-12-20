@@ -26,7 +26,8 @@ struct FieldRule
 {
   std::string name;
   rover_can_bus::codec::Field field;  // offset, type and mask; its scale is not used
-  double scale = 1.0;                 // rx: value = raw * scale; tx: raw = value / scale
+  double zero = 0.0;                  // rx: the raw value that reads 0
+  double scale = 1.0;                 // rx: value = (raw - zero) * scale; tx: raw = value / scale
   std::optional<double> full;         // tx: raw = value * full (replaces scale)
   std::optional<double> invalid;      // rx: the raw value that means unknown
   std::optional<double> range;        // rx: the value wraps at this number
@@ -43,6 +44,7 @@ struct FrameRule
   uint8_t type = 0;
   int length = 0;
   std::vector<FieldRule> fields;
+  double period = 0.0;                // rx: s between two frames from the board, 0: not periodic
   std::string send_when;              // tx: a bool command field that sends this frame
   std::vector<std::string> unless;    // tx: command fields whose being set holds this frame back
   std::vector<int> safe;              // tx: the bytes of the safe frame, empty: none
