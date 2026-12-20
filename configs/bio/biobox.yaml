@@ -1,0 +1,39 @@
+# The biobox's link, as the ROS side sees it. Every value is also in
+# firmware/esp32/biobox/settings.h (board.yaml names them), and a test compares the two.
+# Byte numbers are little endian. Packets on the control socket are [type, length, data].
+biobox:
+  ros__parameters:
+    feed_port: 5000          # TCP: one packet per camera frame, board to ROS
+    control_port: 5001       # TCP: packets [type, length, data], both ways
+    feed_period: 1.0         # s between two frames (1 Hz)
+    # The Peltier switches itself off after this long without a relay_command with peltier 1, so a
+    # driver repeats the command faster, about every command_timeout / 4. The LED never times out.
+    command_timeout: 10.0    # s
+    # Control packets are [type, length, data]; a length above packet_data_max means the stream is
+    # out of step, and the socket is closed.
+    packet_header_bytes: 2   # bytes: type and length
+    packet_data_max: 8       # bytes of data at most
+    # Static IPv4 address of boxes 1 to 4, index = box - 1: NET_PREFIX_1..3 + (NET_HOST_BASE + BOX_ID)
+    # of firmware/esp32/biobox/settings.h. The driver and box_supervisor read it through BoardFile.
+    box_addresses: ["192.168.0.69", "192.168.0.70", "192.168.0.71", "192.168.0.72"]
+    relay_command:           # ROS to board; led and peltier are 0 (off) or 1 (on)
+      type: 1
+      length: 2
+      led: {offset: 0, type: uint8}
+      peltier: {offset: 1, type: uint8}
+    state_request:           # ROS to board; the board answers with a state that repeats the token
+      type: 2
+      length: 1
+      token: {offset: 0, type: uint8}
+    state:                   # board to ROS: after a request (its token), and unasked (token 0) on
+      type: 3                # connect, when an output changes, and after a command it refused
+      length: 3
+      token: {offset: 0, type: uint8}
+      led: {offset: 1, type: uint8}
+      peltier: {offset: 2, type: uint8}
+    feed:                    # board to ROS, on the feed socket: this header, then jpeg_length bytes
+      type: 16
+      header_bytes: 13
+      capture_ms: {offset: 1, type: uint32}   # the board's uptime when the frame was taken, ms
+      sequence: {offset: 5, type: uint32}     # counts frames from 0 after each power up
+      jpeg_length: {offset: 9, type: uint32}  # bytes of the JPEG that follow

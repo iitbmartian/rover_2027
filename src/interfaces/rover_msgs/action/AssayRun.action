@@ -1,0 +1,9 @@
+# Runs one assay on the active biobox: a frame every sample_period, its concentrations published and
+# stored. Served by assay_supervisor of rover_biobox as biobox/run_assay. The operator cancels to stop.
+---
+sensor_msgs/CompressedImage plot   # PNG, concentration against time of this run
+uint32 sample_count                # frames sent for an estimate, failed and timed out ones included
+uint32 stale_count                 # samples skipped: no new frame, or the last estimate still pending
+string saved_folder                # folder of readings.csv, frames/ and plot.png
+---
+AssayReading latest

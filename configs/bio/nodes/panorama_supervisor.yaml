@@ -1,0 +1,14 @@
+# Values of panorama_supervisor, the node that takes the photos of a panorama.
+panorama_supervisor:
+  ros__parameters:
+    frame_count: 8  # photos per panorama, at least 2. placeholder: unknown, set it once measured
+    frame_period: 2.0  # s, wait after each turn before the photo. placeholder: unknown, set it once measured
+    # deg, pan angle of each photo, empty or frame_count long. Empty: no turn is published and a
+    # photo is taken every frame_period. Unknown: the angles are not calculated yet.
+    angles_deg: []
+    camera_timeout: 2.0  # s, after frame_period, with no new camera frame the panorama aborts
+    stitch_timeout: 60.0  # s, after the stitch goal is accepted; then it is canceled and the panorama aborts. Not measured, chosen generous
+    tick_period: 0.05  # s, how often the capture is moved on; keep it small against frame_period
+    qos:
+      camera_depth: 5  # messages kept of camera_image (best effort), only the newest is used
+      pan_target_depth: 10  # messages kept of pan_target (reliable)

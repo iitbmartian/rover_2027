@@ -1,0 +1,18 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: How biobox_driver connects the board and the control nodes
+description: >-
+  The ESP32-CAM of the active box sends frames and relay states to biobox_driver, which publishes feed and
+  board_state. box_supervisor of rover_bio_control calls connect_box to pick the box and sends relay_commands for
+  the LED and Peltier. assay_supervisor reads feed.
+width: 620
+columns: [140, 480]
+gap: 46
+nodes:
+  board:   {kind: input, col: 0, row: 0, width: 200, text: ESP32-CAM board, note: "the active box"}
+  driver:  {kind: step, col: 0, row: 1, width: 200, text: biobox_driver, note: "TCP client"}
+  control: {kind: end, col: 0, row: 2, width: 200, text: rover_bio_control, note: "assay_supervisor reads feed"}
+  boxsup:  {kind: trigger, col: 1, row: 1, width: 200, text: box_supervisor, note: "rover_bio_control"}
+edges:
+  - {from: board, to: driver, label: "ports 5000, 5001"}
+  - {from: driver, to: control, label: "feed, board_state"}
+  - {from: boxsup, to: driver, label: "connect_box"}

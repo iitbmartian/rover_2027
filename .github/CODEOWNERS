@@ -13,6 +13,8 @@
 /src/**/rover_joints/           @ApratimAnand336 @emphiasarmlorn
 /src/**/rover_health/           @PranavMintri
 /src/**/rover_joy/              @ramsinghal08
+/src/**/rover_biobox/           @Pradyun-307
+/src/**/rover_bio_control/      @Pradyun-307
 /src/**/cameras/                @bhavyakataria
 
 # controls

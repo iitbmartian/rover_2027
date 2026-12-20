@@ -1,0 +1,41 @@
+# The exact topic, service and action name behind each placeholder of a node. biobox.launch.py, bio_control.launch.py
+# and the tests remap them through PackageFiles (settings.py of each package). One biobox is active at a time,
+# so these names never change when the box changes: biobox/active_box says which box it is.
+
+biobox_driver:
+  feed: feed                              # sensor_msgs/CompressedImage, published
+  connect_box: biobox/connect_box         # rover_msgs/srv/ConnectBox, served
+  relay_commands: relay_commands          # rover_msgs/BioboxOutputs, subscribed
+  board_state: biobox/board_state         # rover_msgs/BioboxOutputs, published
+
+box_supervisor:
+  select_box: biobox/select_box           # rover_msgs/action/SelectBox, served
+  active_box: biobox/active_box           # std_msgs/UInt8, published, latched
+  connect_box: biobox/connect_box         # rover_msgs/srv/ConnectBox, called
+  feed: feed                              # sensor_msgs/CompressedImage, subscribed
+  assay_running: biobox/assay_running     # std_msgs/Bool, subscribed
+  output_request: biobox/output_request   # rover_msgs/BioboxOutputs, subscribed, from the dashboard
+  output_state: biobox/output_state       # rover_msgs/BioboxOutputs, published, latched
+  relay_commands: relay_commands          # rover_msgs/BioboxOutputs, published
+  board_state: biobox/board_state         # rover_msgs/BioboxOutputs, subscribed
+
+assay_supervisor:
+  feed: feed                              # sensor_msgs/CompressedImage, subscribed
+  active_box: biobox/active_box           # std_msgs/UInt8, subscribed, latched
+  assay_running: biobox/assay_running     # std_msgs/Bool, published, latched
+  readings: biobox/readings               # rover_msgs/AssayReading, published
+  run_assay: biobox/run_assay             # rover_msgs/action/AssayRun, served
+  assay_plot: biobox/assay_plot           # rover_msgs/srv/GetAssayPlot, served
+  estimate: biobox/estimate_concentration # rover_msgs/srv/EstimateConcentration, called
+
+assay_model:
+  estimate: biobox/estimate_concentration # rover_msgs/srv/EstimateConcentration, served
+
+panorama_supervisor:
+  camera_image: panorama_camera           # sensor_msgs/CompressedImage, subscribed (its driver is missing)
+  pan_target: biobox/pan_target           # std_msgs/Float64, rad, published
+  take_panorama: biobox/take_panorama     # rover_msgs/action/TakePanorama, served
+  stitch: biobox/stitch_panorama          # rover_msgs/action/StitchPanorama, called
+
+panorama_stitcher:
+  stitch: biobox/stitch_panorama          # rover_msgs/action/StitchPanorama, served

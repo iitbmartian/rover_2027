@@ -1,0 +1,48 @@
+# Values of assay_model of rover_bio_control: where each tube sits in a frame of each biobox, and the
+# trained model of each tube. Read once at start; a missing value stops the node and names it.
+assay_model:
+  ros__parameters:
+    board_file: ""                                # path of the board file, "": configs/bio/biobox.yaml
+    tubes: [t1_bradford, t2_dpa, t3_xtt, t4_ph]   # tube names, in the order of every reading
+    image_width: 800                              # px, frame width of the biobox camera (INTERFACE.md)
+    image_height: 600                             # px, frame height of the biobox camera
+    # Box of each tube in each biobox, in px of a full frame: top left corner x, y, width w, height h.
+    # placeholder: unknown, set it once measured, with tools/draw_tube_boxes.py <frame.jpg> --box N
+    tube_boxes:
+      box1:
+        t1_bradford: {x: 80, y: 200, w: 100, h: 200}  # px
+        t2_dpa: {x: 260, y: 200, w: 100, h: 200}  # px
+        t3_xtt: {x: 440, y: 200, w: 100, h: 200}  # px
+        t4_ph: {x: 620, y: 200, w: 100, h: 200}  # px
+      box2:
+        t1_bradford: {x: 80, y: 200, w: 100, h: 200}  # px
+        t2_dpa: {x: 260, y: 200, w: 100, h: 200}  # px
+        t3_xtt: {x: 440, y: 200, w: 100, h: 200}  # px
+        t4_ph: {x: 620, y: 200, w: 100, h: 200}  # px
+      box3:
+        t1_bradford: {x: 80, y: 200, w: 100, h: 200}  # px
+        t2_dpa: {x: 260, y: 200, w: 100, h: 200}  # px
+        t3_xtt: {x: 440, y: 200, w: 100, h: 200}  # px
+        t4_ph: {x: 620, y: 200, w: 100, h: 200}  # px
+      box4:
+        t1_bradford: {x: 80, y: 200, w: 100, h: 200}  # px
+        t2_dpa: {x: 260, y: 200, w: 100, h: 200}  # px
+        t3_xtt: {x: 440, y: 200, w: 100, h: 200}  # px
+        t4_ph: {x: 620, y: 200, w: 100, h: 200}  # px
+    # Trained model of each tube. weights: ONNX file from tools/cnn/export_onnx.py, relative to the
+    # package share or absolute; "" means no trained model, so the tube reads NaN.
+    # unit: what the model's value means, "unknown" until a model is trained.
+    cnn_input_size: 64                            # px, square crop size the exported networks read (tools/cnn)
+    model:
+      t1_bradford:
+        weights: ""                               # path, "" = no trained model (NaN)
+        unit: unknown                             # unit of the concentration
+      t2_dpa:
+        weights: ""                               # path, "" = no trained model (NaN)
+        unit: unknown                             # unit of the concentration
+      t3_xtt:
+        weights: ""                               # path, "" = no trained model (NaN)
+        unit: unknown                             # unit of the concentration
+      t4_ph:
+        weights: ""                               # path, "" = no trained model (NaN)
+        unit: unknown                             # unit of the concentration
