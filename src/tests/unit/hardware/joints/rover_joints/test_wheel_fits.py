@@ -123,3 +123,20 @@ def test_counts_per_turn_follow_the_turns_marked(config, tmp_path):
 def test_an_unknown_step_is_refused(config, tmp_path):
     with pytest.raises(FitError, match="not one of"):
         WheelFits(config, Samples(), tmp_path).fit("polish")
+
+
+def test_a_sign_found_by_the_signs_step_counts_for_the_zero_and_the_sweep(config, tmp_path):
+    rest = [Sample(t=i * 0.01, magnet=1000) for i in range(60)]
+    up = [Sample(t=i * 0.01, encoder=100 + 4 * i, magnet=2000 - 2 * i) for i in range(100)]
+    fits = WheelFits(config, Samples(recent={1: rest}), tmp_path)
+    assert (
+        fits.fit("zero").steer["magnet_zero"]
+        == (config.calibration.steer.magnet_sign * 1000) % 4096
+    )
+    fits.ran("steer", up, 0.1)
+    fits.ran("drive", [Sample(t=s.t, encoder=s.encoder) for s in up], 0.1)
+    found = fits.fit("signs")
+    # the magnet counts down against a positive duty, so its sign is the opposite of the encoder's
+    read = int(config.read_sign["steer"])
+    assert found.steer["magnet_sign"] == -read and found.steer["quad_sign"] == read
+    assert found.steer["magnet_zero"] == (-read * 1000) % 4096

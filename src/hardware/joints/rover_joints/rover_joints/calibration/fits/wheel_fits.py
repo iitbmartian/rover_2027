@@ -39,6 +39,8 @@ class WheelFits:
     def __init__(self, config, samples, folder):
         self._config, self._samples, self._folder = config, samples, folder
         self._last_run = {}  # motor -> (samples, duty)
+        self._found = {}  # (motor, key) -> a sign the signs step found: it counts before it is saved
+        self._rest = []  # the samples of the zero, for when a sign is found after it
         self._steps = {
             "zero": self._zero,
             "signs": self._signs,
@@ -60,12 +62,14 @@ class WheelFits:
     def _number(self, motor):
         return self._config.numbers[motor]
 
+    def _sign(self, motor, key):
+        """The sign the signs step found, else the one of the files."""
+        return self._found.get((motor, key), getattr(getattr(self._config.calibration, motor), key))
+
     def _zero(self, *_):
-        sign = self._config.calibration.steer.magnet_sign
-        samples = self._samples.recent(self._number("steer"))
-        return FitResult(
-            "zero from the magnet at rest", {"magnet_zero": CalibrationFit(samples).zero(sign)}
-        )
+        self._rest = self._samples.recent(self._number("steer"))
+        zero = CalibrationFit(self._rest).zero(self._sign("steer", "magnet_sign"))
+        return FitResult("zero from the magnet at rest", {"magnet_zero": zero})
 
     # -- of a short run ---------------------------------------------------------------
     def _signs(self, *_):
@@ -82,7 +86,13 @@ class WheelFits:
             else:
                 magnet, quad = fit.signs(duty)
                 found[motor] = {"magnet_sign": read * magnet, "quad_sign": read * quad}
-        return FitResult("signs from a short run of each motor", found["steer"], found["drive"])
+        self._found = {(m, k): v for m, values in found.items() for k, v in values.items()}
+        message = "signs from a short run of each motor"
+        if self._rest:  # the zero is a count of the magnet's direction
+            zero = CalibrationFit(self._rest).zero(found["steer"]["magnet_sign"])
+            found["steer"]["magnet_zero"] = zero
+            message += "; the zero is taken again for the new magnet sign"
+        return FitResult(message, found["steer"], found["drive"])
 
     def _turns(self, motor, turns):
         samples = self._samples.marked(self._number(motor))
@@ -94,21 +104,24 @@ class WheelFits:
     # -- of the sweep, which the steering only has --------------------------------------
     def _sweep(self, *_):
         """Harmonics, play, coupling and the rate sensor from the sweep marked on both motors."""
-        steer = self._config.calibration.steer
+        magnet_sign, quad_sign = (
+            self._sign("steer", "magnet_sign"),
+            self._sign("steer", "quad_sign"),
+        )
         counts = self._config.steer_counts
         samples = self._samples.marked(self._number("steer"))
         drive = self._samples.marked(self._number("drive"))
         result = HarmonicFit(samples, counts).result()
-        sweep = SweepFit(samples, drive, steer.quad_sign, counts)
-        gyro_sign, gyro_scale = sweep.gyro(steer.magnet_sign)
-        play = CalibrationFit(samples).backlash(steer.magnet_sign, steer.quad_sign, counts)
+        sweep = SweepFit(samples, drive, quad_sign, counts)
+        gyro_sign, gyro_scale = sweep.gyro(magnet_sign)
+        play = CalibrationFit(samples).backlash(magnet_sign, quad_sign, counts)
         name = f"{datetime.now():%Y%m%d-%H%M%S}_{self._config.wheel}_sweep.csv"
         report = HarmonicReport(self._folder / name).write(result)
         values = {
             f"harmonic_{key}": round(getattr(result.correction, key), 2)
             for key in ("a1", "b1", "a2", "b2")
         }
-        coupling = round(sweep.coupling(self._config.calibration.drive.quad_sign), 1)
+        coupling = round(sweep.coupling(self._sign("drive", "quad_sign")), 1)
         return FitResult(
             "sweep fitted",
             {
