@@ -9,10 +9,11 @@ can_manager_can1:
     - shoulder
     - elbow
     - base
+    - gripper
     device:
       wrist:
         node_id: 9
-        class: wrist
+        class: stm32
       shoulder:
         node_id: 6
         class: odrive
@@ -20,83 +21,78 @@ can_manager_can1:
         node_id: 7
         class: odrive
       base:
-        node_id: 8
-        class: base
+        node_id: 5
+        class: stm32
+      gripper:
+        node_id: 10
+        class: stm32_servo
     classes:
-    - wrist
+    - stm32
     - odrive
-    - base
+    - stm32_servo
     class:
-      wrist:
+      stm32:
         rx:
-        - feedback
+        - motor1_sensors
+        - motor2_sensors
         - heartbeat_reply
         tx:
         - motors
         - heartbeat
         message:
-          feedback:
-            type: 2
+          motor1_sensors:
+            type: 12
             length: 8
-          heartbeat_reply:
-            type: 1
-            length: 2
+          motor2_sensors:
+            type: 13
+            length: 8
           motors:
-            type: 18
-            length: 4
+            type: 9
+            length: 5
           heartbeat:
-            type: 0
+            type: 2
             length: 2
+          heartbeat_reply:
+            type: 6
+            length: 8
       odrive:
         rx:
         - heartbeat
         tx:
-        - estop
         - axis_state
         - controller_mode
-        - input_pos
         - input_vel
         message:
           heartbeat:
             type: 1
             length: 6
-          estop:
-            type: 2
-            length: 0
           axis_state:
             type: 7
             length: 4
           controller_mode:
             type: 11
             length: 8
-          input_pos:
-            type: 12
-            length: 8
           input_vel:
             type: 13
             length: 8
-      base:
+      stm32_servo:
         rx:
-        - feedback
-        - limit
+        - motor1_sensors
         - heartbeat_reply
         tx:
         - motors
         - heartbeat
         message:
-          feedback:
-            type: 2
+          motor1_sensors:
+            type: 12
+            length: 8
+          motors:
+            type: 9
             length: 6
-          limit:
-            type: 10
+          heartbeat:
+            type: 2
             length: 2
           heartbeat_reply:
-            type: 1
-            length: 1
-          motors:
-            type: 18
-            length: 4
-          heartbeat:
-            type: 0
-            length: 2
+            type: 6
+            length: 8
     driver_node: can_bus_can1

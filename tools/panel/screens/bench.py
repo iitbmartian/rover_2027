@@ -7,12 +7,13 @@ from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, Input, Label, Static
 
-from ..data.bench_data import DUTY, LOOPS, BenchControl, BenchFiles, PlotHistory
+from ..data.bench_data import DUTY, LOOPS, BenchControl, BenchFiles, BenchView, PlotHistory
 from ..data.snapshot import UP
 from ..widgets.bench_inputs import Field
 from ..widgets.bench_words import BenchWords
 from ..widgets.box import Box
 from ..widgets.graph import TracePlot
+from ..widgets.still import StillText
 from .base import PanelScreen
 
 GRAPH_EVERY = 3  # updates between two redraws of the graph: it costs the most
@@ -108,14 +109,14 @@ class BenchScreen(PanelScreen):
                         yield Button("", id="b-second", compact=True)
                         yield Button("Both", id="b-all", compact=True)
                         yield Button("Stop", id="b-stop", compact=True, variant="error")
-                    yield Static(id="bench-hint", classes="hint")
+                    yield StillText(id="bench-hint", classes="hint")
                 with Box("Graph", id="bench-plot-box"):
                     yield TracePlot(id="bench-plot")
             with Box("Readings", id="bench-readings-box"):
-                yield Static(id="bench-readings")
+                yield StillText(id="bench-readings")
         with Horizontal(id="bench-bottom"):
             yield Button("STOP ALL (Space)", id="bench-stop-all", variant="error")
-            yield Static(id="bench-reason")
+            yield StillText(id="bench-reason")
 
     def on_mount(self):
         self._paint_choice()
@@ -161,15 +162,15 @@ class BenchScreen(PanelScreen):
             box = board.boxes[index] if index < len(board.boxes) else None
             self._field(field, texts[index], f"{box.name} {box.unit}" if box else "", bool(box))
             button = self.query_one(f"#b-{field.removeprefix('f-')}", Button)
-            button.label = box.name.capitalize() if box else ""
-            button.display = len(board.boxes) > 1
+            button.label = box.name if box else ""
+            button.display = len(board.boxes) > 1 and not board.together
             button.refresh(layout=True)  # the width follows the new name
         self._field("f-secs", texts[-1], "seconds", board.timed)
-        self.query_one("#b-all", Button).label = "Both" if len(board.boxes) > 1 else "Run"
+        self.query_one("#b-all", Button).label = (
+            "Both" if len(board.boxes) > 1 and not board.together else "Run"
+        )
         self.query_one("#bench-form-box").border_title = f"Run {board.name}"
-        names = [
-            f"{p.name.split('.')[0]} {c}" for p, (c, _) in zip(board.plots, COLOURS, strict=False)
-        ]
+        names = [f"{p.name} {c}" for p, (c, _) in zip(board.plots, COLOURS, strict=False)]
         title = ", ".join(names) or "no reading to draw"
         self.query_one("#bench-plot-box").border_title = f"{board.name}: {title}"
         self._has_modes(board.loops)
@@ -303,7 +304,13 @@ class BenchScreen(PanelScreen):
     def _do_stop_all(self):
         return self.control.stop_all()
 
+    @property
+    def running(self) -> set:
+        """The boards that run, as last shown here."""
+        return {board.name for board in self.control.view.boards if board.active}
+
     def on_leave(self):
         """Another screen shows now, or the panel ends: every board stops and the bench closes."""
         self._message = ""
+        self.control.view = BenchView()
         self.hub.bench_leave()

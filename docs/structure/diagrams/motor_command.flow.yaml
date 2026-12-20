@@ -1,0 +1,43 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: The checks a wheel command passes on its way to the motor
+description: >-
+  wheel_controller sends efforts while the joint states are fresh and the brake is released. wheel_joints sends duties
+  while the effort is fresh, and cuts the steering duty into a pressed end stop. The command mux lets the brake win over
+  the Bench and the Bench over the controls. The board node sends a command other than zero only to a ready board. The
+  STM32 stops the motor by itself after 0.2 s without a command.
+width: 880
+columns: [165, 450, 735]
+gap: 44
+nodes:
+  wc:    {kind: start, col: 0, row: 0, width: 220, text: wheel_controller, note: "efforts, -1 to 1"}
+  fresh: {kind: decision, col: 0, row: 1, text: "joint_states fresh,\nbrake released?"}
+  zero1: {kind: fail, col: 1, row: 1, width: 230, text: Every effort is zero, note: "feedback_timeout 0.2 s"}
+  wj:    {kind: step, col: 0, row: 2, width: 220, text: wheel_joints, note: "effort to duty, signs, limits"}
+  effort: {kind: decision, col: 0, row: 3, text: "Effort fresh?"}
+  zero2: {kind: fail, col: 1, row: 3, width: 230, text: Every duty is zero, note: "effort_timeout 0.25 s"}
+  stop:  {kind: decision, col: 0, row: 4, text: "Steering into a\npressed end stop?"}
+  cut:   {kind: exception, col: 1, row: 4, width: 230, text: That duty is cut, note: "the way back stays open"}
+  mux:   {kind: check, col: 0, row: 5, width: 230, text: "<w>_command_mux", note: "brake, then Bench, then controls"}
+  ready: {kind: decision, col: 0, row: 6, text: "Board ready?"}
+  safe:  {kind: fail, col: 1, row: 6, width: 230, text: Command refused, note: "safe frames go out, zero passes"}
+  can:   {kind: step, col: 0, row: 7, width: 220, text: CAN bus, note: "can/<w>/tx"}
+  stm:   {kind: decision, col: 0, row: 8, text: "Command in the\nlast 0.2 s?"}
+  off:   {kind: fail, col: 1, row: 8, width: 230, text: STM32 stops the motor, note: "also when the Pi is down"}
+  turn:  {kind: pass, col: 0, row: 9, width: 220, text: The motor turns}
+  bench: {kind: start, col: 2, row: 5, width: 200, text: Bench, note: "rover bench, by hand"}
+edges:
+  - {from: wc, to: fresh}
+  - {from: fresh, to: zero1, label: "no"}
+  - {from: fresh, to: wj, label: "yes"}
+  - {from: wj, to: effort}
+  - {from: effort, to: zero2, label: "no"}
+  - {from: effort, to: stop, label: "yes"}
+  - {from: stop, to: cut, label: "yes"}
+  - {from: stop, to: mux, label: "no"}
+  - {from: bench, to: mux, label: "hw/<w>/bench_command"}
+  - {from: mux, to: ready}
+  - {from: ready, to: safe, label: "no"}
+  - {from: ready, to: can, label: "yes"}
+  - {from: can, to: stm}
+  - {from: stm, to: off, label: "no"}
+  - {from: stm, to: turn, label: "yes"}

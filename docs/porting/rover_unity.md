@@ -6,7 +6,7 @@ Status: approved on 2026-12-01, with the decisions listed under Changes, Removed
 
 The Unity simulation drives the rover through the same drive stack as the other targets. This plan covers the ROS
 side only: an adapter for Unity's joint states, the endpoint Unity connects to, the settings file and the launch
-argument `domain:=unity`. The Unity project (scene, rover, C# bridge) comes in a separate stage.
+argument `domain:=unity` of `joints.launch.py`, which `sim.launch.py sim:=unity` starts. The Unity project (scene, rover, C# bridge) comes in a separate stage.
 
 Three ways to drive it exist and all stay: `setpoint` (the wheel loops run inside Unity's physics step, needed
 because Unity handles ROS messages once per rendered frame, about 10 per second in the editor), `effort` (loops in
@@ -24,7 +24,7 @@ After:
 | Where | Holds |
 |---|---|
 | `simulation/rover_unity` | `unity_adapter` on the shared adapter, endpoint, `config/unity.yaml`, `launch/endpoint.launch.py`, `contract.yaml` |
-| `bringup/rover_bringup` | `domain:=unity`, `unity_control:=setpoint\|effort\|twist`, `start_endpoint`, `ros_ip` |
+| `bringup/rover_bringup` | `joints.launch.py domain:=unity` (first a domain of `mobility.launch.py`), `sim.launch.py sim:=unity`, `unity_control:=setpoint\|effort\|twist` |
 | `controls/mobility/rover_drive_control` | `wheel_controller` remote mode that holds the wheels on a brake |
 | `deps/third_party.repos` | ROS-TCP-Endpoint at a tag |
 
@@ -37,7 +37,7 @@ After:
 | S1 | Adapter built on `rover_drive_io.AdapterNode`: feedback source `unity`, effort array through `duty()` | one adapter shape for every target | low | adapter tests with a fake Unity |
 | S2 | Settings in `config/unity.yaml`, every adapter parameter listed, topic names relative | values in YAML, one file per target | low | every key declared, file repeats code defaults |
 | S3 | Endpoint with Nagle off as a plain node, third party import inside `main`, started by `endpoint.launch.py` | Nagle and delayed ACK cost about 38 ms per exchange | low | patch test with a fake connection, port check |
-| S4 | `domain:=unity` is one `DOMAINS` line plus `unity_control`; setpoint mode sets `remote: true` on `wheel_controller` and `publish_effort: false` on the adapter | same launch for every target | low | launch tests, launch test with a fake Unity process |
+| S4 | `domain:=unity` is one `DOMAINS` line plus `unity_control` (in `joints.launch.py` now); setpoint mode sets `remote: true` on `wheel_controller` and `publish_effort: false` on the adapter | same launch for every target | low | launch tests, launch test with a fake Unity process |
 | S5 | ROS-TCP-Endpoint pinned to tag ROS2v0.7.0 in `deps/third_party.repos` | upstream code stays out of `src/` | low | `vcs import` by hand |
 | S6 | `contract.yaml`, README, targets doc, root README row | per the structure rules | none | contract test |
 

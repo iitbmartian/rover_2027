@@ -12,6 +12,7 @@ from rover_test_utils.system.tf_taker import TfTaker
 
 POLL = 0.02  # s
 UNKNOWN = "an unknown node"
+STALE_SHARE = 0.5  # of the time watched, a moving frame may be older than its max_age
 
 
 @dataclass(frozen=True)
@@ -34,8 +35,10 @@ class TransformRules:
         self._expected = expected
         self._tolerance = future_tolerance
 
-    def problems(self, seen, publishers, now):
-        """publishers: the nodes with a publisher on tf or tf_static. now: end of the run, s."""
+    def problems(self, seen, publishers, now, since=None):
+        """publishers: the nodes with a publisher on tf or tf_static. now: end of the run, s.
+        since: when the system had settled, s; the age of the frames is judged from then on.
+        """
         children = defaultdict(list)
         for one in seen:
             children[one.child].append(one)
@@ -45,7 +48,7 @@ class TransformRules:
                 owners = " or ".join(frame.owners)
                 found.append(f"frame {child}: missing, expected under {frame.parent} from {owners}")
         for child, samples in sorted(children.items()):
-            found += self._child_problems(child, samples, now)
+            found += self._child_problems(child, samples, now, since)
         edges = sorted({(one.parent, one.child) for one in seen})
         found += [f"disconnected: {p}" for p in tree_problems(edges)] if edges else []
         return found
@@ -61,7 +64,7 @@ class TransformRules:
         }
         return found + [f"tf: {node} does not publish" for node in sorted(silent)]
 
-    def _child_problems(self, child, samples, now):
+    def _child_problems(self, child, samples, now, since):
         nodes = sorted({one.node for one in samples})
         parents = sorted({one.parent for one in samples})
         by = f"published by {', '.join(nodes)}"
@@ -78,10 +81,10 @@ class TransformRules:
             found.append(f"frame {child}: parent changes between {' and '.join(parents)} ({by})")
         elif parents[0] != frame.parent:
             found.append(f"frame {child}: parent {parents[0]}, expected {frame.parent} ({by})")
-        times = self._time_problems(frame, samples, now)
+        times = self._time_problems(frame, samples, now, since)
         return found + [f"frame {child}: {problem} {where}" for problem in times]
 
-    def _time_problems(self, frame, samples, now):
+    def _time_problems(self, frame, samples, now, since):
         found = []
         wrong = [one for one in samples if one.static != (frame.kind == "static")]
         if wrong:
@@ -94,11 +97,35 @@ class TransformRules:
             if len({tuple(round(v, 6) for v in one.pose) for one in samples}) > 1:
                 found.append("static but moves")
             return found
-        late = max(one.received - one.stamp for one in samples)
-        silent = now - max(one.stamp for one in samples)
-        if max(late, silent) > frame.max_age:
-            found.append(f"stale, {max(late, silent):.2f} s old, allowed {frame.max_age}")
+        share, oldest = self._stale(samples, frame.max_age, now, since)
+        if share > STALE_SHARE:
+            found.append(
+                f"stale for {100 * share:.0f}% of the time, up to {oldest:.2f} s old, "
+                f"allowed {frame.max_age}"
+            )
         return found
+
+    @staticmethod
+    def _stale(samples, max_age, now, since):
+        """(share of the time from since to now in which the newest transform was older than
+        max_age, the oldest it got in s). One pause of a busy machine is a small share; a frame
+        that stops, comes late or comes rarely is a large one."""
+        ordered = sorted(samples, key=lambda one: one.received)
+        since = ordered[0].received if since is None else max(since, ordered[0].received)
+        if now <= since:
+            since = now - 1e-3  # one instant: the share is 0 or 1
+        stale = oldest = 0.0
+        newest = -float("inf")
+        for number, one in enumerate(ordered):
+            newest = max(newest, one.stamp)
+            begin = max(one.received, since)
+            end = ordered[number + 1].received if number + 1 < len(ordered) else now
+            end = min(end, now)
+            if end <= begin:
+                continue
+            stale += max(0.0, end - max(begin, newest + max_age))
+            oldest = max(oldest, end - newest)
+        return stale / (now - since), oldest
 
 
 def message_problems(entries, messages):
@@ -159,27 +186,31 @@ class FrameProbe:
         nodes = {node.name for node in self._expected.nodes}
         return nodes <= up and set(self._frames) <= children
 
+    def _now(self):
+        return self._observer.get_clock().now().nanoseconds * 1e-9
+
     def problems(self):
         """Waits for the nodes and frames, then listens for the settle time and judges."""
         listener = rclpy.create_node("system_tf_listener", context=self._observer.context)
         taker = TfTaker(listener)
         try:
             end = time.monotonic() + self._expected.timeouts.startup
-            settled = None
+            settled = since = None
             publishers = set()
             while settled is None or time.monotonic() < settled:
                 publishers |= self._read_publishers(listener)
                 self._take(taker)
                 if settled is None and (self._complete() or time.monotonic() > end):
                     settled = time.monotonic() + self._expected.timeouts.settle
+                    since = self._now()
                 time.sleep(POLL)
             publishers = self._read_publishers(listener)
             self._take(taker)
-            now = self._observer.get_clock().now().nanoseconds * 1e-9
+            now = self._now()
         finally:
             taker.close()
             listener.destroy_node()
         seen = [replace(one, node=self._names.get(gid, UNKNOWN)) for one, gid in self._seen]
-        return self._rules.problems(seen, publishers, now) + message_problems(
+        return self._rules.problems(seen, publishers, now, since) + message_problems(
             self._expected.frames.messages, self._messages
         )

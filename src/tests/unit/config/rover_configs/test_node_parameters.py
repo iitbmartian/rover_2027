@@ -16,7 +16,7 @@ from rover_configs.write_parameters import ParameterWriter  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
-BOARDS = ("fr", "fl", "br", "bl", "wrist", "base", "shoulder", "elbow")
+BOARDS = ("fr", "fl", "br", "bl", "wrist", "base", "shoulder", "elbow", "gripper")
 
 
 @pytest.fixture(scope="module")

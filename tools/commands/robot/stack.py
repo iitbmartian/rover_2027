@@ -33,8 +33,9 @@ class StackCommand(Command):
         return context.ros.run(["env", *environment, "bash", script, args.action, *names])
 
     def _joy(self, extra) -> int:
-        """The joystick node and its mapping, on wall time, with the settings of the real rover."""
+        """The joystick node and its mapping, on wall time, with the settings of the real rover.
+        The brake stays on the rover computer, where rover.sh started it."""
         settings, repo = self._context.settings.stack, self._context.repo
         files = ",".join(str(repo / f) for f in settings.joy_files)
         command = ["ros2", "launch", settings.joy_package, settings.joy_launch, "input:=joy"]
-        return self._context.ros.run([*command, f"params:={files}", *extra])
+        return self._context.ros.run([*command, f"params:={files}", "brake:=false", *extra])

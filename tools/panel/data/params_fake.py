@@ -30,6 +30,7 @@ class FakeParamPage:
                 "running": value if running is None and kind == LIVE else running,
             }
         self.calls = []
+        self.waiting = ""
 
     SAMPLE = (
         (
@@ -55,10 +56,10 @@ class FakeParamPage:
         ),
         ("Drive / Wheel loops", "enabled", True, ("wheel_loops",), LIVE, "loops on or off", None),
         (
-            "Drive / Wheel output",
+            "Wheel joints",
             "duty_limit",
             0.9,
-            ("wheel_boards",),
+            ("wheel_joints",),
             REBUILD,
             "largest duty",
             0.9,
@@ -85,9 +86,9 @@ class FakeParamPage:
         ("CAN / Buses", "can0.bitrate", 1000000, ("CAN system",), CAN, "bit rate of can0", None),
         (
             "Power and computers / Limits",
-            "low_volts",
-            21.5,
-            ("power_health",),
+            "cpu_temperature.warn",
+            70.0,
+            ("computer_health",),
             LIVE,
             "warn below",
             None,
@@ -95,7 +96,11 @@ class FakeParamPage:
     )
 
     def view(self):
-        return {"problem": "", "rows": [dict(r) for r in self.rows.values()]}
+        return {
+            "problem": "",
+            "waiting": self.waiting,
+            "rows": [dict(r) for r in self.rows.values()],
+        }
 
     def change_file(self, row_id, value):
         """Somebody edits the file by hand."""

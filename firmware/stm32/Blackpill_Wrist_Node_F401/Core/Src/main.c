@@ -145,7 +145,7 @@ int main(void)
   last_cmd_tick = HAL_GetTick();
 
   // frames that arrived during the ~2 s of boot delays are stale: drop them, motors stay 0
-  // until the first PWM frame received from here on
+  // until the first motor command received from here on
   CAN_FlushRx();
 
   // watchdog last: the boot delays above (~2 s) would trip it. Fed once per loop pass.
@@ -167,7 +167,7 @@ int main(void)
 
     // MCP2515 health: one SPI read every CAN_HEALTH_PERIOD_MS. A reset / wrong mode / bus-off /
     // dead SPI / un-ACKed TX -> fast re-init (~1-2 ms). The motors keep their last command: the
-    // CMD_TTL_MS check below still stops them if no new PWM frame arrives. While the chip
+    // CMD_TTL_MS check below still stops them if no new motor command arrives. While the chip
     // doesn't answer at all (or the boot-time init failed), retry every CAN_RECOVER_RETRY_MS.
     {
       uint32_t now = HAL_GetTick();
@@ -186,7 +186,8 @@ int main(void)
     }
 
     if (HAL_GetTick() - last_cmd_tick >= CMD_TTL_MS){
-      motors_stop(); // no PWM command -> stop both
+      motors_stop(); // no motor command -> stop both
+      motors_timed_out = true; // reported in the heartbeat reply
     }
 
     if (HAL_GetTick() - last_can_tx_tick >= CAN_TX_PERIOD_MS){
@@ -526,7 +527,7 @@ static void MX_TIM5_Init(void)
 
   /* USER CODE END TIM5_Init 1 */
   htim5.Instance = TIM5;
-  htim5.Init.Prescaler = 575;
+  htim5.Init.Prescaler = 14;
   htim5.Init.CounterMode = TIM_COUNTERMODE_UP;
   htim5.Init.Period = 255;
   htim5.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;

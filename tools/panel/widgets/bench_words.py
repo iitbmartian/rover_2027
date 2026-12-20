@@ -9,12 +9,12 @@ class BenchWords:
     """Readings, limits and reasons.
 
     Example:
-        BenchWords.limits(board)  # "drive at most 0.4 duty"
+        BenchWords.limits(board)  # "M1 at most 0.4 duty"
     """
 
     @staticmethod
     def limits(board) -> str:
-        """The limits of the boxes, as "drive at most 0.4 duty"."""
+        """The limits of the boxes, as "M1 at most 0.4 duty"."""
         if board is None:
             return ""
         return "\n".join(f"{b.name} at most {b.max:.3g} {b.unit}" for b in board.boxes)
@@ -27,13 +27,13 @@ class BenchWords:
             return text.append("no readings", "dim")
         for number, line in enumerate(board.lines):
             style = ""
-            bad = "LIMIT" in line or "OLD" in line or line.startswith("no ")
-            if bad or (line.startswith("board ") and " not ready" in line):
+            bad = any(w in line for w in ("LIMIT", "OLD", "(stopped")) or line.startswith("no")
+            if bad or (line.startswith("board ") and "not ready" in line):
                 style = "red"
             elif line.startswith(("running", "setpoint")) and board.active:
                 style = "green"
             text.append("\n" if number else "")
-            text.append(line.replace("  seq", "\n" + " " * 10 + "seq", 1), style)
+            text.append(line, style)
         return text
 
     @staticmethod

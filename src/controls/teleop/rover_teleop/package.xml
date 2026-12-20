@@ -3,7 +3,7 @@
 <package format="3">
   <name>rover_teleop</name>
   <version>0.1.0</version>
-  <description>Operator input to commands: joystick and keyboard front ends for the drive and the arm, with contexts and devices in YAML.</description>
+  <description>Operator input to commands: joystick and keyboard front ends for the drive and the arm, with contexts and devices in YAML, and the software brake.</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
 
@@ -14,6 +14,7 @@
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
   <exec_depend>rover_configs</exec_depend>
   <exec_depend>rover_description</exec_depend>
   <exec_depend>rover_joy</exec_depend>
@@ -21,7 +22,6 @@
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>python3-tk</exec_depend>
-  <test_depend>rover_safety</test_depend>
   <export>
     <build_type>ament_python</build_type>
   </export>

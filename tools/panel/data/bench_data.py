@@ -7,7 +7,7 @@ import sys
 from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
-from types import SimpleNamespace
+from types import SimpleNamespace as Msg
 
 from .snapshot import Trace
 
@@ -46,6 +46,7 @@ class BenchBoard:
     active: bool = False
     blocker: str = ""  # why this board takes no command now
     loops: bool = False  # it can also run by angle and speed
+    together: bool = False  # a run needs every box
     timed: bool = True  # a run takes seconds; a setpoint of the loops holds until a stop
     seconds: float = 0.0
     boxes: tuple = ()
@@ -82,6 +83,7 @@ class BenchView:
                 bool(b["active"]),
                 b["blocker"],
                 b["loops"],
+                b["together"],
                 b["timed"],
                 b["seconds"],
                 tuple(BenchBox(**box) for box in b["boxes"]),
@@ -164,7 +166,7 @@ class BenchControl:
 
     Example:
         control = BenchControl(hub, boards)
-        control.run({"drive": "0.2"}, "2")  # "" when sent, else why not
+        control.run({"M2": "0.2"}, "2")  # "" when sent, else why not
     """
 
     def __init__(self, hub, boards):
@@ -253,25 +255,23 @@ class FakeBench:
         forms = BenchFiles.forms()
         from bench.bench_commands import RunSchedule, SetpointBook, SetpointLimits
         from bench.board_book import BoardBook
-        from bench.wheel_book import WheelBook, WheelText
         from up.bench_session import BenchSession, BenchTimes
 
+        self._forms = forms
         self._clock, self._brake, self._loops_up = clock, brake, loops_up
-        self._wheels = tuple(b for b, f in forms.items() if f.loops)
-        self.book = WheelBook(self._wheels)
-        self.others = BoardBook({b: f for b, f in forms.items() if not f.loops})
-        self._text = WheelText.lines
+        self.book = BoardBook(forms)
         self.sent, self.setpoints = [], []
-        self.node = SimpleNamespace(
-            frames=dict.fromkeys(self._wheels),
+        self.node = Msg(
             brake_answer="",
-            lines=self._lines,
-            plots=self._plots,
+            lines=self.book.lines,
+            plots=self.book.plots,
             angle=self.book.angle,
-            blocker=lambda board: "" if board in self._wheels else self.others.problem(board),
+            blocker=self.book.problem,
             setpoint_blocker=self._setpoint_blocker,
-            send=self.sent.append,
+            send=lambda runs, now: self.sent.append({b: r.values for b, r in runs.items()}),
             send_setpoints=lambda *words: self.setpoints.append(words),
+            ended=lambda board, run: "",
+            stop_all=lambda: None,
             brake=brake(),
         )
         self.session = BenchSession(
@@ -287,44 +287,50 @@ class FakeBench:
     def _setpoint_blocker(self):
         if self._loops_up():
             return ""
-        return "no wheel_controller hears the setpoints: on the Pi run ~/rover.sh start loops"
-
-    def _lines(self, board, now):
-        if board in self._wheels:
-            return self._text(self.book.view(board, now))
-        return self.others.lines(board, now)
-
-    def _plots(self, board, now):
-        if board not in self._wheels:
-            return self.others.plots(board, now)
-        state = self.book.view(board, now).state
-        return (("angle", "deg", math.degrees(state.angle)), ("speed", "rad/s", state.speed))
+        return "no wheel_controller hears the setpoints: start the loops process"
 
     def _feed(self, now):
-        """Boards that answer: angles, speeds, currents, heartbeats and switches."""
-        for index, wheel in enumerate(self._wheels):
-            angle = 0.3 * math.sin(now / 2 + index * 0.3)
-            self.book.take_state(wheel, angle, 0.4, 0.8, 0.3, 1, now)
-            reply = SimpleNamespace(
-                config_hash=0x1A2B + index,
-                protocol=3,
-                last_sequence=int(now) % 256,
-                overflows=0,
-                bits=("ready", "armed"),
-            )
-            self.book.take_reply(wheel, reply, now)
-            self.book.take_limit(wheel, SimpleNamespace(left=False, right=False), now)
+        """Boards that answer: joint states, currents, encoders, switches and heartbeats."""
+        angles, speeds = {}, {}
+        for index, (board, form) in enumerate(self._forms.items()):
+            if form.loops:
+                angles[f"{board}_steer"] = 0.3 * math.sin(now / 2 + index * 0.3)
+                speeds[f"{board}_drive"] = 0.4
+            state = self._axis() if form.boxes[0].field == "input_velocity" else self._stm32(now)
+            self.book.take_state(board, state, now)
+            self.book.take_health(board, self._health(index), now)
+        self.book.take_joints(angles, speeds, now)
+
+    @staticmethod
+    def _axis():
+        return Msg(axis_error=0, axis_state=1, procedure_result=0)
+
+    @staticmethod
+    def _stm32(now):
         count = 1000.0 + 200.0 * math.sin(now / 2)
         motors = [
-            SimpleNamespace(angle=angle, current=512.0, limit1=0, limit2=0)
-            for angle in (count, 2000.0 - count / 2)
+            Msg(
+                current=current,
+                limit1=0,
+                limit2=0,
+                encoder=Msg(count=place),
+                magnetic_encoder=Msg(count=place / 16),
+                imu=Msg(gyro_rate=0.01),
+            )
+            for current, place in ((0.3, count), (0.8, 2000.0 - count / 2))
         ]
-        stm32 = SimpleNamespace(motor1=motors[0], motor2=motors[1])
-        axis = SimpleNamespace(axis_error=0, axis_state=1, procedure_result=0)
-        ready = SimpleNamespace(ready=True, reason="", heartbeat_delay=0.004)
-        for board in ("wrist", "base", "shoulder", "elbow"):
-            self.others.take_state(board, stm32 if board in ("wrist", "base") else axis, now)
-            self.others.take_health(board, ready, now)
+        return Msg(motor1=motors[0], motor2=motors[1])
+
+    @staticmethod
+    def _health(index):
+        return Msg(
+            ready=True,
+            reason="",
+            heartbeat_delay=0.004,
+            config_hash=0x1A2B + index,
+            protocol_version=3,
+            flags=[],
+        )
 
     def poll(self, mode):
         """What the ROS thread does (tick) and the page does (poll), in one call."""

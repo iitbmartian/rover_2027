@@ -5,13 +5,13 @@ import math
 from .hardware_data import (
     BoardRow,
     BusRow,
-    CellsView,
     ComputerRow,
     DoctorView,
     HardwareView,
     HealthView,
+    JointRow,
+    JointsView,
     PowerBoxView,
-    RailRow,
     VerdictRow,
 )
 
@@ -35,7 +35,7 @@ DOCTOR = (
     "      fix: flash the board again with the current configs/",
 )
 BITS = {"fr": ("steer_cut",), "base": ("motors_timed_out",)}
-SENSORS = {"wrist": "enc ok imu ok", "base": "enc ✗ imu ok"}
+SENSORS = {"wrist": "enc 1 2  mag 1 2  imu 1", "base": "enc 1"}
 
 
 class FakeHardware:
@@ -48,8 +48,6 @@ class FakeHardware:
         'can0'
     """
 
-    CELLS = 8
-
     def __init__(self):
         self.stale, self.stopped = set(), set()
         self.doctor = DoctorView()
@@ -59,21 +57,29 @@ class FakeHardware:
         return HardwareView(
             buses,
             tuple(self._board(name, bus, t) for name, bus in BOARDS),
-            self._cells(t),
             self._power(t),
             tuple(self._computer(name, t, i) for i, name in enumerate(("pi", "jetson", "nuc"))),
             self.doctor,
             self._health(),
+            self._joints(t),
         )
 
     def _health(self) -> HealthView:
         rows = (
-            VerdictRow("power", "ok", "battery and power box are fine"),
             VerdictRow("computers", "warn", "jetson: the firmware throttles the CPU"),
             VerdictRow("mobility", "stale", "not running"),
         )
         reason = "computers: jetson: the firmware throttles the CPU"
         return HealthView("warn", reason, rows, "health" in self.stale)
+
+    def _joints(self, t) -> JointsView:
+        rows = [
+            JointRow(f"{wheel}_{part}", "warn", "not calibrated", math.sin(t), math.cos(t), 0.01)
+            for part in ("steer", "drive")
+            for wheel in ("fl", "fr", "bl", "br")
+        ]
+        rows.append(JointRow("commands", "ok", "sending"))
+        return JointsView("ok", "published", tuple(rows), "joints" in self.stale)
 
     def _bus(self, name, t) -> BusRow:
         boards = tuple(b for b, bus in BOARDS if bus == name)
@@ -108,20 +114,8 @@ class FakeHardware:
             False,
         )
 
-    def _cells(self, t) -> CellsView:
-        volts = tuple(3.95 - 0.003 * t % 0.5 + 0.02 * math.sin(t + i) for i in range(self.CELLS))
-        volts = (*volts[:-1], volts[-1] - 0.12)
-        return CellsView(volts, "cells" in self.stale)
-
     def _power(self, t) -> PowerBoxView:
-        rails = (
-            RailRow("5V", 5.02, 1.4 + 0.2 * math.sin(t)),
-            RailRow("12V", 12.1, 3.2),
-            RailRow("24V", 24.5, None),
-        )
-        return PowerBoxView(
-            True, 34.0 + math.sin(t / 5), 41.0, "off", -58, rails, "power" in self.stale
-        )
+        return PowerBoxView(True, 34.0 + math.sin(t / 5), 41.0, "power" in self.stale)
 
     def _computer(self, name, t, index) -> ComputerRow:
         warm = 52 + 14 * index + 3 * math.sin(t / 3)

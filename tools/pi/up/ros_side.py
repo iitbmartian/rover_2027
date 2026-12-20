@@ -1,12 +1,12 @@
-"""The ROS half of rover_up.py: the brake at all times, and the bench while its screen is open."""
+"""The ROS half of rover_up.py: the brake, the drive keys, the goals, the
+parameters, and the bench while its screen is open."""
 
 import threading
 import time
 
 import rclpy
-from bench.bench_link import BRAKE, BRAKE_REQUEST
+from bench.bench_link import BRAKE
 from bench.bench_parts import BenchParts
-from rclpy.executors import SingleThreadedExecutor
 from rclpy.signals import SignalHandlerOptions
 from rover_node_kit.node.qos import LATCHED, STATE_SUB
 from std_msgs.msg import Bool
@@ -15,32 +15,35 @@ from std_srvs.srv import SetBool
 from params.param_client import ParamClient
 from up.drive_session import DriveSession, DriveTimes
 from up.nav_side import NavSide
+from up.quick_network import quick_network
+from up.spinner import Spinner
 
+BRAKE_REQUEST = "safety/brake_request"
 ANSWER_WAIT = 3.0  # s for the brake node to answer
-SPINS = 10  # callbacks per round while the bench is open: about 800 messages a second come in
 
 
 class RosSide:
     """Owns the ROS thread.
 
     Example:
-        ros = RosSide(repo, None, settings, lambda: False)
+        ros = RosSide(repo, settings, lambda: False)
         ros.request_brake(True)  # "brake engaged"
     """
 
-    def __init__(self, repo, max_duty, settings, joystick):
-        """max_duty: of a wheel on the Bench, None for the one in configs/bench. settings: the
-        target's drive settings file. joystick(): True while it drives."""
-        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
-        self._executor = SingleThreadedExecutor()
-        self._node = rclpy.create_node("rover_up")
+    def __init__(self, repo, settings, joystick):
+        """repo: the checkout. settings: the target's drive settings file. joystick(): True while
+        it drives."""
+        with quick_network(repo):
+            rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+            self._executor = Spinner()
+            self._node = rclpy.create_node("rover_up")
         self._brake = None
         for qos in (STATE_SUB, LATCHED):  # latched or live, as BrakeFollower
             self._node.create_subscription(Bool, BRAKE, self._on_brake, qos)
         self._client = self._node.create_client(SetBool, BRAKE_REQUEST)
         self._executor.add_node(self._node)
 
-        parts = BenchParts(repo / "configs", max_duty)
+        parts = BenchParts(repo / "configs")
 
         def make():
             node = parts.node()
@@ -52,6 +55,7 @@ class RosSide:
             node.destroy_node()
 
         self.bench = parts.session(make, drop)
+        self.lock = self.bench.lock  # the callbacks of every node run in the one thread below
 
         def make_teleop():
             from rover_teleop.keyboard.keyboard_node import KeyboardNode
@@ -62,12 +66,11 @@ class RosSide:
             self._executor.add_node(node)
             return node
 
-        # the lock is shared: the callbacks of every node run in the one thread below
         self.drive = DriveSession(
-            make_teleop, drop, joystick, DriveTimes(), time.monotonic, self.bench.lock
+            make_teleop, drop, joystick, DriveTimes(), time.monotonic, self.lock
         )
-        self.nav = NavSide(self._node, self.bench.lock)
-        self.params = ParamClient(self._node, self.bench.lock)
+        self.nav = NavSide(self._node, self.lock)
+        self.params = ParamClient(self._node, self.lock)
         self._going = True
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
@@ -75,7 +78,7 @@ class RosSide:
     @property
     def node(self):
         """The rclpy node, for readers that add subscriptions: their callbacks run in this
-        thread, under bench.lock."""
+        thread, under lock."""
         return self._node
 
     def _on_brake(self, msg):
@@ -98,7 +101,7 @@ class RosSide:
         if not self._client.service_is_ready():
             raise ValueError("the brake node is not running")
         answered = threading.Event()
-        with self.bench.lock:
+        with self.lock:
             future = self._client.call_async(SetBool.Request(data=engage))
         future.add_done_callback(lambda _: answered.set())
         if not answered.wait(ANSWER_WAIT):
@@ -111,9 +114,8 @@ class RosSide:
     def _loop(self):
         next_look = 0.0
         while self._going:
-            with self.bench.lock:
-                for _ in range(SPINS if self.bench.open else 3):
-                    self._executor.spin_once(timeout_sec=0.0)
+            with self.lock:
+                self._executor.round()
                 now = time.monotonic()
                 if now >= next_look:
                     next_look = now + 0.5
@@ -127,5 +129,6 @@ class RosSide:
         self._thread.join(2.0)
         self.drive.shut()
         self.bench.shut()
+        self._executor.close()
         self._node.destroy_node()
         rclpy.try_shutdown()

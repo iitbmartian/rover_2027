@@ -42,6 +42,31 @@ class WheelView:
 
 
 @dataclass(frozen=True)
+class ArmMotorView:
+    """One motor of an arm board as the board reports it, and what the arm controls ask of it."""
+
+    name: str  # M1 or M2
+    place: float | None = None  # counts of its encoder, through the wrap
+    amps: float | None = None
+    asked: float | None = None  # duty, None while the arm rests
+    pressed: tuple = ()  # the end switches that are pressed: 1, 2
+    place_trace: Trace = field(default_factory=Trace)
+    amps_trace: Trace = field(default_factory=Trace)
+
+
+@dataclass(frozen=True)
+class ArmView:
+    """One board of the arm. An ODrive axis (shoulder, elbow) reports its state and no angle."""
+
+    name: str
+    fresh: bool = False
+    motors: tuple = ()  # of an STM32 board
+    axis: str = ""  # of an ODrive: closed loop, idle, error 0x..
+    asked: float | None = None  # rad/s at the joint, of an ODrive
+    asked_trace: Trace = field(default_factory=Trace)
+
+
+@dataclass(frozen=True)
 class CommandView:
     mode: str = ""
     modes: tuple = ()
@@ -58,7 +83,7 @@ class BatteryView:
     known: bool = False
     volts: float = 0.0
     amps: float = 0.0
-    percent: float = 0.0  # 0 to 100
+    level: str = "ok"  # ok, warn or bad, by configs/health/battery.yaml
     volts_trace: Trace = field(default_factory=Trace)
     amps_trace: Trace = field(default_factory=Trace)
 
@@ -91,10 +116,12 @@ class Snapshot:
     domain: str = ""
     simulator: str = ""
     brake: bool | None = None
+    silence: float | None = None  # s since the last message of the rover, None before the first
     battery: BatteryView = field(default_factory=BatteryView)
     buses: tuple = ()
     processes: tuple = ()
     wheels: tuple = ()
+    arm: tuple = ()  # ArmView of each arm board
     command: CommandView = field(default_factory=CommandView)
     recording: RecordingView = field(default_factory=RecordingView)
     events: tuple = ()

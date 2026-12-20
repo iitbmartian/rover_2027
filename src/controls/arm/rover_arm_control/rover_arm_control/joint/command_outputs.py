@@ -1,19 +1,23 @@
-"""The arm command topics, from the six motor values."""
+"""The arm command topics, from the values of the motors and the gripper's servo."""
 
 from sensor_msgs.msg import JointState
+
+from rover_arm_control.joint.servo_position import NONE
 
 # placeholder of the command topic, the same in config/names.yaml
 TOPICS = {"motor": "motor_command"}
 # the motors of one arm/motor_command, in the order of its JointState
-MOTORS = ("wrist_l", "wrist_r", "base_1", "base_2", "shoulder", "elbow")
+MOTORS = ("wrist_l", "wrist_r", "base_1", "base_2", "shoulder", "elbow", "gripper")
+SERVO = "gripper_servo"  # after the motors: its position, NaN for none
 
 
 class CommandOutputs:
     """Publishes the arm commands while the arm moves, then `idle_zeros` zeros, then nothing, so
     the boards' own timeouts take over.
 
-    The six motors go out as one JointState on arm/motor_command: wrist and base as -1 to 1 of full
-    PWM, shoulder and elbow in rad/s at the joint, all unsigned.
+    The motors go out as one JointState on arm/motor_command: wrist, base and gripper as -1 to 1 of
+    full PWM, shoulder and elbow in rad/s at the joint, all unsigned. The last value is the position
+    of the gripper's servo, 0 to 1, in the same list; NaN, as in every zero, leaves the servo alone.
 
     Example:
         outputs = CommandOutputs(node, TOPICS, idle_zeros=5)
@@ -59,6 +63,7 @@ class CommandOutputs:
 
         stamp = self._clock.now().to_msg()
         self.used = True
-        state = JointState(name=list(MOTORS), velocity=[value(m) for m in MOTORS])
+        values = [*(value(m) for m in MOTORS), float(motors.get(SERVO, NONE))]
+        state = JointState(name=[*MOTORS, SERVO], velocity=values)
         state.header.stamp = stamp
         self._motors.publish(state)

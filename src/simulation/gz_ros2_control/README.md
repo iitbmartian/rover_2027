@@ -19,8 +19,8 @@ restarts. Remove this package once the stock one clears stale commands on a mode
 ## Run
 
 The package has no launch file and no node of its own. The simulator loads its plugin through the `ros2_control`
-block of the model (`rover_description/urdf/rover_ros2_control.xacro`), which `rover_bringup` `sim.launch.py` starts
-with the controller settings of `rover_gazebo`.
+block of the model (`rover_description/urdf/rover_ros2_control.xacro`), which `rover_bringup` `sim.launch.py` gives the controller settings
+of `rover_gazebo` (`controllers_file`, through `joints.launch.py domain:=gazebo`, which publishes the model).
 
 ```bash
 rover build gz_ros2_control

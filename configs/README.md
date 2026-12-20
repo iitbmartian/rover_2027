@@ -26,16 +26,16 @@ By default the wheel boards are on `can0` and the arm boards on `can1`. To move 
 | `can/supervisor.yaml`, `can/aggregator.yaml` | settings of `can_supervisor` and `can_doctor`; the groups of `rqt_robot_monitor` | `can.launch.py`, the CAN command line tools |
 | `can/launch.yaml` | what `can.launch.py` itself needs: respawn delay, name of the container | `can.launch.py` through `LaunchFiles` |
 | `arm/boards.yaml` | what the arm decides about its boards: the board motor and sign of each wrist and link base motor, the zero lock, the gear ratio, zero offset and limits of each ODrive axis, and the CANSimple numbers of the start sequence | `arm_boards` |
-| `bench/boards.yaml` | the boards a person may run by hand, in the order of the buttons, and per class the boxes of the form: motor, unit, limit, longest run, start value, readings to draw | the Bench of `rover panel`, of the dashboard and `bench_gui.py` |
+| `bench/boards.yaml` | the boards a person may run by hand, in the order of the buttons, and per class the message of the board and the boxes of the form: motor1, motor2, servo or input_velocity; no limit of duty or time | `rover bench` and the bench node |
 | [`rover_configs`](../src/config/rover_configs/README.md) | the library: `ConfigLoader`, `CanParameters`, `ConsistencyCheck`, wheel board code | launch files, tools, tests |
 
 ## Who owns what
 
 Board nodes (`rover_can_boards`) only decode and encode with the protocol's own scaling. `can/boards.yaml` holds
 board facts only (bus, node id, class, frame layouts and their decode and encode rules, the firmware's own
-calibration) and is the only place for each board's topic names (`defaults.topics`). `wheel_boards` of
-`rover_drive_control` owns the mobility physics and safety, in the `wheel_boards` block of each target's file
-(`mobility/targets/real_drive.yaml` for the real rover, the files in the simulators' packages for the others).
+calibration) and is the only place for each board's topic names (`defaults.topics`). `wheel_joints` of
+`rover_joints` owns the wheels' signs, counts, duty limits and timeouts, in `joints/mobility/`
+(a simulator's adapter has its own, in the simulator's package).
 `arm_boards` of `rover_arm_control` owns the arm's, in `arm/boards.yaml`. The wheel firmware's invert bits and zeros
 stay in `can/boards.yaml` (`calibration`): they are flashed onto the board through the generated header and
 `config_hash`, and the board node never applies them.
@@ -47,12 +47,22 @@ The `rover_can_bus` package holds no bus, board, node, topic or service name and
 missing, with `parameter <name> is not set; it belongs in configs/can/<file>`. Leave a key out only where the file says
 it may stay unset (`rx_cpus`, `tx_cpus`, `start_boards`, a board's `tx_depth`).
 
-## Mobility and safety
+## Mobility
 
-`mobility/` and `safety/` hold the tuned settings of the drive stack and the brake as ROS parameter files (layout in
+`mobility/` holds the tuned settings of the drive stack as ROS parameter files (layout in
 [mobility/README.md](mobility/README.md)). They are not CAN data: `ConfigLoader` and `configs_check` ignore them, and
-`ConfigFiles` finds a file by its path, from the installed share or from this checkout. `mobility/names.yaml`, `mobility/mux.yaml` and `mobility/nodes/*.yaml` are here; the other files arrive from
-their packages step by step ([plan](../docs/plans/2026-12-09-mobility-structure.md)).
+`ConfigFiles` finds a file by its path, from the installed share or from this checkout. The brake's settings
+are `config/brake.yaml` of [rover_teleop](../src/controls/teleop/rover_teleop/README.md#the-brake).
+
+## Joints
+
+`joints/mobility/` holds the wheel hardware of the real rover that `wheel_joints` reads: the motor map, signs, counts and
+timeouts in `wheels.yaml`, and the calibration the two calibration windows write ([joints/mobility/README.md](joints/mobility/README.md)).
+
+## Stack
+
+`stack/` holds the computers of the rover and the processes each runs, for `rover up`, `rover status` and `rover panel`
+(`computers.yaml`, `processes.yaml`; read by `tools/stack`).
 
 ## Arm
 
@@ -131,8 +141,8 @@ parameter files. Like `arm/`, they are not CAN data. Every value has its unit an
 | `health/nodes/power_box_bridge.yaml` | poll rate, loss and rate windows, QoS | `power_box_bridge` |
 | `health/computers.yaml` | the computers and the CPU sensor pattern of each, the command timeout | `computer_monitor_<computer>` (key `/**`) |
 | `health/nodes/computer_monitor.yaml` | rate, log period, QoS | `computer_monitor_<computer>` (key `/**`) |
-| `health/limits.yaml` | warn, error and margin of every limit, and the timeouts of the verdicts (all placeholders until the bench test) | `power_health`, `computer_health` |
-| `health/nodes/power_health.yaml`, `computer_health.yaml` | rate, QoS, the watched computers | the manager of that name |
+| `health/limits.yaml` | warn, error and margin of every limit, and the timeouts of the verdicts (all placeholders until the bench test) | `computer_health` |
+| `health/nodes/computer_health.yaml` | rate, QoS, the watched computers | the manager of that name |
 
 The packet itself is described in [power_box_packet.md](../docs/hardware/power_box_packet.md). Changing the order or
 scale of a field there means changing the sketch in `firmware/esp32/power_box/` as well.

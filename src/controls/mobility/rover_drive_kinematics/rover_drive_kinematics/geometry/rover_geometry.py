@@ -9,19 +9,15 @@ STATIONS = tuple(w.upper() for w in WHEELS)  # the key of each wheel in rover_ki
 
 @dataclass(frozen=True)
 class Station:
-    """One wheel: place, joint signs and joint names.
+    """One wheel: its place.
 
     Example:
-        >>> Station(0.4, 0.3, 1.0, 1.0, "FLE", "FLW").x
+        >>> Station(0.4, 0.3).x
         0.4
     """
 
     x: float  # m, forward of the rover centre
     y: float  # m, left of the rover centre
-    steer_sign: float
-    drive_sign: float
-    steer_joint: str
-    drive_joint: str
 
 
 @dataclass(frozen=True)

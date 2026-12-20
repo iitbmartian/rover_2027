@@ -1,5 +1,5 @@
 """The stop settings shipped for every target: the brake is manual only and starts released, and
-only wheel_boards holds the board health pair."""
+only wheel_joints holds the board health pair."""
 
 from pathlib import Path
 
@@ -12,12 +12,15 @@ from rover_drive_control.settings import PackageFiles
 pytestmark = pytest.mark.unit
 
 # the files of the drive nodes and targets. The board health keys appear in no one of them, except
-# in the wheel_boards block of the real target.
+# in the wheel_joints block of configs/joints/mobility/wheels.yaml.
 DRIVE_FILES = (
     ("configs", "mobility/nodes/steering.yaml"),
     ("configs", "mobility/nodes/loops.yaml"),
-    ("configs", "mobility/nodes/health.yaml"),
-    ("configs", "mobility/targets/real_drive.yaml"),
+    ("configs", "mobility/parameters/hardware.yaml"),
+    ("configs", "mobility/parameters/gazebo.yaml"),
+    ("configs", "mobility/parameters/unity.yaml"),
+    ("configs", "mobility/parameters/unity_effort.yaml"),
+    ("configs", "mobility/parameters/unity_lockstep.yaml"),
     ("rover_fakes", "mock_drive.yaml"),
     ("rover_gazebo", "gazebo_drive.yaml"),
     ("rover_unity", "unity_drive.yaml"),
@@ -39,8 +42,8 @@ def test_there_is_no_brake_timeout_file():
             ConfigFiles().path(name)
 
 
-def test_the_wheel_boards_hold_the_board_health_pair():
-    given = settings("configs", "mobility/targets/real_drive.yaml")["wheel_boards"]
+def test_the_wheel_joints_hold_the_board_health_pair():
+    given = settings("configs", "joints/mobility/wheels.yaml")["wheel_joints"]
     assert (given["require_health"], given["health_timeout"]) == (True, 2.0)
 
 
@@ -49,7 +52,7 @@ def test_no_drive_file_repeats_the_board_health_pair_or_sets_a_brake_timeout(pac
     for node, given in settings(package, name).items():
         keys = (
             ("brake_timeout",)
-            if node == "wheel_boards"
+            if node == "wheel_joints"
             else (
                 "brake_timeout",
                 "require_health",
@@ -67,7 +70,7 @@ def test_every_drive_node_that_follows_the_brake_loads_the_limits_and_its_own_fi
 
 
 def test_the_brake_starts_released_and_no_target_changes_that():
-    assert "start_stopped" not in settings("rover_safety", "brake.yaml")["brake"]
+    assert "start_stopped" not in settings("rover_teleop", "brake.yaml")["brake"]
     for package, name in DRIVE_FILES:
         for node, given in settings(package, name).items():
             assert "start_stopped" not in given, (name, node)

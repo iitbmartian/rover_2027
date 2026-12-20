@@ -1,0 +1,96 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+bench:
+  ros__parameters:
+    run_action: bench/run
+    stop_all_service: bench/stop_all
+    safety_brake_topic: safety/brake
+    tick_period: 0.02
+    restart_delay: 0.5
+    mux_hold: 0.5
+    zero_frames: 25
+    command_depth: 1
+    boards:
+    - fl
+    - fr
+    - bl
+    - br
+    - wrist
+    - base
+    - gripper
+    - shoulder
+    - elbow
+    fl.message: stm32
+    fl.boxes:
+    - motor1
+    - motor2
+    fl.command_topic: hw/fl/bench_command
+    fl.source_topic: hw/fl/command_source
+    fl.mux_node: fl_command_mux
+    fl.state_topic: hw/fl/state
+    fr.message: stm32
+    fr.boxes:
+    - motor1
+    - motor2
+    fr.command_topic: hw/fr/bench_command
+    fr.source_topic: hw/fr/command_source
+    fr.mux_node: fr_command_mux
+    fr.state_topic: hw/fr/state
+    bl.message: stm32
+    bl.boxes:
+    - motor1
+    - motor2
+    bl.command_topic: hw/bl/bench_command
+    bl.source_topic: hw/bl/command_source
+    bl.mux_node: bl_command_mux
+    bl.state_topic: hw/bl/state
+    br.message: stm32
+    br.boxes:
+    - motor1
+    - motor2
+    br.command_topic: hw/br/bench_command
+    br.source_topic: hw/br/command_source
+    br.mux_node: br_command_mux
+    br.state_topic: hw/br/state
+    wrist.message: stm32
+    wrist.boxes:
+    - motor1
+    - motor2
+    wrist.command_topic: hw/wrist/bench_command
+    wrist.source_topic: hw/wrist/command_source
+    wrist.mux_node: wrist_command_mux
+    wrist.state_topic: hw/wrist/state
+    base.message: stm32
+    base.boxes:
+    - motor1
+    base.command_topic: hw/base/bench_command
+    base.source_topic: hw/base/command_source
+    base.mux_node: base_command_mux
+    base.state_topic: hw/base/state
+    gripper.message: stm32_servo
+    gripper.boxes:
+    - motor1
+    - servo
+    gripper.command_topic: hw/gripper/bench_command
+    gripper.source_topic: hw/gripper/command_source
+    gripper.mux_node: gripper_command_mux
+    gripper.state_topic: hw/gripper/state
+    shoulder.message: odrive
+    shoulder.boxes:
+    - input_velocity
+    shoulder.command_topic: hw/shoulder/bench_command
+    shoulder.source_topic: hw/shoulder/command_source
+    shoulder.mux_node: shoulder_command_mux
+    shoulder.state_topic: hw/shoulder/state
+    elbow.message: odrive
+    elbow.boxes:
+    - input_velocity
+    elbow.command_topic: hw/elbow/bench_command
+    elbow.source_topic: hw/elbow/command_source
+    elbow.mux_node: elbow_command_mux
+    elbow.state_topic: hw/elbow/state
+    odrive.closed_loop_state: 8
+    odrive.velocity_mode: 2
+    odrive.passthrough_input: 1
+    odrive.mode_resend_period: 1.0
+    odrive.start_retry_period: 0.5
+    odrive.status_timeout: 0.5

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-SIMULATORS = ("gazebo", "unity")
+SIMULATORS = ("gazebo", "unity", "mock")  # what can take the place of the rover
 HERE = "{computer}"  # in a node name: one node for each computer that runs the process
 
 
@@ -18,8 +18,8 @@ class Launch:
     """One ros2 launch file of a process.
 
     Example:
-        Launch("rover_bringup", "mobility.launch.py", ("domain:=real",), ("wheel_controller",),
-               argument="drive_nodes")
+        Launch("rover_bringup", "mobility.launch.py", ("parameters:=gazebo",),
+               ("wheel_controller",), argument="drive_nodes")
     """
 
     package: str
@@ -29,9 +29,11 @@ class Launch:
     argument: str = ""  # the launch argument that chooses the nodes, "" for none
     selects: tuple = ()  # the nodes `argument` can choose
     also: tuple = ()  # nodes the launch starts whatever `argument` says, of another process
-    only: str = ""  # gazebo or unity
+    only: str = ""  # one of SIMULATORS
     requires: str = ""  # a ROS package that has to be installed
-    sim: dict = field(default_factory=dict)  # simulator -> {"args", "nodes", "also"}
+    sim: dict = field(
+        default_factory=dict
+    )  # simulator -> {"package", "file", "args", "nodes", "also"}
     suffix: str = ""  # the ending of a node name that `argument` leaves out: fr_board -> fr
     once_on: str = ""  # the computer of the nodes whose name has no {computer}; "" is any
 
@@ -59,8 +61,8 @@ class Launch:
             tuple(n for n in self.selects if n in nodes) if "nodes" in change else self.selects
         )
         return Launch(
-            self.package,
-            self.file,
+            change.get("package", self.package),
+            change.get("file", self.file),
             kept + tuple(change.get("args", ())),
             nodes,
             self.argument,
@@ -116,6 +118,7 @@ class Process:
     needs: tuple
     launches: tuple
     stands_in_for: tuple = ()
+    uses: tuple = ()  # what its computer must provide, such as can
     places: "tuple | None" = None  # the computers {computer} stands for; None: not placed yet
 
     @property
@@ -134,8 +137,9 @@ class Process:
             for launch in self.launches
             if not launch.only or launch.only == simulator
         )
+        found = tuple(launch for launch in found if launch.nodes)
         if self.places is None:
-            return tuple(found)
+            return found
         return tuple(p for p in (launch.placed(self.places, simulator) for launch in found) if p)
 
     def nodes_for(self, simulator) -> tuple:
@@ -158,8 +162,10 @@ class Processes:
         ['can', 'boards']
     """
 
-    def __init__(self, processes, timing, default=()):
+    def __init__(self, processes, timing, default=(), systems=None):
+        """systems: {name: the processes it stands for}."""
         self._processes = {process.name: process for process in processes}
+        self.systems = {name: tuple(members) for name, members in (systems or {}).items()}
         self.timing = timing
         self.default = tuple(default)
         self._check()
@@ -172,9 +178,9 @@ class Processes:
         try:
             processes = [cls._process(name, body) for name, body in data["processes"].items()]
             timing = Timing(*(float(data[k]) for k in ("start_wait", "stop_wait", "poll")))
+            return cls(processes, timing, data.get("default", ()), data.get("systems"))
         except (KeyError, TypeError, AttributeError) as error:
             raise ProcessesError(f"{path}: {error!r} is missing or of the wrong kind") from error
-        return cls(processes, timing, data.get("default", ()))
 
     @staticmethod
     def _process(name, body):
@@ -185,6 +191,7 @@ class Processes:
             tuple(body["needs"]),
             launches,
             tuple(body.get("stands_in_for", ())),
+            tuple(body.get("uses", ())),
         )
 
     @staticmethod
@@ -213,7 +220,35 @@ class Processes:
         for stand in (s for process in self._processes.values() for s in process.stands_in_for):
             if stand not in self._processes:
                 raise ProcessesError(f"a process stands in for {stand}, which is not a process")
+        self._check_systems()
         self._refuse_cycles()
+        for target in ("", *SIMULATORS):
+            self._refuse_two_owners(target)
+
+    def _check_systems(self):
+        for system, members in self.systems.items():
+            if system in self._processes:
+                raise ProcessesError(f"{system} is a process and a system: rename the system")
+            if not members:  # `rover down` with no process stops every one
+                raise ProcessesError(f"the system {system} has no process")
+            for name in members:
+                if name not in self._processes:
+                    raise ProcessesError(f"the system {system} has {name}, which is not a process")
+
+    def _refuse_two_owners(self, target):
+        """A node belongs to one process; the others list it under `also`."""
+        owners = {}
+        for process in self._processes.values():
+            if process.name in self.stand_ins() if target else process.stands_in_for:
+                continue  # on a simulator it is replaced; the simulator is no part of the rover
+            for node in process.nodes_for(target):
+                owner = owners.setdefault(node, process.name)
+                if owner != process.name:
+                    raise ProcessesError(
+                        f"{node} belongs to {owner} and to {process.name}"
+                        f"{f' on {target}' if target else ''}: keep it in one, the other lists it "
+                        "under also"
+                    )
 
     def _refuse_cycles(self):
         done, path = set(), []
@@ -239,7 +274,7 @@ class Processes:
         processes = [
             replace(lv, places=tuple(places_of(lv.name))) for lv in self._processes.values()
         ]
-        return Processes(processes, self.timing, self.default)
+        return Processes(processes, self.timing, self.default, self.systems)
 
     @property
     def names(self) -> tuple:
@@ -247,10 +282,17 @@ class Processes:
 
     def get(self, name) -> Process:
         if name not in self._processes:
+            systems = f"; the systems are {', '.join(self.systems)}" if self.systems else ""
             raise ProcessesError(
-                f"{name} is not a process; the processes are {', '.join(self._processes)}"
+                f"{name} is not a process; the processes are {', '.join(self._processes)}{systems}"
             )
         return self._processes[name]
+
+    def members(self, names) -> list:
+        """The names with each system replaced by its processes, once each: autonomy and arm give
+        localization, nav and arm."""
+        found = [member for name in names for member in self.systems.get(name, (name,))]
+        return list(dict.fromkeys(found))
 
     def check_names(self, names):
         for name in names:
@@ -264,7 +306,11 @@ class Processes:
             return process.needs
         replaced = set(self.stand_ins())
         needs = [self._replacement(n) if n in replaced else n for n in process.needs]
-        return tuple(dict.fromkeys(needs))
+        return tuple(n for n in dict.fromkeys(needs) if self._exists(n, simulator))
+
+    def _exists(self, name, simulator) -> bool:
+        """Whether it has something to start: the mock has no process for the simulator."""
+        return bool(self.get(name).launches_for(simulator))
 
     def stand_ins(self) -> dict:
         """{process: the process that replaces it on a simulator}."""
@@ -284,13 +330,16 @@ class Processes:
             if name in wanted:
                 return
             if simulator and name in self.stand_ins():
-                add(self._replacement(name))
-                return
+                name = self._replacement(name)
+                if name in wanted or not self._exists(name, simulator):
+                    return
             wanted.add(name)
             for need in self.needs_of(name, simulator):
                 add(need)
 
         for name in names:
+            if simulator and not self._exists(name, simulator):
+                raise ProcessesError(f"{name} has nothing to start on {simulator}")
             add(name)
         ordered, placed = [], set()
         while len(ordered) < len(wanted):

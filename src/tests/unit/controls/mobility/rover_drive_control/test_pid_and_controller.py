@@ -16,7 +16,7 @@ pytestmark = pytest.mark.unit
 
 DT = 0.01
 STEER = PidGains(kp=3.0, ki=1.0, kd=0.1, i_limit=0.3, d_filter_tau=0.01, deadzone=0.002)
-DRIVE = PidGains(kp=0.3, ki=1.0, kv=1 / 16.0, ks=0.03, i_limit=0.5, hold_i_limit=0.3)
+DRIVE = PidGains(kp=0.3, ki=1.0, kv=1 / 16.0, i_limit=0.5, hold_i_limit=0.3)
 
 
 def test_the_integrator_does_not_run_away_when_saturated():
@@ -28,8 +28,8 @@ def test_the_integrator_does_not_run_away_when_saturated():
 
 
 def test_feedforward_alone():
-    pid = Pid(PidGains(kv=0.1, ks=0.05))
-    assert pid.update(5.0, 5.0, DT) == pytest.approx(0.55)
+    pid = Pid(PidGains(kv=0.1))
+    assert pid.update(5.0, 5.0, DT) == pytest.approx(0.5)
     assert pid.update(0.0, 0.0, DT) == pytest.approx(0.0)
 
 

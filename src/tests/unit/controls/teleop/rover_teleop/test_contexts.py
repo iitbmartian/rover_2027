@@ -34,4 +34,6 @@ def test_the_arm_context_has_the_axes_of_the_arm_jog_message_and_no_gain():
         "elbow",
         "wrist_pitch",
         "wrist_roll",
+        "gripper",
+        "gripper_servo",
     )

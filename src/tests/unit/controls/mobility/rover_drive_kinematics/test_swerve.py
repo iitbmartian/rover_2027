@@ -1,6 +1,7 @@
 """The drive stack's steering solver, with hand checked expectations."""
 
 import math
+import random
 
 import pytest
 from rover_drive_kinematics.angles.wrap import Angles
@@ -237,18 +238,56 @@ def test_the_wheel_fit_returns_the_commanded_motion():
     assert omega == pytest.approx(0.4, abs=1e-2)
 
 
-def test_each_station_names_its_two_joints():
-    joints = [(s.steer_joint, s.drive_joint) for s in GEO.stations]
-    assert joints == [(f"{w}E_joint", f"{w}D_joint") for w in ("FL", "FR", "BL", "BR")]
+def test_a_station_is_a_place_only():
+    assert [(s.x, s.y) for s in GEO.stations] == [(s.x, s.y) for s in GEO.stations]
+    assert not hasattr(GEO.stations[0], "steer_sign") and not hasattr(
+        GEO.stations[0], "drive_joint"
+    )
 
 
 def test_ramp_and_angle_step():
     assert Ramp.toward(0.0, 1.0, 0.25) == 0.25
     assert Ramp.toward(0.0, -1.0, 0.25) == -0.25
-    # the short way round, and not wrapped back
-    assert Angles.step(math.radians(179), math.radians(-179), math.radians(1)) == pytest.approx(
-        math.pi
+    # a steering joint has stops: the way to a target is the plain difference, never round the back
+    assert Angles.step(math.radians(-90), math.radians(90), math.radians(1)) == pytest.approx(
+        math.radians(-89)
     )
+    assert Angles.step(math.radians(90), math.radians(-90), math.radians(1)) == pytest.approx(
+        math.radians(89)
+    )
+
+
+def test_explicit_mode_turns_wheels_at_the_stops_back_through_zero():
+    # the shared aim at +limit with wheels at -limit: the gap is just above pi, and a wrapped
+    # step took it as the way round the back, to -270 deg
+    limit = SwerveLimits().steer_limit
+    solver = SwerveSolver(GEO, mode="explicit")
+    solver.wheel_angle = [limit, -limit, limit, -limit]
+    solver.aim, solver.zeroing = limit, False  # the aim is at the left stop
+    for _ in range(400):
+        angles, _speeds = solver.step((0.0, 0.0, 0.0), DT)
+        assert all(abs(a) <= limit + 1e-9 for a in angles)
+    assert angles == pytest.approx([limit] * 4)
+
+
+def test_no_mode_change_or_command_ever_sets_a_wheel_beyond_the_steer_limit_or_turns_it_round():
+    limits = SwerveLimits()
+    dt = 0.02
+    biggest = limits.max_wheel_turn_rate * dt + 1e-9
+    rnd = random.Random(7)
+    for _ in range(60):
+        solver = SwerveSolver(GEO)
+        solver.seed([0.0] * 4)
+        before = list(solver.wheel_angle)
+        for _ in range(40):
+            solver.set_mode(rnd.choice(["ackermann", "crab", "spot", "explicit"]))
+            want = tuple(rnd.choice(values) for values in ((0, 0.6, -0.6),) * 2 + ((0, 0.8, -0.8),))
+            for _ in range(rnd.choice([1, 20, 100, 300])):
+                angles, _speeds = solver.step(want, dt)
+                assert all(abs(a) <= limits.steer_limit + 1e-9 for a in angles)
+                # a turn the long way round shows as a step far beyond the turn rate
+                assert all(abs(a - b) <= biggest for a, b in zip(angles, before, strict=True))
+                before = list(angles)
 
 
 @pytest.mark.parametrize("mode", ["crab", "ackermann", "spot", "explicit"])

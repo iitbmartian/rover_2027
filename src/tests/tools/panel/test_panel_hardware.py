@@ -1,6 +1,7 @@
 """The Hardware screen on the test pilot with a FakeHub, and its plain classes on their own."""
 
 import asyncio
+from dataclasses import replace
 
 import pytest
 from rich.text import Text
@@ -12,7 +13,9 @@ from panel.data.hardware_data import (
     BusRow,
     DoctorLines,
     DoctorView,
+    DriveVerdict,
     HardwareBook,
+    JointRow,
 )
 from panel.data.hardware_tool import CanTool
 from panel.data.hub import FakeHub
@@ -22,11 +25,13 @@ from panel.widgets.hardware_boards import BoardTable
 from panel.widgets.hardware_words import (
     BoardWords,
     BusWords,
-    CellWords,
     ComputerWords,
     DoctorWords,
+    JointWords,
+    PowerWords,
 )
-from panel.widgets.modals import Confirm
+from panel.widgets.modals import Confirm, EventsLog
+from panel.widgets.words import TopBarText
 
 pytestmark = pytest.mark.unit
 
@@ -109,28 +114,26 @@ def test_a_board_that_sends_but_refuses_commands_is_unhealthy():
 def test_values_go_stale_after_the_dashboards_times():
     clock = Clock()
     book = book_with_boards(clock)
-    book.cells([3.9, 3.8])
-    book.power_box(30.0, 40.0, 0, -60, [("5v", 5.0, float("nan"))])
+    book.power_box(30.0, 40.0)
     book.computer("pi", 50.0, 0.3, False, False, False)
     fresh = book.view(("pi",))
-    assert not any((fresh.buses[0].stale, fresh.cells.stale, fresh.power_box.stale))
+    assert not any((fresh.buses[0].stale, fresh.power_box.stale))
     assert not fresh.computers[0].stale
     clock.now += 3.5  # past the bus time (3 s), not past the health time (4 s)
     view = book.view(("pi", "nuc"))
     assert view.buses[0].stale and view.buses[0].state == "not heard"
     assert all(b.stale and b.state == "unknown" for b in view.boards)
-    assert not view.cells.stale and not view.computers[0].stale
+    assert not view.power_box.stale and not view.computers[0].stale
     clock.now += 1.0
     view = book.view(("pi", "nuc"))
-    assert view.cells.stale and view.power_box.stale and view.computers[0].stale
-    assert view.power_box.rails[0].amps is None  # NaN: a rail with no current sensor
+    assert view.power_box.stale and view.computers[0].stale
     assert not view.computers[1].known  # nuc was never heard
 
 
 def test_sensors_and_doctor_lines_have_words():
-    assert BoardFlags.sensors(0x20, 1, 0) == "enc ok imu ok"
-    assert BoardFlags.sensors(0, 0, 2) == "enc ✗ imu ✗ i2c 2"
-    assert BoardFlags.sensors(-1, -1, -1) == ""
+    nan = float("nan")
+    assert BoardFlags.sensors([(5.0, 2048.0, 0.1), (7.0, nan, nan)]) == "enc 1 2  mag 1  imu 1"
+    assert BoardFlags.sensors([(nan, nan, nan), (nan, nan, nan)]) == ""
     assert [DoctorLines.level(x) for x in ("PASS a", "  WARN b", "FAIL c", "  fix: d")] == [
         "PASS",
         "WARN",
@@ -149,12 +152,17 @@ def test_words_grey_what_is_stale():
     assert "grey50" in str(BoardWords.cells(grey)[2].style)
 
 
-def test_words_colour_warnings_of_computers_and_cells():
+def test_words_colour_warnings_of_computers():
     pi, jetson, _ = FakeHub().snapshot().hardware.computers
     assert "yellow" in str(ComputerWords.line(pi).spans)  # was under-voltage
     assert "yellow" in str(ComputerWords.line(jetson).spans)  # throttled
-    cells = FakeHub().snapshot().hardware.cells
-    assert CellWords.lines(cells).plain.count("\n") == 2  # two rows of bars and a summary
+
+
+def test_power_words_give_temperature_and_humidity_or_say_none_came():
+    book = HardwareBook(Clock())
+    assert PowerWords.lines(book.view().power_box).plain == "no power box readings"
+    book.power_box(30.0, 40.0)
+    assert PowerWords.lines(book.view().power_box).plain == "30.0 °C  40 %RH"
 
 
 def test_doctor_words_colour_the_verdicts_and_cut_to_the_room():
@@ -196,8 +204,7 @@ def test_buses_and_boards_show():
         assert "can1" in words and "shoulder" in words
         assert "DIFF" in "".join(c.plain for c in BoardWords.cells(table.rows_now[-1]))
         assert "24.6 V" in str(app.query_one("#battery-volts-key", Static).render())
-        assert "8x" in shown(app, "hw-cells")[0]
-        assert "5V" in shown(app, "hw-power")[0] and "buzzer" in shown(app, "hw-power")[0]
+        assert "°C" in shown(app, "hw-power")[0] and "%RH" in shown(app, "hw-power")[0]
         assert "jetson" in shown(app, "hw-computers")[0]
 
     run(check)
@@ -205,15 +212,14 @@ def test_buses_and_boards_show():
 
 def test_stale_values_are_grey():
     async def check(app, pilot, hub):
-        for name in ("hw-buses", "hw-cells", "hw-power", "hw-computers"):
+        for name in ("hw-buses", "hw-power", "hw-computers"):
             words, styles = shown(app, name)
             assert "grey50" in styles, name
-        assert "green" not in shown(app, "hw-cells")[1]
         assert "UV was" in shown(app, "hw-computers")[0]
         assert "bold yellow" not in shown(app, "hw-computers")[1]
 
     run(check, prepare=lambda hub: hub.hardware.stale.update(
-        {"can0", "can1", "cells", "power", "computers"}
+        {"can0", "can1", "power", "computers"}
     ))  # fmt: skip
 
 
@@ -339,6 +345,33 @@ def test_screen_fits_without_scrollbars(size):
     run(check, size=size)
 
 
+@pytest.mark.parametrize("size", [(100, 30), (140, 40)])
+def test_overview_shows_every_arm_board_with_its_values_and_graph(size):
+    async def check(app, pilot, hub):
+        await pilot.press("f1")
+        await pilot.pause(0.3)
+        said = {
+            name: str(app.query_one(f"#arm-words-{name}").render())
+            for name in ("shoulder", "elbow", "base", "wrist", "gripper")
+        }
+        assert "closed loop" in said["shoulder"] and "rad/s" in said["shoulder"]
+        assert "at rest" in said["elbow"] and "ends free" in said["base"]
+        assert "M1" in said["wrist"] and "M2" in said["wrist"]
+        assert "not heard" in said["gripper"]
+        for name in ("arm-plot-wrist", "plot-fl", "battery-amps-plot", "command"):
+            part = app.query_one(f"#{name}")
+            assert part.size.height >= 1 and app.screen.region.contains_region(part.region)
+
+    run(check, size=size)
+
+
+def test_the_top_bar_has_no_heart():
+    async def check(app, pilot, hub):
+        assert "♥" not in TopBarText.line(hub.snapshot()).plain
+
+    run(check)
+
+
 def test_overview_has_a_colour_key_for_wheels_and_two_battery_graphs():
     async def check(app, pilot, hub):
         await pilot.press("f1")
@@ -358,24 +391,28 @@ def test_book_gives_the_worst_verdict_and_every_domain():
     book = HardwareBook(Clock())
     assert book.view().health.level == ""
     book.verdict("computers", "warn", "pi: hot")
-    book.verdict("power", "error", "low")
+    book.verdict("mobility", "error", "fl: no reply")
     health = book.view().health
-    assert (health.level, health.reason, health.stale) == ("error", "power: low", False)
-    assert [(r.name, r.level) for r in health.rows] == [("power", "error"), ("computers", "warn")]
+    assert (health.level, health.reason, health.stale) == ("error", "mobility: fl: no reply", False)
+    assert [(r.name, r.level) for r in health.rows] == [
+        ("computers", "warn"),
+        ("mobility", "error"),
+    ]
 
 
 def test_a_silent_required_verdict_is_not_an_ok():
     clock = Clock()
     book = HardwareBook(clock)
-    book.verdict("computers", "ok", "ok")
+    book.verdict("mobility", "ok", "ok")
     health = book.view().health
-    assert (health.level, health.reason) == ("stale", "power: not running")
-    book.verdict("power", "ok", "ok")
+    assert (health.level, health.reason) == ("stale", "computers: not running")
+    book.verdict("computers", "ok", "ok")
     assert (book.view().health.level, book.view().health.reason) == ("ok", "ok")
     clock.now += 5
-    book.verdict("computers", "ok", "ok")  # power went silent
+    book.verdict("mobility", "ok", "ok")  # the computers went silent
     health = book.view().health
-    assert (health.level, health.reason, health.stale) == ("stale", "power: no longer heard", False)
+    assert (health.level, health.reason) == ("stale", "computers: no longer heard")
+    assert not health.stale
 
 
 def test_the_drive_stack_may_be_down_without_a_word():
@@ -383,12 +420,29 @@ def test_the_drive_stack_may_be_down_without_a_word():
     book = HardwareBook(clock)
     book.verdict("mobility", "warn", "fl slow")
     clock.now += 5
-    for domain in ("power", "computers"):
-        book.verdict(domain, "ok", "ok")
+    book.verdict("computers", "ok", "ok")
     health = book.view().health
     assert health.level == "ok" and health.rows[-1].reason == "no longer heard"
     clock.now += 5
     assert book.view().health.stale
+
+
+def test_the_drive_verdict_follows_the_state_of_the_wheel_loops():
+    assert DriveVerdict.of(0, "") == ("stale", "ok")
+    assert DriveVerdict.of(1, "") == ("ok", "ok")
+    assert DriveVerdict.of(1, "fl_drive: no speed, feed forward only")[0] == "warn"
+    assert DriveVerdict.of(3, "brake engaged, wheels held still")[0] == "ok"
+    assert DriveVerdict.of(4, "setpoints stopped arriving, wheels held still")[0] == "warn"
+    assert DriveVerdict.of(5, "no_joint_states") == ("error", "no_joint_states")
+    assert DriveVerdict.of(9, "")[0] == "stale"
+
+
+def test_the_drive_verdict_reaches_the_health_view_as_its_own_row():
+    book = HardwareBook(Clock())
+    book.verdict("computers", "ok", "ok")
+    book.verdict("drive", *DriveVerdict.of(5, "no_joint_states"))
+    health = book.view().health
+    assert health.level == "error" and "drive: no_joint_states" in health.reason
 
 
 def test_boards_show_before_their_bus_is_heard():
@@ -407,9 +461,9 @@ def test_bus_says_a_lost_driver_and_ids_of_no_board():
 def test_health_shows_every_domain_with_its_reason():
     async def check(app, pilot, hub):
         plain, colours = shown(app, "hw-health")
-        for word in ("rover", "power", "computers", "mobility", "throttles"):
+        for word in ("rover", "computers", "mobility", "throttles"):
             assert word in plain
-        assert "yellow" in colours and "green" in colours
+        assert "yellow" in colours and "grey50" in colours  # computers warn, mobility is down
 
     run(check)
 
@@ -466,3 +520,57 @@ def test_a_computer_without_a_known_sensor_shows_no_temperature():
     book.computer("pi", float("nan"), 0.5, False, False, False)
     words = ComputerWords.lines(book.view(["pi"]).computers).plain
     assert "nan" not in words and "—" in words
+
+
+def joint(name, level="warn", reason="not calibrated", angle=None):
+    return JointRow(name, level, reason, angle, None, 0.1)
+
+
+def test_joints_show_what_is_wrong_and_the_wheels_they_hold_back():
+    clock = Clock()
+    book = HardwareBook(clock)
+    assert "start the joints process" in JointWords.lines(book.view().joints).plain
+    rows = [
+        joint("fl_steer", "error", "magnet missing, not calibrated"),
+        joint("fr_steer", angle=1),
+    ]
+    book.joints("error", "not published: fl_steer magnet_missing", rows)
+    joints = book.view().joints
+    top, left, right = JointWords.lines(joints).plain.split("\n")
+    assert "not published: fl steer magnet missing" in top
+    assert "—" in left and "magnet missing, not calibrated" in left and "57.3°" in right
+    assert joints.trouble("fl") == "magnet missing"
+    assert joints.trouble("fr") == "waits for fl steer"
+    clock.now += 10
+    stale = book.view().joints
+    assert stale.trouble("fl") == "" and "no longer heard" in JointWords.lines(stale).plain
+
+
+def test_the_overview_names_why_a_wheel_has_no_data():
+    async def check(app, pilot, hub):
+        await pilot.press("f1")
+        await pilot.pause(0.05)
+        box = app.screen_now.query_one("#wheel-fl")
+        wheel = next(w for w in hub.snapshot().wheels if w.name == "fl")
+        box.update_from(replace(wheel, fresh=False), False, "magnet missing")
+        assert box.border_title == "fl front left: magnet missing"
+        box.update_from(replace(wheel, fresh=True), False, "magnet missing")
+        assert box.border_title == "fl front left"
+
+    run(check)
+
+
+@pytest.mark.parametrize("size", [(100, 30), (160, 50)])
+def test_ctrl_l_shows_the_events_on_any_screen_and_closes(size):
+    async def check(app, pilot, hub):
+        hub.events.add("♪ board lost: fl", "warn")
+        await pilot.pause(0.2)
+        await pilot.press("ctrl+l")
+        await pilot.pause(0.2)
+        assert isinstance(app.screen, EventsLog)
+        assert "♪ board lost: fl" in str(app.screen.query_one(Static).render())
+        await pilot.press("escape")
+        await pilot.pause(0.1)
+        assert not isinstance(app.screen, EventsLog)
+
+    run(check, size)

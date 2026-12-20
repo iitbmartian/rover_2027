@@ -3,12 +3,12 @@ title: Drive path from the joystick to odometry, with every topic
 description: >-
   rover_joy publishes joy, teleop_joy turns it into cmd_vel_teleop, and twist_mux passes the highest live source
   (teleop 100, navigation 10) to cmd_vel unless safety/brake locks it. swerve_kinematics publishes
-  mobility/wheel_setpoints, wheel_controller publishes mobility/effort_cmd to wheel_boards, which runs on every
-  target and turns effort into hw/<w>/command. On the real rover one board node per wheel (fr_board ...) and
-  rover_can_bus send can/fr, fl, br and bl tx frames over can0 to the wheel boards, and the same board nodes read can
-  rx frames back into hw/<w>/state and hw/<w>/health. Gazebo, Unity and the mock answer on the same board topics
-  with their adapter, which emulates the wheel boards. wheel_boards turns the board states into
-  mobility/wheel_feedback and mobility/joint_states. They reach wheel_controller and rover_ekf, whose odometry/filtered feeds rover_nav2, which publishes cmd_vel_nav back into twist_mux.
+  mobility/wheel_setpoints, wheel_controller publishes mobility/effort_cmd. On the real rover wheel_joints
+  turns the efforts into hw/<w>/controls_command, the command mux of each wheel passes it on as hw/<w>/command, and one
+  board node per wheel (fr_board ...) and rover_can_bus send can/fr, fl, br and bl tx frames over can0 to the wheel
+  boards. The same board nodes read can rx frames back into hw/<w>/state and hw/<w>/health, and wheel_joints turns
+  them into mobility/joint_states. Gazebo, Unity and the mock take mobility/effort_cmd and give
+  mobility/joint_states with their own adapter. It reaches wheel_controller, wheel_odometry, robot_state_publisher and rover_ekf, whose odometry/filtered feeds rover_nav2, which publishes cmd_vel_nav back into twist_mux.
 width: 860
 columns: [130, 455, 730]
 gap: 48
@@ -18,20 +18,20 @@ nodes:
   joy:      {kind: trigger, col: 1, row: 0, width: 240, text: joy_node, note: "rover_joy"}
   teleop:   {kind: check, col: 1, row: 1, width: 240, text: teleop_joy, note: "rover_teleop"}
   nav:      {kind: pass, col: 0, row: 1.5, width: 190, text: rover_nav2, note: "collision_monitor"}
-  safety:   {kind: check, col: 2, row: 1.5, width: 190, text: brake, note: "rover_safety latch"}
+  safety:   {kind: check, col: 2, row: 1.5, width: 190, text: brake, note: "rover_teleop latch"}
   mux:      {kind: decision, col: 1, row: 2, text: twist_mux, note: "teleop 100, nav 10"}
   swerve:   {kind: check, col: 1, row: 3, width: 240, text: swerve_kinematics, note: "also reads safety/brake"}
   wc:       {kind: check, col: 1, row: 4, width: 240, text: wheel_controller, note: "state"}
-  simad:    {kind: test, col: 0, row: 6, width: 220, text: "gazebo_adapter\nunity_adapter\nmock_adapter", note: "board emulator, one per target"}
-  da:       {kind: trigger, col: 1, row: 5, width: 240, text: wheel_boards, note: "rover_drive_control, every target"}
-  wa:       {kind: trigger, col: 1, row: 6, width: 240, text: "fr_board ... bl_board", note: "rover_can_boards, one per wheel"}
+  simad:    {kind: test, col: 0, row: 5, width: 220, text: "gazebo_adapter\nunity_adapter\nmock_adapter", note: "instead of wheel_joints,\none per simulator"}
+  da:       {kind: trigger, col: 1, row: 5, width: 240, text: wheel_joints, note: "rover_joints, real rover"}
+  wa:       {kind: trigger, col: 1, row: 6, width: 240, text: "fr_board ... bl_board", note: "behind its mux: brake, Bench, controls"}
   can:      {kind: trigger, col: 1, row: 7, width: 240, text: rover_can_bus, note: "can/<bus>/health  CanHealth"}
   pi:       {kind: trigger, col: 1, row: 8, width: 240, text: Raspberry Pi, note: "can0 drive, can1 payload"}
   wheels:   {kind: trigger, col: 1, row: 9, width: 240, text: Wheel boards, note: "fr fl br bl"}
-  armb:     {kind: trigger, col: 2, row: 9, width: 190, text: Arm boards, note: "wrist shoulder elbow\nbase"}
+  armb:     {kind: trigger, col: 2, row: 9, width: 190, text: Arm boards, note: "wrist shoulder elbow\nbase gripper"}
   ws:       {kind: trigger, col: 1, row: 10, width: 240, text: "fr_board ... bl_board", note: "state and health"}
-  ds:       {kind: trigger, col: 1, row: 11, width: 240, text: wheel_boards, note: "board states to feedback"}
-  fb:       {kind: step, col: 1, row: 12, width: 300, text: Wheel feedback, note: "from the board states of every target"}
+  ds:       {kind: trigger, col: 1, row: 11, width: 240, text: wheel_joints, note: "board states to joint states"}
+  fb:       {kind: step, col: 1, row: 12, width: 300, text: Joint states, note: "fl_steer ... br_drive, every target"}
   wcend:    {kind: check, col: 0, row: 13, width: 220, text: wheel_controller, note: "also wheel_odometry"}
   ekf:      {kind: pass, col: 1, row: 13, width: 240, text: rover_ekf, note: "also imu/data"}
   navend:   {kind: pass, col: 1, row: 14, width: 240, text: rover_nav2, note: "publishes cmd_vel_nav, top"}
@@ -47,16 +47,16 @@ edges:
   - {from: safety, to: wc, label: "safety/brake  Bool", route: fan}
   - {from: wc, to: da, label: "mobility/effort_cmd  JointState"}
   - {from: safety, to: da, route: fan}
-  - {from: da, to: simad, label: "hw/<w>/command", route: fan}
-  - {from: da, to: wa, label: "hw/<w>/command  Stm32BoardCommand"}
+  - {from: wc, to: simad, label: "mobility/effort_cmd", route: fan}
+  - {from: da, to: wa, label: "hw/<w>/controls_command"}
   - {from: wa, to: can, label: "can/<board>/tx  CanFrame"}
   - {from: can, to: pi, label: "can0, can1"}
   - {from: pi, to: wheels}
   - {from: pi, to: armb, label: "can1", route: fan}
   - {from: wheels, to: ws, label: "can/<board>/rx  CanFrame"}
   - {from: ws, to: ds, label: "hw/<w>/state  Stm32BoardState"}
-  - {from: ds, to: fb, label: "mobility/wheel_feedback  WheelFeedback"}
-  - {from: simad, to: ds, route: join}
-  - {from: fb, to: wcend, label: "mobility/wheel_feedback", route: fan}
+  - {from: ds, to: fb, label: "mobility/joint_states  JointState"}
+  - {from: simad, to: fb, route: join}
+  - {from: fb, to: wcend, label: "mobility/joint_states", route: fan}
   - {from: fb, to: ekf, label: "mobility/joint_states  JointState"}
   - {from: ekf, to: navend, label: "odometry/filtered  Odometry"}

@@ -20,7 +20,7 @@ def repo(tmp_path_factory):
             "src/hardware/reader/package.xml": package("reader"),
             "src/hardware/faked/package.xml": package("faked"),
             "src/hardware/alone/package.xml": package("alone"),
-            "src/hardware/can_bus/rover_can_bus/package.xml": package("rover_can_bus"),
+            "src/hardware/can/rover_can_bus/package.xml": package("rover_can_bus"),
             "src/config/rover_configs/package.xml": package("rover_configs"),
             "src/tests/support/rover_tests/package.xml": package("rover_tests", "demo", "alone"),
             "src/tests/support/rover_test_utils/package.xml": package("rover_test_utils"),
@@ -29,6 +29,10 @@ def repo(tmp_path_factory):
             "src/tests/support/fakes/helper.py": "from demo import thing\n",
             "firmware/esp32/wrist/main.cpp": "",
             "firmware/stm32/wheel/main.c": "",
+            "firmware/stm32/imported.txt": "# kept as they came\nOld_Node\nGone_Node\n",
+            "firmware/stm32/Old_Node/Core/Src/main.c": "",
+            "firmware/esp32/imported.txt": "power_box\n",
+            "firmware/esp32/power_box/power_box.ino": "",
         },
     )
 
@@ -109,6 +113,17 @@ def test_shared_files_and_unknown_paths_select_all(repo, changed):
     assert found.packages == "all" and found.boards == "all"
 
 
+@pytest.mark.parametrize("shared", ["tools/rover", ".github/workflows/ci.yml"])
+def test_a_shared_file_builds_only_the_imported_projects_the_change_touches(repo, shared):
+    # an old project must not block a pull request that leaves it alone
+    alone = select(repo, shared)
+    assert alone.packages == "all" and alone.projects == []
+    project = "firmware/stm32/Old_Node/Core/Src/main.c"
+    for changed in ([shared, project], [project, shared]):
+        found = select(repo, *changed)
+        assert found.packages == "all" and found.projects == ["stm32/Old_Node"]
+
+
 def test_a_run_without_a_base_selects_all(repo):
     assert affected.select(repo, None).packages == "all"
 
@@ -129,7 +144,7 @@ def test_firmware_selects_boards(repo, changed, boards):
 
 def test_a_board_yaml_or_the_codec_in_ros_selects_boards_too(repo):
     assert select(repo, "src/hardware/alone/config/wrist.yaml").boards == ["wrist"]
-    assert select(repo, "src/hardware/can_bus/rover_can_bus/src/codec.cpp").boards == [
+    assert select(repo, "src/hardware/can/rover_can_bus/src/codec.cpp").boards == [
         "wheel",
         "wrist",
     ]
@@ -145,12 +160,12 @@ def test_the_manifest_names_the_ros_files_and_drivers_of_a_board(tmp_path):
     root = board_repo(
         tmp_path,
         {
-            "src/hardware/can_bus/package.xml": package("bus"),
+            "src/hardware/can/package.xml": package("bus"),
             "src/hardware/lamp_driver/package.xml": package("lamp_driver"),
             "firmware/esp32/other/main.cpp": "",
         },
     )
-    assert select(root, "src/hardware/can_bus/config/bus.yaml").boards == ["lamp"]
+    assert select(root, "src/hardware/can/config/bus.yaml").boards == ["lamp"]
     assert select(root, "src/hardware/lamp_driver/src/node.cpp").boards == ["lamp"]
     assert select(root, "src/hardware/lamp_driver/README.md").boards == []
 
@@ -159,6 +174,43 @@ def test_chips_name_the_toolchains_to_install(repo):
     assert "chips=esp32" in select(repo, "firmware/esp32/wrist/main.cpp").lines(repo)
     assert "chips=esp32 stm32" in affected.select(repo, None).lines(repo)
     assert "chips=" in select(repo, "docs/a.md").lines(repo)
+
+
+@pytest.mark.parametrize(
+    "changed,projects,chips",
+    [
+        ("firmware/stm32/Old_Node/Core/Src/main.c", ["stm32/Old_Node"], "chips=stm32"),
+        ("firmware/esp32/power_box/power_box.ino", ["esp32/power_box"], "chips=esp32"),
+    ],
+)
+def test_an_imported_project_selects_itself_and_its_chip(repo, changed, projects, chips):
+    found = select(repo, changed)
+    assert found.projects == projects and found.boards == [] and found.names == []
+    assert chips in found.lines(repo)
+
+
+def test_text_in_an_imported_project_selects_nothing(repo):
+    found = select(repo, "firmware/stm32/Old_Node/NOTES.md")
+    assert found.projects == [] and "chips=" in found.lines(repo)
+
+
+def test_imported_txt_selects_every_project_of_its_chip_that_is_there(repo):
+    assert select(repo, "firmware/stm32/imported.txt").projects == ["stm32/Old_Node"]
+
+
+def test_a_board_change_selects_no_imported_project(repo):
+    assert select(repo, "firmware/stm32/wheel/main.c").projects == []
+
+
+def test_a_run_without_a_base_builds_every_imported_project(repo):
+    lines = affected.select(repo, None).lines(repo)
+    assert "projects=all" in lines and "chips=esp32 stm32" in lines
+
+
+def test_a_full_run_of_a_repository_without_boards_names_no_board(tmp_path):
+    root = write(tmp_path, {"firmware/stm32/imported.txt": "Old\n", "firmware/stm32/Old/a.c": ""})
+    lines = affected.select(root, None).lines(root)
+    assert "boards=" in lines and "chips=stm32" in lines
 
 
 def test_a_system_suite_selects_the_suite_of_its_launch_package():

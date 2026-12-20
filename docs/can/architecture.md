@@ -1,6 +1,6 @@
 # CAN architecture
 
-How the parts of [rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md) fit together, how a frame travels, and why
+How the parts of [rover_can_bus](../../src/hardware/can/rover_can_bus/README.md) fit together, how a frame travels, and why
 each part is separate. Commands are in the package README.
 
 ## Parts

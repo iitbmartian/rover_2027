@@ -346,8 +346,8 @@ static void CAN_Heartbeat(uint16_t sum){
 
 	uint8_t state = 0;
 	if (now - first_reply_tick < RESTARTED_HOLD_MS) state |= 1u << STATE_BIT_RESTARTED;
-	if (dir_blocked(0)) state |= 1u << STATE_BIT_LIMIT_LEFT;
-	if (dir_blocked(1)) state |= 1u << STATE_BIT_LIMIT_RIGHT;
+	if (dir_blocked(0)) state |= 1u << STATE_BIT_LIMIT1;
+	if (dir_blocked(1)) state |= 1u << STATE_BIT_LIMIT2;
 	if (as_tick == 0 || now - as_tick > MAGNET_LOST_MS) state |= 1u << STATE_BIT_MAGNET_LOST;
 	if (motors_timed_out) state |= 1u << STATE_BIT_MOTORS_TIMED_OUT;
 

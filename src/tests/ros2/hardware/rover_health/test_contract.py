@@ -6,7 +6,6 @@ import pytest
 from ament_index_python.packages import get_package_share_directory
 from rover_health.computer.computer_monitor_node import ComputerMonitorNode
 from rover_health.managers.computer_health_node import ComputerHealthNode
-from rover_health.managers.power_health_node import PowerHealthNode
 from rover_health.power_box.power_box_bridge_node import PowerBoxBridgeNode
 from rover_health.settings import PackageFiles
 from rover_test_utils import (
@@ -24,7 +23,6 @@ FILES = PackageFiles()
 NODES = {
     "power_box_bridge": (PowerBoxBridgeNode, ["-p", "url:=ws://127.0.0.1:9/power_box"]),
     "computer_monitor": (ComputerMonitorNode, []),
-    "power_health": (PowerHealthNode, []),
     "computer_health": (ComputerHealthNode, []),
 }
 

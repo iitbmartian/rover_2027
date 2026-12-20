@@ -6,7 +6,7 @@ motor map and signs, the zero lock, and the ODrive start sequence and turns. The
 
 <p align="center"><img src="diagrams/arm_flow.svg" alt="rover_teleop feeds arm_mode and arm_joint_control; in joint mode with no brake arm_joint_control publishes to arm_boards, otherwise it holds still"></p>
 
-Ownership: the board nodes of [rover_can_boards](../../../hardware/can_bus/rover_can_boards/README.md) only decode and
+Ownership: the board nodes of [rover_can_boards](../../../hardware/can/rover_can_boards/README.md) only decode and
 encode with the protocol's own scaling. `arm_boards` owns the arm's logic: the arm motor to board motor map and its
 signs, the zero lock, the command age check, the ODrive start sequence and the turns from gear ratio and offset.
 `configs/can/boards.yaml` holds board facts only; the arm's values are in `configs/arm/boards.yaml`.
@@ -15,7 +15,7 @@ signs, the zero lock, the command age check, the ODrive start sequence and the t
 
     ros2 launch rover_arm_control arm_nodes.launch.py                           # the four nodes
     ros2 launch rover_arm_control arm_nodes.launch.py nodes:=arm_boards         # some of them
-    ros2 launch rover_bringup mobility.launch.py domain:=real arm:=true input:=joy   # the rover, with the arm
+    ros2 launch rover_teleop teleop.launch.py input:=joy                        # the brake and the joystick it follows
     ros2 topic echo arm/state                                                   # mode, brake, boards ready, why others wait
     ros2 topic echo arm/motor_command                                           # what arm_boards receives
 
@@ -28,7 +28,7 @@ The wrist and link base need `hw/wrist/*` and `hw/base/*` from their board nodes
 |---|---|
 | `arm_mode` | serves `arm/set_mode`, publishes `arm/mode` and `arm/modes` (both latched). Does not follow the brake: the mode moves nothing |
 | `arm_joint_control` | in joint mode: ramps each axis of `arm/jog`, mixes the wrist and the link base, publishes the six arm motors on `arm/motor_command`. The one publisher of it |
-| `arm_boards` | turns `arm/motor_command` into `hw/<board>/command`: `Stm32BoardCommand` for the wrist and the link base, `OdriveAxisCommand` for the shoulder and the elbow. Reads `hw/<board>/health` and `hw/shoulder/state`, `hw/elbow/state`; publishes `arm/state` (`ArmStatus`) |
+| `arm_boards` | turns `arm/motor_command` into `hw/<board>/command` (`hw/<board>/controls_command` after `configs/arm/names.yaml`): `Stm32BoardCommand` for the wrist and the link base, `OdriveBoardCommand` for the shoulder and the elbow. Reads `hw/<board>/health` and `hw/shoulder/state`, `hw/elbow/state`; publishes `arm/state` (`ArmStatus`) |
 | `arm_ik` | in ik mode: warns at most every 5 s that IK is not mapped yet while the operator jogs. Publishes nothing |
 
 Start them with `ros2 launch rover_arm_control arm_nodes.launch.py` (`nodes:=` picks some). The topic names are in
@@ -55,17 +55,17 @@ The axes and the mixing are in [rover_arm_kinematics](../rover_arm_kinematics/RE
 | `arm/modes.yaml` | `modes` in operator order and `start_mode` |
 | `arm/limits.yaml` | `arm_speed_scale`, `arm_ramp`, `arm_stop_ramp`, `top_<axis>` per axis, `pitch_same_way` |
 | `arm/nodes/joint.yaml` | `update_rate`, `jog_timeout`, `idle_zeros` |
-| `arm/boards.yaml` | `arm_boards`: `motors` (board, board motor and sign of each arm motor), `lock`, `axes` (board, gear ratio, zero offset, invert and limits of each ODrive axis), `odrive` (CANSimple numbers and `max_feedforward`, the most the int16 feed forward of the position frame holds), `timing` |
+| `arm/boards.yaml` | `arm_boards`: `motors` (board, board motor and sign of each arm motor), `lock`, `axes` (board, gear ratio, zero offset, invert and speed limit of each ODrive axis), `odrive` (CANSimple numbers), `timing` |
 
 A top value times `arm_speed_scale` is what a full deflection sends.
 
 Every value of `arm_boards` changes while it runs (`ros2 param set /arm_boards <name> <value>`). A change is checked
-whole first; a NaN, an infinite or negative number, a value out of range, a `max_position` below `min_position`, two
+whole first; a NaN, an infinite or negative number, a value out of range, two
 arm motors on one board motor or an unknown name is refused with its reason and changes nothing.
 
 | Kind | Parameters | What happens |
 |---|---|---|
-| Live | `lock.*`, `axes.<axis>.max_velocity`, `min_position`, `max_position`, `timing.*`, `restart_delay` | applies at once; the locks keep their brake and their wait for a zero |
+| Live | `lock.*`, `axes.<axis>.max_velocity`, `timing.*`, `restart_delay` | applies at once; the locks keep their brake and their wait for a zero |
 | Restart | `motors.*` (board, board motor, sign), `axes.<axis>.board`, `gear_ratio`, `zero_offset_turns`, `invert`, `odrive.*` | the node rebuilds its parts |
 
 A restart runs once, `restart_delay` (0.5 s) after the first change; changes inside that window share it, and a value
@@ -94,9 +94,10 @@ The safe state is every velocity at zero.
 | the start, a brake or a board that stops being ready (`hw/<board>/health`, or the axis) | refuses that board's commands until a zero command comes |
 | a command stamped older than `lock.max_command_age` | refused; a zero is always obeyed |
 | a board that is not ready | gets no command; `arm/state` names it in `waiting` |
-| an ODrive axis that has not reported closed loop | gets the start sequence (closed loop, position mode) every `timing.start_retry_period`; its velocity commands are refused until it is ready |
+| an ODrive axis that has not reported closed loop | gets the start sequence (closed loop, velocity mode) every `timing.start_retry_period`; its velocity commands are refused until it is ready |
 | an ODrive axis that is ready | gets its control mode ahead of a velocity when the mode changed, was lost, or `timing.mode_resend_period` has passed |
-| a velocity above `axes.<axis>.max_velocity`, a position outside its limits, a value that is not a number | refused for that axis only |
+| a velocity above `axes.<axis>.max_velocity`, a value that is not a number | refused for that axis only |
+| a gripper motor value while the operator has not moved the gripper servo since `arm_joint_control` started | the board gets a stop and no servo position, the reason is logged and `arm/state` lists it in `waiting`; the start value 0.5 is never sent alone |
 
 ## Debugging
 
@@ -107,7 +108,7 @@ The safe state is every velocity at zero.
 | commands are refused | `lock.max_command_age`: the stamp of `arm/motor_command` is older than that |
 | a motor turns the wrong way or the wrong motor moves | `motors.<arm motor>.sign` and `.motor` in `configs/arm/boards.yaml` |
 | a shoulder or elbow moves the wrong way | `axes.<axis>.invert` and `zero_offset_turns` of the same file |
-| a board node refuses the command | `ros2 service call /<board>_board/dump std_srvs/srv/Trigger`, [rover_can_boards](../../../hardware/can_bus/rover_can_boards/README.md#debugging) |
+| a board node refuses the command | `ros2 service call /<board>_board/dump std_srvs/srv/Trigger`, [rover_can_boards](../../../hardware/can/rover_can_boards/README.md#debugging) |
 
 Not confirmed on the rover: the arm motor map and its signs (`motors:` in `configs/arm/boards.yaml`) and the ODrive
 zero offsets and limits. The link base answers with node id 8 in `configs/can/boards.yaml`, while its firmware uses

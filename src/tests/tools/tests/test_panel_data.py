@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from panel.data.battery import BatteryJudge, BatteryLimits
 from panel.data.driving import DriveKeys
 from panel.data.events import EventLog
 from panel.data.hub import FakeHub
@@ -15,6 +16,7 @@ from panel.data.snapshot import DOWN, UP, Snapshot
 from panel.widgets.words import Clock, Spark, TopBarText
 
 pytestmark = pytest.mark.unit
+REPO = Path(__file__).resolve().parents[4]
 
 
 class FakeClock:
@@ -39,9 +41,9 @@ def test_the_battery_keeps_five_minutes_and_the_view_says_when_it_is_old():
     readings = Readings(clock)
     for _ in range(400):
         clock.now += 1.0
-        readings.battery(24.0, 5.0, 0.8)
+        readings.battery(24.0, 5.0)
     view = readings.battery_view()
-    assert view.known and view.percent == pytest.approx(80.0)
+    assert view.known and view.volts == pytest.approx(24.0)
     assert len(view.volts_trace.values) == 301  # 5 minutes at one a second
     clock.now += 10.0
     assert not readings.battery_view().known  # an old voltage must not look new
@@ -170,7 +172,7 @@ def test_the_fake_hub_gives_a_full_snapshot_and_keeps_the_calls():
 def test_the_top_bar_says_brake_battery_buses_processes_recording_and_clock():
     hub = FakeHub(FakeClock())
     text = TopBarText.line(hub.snapshot()).plain
-    assert "BRAKE ON" in text and " V " in text and "%" in text and "rec" in text
+    assert "BRAKE ON" in text and " V " in text and "rec" in text
     assert "CAN" in text and "●" in text
     hub.request_brake(False)
     hub.set_recording(True)
@@ -194,3 +196,26 @@ def test_the_top_bar_says_no_ros_when_there_is_none():
     snap = FakeHub().snapshot()
     assert "NO ROS" not in TopBarText.line(snap).plain
     assert "NO ROS" in TopBarText.line(replace(snap, problem="no ROS readings: rclpy")).plain
+
+
+def test_a_low_battery_is_shown_and_stays_low_until_it_is_back_by_the_margin():
+    limits = BatteryLimits(22.5, 21.5, 0.3)
+    clock = FakeClock()
+    readings = Readings(clock, battery=BatteryJudge(limits))
+    levels = []
+    for volts in (22.5, 22.4, 22.7, 22.8, 21.4, 21.7, 21.8, 23.0):
+        clock.now += 1.0
+        readings.battery(volts, 1.0)
+        levels.append(readings.battery_view().level)
+    assert levels == ["ok", "warn", "warn", "ok", "bad", "bad", "warn", "ok"]
+
+
+def test_a_voltage_that_is_no_number_is_no_reading():
+    readings = Readings(FakeClock())
+    readings.battery(float("nan"), 1.0)
+    assert not readings.battery_view().known and readings.silence() == 0.0
+
+
+def test_the_limits_of_the_repository_are_in_order():
+    limits = BatteryLimits.load(REPO)
+    assert 21.0 < limits.error < limits.warn and 0 < limits.margin < limits.warn - limits.error

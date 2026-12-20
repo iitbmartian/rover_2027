@@ -146,6 +146,21 @@ class Gen:
         # chain overlap their neighbours by design and would self-collide.
 
     # -- joints -----------------------------------------------------------
+    def wheel_joint(self, raw):
+        """(name, axis) of a wheel joint as the drive stack knows it, or None for any other.
+
+        A positive steering angle points the wheel left and a positive drive speed rolls the
+        rover forward, so no node of the drive stack needs a sign: the axis is turned where the
+        CAD export has it the other way (the signs derive_ratios finds).
+        """
+        if raw not in STEERS + WHEELS:
+            return None
+        steer = raw in STEERS
+        sign = self.d["drivetrain"]["wheels"][raw[:2]]["steer_sign" if steer else "drive_sign"]
+        axis = self.u.axis(raw)
+        turned = " ".join(fmt(sign * v) for v in axis)
+        return f"{raw[:2].lower()}_{'steer' if steer else 'drive'}", turned
+
     def emit_joint(self, el):
         raw = el.get("name")
         child = el.find("child").get("link")
@@ -160,6 +175,10 @@ class Gen:
         # Gazebo. Every joint gets the conventional suffix, which also sidesteps the
         # export naming one joint "Rdifcon2" while its link is "Rdiffcon2".
         name = f"{child}_joint"
+        wheel = self.wheel_joint(raw)
+        if wheel:
+            # the drive stack's name, and the axis turned so that the sign is +1
+            name, axis = wheel
 
         def head(jtype):
             self.w(f'  <joint name="{name}" type="{jtype}">')
@@ -210,7 +229,7 @@ class Gen:
 
         if raw == "FLS":
             self.w("  <!-- the one free suspension coordinate; everything else mimics it -->")
-            head("revolute")
+            head("${rocker_type}")
             limits(ROCKER_LIMIT, ROCKER_EFFORT)
             self.w('      <dynamics damping="${5.0 + rocker_damping}" friction="0.5"/>')
             self.w("  </joint>")
@@ -222,7 +241,7 @@ class Gen:
                 f"  <!-- follower: {raw} = {ratios[raw]:+.5f} x FLS, held there by "
                 f"rocker_coupling_controller -->"
             )
-            head("revolute")
+            head("${rocker_type}")
             limits(FOLLOWER_LIMIT, ROCKER_EFFORT)
             self.w('      <dynamics damping="${5.0 + rocker_damping}" friction="0.5"/>')
             self.w("  </joint>")
@@ -249,7 +268,10 @@ class Gen:
         self.w("")
         self.w("  leaving FLS_joint as the single free suspension coordinate.")
         self.w("")
-        self.w("  Joint names carry a _joint suffix because SDF keeps links and joints in")
+        self.w("  The eight wheel joints are named as the drive stack names them (fl_steer,")
+        self.w("  fl_drive, ... br_drive), and their axes are turned so that a positive steering")
+        self.w("  angle points the wheel left and a positive drive speed rolls the rover forward.")
+        self.w("  Every other joint carries a _joint suffix because SDF keeps links and joints in")
         self.w("  one namespace and the export gave them matching names. Link and frame")
         self.w("  names are unchanged from the CAD.")
         self.w("-->")

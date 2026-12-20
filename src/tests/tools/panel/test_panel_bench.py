@@ -1,6 +1,7 @@
 """The Bench screen on Textual's test pilot, with a FakeHub whose bench is BenchSession."""
 
 import asyncio
+import threading
 import time
 from types import SimpleNamespace
 
@@ -9,6 +10,7 @@ from textual.widgets import Button, Input, Label, Static
 
 from panel.app import PanelApp
 from panel.data.bench_data import BenchControl, BenchFiles, BenchForm, BenchView
+from panel.data.events import EventLog
 from panel.data.hub import FakeHub
 from panel.screens.bench import BenchScreen
 
@@ -63,11 +65,11 @@ def test_the_inputs_reach_the_hub_with_their_numbers():
         await pilot.click("#bench-board-br")  # its own boxes, with their start values
         await pilot.click("#b-first")
         calls = [c for c in hub.calls if c[0] == "bench_run"]
-        assert calls[0] == ("bench_run", "fl", {"drive": 0.1, "steer": 0.3}, 1.5)
+        assert calls[0] == ("bench_run", "fl", {"M1": 0.1, "M2": 0.3}, 1.5)
         assert running(hub, "fl") and running(hub, "br")
         await pilot.click("#b-second")
-        assert calls[1] == ("bench_run", "br", {"drive": 0.2}, 2.0)
-        assert hub.calls[-1] == ("bench_run", "br", {"steer": 0.2}, 2.0)
+        assert calls[1] == ("bench_run", "br", {"M1": 0.2}, 2.0)
+        assert hub.calls[-1] == ("bench_run", "br", {"M2": 0.2}, 2.0)
 
     run(check)
 
@@ -106,9 +108,9 @@ def test_loops_need_the_process_and_u_starts_it():
 def test_a_refused_value_shows_the_reason():
     async def check(app, pilot, hub, clock):
         hub.request_brake(False)
-        await type_into(app, pilot, "f-first", "0.9")
+        await type_into(app, pilot, "f-first", "0.5")
         await pilot.click("#b-first")
-        assert "at most 0.4" in reason(app)
+        assert "at most 0.4 duty" in reason(app)
         await type_into(app, pilot, "f-first", "abc")
         await pilot.click("#b-first")
         assert "'abc' is not a number" in reason(app)
@@ -171,11 +173,10 @@ def test_the_deadman_stops_the_wheels_when_the_polls_stop():
     async def check(app, pilot, hub, clock):
         hub.request_brake(False)
         await pilot.click("#b-first")
-        sent = len(hub.bench.sent)
         clock.now += 1.5  # nobody polls
         hub.bench.tick()
         assert not hub.bench.session._runs.running("fl")
-        assert len(hub.bench.sent) > sent  # the zeros went out
+        assert hub.bench.sent[-1] == {}  # nothing runs any more
 
     run(check)
 
@@ -201,12 +202,66 @@ def test_the_rover_hub_stops_the_bench_before_a_set(name):
         pytest.skip(str(error))
     order = []
     hub = object.__new__(RoverHub)
-    hub._simulator = ""
+    hub._simulator, hub._domain = "", "no dashboard here"
     hub._ros = SimpleNamespace(bench=SimpleNamespace(shut=lambda: order.append("shut")))
     hub._settings = SimpleNamespace(sets={"full": [], "bench": []})
     hub._processes_action = lambda *args: order.append("set")
     hub.run_set(name)
     assert order == ["shut", "set"]
+
+
+def test_the_screen_does_not_wait_while_the_bench_or_the_drive_opens():
+    pytest.importorskip("yaml")
+    try:
+        from panel.data.rover_hub import CONNECTING, RoverHub
+    except ImportError as error:
+        pytest.skip(str(error))
+    let_open, opened, calls = threading.Event(), threading.Event(), []
+
+    class Slow:
+        """A node that takes as long to make as the test wants."""
+
+        open = False
+
+        def poll(self, mode, page):
+            self._make()
+            raise ValueError("open now")  # stands for the view
+
+        def hold(self, keys, boost, scale, stop=False):
+            self._make()
+            calls.append(tuple(keys))
+
+        def _make(self):
+            if not self.open:
+                assert let_open.wait(5.0)
+                self.open = True
+
+        def shut(self):
+            calls.append("shut")
+            opened.set()
+
+    hub = object.__new__(RoverHub)
+    hub._simulator, hub._domain, hub._scale, hub.events = "", "no dashboard here", 0.5, EventLog()
+    hub._ros = SimpleNamespace(bench=Slow(), drive=Slow())
+    assert hub.bench_poll("duty").problem == CONNECTING
+    assert hub.bench_poll("duty").problem == CONNECTING
+    hub.bench_stop()  # nothing runs yet
+    hub.bench_leave()
+    hub.hold(["forward"])
+    assert calls == [] and not hub._ros.drive.open  # a key now drives nothing, also not later
+    hub._bench_shut()  # waits for its turn, not the screen
+    let_open.set()
+    assert opened.wait(5.0) and calls == ["shut"]
+    while hub._opener.busy:
+        time.sleep(0.01)
+    assert hub.bench_poll("duty").problem == "open now"
+    hub.stop_driving()
+    assert not hub._ros.drive.open  # a release makes no node
+    hub.hold(["forward"])
+    while hub._opener.busy:
+        time.sleep(0.01)
+    hub.hold(["forward"])
+    assert calls == ["shut", (), ("forward",)]  # ready first, then the key that is still held
 
 
 def test_the_rover_hub_refuses_without_a_bench():
@@ -216,10 +271,11 @@ def test_the_rover_hub_refuses_without_a_bench():
     except ImportError as error:
         pytest.skip(str(error))
     hub = object.__new__(RoverHub)
+    hub._domain = "no dashboard here"
     hub._simulator, hub._ros, hub._problem = "", None, "no ROS readings: run `rover build`"
     assert "no ROS" in hub.bench_poll("duty").problem
     with pytest.raises(ValueError, match="no ROS"):
-        hub.bench_run("fl", {"drive": 0.1}, 1.0)
+        hub.bench_run("fl", {"M1": 0.1}, 1.0)
     hub.bench_leave()  # nothing to stop, nothing raised
     hub._simulator = "gazebo"
     assert "real rover" in hub.bench_poll("duty").problem
@@ -278,7 +334,7 @@ def test_the_readings_show_the_chosen_wheel():
     async def check(app, pilot, hub, clock):
         await pilot.pause(0.3)
         text = app.screen_now.query_one("#bench-readings", Static).render().plain
-        for word in ("steer", "current", "heartbeat hash 0x1a2b", "state", "limits"):
+        for word in ("M1 steer", "M2 drive", "M2 current", "hash 0x1a2b", "switches"):
             assert word in text
         await pilot.press("w")
         await pilot.pause(0.3)
@@ -305,11 +361,11 @@ def test_the_bench_fits_without_scrolling(size, mode):
 
 
 def test_the_form_reads_numbers_as_the_dashboard_does():
-    assert BenchForm.values({"steer": " 0.2 "}) == {"steer": 0.2}
-    with pytest.raises(ValueError, match="drive: '' is not a number"):
-        BenchForm.values({"drive": ""})
+    assert BenchForm.values({"M2": " 0.2 "}) == {"M2": 0.2}
+    with pytest.raises(ValueError, match="M1: '' is not a number"):
+        BenchForm.values({"M1": ""})
     with pytest.raises(ValueError, match="'nan'"):
-        BenchForm.number("drive", "nan")
+        BenchForm.number("M1", "nan")
 
 
 def test_the_control_gives_back_the_reason_and_the_view_is_frozen():
@@ -317,7 +373,7 @@ def test_the_control_gives_back_the_reason_and_the_view_is_frozen():
     control = BenchControl(hub, BenchFiles.boards())
     assert control.stop_all() == ""
     control.poll()
-    assert "brake" in control.run({"drive": "0.1"}, "1")
+    assert "brake" in control.run({"M1": "0.1"}, "1")
     view = BenchView.closed("no ROS")
     with pytest.raises(AttributeError):
         view.problem = "x"
@@ -334,16 +390,19 @@ def shown_boxes(app):
 
 def test_every_board_is_a_name_in_the_row_and_has_the_same_form():
     async def check(app, pilot, hub, clock):
-        for name in ("fl", "fr", "bl", "br", "wrist", "base", "shoulder", "elbow"):
+        for name in ("fl", "fr", "bl", "br", "wrist", "base", "gripper", "shoulder", "elbow"):
             assert app.screen_now.query_one(f"#bench-board-{name}").region.width
         assert shown_boxes(app) == (
-            ["drive duty", "steer duty", "seconds"],
-            ["Drive", "Steer", "Both"],
+            ["M1 duty", "M2 duty", "seconds"],
+            ["M1", "M2", "Both"],
         )
         await pilot.click("#bench-board-wrist")
-        assert shown_boxes(app)[0] == ["motor1 duty", "motor2 duty", "seconds"]
+        assert shown_boxes(app)[0] == ["M1 duty", "M2 duty", "seconds"]
         await pilot.click("#bench-board-shoulder")
-        assert shown_boxes(app) == (["speed turn/s", "seconds"], ["Run"])
+        assert shown_boxes(app) == (["Speed turn/s", "seconds"], ["Run"])
+
+        await pilot.click("#bench-board-gripper")  # its servo moves with every run
+        assert shown_boxes(app) == (["M1 duty", "Servo of 1", "seconds"], ["Run"])
 
     run(check)
 
@@ -371,10 +430,10 @@ def test_the_arm_boards_run_within_their_own_limits():
         await pilot.click("#bench-board-elbow")
         await type_into(app, pilot, "f-first", "0.6")
         await pilot.click("#b-all")
-        assert "speed is at most 0.5 turn/s" in reason(app)
+        assert "Speed is at most 0.5 turn/s" in reason(app)
         await type_into(app, pilot, "f-first", "-0.3")
         await pilot.click("#b-all")
-        assert hub.calls[-1] == ("bench_run", "elbow", {"speed": -0.3}, 1.0)
+        assert hub.calls[-1] == ("bench_run", "elbow", {"Speed": -0.3}, 1.0)
         assert running(hub, "elbow")
         await pilot.press("space")
         assert not running(hub, "elbow")
@@ -399,7 +458,7 @@ def test_the_graph_draws_what_the_board_reports():
         await pilot.pause(0.5)
         screen = app.screen_now
         traces = screen.history.traces(screen.control.board, time.monotonic())
-        assert [name for name, *_ in traces] == ["motor1.angle", "motor2.angle"]
+        assert [name for name, *_ in traces] == ["M1 encoder", "M2 encoder"]
         assert len(traces[0][2].values) > 1
 
     run(check)

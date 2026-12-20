@@ -41,7 +41,7 @@ class Row:
     """One status of a diagnostic array: a name, a level, a message and text values.
 
     Example:
-        Row("health/power", "ok", "all readings inside their limits", {"state": "ok"})
+        Row("health/computers", "ok", "all readings inside their limits", {"state": "ok"})
     """
 
     name: str

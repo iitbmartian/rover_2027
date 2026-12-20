@@ -1,4 +1,4 @@
-"""Read configs/can/boards.yaml and buses.yaml into a RoverConfig.
+"""Read configs/can/boards.yaml, buses.yaml and current_sensors.yaml into a RoverConfig.
 
 A missing value, a key given twice or unknown, or an unknown class or bus stops the load with the
 file and the key. Values marked to_be_confirmed load as None and are listed in
@@ -13,7 +13,9 @@ import yaml
 from rover_configs.board_layers import BoardLayers
 from rover_configs.class_frames import ClassFrames
 from rover_configs.config_error import ConfigError
-from rover_configs.model import Board, BoardSpec, Bus, CanClass, Node, RoverConfig
+from rover_configs.current_sensors import FILE as CURRENT_FILE
+from rover_configs.current_sensors import CurrentSensorFile
+from rover_configs.model import BoardSpec, Bus, CanClass, Node, RoverConfig
 
 PACKAGE = "rover_configs"
 TO_BE_CONFIRMED = "to_be_confirmed"
@@ -154,18 +156,21 @@ class ConfigLoader:
         buses = self._buses(buses_file)
         nodes = self._nodes(boards_file.section("boards"), layers, {b.name for b in buses})
         timing = buses_file.section("mcp2515_timing")
+        specs = tuple(self._spec(layers, n.name) for n in nodes)
+        with_current = [spec.name for spec in specs if spec.messages in ("stm32", "stm32_servo")]
+        currents = CurrentSensorFile(self._read(CURRENT_FILE), with_current).sensors()
         return RoverConfig(
             id_shift=buses_file.value("id_shift", int),
             buses=buses,
             nodes=nodes,
             classes=tuple(classes.values()),
-            boards=tuple(self._board(boards_file.section("boards"), n.name) for n in nodes),
             mcp2515_timing=tuple(
                 (int(k.removeprefix("hz_")), tuple(timing.value(k, list))) for k in timing
             ),
             unconfirmed=tuple(self._unconfirmed),
-            specs=tuple(self._spec(layers, n.name) for n in nodes),
+            specs=specs,
             topics=_frozen(layers.defaults["topics"]),
+            current_sensors=MappingProxyType(currents),
         )
 
     @staticmethod
@@ -244,7 +249,7 @@ class ConfigLoader:
             heartbeat = merged.mapping.get("heartbeat", {})
             classes[name] = CanClass(
                 name=name,
-                frames=ClassFrames(name, merged).frames(),
+                frames=ClassFrames(merged).frames(),
                 heartbeat=heartbeat.get("reply"),
                 heartbeat_request=heartbeat.get("request"),
                 settings=_frozen(settings),
@@ -265,13 +270,6 @@ class ConfigLoader:
         if "value_max" in heartbeat:
             found["heartbeat_value_max"] = heartbeat["value_max"]
         return found
-
-    def _board(self, boards, name):
-        """The Board of one name: its firmware calibration."""
-        board = boards.section(name)
-        values = dict(board.value("calibration", dict, {}))
-        self._record_unconfirmed("can/boards.yaml", values, f"boards.{name}.calibration")
-        return Board(name=name, values=_frozen(values))
 
     @staticmethod
     def _spec(layers, name):

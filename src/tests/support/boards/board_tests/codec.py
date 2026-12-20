@@ -9,7 +9,7 @@ import yaml
 from board_tests.compiler import HERE, shared_library
 
 REPO = Path(__file__).resolve().parents[5]
-CODEC = REPO / "src" / "hardware" / "can_bus" / "rover_can_bus"
+CODEC = REPO / "src" / "hardware" / "can" / "rover_can_bus"
 # in the order of rover_can_bus::codec::Type: name -> (bytes, signed)
 TYPES = {
     "uint8": (1, False),
@@ -29,6 +29,7 @@ class Field:
     type: str
     scale: float = 1.0
     mask: int = 0xFFFFFFFF
+    full: int = 0  # raw value of a duty of 1: the board refuses a raw value beyond it
 
     def edges(self):
         """The smallest, largest and near zero values the field can hold."""
@@ -37,7 +38,10 @@ class Field:
         size, signed = TYPES[self.type]
         span = 1 << (8 * size)
         low = -span // 2 if signed else 0
-        high = min(low + span - 1, self.mask)
+        shift = (self.mask & -self.mask).bit_length() - 1
+        high = min(low + span - 1, self.mask >> shift)
+        if self.full:
+            low, high = max(low, -self.full), min(high, self.full)
         raws = {low, low + 1, -1, 0, 1, high - 1, high}
         return [raw * self.scale for raw in sorted(raws) if low <= raw <= high]
 
@@ -62,24 +66,13 @@ class Layout:
         # configs/can/boards.yaml holds its fields under fields:, a ROS parameter block beside type.
         known = set(Field.__dataclass_fields__) - {"name"}
         items = block["fields"].items() if isinstance(block.get("fields"), dict) else block.items()
-        legacy = cls._legacy_names(ref["key"].split("."))
         fields = [
-            Field(legacy.get(n, n), **{k: x for k, x in v.items() if k in known})
+            Field(n, **{k: x for k, x in v.items() if k in known})
             for n, v in items
             if isinstance(v, dict)
         ]
         fields.sort(key=lambda f: f.offset)
         return cls(name, ref["to"], block["type"], block["length"], tuple(fields))
-
-    @staticmethod
-    def _legacy_names(key):
-        """The firmware's names of a boards.yaml frame's fields (motor2.velocity -> drive_velocity),
-        empty for a block that is no class frame."""
-        if len(key) < 4 or key[0] != "classes" or key[2] != "frames":
-            return {}
-        from rover_configs.class_frames import LEGACY_NAMES
-
-        return LEGACY_NAMES.get(key[1], {}).get(key[3], {})
 
 
 class RosCodec:

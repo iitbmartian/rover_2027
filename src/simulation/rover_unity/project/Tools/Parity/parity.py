@@ -15,7 +15,7 @@ Drives both with the same input sequences and fails if any output differs by mor
   hold    the effort hysteresis (start_effort, stop_effort) over sequences of noisy efforts
   values  the inspector defaults of MobilityBridge.cs (deadband, max_duty, effort_timeout,
           start_effort, stop_effort) and the wheel order equal rover_unity/config/unity_drive.yaml
-          (the wheel_boards block, and command_order of unity_adapter)
+          (the shaping values and command_order of unity_adapter)
 
   python3 parity.py [path/to/MobilityPid.cs]
 
@@ -76,7 +76,6 @@ def make_controller(zero_eps=1e-3):
         kp=0.1,
         ki=0.6,
         kv=0.0625,
-        ks=0.03,
         i_limit=0.4,
         hold_i_limit=0.3,
         zero_setpoint_eps=zero_eps,
@@ -86,7 +85,6 @@ def make_controller(zero_eps=1e-3):
             kp=0.35,
             ki=0.5,
             kv=0.06,
-            ks=0.02,
             i_limit=0.4,
             out_limit=0.8,
             zero_setpoint_eps=zero_eps,
@@ -167,6 +165,11 @@ def run_case(kind, n=4000, dt=0.005):
             sp_s = [-0.0 if (k // 50) % 2 else 0.0 for _ in range(4)]
             sp_d = [-0.0 if (k // 70) % 2 else 0.0 for _ in range(4)]
         th = [a + 0.02 * (s - a) + rnd.gauss(0, 0.003) for a, s in zip(th, sp_s, strict=False)]
+        if kind == "stops":
+            # a steering error beyond pi, as a wheel at one stop with the target at the other:
+            # the error is the plain difference, so the effort pushes back through zero
+            sp_s = [2.0 if ((k // 400) + i) % 2 else -2.0 for i in range(4)]
+            th = [-s + rnd.gauss(0, 0.003) for s in sp_s]
         om = [w + 0.05 * (s - w) + rnd.gauss(0, 0.05) for w, s in zip(om, sp_d, strict=False)]
         no_rate = (k // 1000) == 2  # exercise the finite difference
         srate = [NAN if no_rate else r + rnd.gauss(0, 0.01) for r in sp_rate]
@@ -263,11 +266,11 @@ def check_values():
     path = REPO / "src/simulation/rover_unity/config/unity_drive.yaml"
     blocks = yaml.safe_load(path.read_text())
     yml = blocks["unity_adapter"]["ros__parameters"]
-    boards = blocks["wheel_boards"]["ros__parameters"]  # the shaping of the duties
+    boards = yml  # the shaping of the duties is in the adapter block
     problems = []
     for name, value in cs_defaults().items():
         if name not in boards:
-            problems.append(f"{name} is not in the wheel_boards settings")
+            problems.append(f"{name} is not in the unity_adapter settings")
         elif value is None or abs(value - float(boards[name])) > 1e-6:
             problems.append(f"{name}: C# {value}, unity_drive.yaml {boards[name]}")
     cs_order = cs_wheels()
@@ -330,7 +333,7 @@ def build_and_run(cases_json):
 
 
 def main():
-    kinds = ("clean", "faults", "signs", "huge")
+    kinds = ("clean", "faults", "signs", "huge", "stops")
     cases, py = [], []
     for kind in kinds:
         cfg, steps, out = run_case(kind)

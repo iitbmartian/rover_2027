@@ -116,7 +116,7 @@ def test_a_brake_stays_engaged_through_a_restart(running):
         {"timing__status_timeout": math.nan},
         {"timing__health_timeout": -1.0},
         {"lock__max_command_age": -0.1},
-        {"axes__elbow__max_position": -1.0},
+        {"axes__elbow__max_velocity": -1.0},
         {"axes__shoulder__gear_ratio": 0.0},
         {"motors__wrist_l__motor": "motor3"},
         {"restart_delay": 0.0},

@@ -3,7 +3,9 @@
 import time
 from collections import defaultdict
 
+from rcl_interfaces.srv import SetParameters
 from rclpy.node import Node
+from rclpy.parameter import Parameter
 
 from rover_test_utils.waiting import wait_for
 
@@ -34,15 +36,34 @@ class Probe(Node):
         rows = [list(m.data) for m in self.messages(topic)]
         return rows[-last:] if last else rows
 
-    def call(self, srv_type, service, request, timeout=5.0):
-        """Call a service and return its response. Fails when it is not served or does not reply."""
+    def call(self, srv_type, service, request, timeout=5.0, ask_again=None):
+        """Call a service and return its response. Fails when it is not served or does not reply.
+
+        A request sent just as its service appears can be lost. With ask_again (s) the request is
+        sent again each time that long passes without an answer, until timeout: only for a request
+        that may arrive twice, such as a question.
+        """
         client = self._service_clients.get(service)
         if client is None:
             client = self._service_clients[service] = self.create_client(srv_type, service)
         wait_for(client.service_is_ready, timeout, f"the service {service}")
-        future = client.call_async(request)
-        wait_for(future.done, timeout, f"the answer of {service}")
-        return future.result()
+        asked = []  # every request stays open: a slow answer to an earlier one counts too
+        next_at = time.monotonic()
+
+        def answered():
+            nonlocal next_at
+            if time.monotonic() >= next_at:
+                asked.append(client.call_async(request))
+                next_at = time.monotonic() + (ask_again or float("inf"))
+            return next((f for f in asked if f.done()), None)
+
+        return wait_for(answered, timeout, f"the answer of {service}").result()
+
+    def set_parameter_of(self, node, name, value):
+        """Set a parameter of another node, as `ros2 param set`; returns its SetParametersResult."""
+        item = Parameter(name, value=value).to_parameter_msg()
+        request = SetParameters.Request(parameters=[item])
+        return self.call(SetParameters, f"{node}/set_parameters", request).results[0]
 
     def count(self, topic):
         return len(self.rx[topic])

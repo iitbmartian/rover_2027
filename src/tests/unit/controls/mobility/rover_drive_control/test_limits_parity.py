@@ -17,7 +17,10 @@ LIMITS = RoverValues.limits()
 LOWER_ONLY = {"min_turn_radius"}
 CONFIGS = [
     ConfigFiles().path("mobility/nodes/steering.yaml"),
-    ConfigFiles().path("mobility/targets/real_drive.yaml"),
+    *(
+        ConfigFiles().path(f"mobility/parameters/{name}.yaml")
+        for name in ("hardware", "gazebo", "unity", "unity_effort", "unity_lockstep")
+    ),
     *(
         Path(get_package_share_directory(pkg)) / "config" / name
         for pkg, name in [

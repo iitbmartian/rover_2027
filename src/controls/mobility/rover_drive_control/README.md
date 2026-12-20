@@ -1,25 +1,25 @@
 # rover_drive_control
 
-The drive stack of the four wheel steer rover. The same nodes run on every target; only the
-adapter and its settings file differ.
+The drive stack of the four wheel steer rover. It turns a body command into joint efforts and knows no board, sensor,
+sign or wheel count: its only feedback is `mobility/joint_states`. The same nodes run on every target; only the node that
+publishes `joint_states` and takes `effort_cmd` changes (`wheel_joints` of
+[rover_joints](../../../hardware/joints/rover_joints/README.md) on the real rover, or the adapter of a simulator or the
+mock).
 
-```
-cmd_vel, steer_rate_cmd -> swerve_kinematics -> wheel_controller (8 PIDs) -> effort_cmd -> adapter -> motors
-                                                      ^------------- wheel_feedback ----------'
-```
+<p align="center"><img src="diagrams/mobility.svg" alt="cmd_vel goes through swerve_kinematics and wheel_controller to the adapter, which answers with joint_states for the loops, the odometry and the robot model"></p>
 
-Ownership: the board nodes of [rover_can_boards](../../../hardware/can_bus/rover_can_boards/README.md) only decode and
-encode with the protocol's own scaling. `wheel_boards` owns the mobility physics and safety of the wheel boards: deadband,
-maximum duty, start and stop effort, send pacing, the effort timeout, the health gate, which motor steers and which
-drives, and the sign of each wheel's duty (`cmd_sign`). `configs/can/boards.yaml` holds board facts only.
+`cmd_vel` and `safety/brake` go in; `swerve_kinematics` makes the wheel setpoints, `wheel_controller` turns them into
+`mobility/effort_cmd`, and the adapter of the target answers with `mobility/joint_states`. Everything that needs to know
+where the wheels are reads that one topic. The drawing is made from `diagrams/mobility.flow.yaml`.
 
 ## Usage
 
-    ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy    # the controls of the real rover; hardware.launch.py starts its boards
-    ros2 launch rover_fakes mock.launch.py input:=keyboard                           # the mock target, no hardware
-    ros2 topic echo hw/fr/command                                                     # the duties sent to a wheel board
-    ros2 topic echo hw/fr/health                                                      # whether a wheel board is ready
-    ros2 topic echo mobility/state                                                    # the drive state and its reason
+    ros2 launch rover_bringup mobility.launch.py                            # the controls of the real rover
+    ros2 launch rover_bringup mobility.launch.py parameters:=gazebo         # the same nodes in Gazebo (or unity)
+    ros2 launch rover_fakes mock.launch.py input:=keyboard                  # the mock target, no hardware
+    ros2 launch rover_bringup mobility.launch.py drive_nodes:=wheel_controller   # the loops alone
+    ros2 topic echo mobility/state                                          # the drive state and its reason
+    ros2 topic echo mobility/joint_health                                   # why joint_states are or are not published
 
 ## What all
 
@@ -27,37 +27,36 @@ drives, and the sign of each wheel's duty (`cmd_sign`). `configs/can/boards.yaml
 |---|---|
 | `swerve_kinematics` | body motion, steering mode and steering rate to wheel angles and speeds |
 | `wheel_controller` | the eight loops, brake and stale input checks, `mobility/state` |
-| `wheel_odometry` | body motion from the wheels, for checks and tests; publishes `odom` to `base_footprint` where no state estimator runs |
-| `wheel_boards` | efforts to the duties of the wheel boards (`hw/<w>/command`, deadband, max duty, hysteresis, pacing, brake, board health), and board states to `mobility/wheel_feedback` and `mobility/joint_states`; its values are the `wheel_boards` block of the target's file |
-| `model_joints` | `joint_states` under the robot model's names; started by `rover_bringup` on every target, here with `model:=true` |
-| `mobility_health` | for debugging: whether data comes from every wheel and commands go to every wheel, on `mobility/health`; started with `health:=true` |
+| `wheel_odometry` | body motion from the wheels, for checks and tests; publishes `odom` to `base_footprint` where no state estimator runs. A message without all four steering angles and all four drive speeds gives no motion: the pose does not advance and nothing is published |
 
-Below this package, the real rover runs the board nodes of `rover_can_boards`, and the simulators run the board emulators of `rover_gazebo`, `rover_unity` and `rover_fakes`, all on `hw/<wheel>/*`. This package's nodes alone:
-`ros2 launch rover_drive_control mobility_nodes.launch.py` (`nodes:=` picks some, `model:=true` adds `model_joints`, `health:=true` adds `mobility_health`). A whole target is started by
-`rover_bringup mobility.launch.py`.
+`robot_state_publisher` reads `mobility/joint_states` directly: the wheel joints of the robot model are named
+`fl_steer` to `br_drive` and their axes are turned so that every sign is +1. There is no node that renames joints. The
+four suspension joints are fixed in the model on every target but Gazebo, where the publisher reads the simulator's own
+`gz/joint_states`.
+
+`mobility.launch.py` starts the controls only, the same four nodes on every target (`parameters:=hardware|gazebo|unity`
+picks the values). The boards and `wheel_joints` come from `rover_bringup` `hardware.launch.py`, the simulator and its
+adapter from `sim.launch.py`, the brake and the operator input from `rover_teleop` `teleop.launch.py`
+([the whole list](../../../bringup/rover_bringup/README.md#launch-files)). How the layers fit together, and where each value
+lives: [how mobility is built](../../../../docs/structure/mobility.md) and
+[its layers](../../../../docs/structure/mobility-layers.md).
 
 ## Where things are
 
 | Folder or file | Holds |
 |---|---|
 | `steering/` | kinematics node, the mode registry and mode switch, command gate and timeouts, explicit mode's steering rate |
-| `loops/` | controller node, the eight loops, safety states, loop inputs |
+| `loops/` | controller node, the eight loops, safety states, loop inputs, the rest rule after a loss of `joint_states` |
 | `pid/` | one loop and its gains |
 | `outputs/` | effort, remote loop settings and enable, diagnostics, drive state |
-| `odometry/` | odometry node and pose integration |
-| `boards/` | `wheel_boards` node, `WheelMap` (which motor steers and drives), `SendPacer`, `WheelTrack`, `RateWindow`, `BoardGate` |
-| `model/` | model joint node and its name map |
-| `health/` | health node, diagnostic rows and their publishing; `health/rules/` holds the arrival log, the drive and wheel health rules, the verdict and the limits |
+| `odometry/` | odometry node, the fit of one message to a body motion, and pose integration |
 | `settings.py` | required parameters, and where each node's file and the names are (`PackageFiles`) |
-| `config/` | `model.yaml` and `names.yaml`; the tuned `steering.yaml`, `loops.yaml`, `odometry.yaml`, `health.yaml` are in `configs/mobility/nodes/` |
+| `config/` | `names.yaml`; the tuned `steering.yaml`, `loops.yaml`, `odometry.yaml` are in `configs/mobility/nodes/` |
 
 | Topic | Type | Direction | Holds |
 |---|---|---|---|
-| `mobility/effort_cmd` | `sensor_msgs/JointState` | in | effort -1 to 1 of each of the eight joints, from `wheel_controller` |
-| `hw/<w>/state` | `rover_msgs/Stm32BoardState` | in | per wheel `fr`, `fl`, `br`, `bl`: `motor1.angle` (steering, rad), `motor2.velocity` (wheel, rad/s), the sample time |
-| `hw/<w>/health` | `rover_msgs/BoardHeartbeat` | in | a wheel counts and is commanded only while its newest report is ready |
-| `hw/<w>/command` | `rover_msgs/Stm32BoardCommand` | out | duty of `motor1` (steering) and `motor2` (drive), signed and scaled; the board node encodes it as it is |
-| `mobility/wheel_feedback`, `mobility/joint_states` | `WheelFeedback`, `JointState` | out | the board states of the four wheels |
+| `mobility/joint_states` | `sensor_msgs/JointState` | in | `fl_steer` ... `br_drive`: angle (rad) and speed (rad/s) of each joint. Only with all four steering joints fresh; a drive joint that is not fresh is left out |
+| `mobility/effort_cmd` | `sensor_msgs/JointState` | out | effort -1 to 1 of each of the eight joints, from `wheel_controller` |
 
 ## Steering modes
 
@@ -77,23 +76,24 @@ A front end learns the modes from `mobility/steer_modes` and asks for one throug
 ## Drive state
 
 `wheel_controller` publishes `rover_msgs/DriveStatus` on `mobility/state` (latched, at every change and at
-`state_rate`): the state, the brake, the steering mode in use and the reason. While wheels have old feedback the reason
-names them, as `fl: no feedback for 0.4 s`. Each state is the message constant of its name in capitals, as `brake_cut`
-is `BRAKE_CUT`.
+`state_rate`): the state, the brake, the steering mode in use and the reason. Without `joint_states` for
+`feedback_timeout` the state is `feedback_stale` and the reason `no_joint_states`. A drive joint that is not in a message
+that came is named in the reason, as `fl_drive: no speed, feed forward only`. Each state is the message constant of its
+name in capitals, as `brake_cut` is `BRAKE_CUT`.
 
-<p align="center"><img src="diagrams/drive_state.svg" alt="The brake, feedback age and setpoint age decide the drive state"></p>
+<p align="center"><img src="diagrams/drive_state.svg" alt="The brake, joint_states age and setpoint age decide the drive state"></p>
 
 ## Safety
 
-The drive runs whenever the brake is released and its inputs are fresh. It holds the wheels still on a brake, judges
-feedback per wheel (a stale wheel gets zero effort and a warning that the log repeats at most every
-`stale_log_period`, the others keep driving; a wheel that never reported is not logged), waits for a zero command after
-a release and holds the wheels when the setpoints go stale. The rules, the `remote: true` behaviour and the
-states are in [docs/SAFETY.md](docs/SAFETY.md). The brake is software only.
+The drive runs whenever the brake is released and its inputs are fresh. It holds the wheels still on a brake, cuts the
+effort of every joint when `joint_states` stop (and keeps it cut after they return until the command has been at rest
+once), lets a drive joint without a speed run on feed forward, waits for a zero command after a release and holds the
+wheels when the setpoints go stale. The rules, the `remote: true` behaviour and the states are in
+[docs/SAFETY.md](docs/SAFETY.md). The brake is software only.
 
 ## Brake and operator input
 
-The `brake` node is in [rover_safety](../../safety/rover_safety/README.md): it serves `safety/brake_request`
+The `brake` node is in [rover_teleop](../../teleop/rover_teleop/README.md#the-brake): it serves `safety/brake_request`
 (`std_srvs/srv/SetBool`, true stops, false releases) and publishes `safety/brake`. It starts released, and only a
 person engages it. The drive keeps the last `safety/brake` state it heard. A silent `cmd_vel` (`command_timeout`)
 counts as zero: [docs/SAFETY.md](docs/SAFETY.md#timeouts). The keyboard and joystick front ends are in
@@ -101,31 +101,8 @@ counts as zero: [docs/SAFETY.md](docs/SAFETY.md#timeouts). The keyboard and joys
 
 ## Health
 
-`mobility_health` listens only, so it runs beside any target and publishes `mobility/health` (a `DiagnosticArray`: the
-drive first, then one status per wheel). States, levels and timeouts: [docs/HEALTH.md](docs/HEALTH.md).
-
-```bash
-ros2 launch rover_drive_control mobility_nodes.launch.py nodes:=mobility_health   # beside a running stack
-ros2 launch rover_drive_control mobility_nodes.launch.py health:=true             # with the drive nodes
-```
-
-## Live parameters
-
-Every value of `wheel_boards` changes while it runs (`ros2 param set /wheel_boards <name> <value>`). A change is
-checked whole first; a NaN, an infinite or negative number, `max_duty` above 1, a `deadband` at or above `max_duty`,
-a `start_effort` below `stop_effort`, a pacing that does not fit `update_rate`, a topic without `{w}` or an unknown
-name is refused with its reason and changes nothing.
-
-| Kind | Parameters | What happens |
-|---|---|---|
-| Live | `max_duty`, `deadband`, `joints.<joint>.deadband`, `start_effort`, `stop_effort`, `update_rate`, `min_send_interval`, `repeat_after`, `effort_timeout`, `feedback_max_wait`, `max_stamp_offset`, `steer_rate_window`, `source_timeout`, `health_timeout`, `restart_delay` | applies at once; the brake, the hysteresis and the pacing keep their state |
-| Restart | `feedback_source`, `send_on_arrival`, `brake_hold`, `require_health`, `feedback_on_complete`, `publish_on_new_data`, `state_depth`, `command_depth`, `topics.*`, `wheel.*`, `joints.<joint>.cmd_sign` | the node rebuilds its parts |
-
-A restart runs once, `restart_delay` (0.5 s) after the first change; changes inside that window share it. The node sends
-every wheel board a zero duty on the topics in use (the old topics when a topic changed), rebuilds its subscriptions,
-publishers, board gate and timers from the new values, and sends zero duties until a `mobility/effort_cmd` with every
-effort at or below `stop_effort` arrives. A rebuild that fails is logged, the old parts keep running, zeros go on and
-the wait stays. An engaged brake stays engaged.
+Nothing here judges the joints. `wheel_joints` reports them on `mobility/joint_health`, and `wheel_controller` says what
+the loops do on `mobility/state`. The operator dashboard and the panel show the drive from those two topics.
 
 ## Settings
 
@@ -134,15 +111,48 @@ files are in [configs/mobility/nodes/](../../../../configs/mobility/README.md), 
 file, such as `rover_fakes/config/mock_drive.yaml`, is loaded after these. Speeds and angle limits are in
 `configs/mobility/limits.yaml`. Topic names are in `config/names.yaml` and `contract.yaml`.
 
-## Debugging
+## Check that it works
 
-| Symptom | Look at |
-|---|---|
-| a wheel gets no command | `hw/<w>/health` not ready (`require_health`), the brake engaged, or `effort_timeout` passed with no `mobility/effort_cmd` |
-| a wheel turns the wrong way | `joints.<joint>.cmd_sign` in the `wheel_boards` block of the target's file; the board's own inversion is `calibration.invert` in `configs/can/boards.yaml`, applied on the board |
-| a small effort does nothing | `deadband` and `start_effort` of the `wheel_boards` block: below them the duty is zero |
-| `mobility/state` names a wheel with no feedback | `hw/<w>/state` is silent: `ros2 topic echo hw/<w>/state`, then the board node's `<w>_board/dump` ([rover_can_boards](../../../hardware/can_bus/rover_can_boards/README.md#debugging)) |
-| commands arrive late or in bursts | `min_send_interval`, `repeat_after` and `update_rate` of the `wheel_boards` block |
+```bash
+ros2 node list | grep -E 'twist_mux|swerve_kinematics|wheel_controller|wheel_odometry'   # the four controls
+ros2 topic echo mobility/state                                  # state, brake, steering mode, reason
+ros2 topic echo mobility/steer_mode --once                      # the mode in use
+ros2 topic hz mobility/wheel_setpoints                          # swerve_kinematics answers cmd_vel
+ros2 topic hz mobility/effort_cmd                               # wheel_controller answers the setpoints
+ros2 topic hz mobility/joint_states                             # the adapter answers the efforts
+ros2 topic echo mobility/diagnostics --once --field status      # a warning per joint that saturates or gives no speed
+ros2 topic echo mobility/wheel_odom --once                      # the pose from the wheels
+ros2 param get /wheel_controller feedback_timeout               # 0.2
+ros2 param get /swerve_kinematics command_timeout               # 0.5
+ros2 service call /mobility/set_steer_mode rover_msgs/srv/SetSteerMode "{mode: crab}"
+```
+
+## Troubleshooting
+
+`mobility/state` has the state and a `reason`. Why the joints are missing is on `mobility/joint_health`, which this
+package does not read.
+
+| State | Reason | Cause | What to do |
+|---|---|---|---|
+| `running` | empty, or `fl_drive: no speed, feed forward only` | the loops follow the setpoints; a named drive joint is missing from `joint_states` and runs on feed forward | for a named joint read `mobility/joint_health` |
+| `feedback_stale` | `no_joint_states` | no `mobility/joint_states` for `feedback_timeout` (0.2 s): every effort is zero | `mobility/joint_health` names the joint and its reason; for the rover see [rover_joints](../../../hardware/joints/rover_joints/README.md#troubleshooting) |
+| `feedback_stale` | `joint_states are back, waiting for the command to be at rest` | the messages came back, and the setpoints have not been below `rest_speed` yet | send a zero command, or let the stick go |
+| `setpoints_stale` | `no fresh setpoints` | `swerve_kinematics` never sent setpoints, or died with `stale_brake: false` | `ros2 node list`; start `mobility.launch.py` |
+| `braking_stale` | `setpoints stopped arriving, wheels held still` | the same, with `stale_brake: true` | the same |
+| `brake_cut` | `brake engaged, effort cut` | `safety/brake` is true and `brake_hold` is false or `joint_states` are missing | release the brake |
+| `braking` | `brake engaged, wheels held still` | `safety/brake` is true | release it ([rover_teleop](../../teleop/rover_teleop/README.md#the-brake)) |
+| `init` | `not judged yet` | the node has just started | wait |
+
+| Symptom | Cause | What to do |
+|---|---|---|
+| the rover does not move after a brake release | the drive waits for a zero command | send zero once; a zero in the first `release_settle` (0.2 s) does not count |
+| `cmd_vel` does nothing | `twist_mux` has no source: it listens to `cmd_vel_teleop` and `cmd_vel_nav` | `ros2 topic echo cmd_vel`; check the teleop; priorities are in `configs/mobility/mux.yaml` |
+| a command stops after 0.5 s | `command_timeout` counts a silent `cmd_vel` as zero, and `mobility/diagnostics` warns on `mobility/cmd_vel` | publish at 10 Hz or more |
+| a wheel drives but the speed loop does nothing | its drive joint is missing from `joint_states`: the reason names it | read `mobility/joint_health` |
+| a wheel turns the wrong way | the joint side: the sign and calibration of `wheel_joints` (`configs/joints/mobility`), not a gain here | `rover calibrate sensors` |
+| the steering hunts or buzzes at standstill | the gains of the target (`configs/mobility/parameters/`) | [recalculate them](../../../../configs/mobility/parameters/README.md#recalculate-then-check-on-the-rover) |
+| `set_steer_mode` answers `success: false` | the name is not on `mobility/steer_modes` | use one it lists |
+| the launch refuses `drive_nodes:` | a name that the launch does not start | the message lists the nodes |
 
 ## Test
 
@@ -150,6 +160,6 @@ file, such as `rover_fakes/config/mock_drive.yaml`, is loaded after these. Speed
 rover test rover_drive_control
 ```
 
-Suites: `src/tests/unit/controls/mobility/rover_drive_control` (steering modes, loops, stale wheels, drive state,
-health rules, launch file) and `src/tests/ros2/controls/mobility/rover_drive_control` (nodes, processes, stale inputs,
-mode service, health). The state diagram is drawn from `diagrams/drive_state.flow.yaml`.
+Suites: `src/tests/unit/controls/mobility/rover_drive_control` (steering modes, loops, recorded behaviour, rest rule,
+drive state, odometry, launch file) and `src/tests/ros2/controls/mobility/rover_drive_control` (nodes, processes,
+mode service). The state diagram is drawn from `diagrams/drive_state.flow.yaml`.

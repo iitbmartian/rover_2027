@@ -27,15 +27,7 @@ class GeometryLoader:
         with open(path) as f:
             rover = yaml.safe_load(f)["rover"]
         stations = tuple(
-            Station(
-                w["x"],
-                w["y"],
-                w["steer_sign"],
-                w["drive_sign"],
-                w["steer_joint"],
-                w["drive_joint"],
-            )
-            for w in (rover["wheels"][name] for name in STATIONS)
+            Station(w["x"], w["y"]) for w in (rover["wheels"][name] for name in STATIONS)
         )
         shape = rover["geometry"]
         return RoverGeometry(

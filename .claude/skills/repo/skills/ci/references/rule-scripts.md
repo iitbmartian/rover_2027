@@ -11,7 +11,6 @@
 | `node_member_check` | no node class sets, defines or assigns on self a name that rclpy's Node uses itself (`context`, `executor`, `_clients`, `_timers` and the like) | |
 | `frame_check` | the rover model and every frame name in settings, contracts and launch files match `src/tests/ros2/frames.yaml`; one parent per frame, no loop, one root per target | `known_split` and `other_names` in that file |
 | `configs_check` | `configs/` (read by `src/config/rover_configs`) loads (no missing or repeated value, every node has a class and a board file); node ids unique per bus, frames fit 8 bytes, fields fit their frame and type; no file name or text outside `firmware/`, `docs/plans`, `docs/test-reports` and the firmware skills names the part removed from the ROS side (`REMOVED_PART` in the script) | |
-| `message_check` | `rover_msgs` only grows against `origin/main`: fields and constants are added, none removed, renamed, retyped or reordered, and old constant values and field defaults stay; branches listed under `message_check.skip_branches` of `tools/config.yaml` skip it, `main` never | |
 | `test_check` | the [required tests](../../../../test/skills/write/SKILL.md#required-tests) and markers that match folders | `test_check_allow.yaml` |
 | `check_lfs_pointers` | real LFS files | |
 | `check_file_size` | large files in LFS | |

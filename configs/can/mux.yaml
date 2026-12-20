@@ -1,0 +1,13 @@
+# The command mux in front of every board node (rover_can_boards, <board>_command_mux): who drives a board.
+# The brake is first, then a Bench command younger than bench_hold, then the controls. rover_configs writes one
+# parameter file per mux from this file and the topics of boards.yaml.
+#
+# The numbers can change while the mux runs, at once:  ros2 param set /fr_command_mux bench_hold 1.0
+# A changed topic sends the stop and rebuilds the mux, which then waits for a zero command.
+topics:                        # {board} is a board of boards.yaml
+  controls: hw/{board}/controls_command  # wheel_joints and arm_boards send here (configs/joints/mobility, configs/arm)
+  bench: hw/{board}/bench_command        # the bench node sends here
+  source: hw/{board}/command_source      # std_msgs/String, latched: brake, bench, controls or none
+bench_hold: 0.5                # s a Bench command keeps the board, 0.1 to 10; longer than tick_period of bench/boards.yaml
+check_period: 0.05             # s between two looks whether the Bench went quiet, 0.005 to 1
+restart_delay: 0.5             # s from the first changed topic to the rebuild, so several changes share one

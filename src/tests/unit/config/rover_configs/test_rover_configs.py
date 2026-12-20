@@ -24,7 +24,7 @@ from rover_configs import (  # noqa: E402
 from rover_configs.loader import Section  # noqa: E402
 
 pytestmark = pytest.mark.unit
-ARM = ("wrist", "shoulder", "elbow", "base")
+ARM = ("wrist", "shoulder", "elbow", "base", "gripper")
 WHEELS = ("fr", "fl", "br", "bl")
 
 
@@ -44,14 +44,6 @@ def edit(path, old, new):
     text = path.read_text()
     assert old in text
     path.write_text(text.replace(old, new, 1))
-
-
-def edit_last(path, old, new):
-    """Replace the last occurrence of `old`: the wrist is the last class of boards.yaml."""
-    text = path.read_text()
-    assert old in text
-    head, _, tail = text.rpartition(old)
-    path.write_text(head + new + tail)
 
 
 # ---- loader
@@ -77,32 +69,39 @@ def test_the_bus_id_of_a_frame(config):
 
 
 @pytest.mark.parametrize("example", yaml.safe_load(EXAMPLES.read_text())["examples"])
-def test_the_final_wheel_frames_match_the_byte_examples(config, example):
-    frame = config.can_class("wheel").frame(example["message"])
+def test_the_stm32_frames_match_the_byte_examples(config, example):
+    frame = config.can_class("stm32").frame(example["message"])
     assert frame.encode(**example["values"]).hex() == example["data"]
 
 
 def test_a_field_reads_and_writes_its_bytes(config):
-    sensors = config.can_class("wheel").frame("sensors")
-    data = sensors.encode(
-        drive_current=1.25, steer_current=-0.5, drive_velocity=6.7, steer_angle=0.5
-    )
-    assert data.hex() == "7d00ceff2c1a8813"
-    assert sensors.decode(bytes.fromhex("0080008000800080"))["steer_angle"] is None
+    sensors = config.can_class("stm32").frame("motor1_sensors")
+    values = {
+        "motor1.board_time": 42,
+        "motor1.limit1": 1,
+        "motor1.limit2": 0,
+        "motor1.current": 125,
+        "motor1.encoder": 4660,
+        "motor1.magnetic_encoder": 1100,
+        "motor1.imu.gyro_rate": 0.545415,
+    }
+    assert sensors.encode(**values).hex() == "6a7d34124c04f401"
+    unknown = sensors.decode(bytes.fromhex("00000000ffff0080"))
+    assert unknown["motor1.magnetic_encoder"] is None
+    assert unknown["motor1.imu.gyro_rate"] is None
 
 
 def test_unconfirmed_values_are_none_and_listed(config):
     assert config.node("wrist").chip is None and config.node("wrist").crystal_hz is None
     assert config.node("fr").chip == "stm32f401ccu"  # from the team's wheel firmware
     assert config.bus("can0").crystal_hz == 16000000  # read from the Pi
-    assert ("can/boards.yaml", "boards.fr.calibration.steer_zero") in config.unconfirmed
-    wheel_counts = "classes.wheel.settings.drive_counts_per_motor_rev"
-    assert ("can/boards.yaml", wheel_counts) in config.unconfirmed
+    assert ("can/boards.yaml", "boards.wrist.chip") in config.unconfirmed
+    assert ("can/boards.yaml", "boards.gripper.crystal_hz") in config.unconfirmed
 
 
 def test_a_missing_value_names_the_file_and_key(copy):
-    edit(copy / "can" / "boards.yaml", "        type: 18\n", "")
-    match = r"boards\.yaml: classes\.base\.frames\.motors\.type is missing"
+    edit(copy / "can" / "boards.yaml", "        type: 9\n", "")
+    match = r"boards\.yaml: classes\.stm32\.frames\.motors\.type is missing"
     with pytest.raises(ConfigError, match=match):
         ConfigLoader(copy).load()
 
@@ -111,14 +110,14 @@ def test_a_duplicated_key_is_refused(copy):
     edit(
         copy / "can" / "boards.yaml",
         "  fl:\n    class",
-        "  fr:\n    class: wheel\n  fl:\n    class",
+        "  fr:\n    class: stm32\n  fl:\n    class",
     )
     with pytest.raises(ConfigError, match=r"boards\.yaml: fr is given twice"):
         ConfigLoader(copy).load()
 
 
 def test_a_board_without_a_class_is_refused(copy):
-    edit(copy / "can" / "boards.yaml", "  base:\n    class: base\n", "  base:\n")
+    edit(copy / "can" / "boards.yaml", "  base:\n    class: stm32\n", "  base:\n")
     with pytest.raises(ConfigError, match=r"boards\.base\.class is missing"):
         ConfigLoader(copy).load()
 
@@ -126,8 +125,8 @@ def test_a_board_without_a_class_is_refused(copy):
 def test_an_unknown_class_is_refused(copy):
     edit(
         copy / "can" / "boards.yaml",
-        "    class: base\n    node_id: 8",
-        "    class: drill\n    node_id: 8",
+        "    class: stm32\n    node_id: 5",
+        "    class: drill\n    node_id: 5",
     )
     with pytest.raises(ConfigError, match="drill"):
         ConfigLoader(copy).load()
@@ -135,10 +134,10 @@ def test_an_unknown_class_is_refused(copy):
 
 # ---- rover_can_bus parameters
 
-HEARTBEAT_ARM = ("wrist", "base")
+HEARTBEAT_ARM = ("stm32", "stm32_servo")
 
 
-def test_the_drive_bus_carries_the_wheel_frames(config):
+def test_the_drive_bus_carries_the_stm32_frames(config):
     driver = CanParameters(config).can_bus("can0")
     assert {
         k: driver[k] for k in ("channel", "bitrate", "restart_ms", "txqueuelen", "id_shift")
@@ -150,8 +149,8 @@ def test_the_drive_bus_carries_the_wheel_frames(config):
         "id_shift": 5,
     }
     assert driver["devices"] == list(WHEELS)
-    assert driver["device"]["bl"] == {"node_id": 4, "class": "wheel", "tx_depth": 4}
-    wheel = driver["class"]["wheel"]
+    assert driver["device"]["bl"] == {"node_id": 4, "class": "stm32", "tx_depth": 4}
+    wheel = driver["class"]["stm32"]
     assert wheel["tx"] == ["motors", "heartbeat"]
     assert wheel["motors"] == {"type": 9, "kind": "command", "length": 5, "safe": [0] * 5}
 
@@ -160,10 +159,12 @@ def test_the_payload_bus_carries_the_arm_classes(config):
     driver = CanParameters(config).can_bus("can1")
     assert driver["channel"] == "can1"
     assert driver["devices"] == list(ARM)
-    assert driver["classes"] == ["wrist", "odrive", "base"]
+    assert driver["classes"] == ["stm32", "odrive", "stm32_servo"]
     odrive = driver["class"]["odrive"]
-    assert odrive["estop"] == {"type": 2, "kind": "stop", "length": 0, "cancels": ["input_vel"]}
+    assert odrive["controller_mode"]["cancels"] == ["input_vel"]
+    assert "estop" not in odrive
     assert odrive["input_vel"]["at_start"] is False
+    assert driver["class"]["stm32_servo"]["motors"]["length"] == 6
     manager = CanParameters(config).can_manager("can1")["class"]["odrive"]
     assert "heartbeat" not in manager and "heartbeat_request" not in manager
     assert manager["message"]["heartbeat"] == {"type": 1, "length": 6}
@@ -172,10 +173,10 @@ def test_the_payload_bus_carries_the_arm_classes(config):
 def test_can_bus_sends_no_heartbeat_but_its_frame_stays_a_tx_message(config):
     arm = CanParameters(config).can_bus("can1")["class"]
     drive = CanParameters(config).can_bus("can0")["class"]
-    for name, found in (("wheel", drive["wheel"]), *((c, arm[c]) for c in HEARTBEAT_ARM)):
+    for name, found in (("stm32", drive["stm32"]), *((c, arm[c]) for c in HEARTBEAT_ARM)):
         frame = config.can_class(name).frame("heartbeat")
         assert found["heartbeat"] == {"type": frame.type, "kind": "command", "length": 2}
-    manager = CanParameters(config).can_manager("can0")["class"]["wheel"]
+    manager = CanParameters(config).can_manager("can0")["class"]["stm32"]
     assert "heartbeat" not in manager and "heartbeat_request" not in manager
 
 
@@ -210,10 +211,14 @@ def test_every_board_has_its_board_node_and_no_other(config):
 
 
 def test_the_nodes_are_named_for_the_board(copy):
-    edit(copy / "can" / "boards.yaml", "  wrist:\n    class: wrist", "  wrist2:\n    class: wrist")
+    edit(
+        copy / "can" / "boards.yaml",
+        "  shoulder:\n    class: odrive",
+        "  shoulder2:\n    class: odrive",
+    )
     nodes = NodeParameters(ConfigLoader(copy).load()).nodes()
-    assert "wrist_board" not in nodes
-    assert "wrist2_board" in nodes
+    assert "shoulder_board" not in nodes
+    assert "shoulder2_board" in nodes
 
 
 def test_a_bus_without_boards_is_refused(config):
@@ -229,7 +234,7 @@ def test_the_repository_configs_are_consistent(config):
 
 
 def test_a_node_id_used_twice_on_a_bus_is_found(copy):
-    edit(copy / "can" / "boards.yaml", "node_id: 8", "node_id: 9")
+    edit(copy / "can" / "boards.yaml", "node_id: 10", "node_id: 9")
     found = ConsistencyCheck(ConfigLoader(copy).load()).problems()
     assert any("node_id 9" in p and "can1" in p for p in found)
 
@@ -242,29 +247,29 @@ def test_the_same_node_id_on_two_buses_is_fine(copy):
 def test_a_frame_longer_than_8_bytes_is_found(copy):
     edit(
         copy / "can" / "boards.yaml",
-        "        type: 2\n        length: 8\n        period: 0.2",
-        "        type: 2\n        length: 9\n        period: 0.2",
+        "        type: 9\n        length: 5\n",
+        "        type: 9\n        length: 9\n",
     )
     found = ConsistencyCheck(ConfigLoader(copy).load()).problems()
-    assert any("wrist" in p and "8 bytes" in p for p in found)
+    assert any("stm32" in p and "8 bytes" in p for p in found)
 
 
 def test_a_field_outside_its_frame_is_found(copy):
-    edit(copy / "can" / "boards.yaml", "motor1.current: {offset: 4", "motor1.current: {offset: 5")
+    edit(copy / "can" / "boards.yaml", "motor1.current: {offset: 1", "motor1.current: {offset: 8")
     found = ConsistencyCheck(ConfigLoader(copy).load()).problems()
     assert any("current" in p and "leaves" in p for p in found)
 
 
 def test_a_marker_outside_the_field_range_is_found(copy):
-    edit(copy / "can" / "boards.yaml", "invalid: -32768,", "invalid: 40000,")
+    edit(copy / "can" / "boards.yaml", "invalid: 65535,", "invalid: 70000,")
     found = ConsistencyCheck(ConfigLoader(copy).load()).problems()
-    assert any("drive_current" in p and "invalid" in p for p in found)
+    assert any("magnetic_encoder" in p and "invalid" in p for p in found)
 
 
 def test_safe_bytes_of_another_length_are_found(copy):
-    edit_last(copy / "can" / "boards.yaml", "safe: [0, 0, 0, 0]", "safe: [0, 0]")
+    edit(copy / "can" / "boards.yaml", "safe: [0, 0, 0, 0, 0, 0]", "safe: [0, 0]")
     found = ConsistencyCheck(ConfigLoader(copy).load()).problems()
-    assert any("wrist" in p and "safe" in p for p in found)
+    assert any("stm32_servo" in p and "safe" in p for p in found)
 
 
 def test_a_cancel_of_an_unknown_frame_is_found(copy):

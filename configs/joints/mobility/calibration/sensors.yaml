@@ -1,0 +1,112 @@
+# What was measured of the wheel sensors, loaded by wheel_joints of the real rover as live parameters.
+# `rover calibrate sensors` writes it after a person says yes; a value nobody measured stays
+# unverified, and joint_health says not_calibrated for it. Per wheel (fr, fl, br, bl), steer and drive:
+#   magnet_zero            AS5600 count (0 to 4095) with the wheel straight, after magnet_sign
+#   magnet_sign, quad_sign 1 or -1: the sensor counts up (1) or down with a positive command
+#   gyro_sign, gyro_scale  steering rate sensor against the magnet's direction (1 or -1), and the
+#                          factor of its rate; 1.0 until measured
+#   backlash               degrees of play in the steering gears, 0 until measured
+#   harmonic_a1, b1, a2, b2  AS5600 counts the magnet reads too much at the raw angle x:
+#                          a1 cos(x) + b1 sin(x) + a2 cos(2x) + b2 sin(2x). 0 until measured; the zero stays
+#   counts_per_turn        quadrature counts per turn of this motor's joint, written by hand for a wheel
+#                          that differs; 0: from wheels.yaml (counts per motor turn x gear ratio)
+#   coupling               drive only: drive counts that one steering turn adds through the bevel gears.
+#                          0.0 until the window measures it; the drive count takes it out
+#   status, date, method   who measured it; "verified" only after a person ticked it in the window
+# The zeros are those measured on 2026-12-13 for the wheel firmware (STEER_ZERO of each board_config.h);
+# the harmonics of fr and br were measured on 2026-12-19. Check each wheel before driving.
+wheel_joints:
+  ros__parameters:
+    sensors:
+      fr:
+        steer:
+          magnet_zero: 811
+          magnet_sign: 1
+          quad_sign: 1
+          gyro_sign: 1
+          gyro_scale: 1.0
+          backlash: 0.0
+          harmonic_a1: 35.15
+          harmonic_b1: -101.93
+          harmonic_a2: -28.95
+          harmonic_b2: 126.6
+          counts_per_turn: 0.0
+          status: unverified
+          date: "2026-12-19"
+          method: "harmonics: rover calibrate wheel (the old tool); zero: measured 2026-12-13 for the wheel firmware"
+        drive:
+          quad_sign: 1
+          counts_per_turn: 0.0
+          coupling: 0.0
+          status: unverified
+          date: ""
+          method: ""
+      fl:
+        steer:
+          magnet_zero: 3466
+          magnet_sign: 1
+          quad_sign: 1
+          gyro_sign: 1
+          gyro_scale: 1.0
+          backlash: 0.0
+          harmonic_a1: 0.0
+          harmonic_b1: 0.0
+          harmonic_a2: 0.0
+          harmonic_b2: 0.0
+          counts_per_turn: 0.0
+          status: unverified
+          date: "2026-12-13"
+          method: "zero measured for the wheel firmware"
+        drive:
+          quad_sign: 1
+          counts_per_turn: 0.0
+          coupling: 0.0
+          status: unverified
+          date: ""
+          method: ""
+      br:
+        steer:
+          magnet_zero: 2148
+          magnet_sign: 1
+          quad_sign: 1
+          gyro_sign: 1
+          gyro_scale: 1.0
+          backlash: 0.0
+          harmonic_a1: -15.45
+          harmonic_b1: -39.62
+          harmonic_a2: -43.3
+          harmonic_b2: 28.13
+          counts_per_turn: 0.0
+          status: unverified
+          date: "2026-12-19"
+          method: "harmonics: rover calibrate wheel (the old tool); zero: measured 2026-12-13 for the wheel firmware"
+        drive:
+          quad_sign: 1
+          counts_per_turn: 0.0
+          coupling: 0.0
+          status: unverified
+          date: ""
+          method: ""
+      bl:
+        steer:
+          magnet_zero: 989
+          magnet_sign: 1
+          quad_sign: 1
+          gyro_sign: 1
+          gyro_scale: 1.0
+          backlash: 0.0
+          harmonic_a1: 0.0
+          harmonic_b1: 0.0
+          harmonic_a2: 0.0
+          harmonic_b2: 0.0
+          counts_per_turn: 0.0
+          status: unverified
+          date: "2026-12-13"
+          method: "zero measured for the wheel firmware"
+        drive:
+          quad_sign: 1
+          counts_per_turn: 0.0
+          coupling: 0.0
+          status: unverified
+          date: ""
+          method: ""

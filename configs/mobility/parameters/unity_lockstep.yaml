@@ -1,0 +1,10 @@
+# Unity in lockstep (unity_control:=effort lockstep:=true): Unity steps physics only when the adapter
+# answers, and /clock is Unity's. Given as extra_params, with the clock of the simulator:
+#   ros2 launch rover_bringup mobility.launch.py parameters:=unity use_sim_time:=true \
+#     extra_params:=<repo>/configs/mobility/parameters/unity_lockstep.yaml
+# The matching joints are joints.launch.py (sim.launch.py sim:=unity) with unity_control:=effort
+# lockstep:=true.
+wheel_controller:
+  ros__parameters:
+    remote: false               # the loops run here and send efforts
+    sync_to_feedback: true      # one loop pass per feedback message, which is one lockstep exchange

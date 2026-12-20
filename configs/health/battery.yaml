@@ -1,0 +1,6 @@
+# When the panel and the dashboard call the battery low, and the sounds start. They only tell: nothing
+# stops or slows the rover because of it. Every number is a PLACEHOLDER until a test with the 6S pack.
+# A level starts under its voltage, and clears only once the voltage is `margin` above it again.
+warn: 22.5     # V, 3.75 V a cell
+error: 21.5    # V, 3.58 V a cell. The buzzers of the power box start under 21 V
+margin: 0.3    # V, the pack sags while the motors pull

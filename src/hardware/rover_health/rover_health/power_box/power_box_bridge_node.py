@@ -1,14 +1,15 @@
-"""Reads the lines that the power box ESP32 serves over a WebSocket and publishes them as readings.
+"""Reads the lines that the power box ESP32 serves over a WebSocket and publishes a reading.
 
-Publishes BatteryReadings on battery_readings and PowerBoxReadings on power_box_readings. Every
-value comes from configs/health/power_box.yaml and configs/health/nodes/power_box_bridge.yaml: a
-node started without them stops and names the missing parameter. A line that is not a good
-packet is counted and logged, never published. The box is the server: the node connects to `url`
-and, after a drop, tries again with a growing wait.
+Publishes PowerBoxStatus on power_box_readings: the current, the battery voltage, the
+temperature and the humidity. The rest of the packet is decoded and kept for the link statistics,
+not published. Every value comes from configs/health/power_box.yaml and
+configs/health/nodes/power_box_bridge.yaml: a node started without them stops and names the missing
+parameter. A line that is not a good packet is counted and logged, never published. The box is
+the server: the node connects to `url` and, after a drop, tries again with a growing wait.
 """
 
 from rclpy.node import Node
-from rover_msgs.msg import BatteryReadings, PowerBoxReadings
+from rover_msgs.msg import PowerBoxStatus
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
 from std_msgs.msg import Header
@@ -24,7 +25,7 @@ SOURCE = "configs/health/power_box.yaml and configs/health/nodes/power_box_bridg
 
 
 class PowerBoxBridgeNode(Node):
-    """WebSocket in, two readings out. The decoding and the mapping are in plain classes.
+    """WebSocket in, one reading out. The decoding and the mapping are in plain classes.
 
     Example:
         ros2 launch rover_health health.launch.py nodes:=power_box_bridge
@@ -50,8 +51,7 @@ class PowerBoxBridgeNode(Node):
         )
         names = ["poll_rate", "rate_window", "zero_volts", "sensitivity", "maximum_length"]
         NodeParameters.guard(self, names, positive=("poll_rate", "rate_window", "sensitivity"))
-        self.battery_pub = self.create_publisher(BatteryReadings, "battery_readings", qos)
-        self.power_box_pub = self.create_publisher(PowerBoxReadings, "power_box_readings", qos)
+        self.power_box_pub = self.create_publisher(PowerBoxStatus, "power_box_readings", qos)
         self.box_link = BoxLink(link)
         self.box_link.start()
         self.was_connected = False
@@ -70,7 +70,6 @@ class PowerBoxBridgeNode(Node):
             scales=tuple(read("field_scales")),
             alarm_codes=tuple(int(code) for code in read("alarm_codes")),
             maximum_length=int(read("maximum_length")),
-            cell_count=int(read("cell_count")),
         )
 
     @staticmethod
@@ -80,6 +79,7 @@ class PowerBoxBridgeNode(Node):
             voltage_fields=tuple(read("rail_voltage_fields")),
             current_rail=str(read("current_rail")),
             current_field=str(read("current_field")),
+            battery_rail=str(read("battery_rail")),
         )
 
     @staticmethod
@@ -108,7 +108,6 @@ class PowerBoxBridgeNode(Node):
             return
         self.link.take(packet["sequence"], now)
         header = self._header()
-        self.battery_pub.publish(self._battery(header, self.mapper.battery(packet)))
         box = self.mapper.power_box(packet, self.link.loss)
         self.power_box_pub.publish(self._power_box(header, box))
 
@@ -123,35 +122,13 @@ class PowerBoxBridgeNode(Node):
         return Header(stamp=self.get_clock().now().to_msg(), frame_id=self.frame_id)
 
     @staticmethod
-    def _battery(header, values):
-        return BatteryReadings(
-            header=header,
-            voltage=float(values.voltage),
-            current=float(values.current),
-            soc=float(values.soc),
-            remaining_capacity=float(values.remaining_capacity),
-            cycles=int(values.cycles),
-            cell_voltages=[float(v) for v in values.cell_voltages],
-            cell_temperatures=[float(v) for v in values.cell_temperatures],
-            charge_mos=int(values.charge_mos),
-            discharge_mos=int(values.discharge_mos),
-            bms_age=float(values.bms_age),
-        )
-
-    @staticmethod
     def _power_box(header, values):
-        return PowerBoxReadings(
+        return PowerBoxStatus(
             header=header,
-            rail_names=list(values.rail_names),
-            rail_voltages=[float(v) for v in values.rail_voltages],
-            rail_currents=[float(v) for v in values.rail_currents],
+            current=float(values.current),
+            battery_voltage=float(values.battery_voltage),
             temperature=float(values.temperature),
             humidity=float(values.humidity),
-            buzzer_alarm=int(values.buzzer_alarm),
-            sequence=int(values.sequence),
-            uptime=int(values.uptime),
-            wifi_rssi=int(values.wifi_rssi),
-            link_loss=float(values.link_loss),
         )
 
     def destroy_node(self):

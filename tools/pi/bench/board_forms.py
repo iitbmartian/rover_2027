@@ -1,36 +1,41 @@
-"""What the Bench offers for each board: its boxes, limits and readings, from configs. No ROS."""
+"""What the Bench pages offer for each board: its boxes, limits and readings. No ROS."""
 
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
 
-FORMS_FILE, CAN_FILE, ARM_FILE = "bench/boards.yaml", "can/boards.yaml", "arm/boards.yaml"
-STM32, ODRIVE = "stm32", "odrive"
+FORMS_FILE, CAN_FILE = "bench/boards.yaml", "can/boards.yaml"
+PAGES_FILE = Path(__file__).with_name("pages.yaml")
+SERVO = "servo"
 
 
 @dataclass(frozen=True)
 class Box:
-    """One number a person types.
+    """One number a person types. `field` is the value of the board it fills (motor1, servo ...).
 
     Example:
-        Box("drive", "duty", 0.4, 0.2, 600.0, "motor2")
+        Box("M2", "duty", 1.0, 0.2, 600.0, "motor2")
     """
 
     name: str
     unit: str
-    max: float  # either way
+    max: float
     default: float = 0.0
     max_seconds: float = math.inf  # the longest run in which it is not zero
-    motor: str = ""  # the board motor it runs, "" when the board has one
+    field: str = ""
+    min: float | None = None  # None: as far the other way
 
     def check(self, value):
         """ValueError when the value is no number or beyond the limit."""
         if not math.isfinite(value):
             raise ValueError(f"{self.name} is not a number")
+        if self.min is not None and value < self.min:
+            raise ValueError(f"{self.name} is at least {self.min:g}")
         if abs(value) > self.max + 1e-9:
-            raise ValueError(f"{self.name} is at most {self.max:g} {self.unit} either way")
+            both = " either way" if self.min is None else ""
+            raise ValueError(f"{self.name} is at most {self.max:g} {self.unit}{both}")
 
 
 @dataclass(frozen=True)
@@ -39,11 +44,9 @@ class BoardForm:
     `fields`: {rx field of the class: unit}, what the board reports."""
 
     board: str
-    message: str
     boxes: tuple
     seconds: float
     loops: tuple = ()
-    plot: tuple = ()
     fields: tuple = ()
 
     def box(self, name) -> Box:
@@ -54,76 +57,71 @@ class BoardForm:
             f"{self.board} has no {name}: it has {', '.join(b.name for b in self.boxes)}"
         )
 
+    @property
+    def together(self) -> bool:
+        """True when a run needs every box: the board moves its servo with each command."""
+        return any(box.field == SERVO for box in self.boxes)
+
 
 class BoardForms:
     """Reads the forms.
 
     Example:
-        forms = BoardForms.load(repo / "configs", max_wheel_duty=None, loops=(angle_box, speed_box))
-        forms["wrist"].boxes[0].max  # 0.2
+        forms = BoardForms.load(repo / "configs", loops=(angle_box, speed_box))
+        [box.name for box in forms["wrist"].boxes]  # ["M1", "M2"]
     """
 
     @classmethod
-    def load(cls, configs, max_wheel_duty=None, loops=()) -> dict:
-        """{board: BoardForm} in the order of the file. max_wheel_duty replaces the limit of the
-        boards that have loops; loops: the boxes of those loops."""
-        bench = cls._read(configs, FORMS_FILE)
-        can = cls._read(configs, CAN_FILE)
+    def load(cls, configs, loops=()) -> dict:
+        """{board: BoardForm} in the order of the file. loops: the boxes of the wheel loops."""
+        bench = cls.read(Path(configs) / FORMS_FILE)
+        can = cls.read(Path(configs) / CAN_FILE)
+        pages = cls.read(PAGES_FILE)
         forms = {}
-        for board in bench["boards"]:
-            name = can["boards"][board]["class"]
-            body = bench["classes"][name]
-            boxes = tuple(Box(name=n, **values) for n, values in body["boxes"].items())
-            wheel = bool(body.get("loops"))
-            if wheel and max_wheel_duty is not None:
-                boxes = tuple(replace(b, max=max_wheel_duty) for b in boxes)
+        for board, name in bench["boards"].items():
+            page = pages["forms"][name]
+            boxes = tuple(
+                cls._box(field, pages["boxes"][field], page[field])
+                for field in bench["forms"][name]["boxes"]
+            )
             forms[board] = BoardForm(
                 board,
-                body["message"],
                 boxes,
-                body["seconds"],
-                tuple(loops) if wheel else (),
-                tuple(body.get("plot", ())),
-                cls._fields(can["classes"][name]),
+                page["seconds"],
+                tuple(loops) if page.get("loops") else (),
+                cls._fields(can["classes"], can["boards"][board]["class"]),
             )
         return forms
 
     @staticmethod
-    def zero_frames(configs) -> int:
-        return int(BoardForms._read(configs, FORMS_FILE)["zero_frames"])
+    def read(path):
+        return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
 
     @staticmethod
-    def _read(configs, name):
-        return yaml.safe_load((Path(configs) / name).read_text(encoding="utf-8"))
-
-    @staticmethod
-    def _fields(can_class) -> tuple:
-        """(field, unit) of every value the class's rx frames carry."""
-        return tuple(
-            (field, values.get("unit", ""))
-            for frame in can_class["frames"].values()
-            if frame["direction"] == "rx"
-            for field, values in frame["fields"].items()
+    def _box(field, names, limits) -> Box:
+        return Box(
+            names["label"],
+            names["unit"],
+            limits["max"],
+            limits["default"],
+            limits["max_seconds"],
+            field,
+            names.get("min"),
         )
 
-
-class ArmSigns:
-    """The sign of each arm motor and ODrive axis, and the CANSimple numbers, as the arm controls
-    have them (configs/arm/boards.yaml).
-
-    Example:
-        ArmSigns.load(repo / "configs").of("wrist", "motor1")  # 1.0
-    """
-
-    def __init__(self, values):
-        self.odrive = {**values["odrive"], **values["timing"]}
-        self._motors = {(m["board"], m["motor"]): m["sign"] for m in values["motors"].values()}
-        self._axes = {a["board"]: -1.0 if a["invert"] else 1.0 for a in values["axes"].values()}
-
     @classmethod
-    def load(cls, configs):
-        return cls(BoardForms._read(configs, ARM_FILE)["arm_boards"]["ros__parameters"])
-
-    def of(self, board, motor=""):
-        """1.0 or -1.0 of a board's motor, or of its axis."""
-        return float(self._axes.get(board, self._motors.get((board, motor), 1.0)))
+    def _fields(cls, classes, name) -> tuple:
+        """(field, unit) of every value the class's rx frames carry; a class takes the frames of
+        the one it extends, and leaves out those it sets to null."""
+        frames, chain = {}, []
+        while name:
+            chain.append(classes[name])
+            name = classes[name].get("extends")
+        for body in reversed(chain):
+            frames.update(body["frames"])
+        return tuple(
+            (field, values.get("unit", ""))
+            for frame in frames.values()
+            if frame and frame.get("direction") == "rx"
+            for field, values in frame["fields"].items()
+        )

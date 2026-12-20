@@ -51,7 +51,8 @@ def test_the_own_files_come_first_then_given_files_and_the_clock(monkeypatch):
 
 def test_the_placeholders_become_the_exact_names(monkeypatch):
     remaps = dict(started(monkeypatch)["arm_joint_control"]["remappings"])
-    assert remaps == {
+    own = {name: exact for name, exact in remaps.items() if not name.startswith("hw/")}
+    assert own == {
         "jog": "arm/jog",
         "mode_in_use": "arm/mode",
         "motor_command": "arm/motor_command",
@@ -64,10 +65,16 @@ def test_arm_boards_loads_the_boards_file_and_names_every_board_topic(monkeypatc
     remaps = dict(seen["remappings"])
     assert remaps["motor_command"] == "arm/motor_command"
     assert remaps["arm_state"] == "arm/state"
-    for board in ("wrist", "base", "shoulder", "elbow"):
-        assert remaps[f"{board}_command"] == f"hw/{board}/command"
+    for board in ("wrist", "base", "gripper", "shoulder", "elbow"):
+        assert remaps[f"{board}_command"] == f"hw/{board}/controls_command"
         assert remaps[f"{board}_health"] == f"hw/{board}/health"
     assert remaps["shoulder_state"] == "hw/shoulder/state"
+
+
+def test_on_the_rover_every_arm_board_command_goes_to_the_boards_command_mux(monkeypatch):
+    remaps = started(monkeypatch)["arm_boards"]["remappings"]
+    for board in ("wrist", "base", "gripper", "shoulder", "elbow"):
+        assert (f"hw/{board}/command", f"hw/{board}/controls_command") in remaps
 
 
 def test_a_names_file_renames_an_exact_name_and_the_brake(monkeypatch, tmp_path):

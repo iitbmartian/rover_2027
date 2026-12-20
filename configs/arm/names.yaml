@@ -8,12 +8,15 @@ names:
   arm/motor_command: arm/motor_command
   arm/state: arm/state
   safety/brake: safety/brake
-  hw/wrist/command: hw/wrist/command
-  hw/base/command: hw/base/command
-  hw/shoulder/command: hw/shoulder/command
-  hw/elbow/command: hw/elbow/command
+  # each board node's command mux owns hw/<board>/command; the arm controls are one of its inputs
+  hw/wrist/command: hw/wrist/controls_command
+  hw/base/command: hw/base/controls_command
+  hw/gripper/command: hw/gripper/controls_command
+  hw/shoulder/command: hw/shoulder/controls_command
+  hw/elbow/command: hw/elbow/controls_command
   hw/wrist/health: hw/wrist/health
   hw/base/health: hw/base/health
+  hw/gripper/health: hw/gripper/health
   hw/shoulder/health: hw/shoulder/health
   hw/elbow/health: hw/elbow/health
   hw/shoulder/state: hw/shoulder/state

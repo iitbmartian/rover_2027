@@ -12,28 +12,28 @@ can_bus_can0:
     device:
       fr:
         node_id: 1
-        class: wheel
+        class: stm32
         tx_depth: 4
       fl:
         node_id: 2
-        class: wheel
+        class: stm32
         tx_depth: 4
       br:
         node_id: 3
-        class: wheel
+        class: stm32
         tx_depth: 4
       bl:
         node_id: 4
-        class: wheel
+        class: stm32
         tx_depth: 4
     classes:
-    - wheel
+    - stm32
     restart_ms: 100
     txqueuelen: 4
     rx_topic: can/{device}/rx
     tx_topic: can/{device}/tx
     class:
-      wheel:
+      stm32:
         tx:
         - motors
         - heartbeat

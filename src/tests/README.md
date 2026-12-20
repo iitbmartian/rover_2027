@@ -16,7 +16,7 @@ The tests of `src/<group>/<package>` are in `src/tests/<layer>/<group>/<package>
 | `tools/live/` | | `live_check.py <target>`: graph, QoS, rates and TF of a running stack against `live_stack.yaml`; `--drive` drives it through `joy` and turns the wheels |
 | `tools/param_dump/` | | `param_dump.py`: dumps the parameters of each drive node per target and compares two dumps ([below](#parameter-dump)) |
 | `tools/tests/` | `unit` | tests of the rules and runners |
-| `tools/panel/` | `unit` | the screens of the terminal panel, run by hand: they need its environment, `~/.rover/venv` |
+| `tools/panel/` | `unit` | the screens of the terminal panel; they need its environment, `~/.rover/venv`, which `rover setup --panel` makes |
 
 `ros2/system/<name>/` holds the [system checks](#system-checks) of one launch file.
 
@@ -57,7 +57,7 @@ lists every option. On Windows use `tools\rover.cmd`, or for all checks
 
 `python3 src/tests/tools/run/affected.py origin/main` prints the selection CI uses.
 
-[docs/ci/selection.md](../../docs/ci/selection.md) says which packages and boards a change selects.
+[docs/ci/selection.md](../../docs/ci/selection.md) says which packages, boards and imported firmware projects a change selects.
 
 ## What the runners enforce
 
@@ -79,7 +79,6 @@ lists every option. On Windows use `tools\rover.cmd`, or for all checks
 | `configs_check` | `configs/` (read by `src/config/rover_configs`) loads (no missing or repeated value, every node has a class and a board file); node ids unique per bus, frames fit 8 bytes, fields fit their frame and type; no file name or text outside `firmware/`, `docs/plans`, `docs/test-reports` and the firmware skills names the part removed from the ROS side (`REMOVED_PART` in the script) | |
 | `wiring_check` | one type per name across contracts; each subscribed topic published, or marked `source:` or `gap:` | the contract entry itself |
 | `node_member_check` | no node class sets, defines or assigns on self a name that rclpy's Node uses itself (`context`, `executor`, `_clients`, `_timers` and the like) | |
-| `message_check` | `rover_msgs` only grows against `origin/main`, with old constants and defaults unchanged; a branch listed under `message_check.skip_branches` of `tools/config.yaml` (today `boards-restructure/`) skips it | |
 | `contract_check`, `check_lfs_pointers`, `check_file_size` | well formed contracts, real LFS files, no large files | |
 
 ## System checks
@@ -111,9 +110,8 @@ mark is removed. The probes are in `support/rover_test_utils/rover_test_utils/sy
 ```bash
 ros2 run rover_tests stability_test.py --suite flat      # against a running simulator
 ros2 run rover_tests run_stability_suite.sh              # starts one per world and runs the suite
-ros2 run rover_tests autonomy_check.py                   # against a running pipeline: drives to one goal
-ros2 run rover_tests scripted_drive.py                   # against the drive stack with publish_odom:=true
-ros2 run rover_tests check_wheel_feedback.py             # against the drive stack
+ros2 run rover_tests autonomy_check.py                   # against the autonomy stack (steps in src/autonomy/rover_nav2/README.md): drives to one goal
+ros2 run rover_tests scripted_drive.py                   # against the drive stack with publish_odom:=true (the default)
 ros2 run rover_tests estimation_check.py [seconds]       # imu/data and odometry/filtered against ground truth
 ```
 
@@ -129,7 +127,7 @@ stack as it was. It holds no logic of its own for the files: the mobility launch
 | `live --out DIR --target NAME` | runs `ros2 param dump` on every running node of a started target, in the same shape; needs ROS |
 | `compare BEFORE AFTER [--ignore PATTERN ...]` | lists added, removed and changed values with the file each came from; exit 0 same, 1 a difference, 2 an unreadable folder |
 
-Nodes: `swerve_kinematics`, `wheel_controller`, `wheel_odometry`, `model_joints`, `mobility_health`, `brake`,
+Nodes: `swerve_kinematics`, `wheel_controller`, `wheel_odometry`, `brake`,
 `twist_mux` and the teleop nodes of each input. `--ignore` takes fnmatch patterns for expected renames: a node
 (`/old_name*`) or `node:parameter` (`*:use_sim_time`).
 

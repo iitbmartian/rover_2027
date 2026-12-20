@@ -4,12 +4,17 @@ State: 2026-12-19. Covers the wheel, link base, wrist and gripper firmware in th
 versions send the same messages). All projects build without warnings. **Nothing here has been tested on a
 board yet.**
 
-The ROS side was compared with `rover_2027` branches `main` (`ebdfd196`) and
-`wheel-sensors/ros-and-firmware` (`8307fff0`), called "the wheel-sensors branch" below.
+Since issue #187 of `rover_2027` the link base, wrist and gripper use the wheels' motor command, heartbeat and sensor
+check. **Do not flash them before ROS is changed (section 4): today's ROS sends them the old frames (types 18 and 0),
+which the new firmware ignores, so their motors stay off.**
+
+The ROS side was compared with the `rover_2027` branches `main` and `drive-new-stable` on 2026-12-19.
 
 ## 1. Basics
 
-- 500 kbit/s, standard 11 bit ids, little endian (low byte first).
+- 500 kbit/s. Set by `BITRATE` in each `board_config.h` (500000, 250000, 150000 or 125000; 150000 really runs at 148148).
+  All boards on a bus and the Pi must match.
+- Standard 11 bit ids, little endian (low byte first).
 - `id = node << 5 | type`
 - Every board sends its sensor frames every 10 ms and stops its motors after 200 ms without a motor command.
 
@@ -27,17 +32,15 @@ The F401 version of each project has `_F401` at the end of its name.
 
 ### All ids (hex)
 
-| Board | Sensors, type 12 | Sensors, type 13 | Motor command | Heartbeat in | Heartbeat reply |
+| Board | Motor command, type 9 | Heartbeat in, type 2 | Heartbeat reply, type 6 | Sensor check, type 3 | Sensors, types 12 and 13 |
 |---|---|---|---|---|---|
-| fr | 02C | 02D | 029 | 022 | 026 |
-| fl | 04C | 04D | 049 | 042 | 046 |
-| br | 06C | 06D | 069 | 062 | 066 |
-| bl | 08C | 08D | 089 | 082 | 086 |
-| link base | 0AC | none | 0B2 | 0A0 | 0A1 |
-| wrist | 12C | 12D | 132 | 120 | 121 |
-| gripper | 14C | 14D | 152 | 140 | 141 |
-
-The wheels also have a sensor check, type 3 (023, 043, 063, 083), see section 3.
+| fr | 029 | 022 | 026 | 023 | 02C, 02D |
+| fl | 049 | 042 | 046 | 043 | 04C, 04D |
+| br | 069 | 062 | 066 | 063 | 06C, 06D |
+| bl | 089 | 082 | 086 | 083 | 08C, 08D |
+| link base | 0A9 | 0A2 | 0A6 | 0A3 | 0AC, 0AD |
+| wrist | 129 | 122 | 126 | 123 | 12C, 12D |
+| gripper | 149 | 142 | 146 | 143 | 14C, 14D |
 
 ## 2. Sensor frame: the same on every board
 
@@ -62,6 +65,7 @@ One step of current is 16 ADC counts, about 13 mV at the pin with a 3.3 V refere
 | wheels | 12 | steering | TIM2 | PB0 | PB2, PB10 | yes |
 | wheels | 13 | drive | TIM3 | PB1 | always 0 | NaN |
 | link base | 12 | the one motor | TIM3 | PB0 | PB2, PB10 | NaN |
+| link base | 13 | no motor: spare encoder and current input | TIM2 | PB1 | always 0 | NaN |
 | wrist | 12 | left (`wrist_l`) | TIM3 | PB0 | always 0 | NaN |
 | wrist | 13 | right (`wrist_r`) | TIM2 | PB1 | always 0 | NaN |
 | gripper | 12 | N20 motor | TIM2 | PB0 | always 0 | NaN |
@@ -72,18 +76,35 @@ One step of current is 16 ADC counts, about 13 mV at the pin with a 3.3 V refere
 `02C  A5 0F 40 9C 00 04 CA 01` is the steering of fr: time 37 ms, PB2 free, PB10 pressed, raw current 15,
 encoder 40000, magnet 1024 (90 degrees before the zero is taken off), rate 458 counts = 0.50 rad/s.
 
-## 3. Wheels
+## 3. Motor command, heartbeat and sensor check: the same on every board
 
-**Motor command, type 9, exactly 5 bytes**
+**Motor command, type 9.** 5 bytes, on the gripper 6. Any other length is ignored.
 
 | Byte | Content |
 |---|---|
-| 0-1 | drive duty, int16, -1000 to 1000 |
-| 2-3 | steering duty, int16, -1000 to 1000 |
-| 4 | sequence, 1-255; 0 is the safe frame and stops both motors |
+| 0-1 | motor **2** duty, int16, -1000 to 1000 |
+| 2-3 | motor **1** duty, int16, -1000 to 1000 |
+| 4 | sequence, 1-255; 0 is the safe frame and stops the motors |
+| 5 | gripper only: servo position, 0-255 |
 
-A frame with a duty outside the range is ignored. The limit switches stop the steering on the board, in the
-blocked direction only.
+Motor 2 comes first: that is the order the wheels always had.
+
+| Board | Motor 1 | Motor 2 |
+|---|---|---|
+| wheels | steering | drive |
+| link base | the one motor | none, duty ignored |
+| wrist | left (`wrist_l`) | right (`wrist_r`) |
+| gripper | N20 motor | none, duty ignored |
+
+- A frame with either duty outside the range is ignored, also when that motor does not exist.
+- A positive duty sets the DIR pin high, as direction 1 did in the old frames.
+- 200 ms without a command stops the motors.
+- Wheels (steering) and link base: the switches stop the motor on the board. PB2 blocks direction 0 (negative duty),
+  PB10 blocks direction 1 (positive duty). `Blackpill_Wheel_Node_BR_F401` and `_BL_F401` (back wheels) have the two swapped: PB10
+  blocks direction 0 and PB2 direction 1. Their bits 6 and 7 and their limit1 and limit2 swap too, so on every board
+  bit 6 and limit1 belong to direction 0.
+- Gripper servo: 0 = 1000 us, 255 = 2000 us. It gets no pulse until the first command. **With sequence 0, and when
+  commands stop, the servo holds its position:** byte 5 of a safe frame is ignored, so a stop can't drop the load.
 
 **Heartbeat, type 2, 2 bytes in. Reply, type 6, 8 bytes**
 
@@ -93,179 +114,100 @@ blocked direction only.
 | 2 | state bits, below |
 | 3 | protocol version, **3** |
 | 4-5 | config hash, uint16 |
-| 6 | last motor command sequence |
+| 6 | last motor command sequence, not counting 0 |
 | 7 | always 0 |
 
-State bits: 0 restarted (first second after the first reply), 1 PB2 pressed, 2 PB10 pressed, 3 not used,
-4 magnet lost for more than 200 ms, 5 motor command timed out.
+| State bit | Meaning | Boards |
+|---|---|---|
+| 0 | restarted: first second after the first reply | all |
+| 1 | limit1: PB2 pressed | wheels, link base |
+| 2 | limit2: PB10 pressed | wheels, link base |
+| 3 | not used | |
+| 4 | magnet lost for more than 200 ms | wheels |
+| 5 | motor command timed out | all |
 
-| Board | fr | fl | br | bl |
-|---|---|---|---|---|
-| Config hash in the firmware | `0x7623` | `0xDA58` | `0x091B` | `0x49E1` |
+A bit a board doesn't have is always 0.
+
+| Board | fr | fl | br | bl | link base, wrist, gripper |
+|---|---|---|---|---|---|
+| Config hash in the firmware | `0x7623` | `0xDA58` | `0x091B` | `0x49E1` | `0x0000`, **placeholder** |
+
+ROS calculates a hash for the wheels only. Until it does for the other boards their hash stays 0, which ROS refuses
+as "flashed with another configuration". The value is `CONFIG_HASH` in each project's `Core/Inc/board_config.h`.
 
 **Sensor check, type 3.** Any frame with this id is answered on the same id with 4 bytes: AS5600 status, BNO055
-status, BNO055 ok (0 or 1), I2C error count.
+status, BNO055 ok (0 or 1), I2C error count. The link base, wrist and gripper have none of these and answer four zeros.
 
-## 4. Link base, wrist and gripper
+## 4. What ROS has to change
 
-**Motor command, type 18**
+Start from `drive-new-stable`. `main` still expects protocol 1 and the old type 4 sensor frame of the wheels.
 
-| Byte | Link base (2 bytes or more) | Wrist (exactly 4) | Gripper (exactly 3) |
-|---|---|---|---|
-| 0 | direction | left direction | motor direction |
-| 1 | PWM 0-255 | left PWM 0-255 | motor PWM 0-255 |
-| 2 | ignored | right direction | servo 0-255 |
-| 3 | ignored | right PWM 0-255 | |
+| Board | Works with `drive-new-stable` today? |
+|---|---|
+| wheels | Yes, except the currents: the boards send an unsigned raw reading, ROS reads it as signed amps |
+| link base, wrist | **No**: ROS sends and expects the old frames. The link base also has another node id there (8) |
+| gripper | **No**: it was removed from ROS on 2026-12-15 (`b9b41ce9`) |
 
-Direction is 0 or not 0 (DIR pin low or high). A command of the wrong length is ignored.
+### 4.1 One class for all boards, in `configs/can/boards.yaml`
 
-- Link base: the switches stop the motor on the board. PB2 blocks direction 0, PB10 blocks direction 1.
-- Gripper servo: 0 = 1000 us, 255 = 2000 us. It gets no pulse until the first command. **When commands stop, the
-  motor stops and the servo holds its position.**
-
-**Heartbeat, type 0, 2 bytes in. Reply, type 1, 2 bytes:** the sum of the two request bytes, uint16.
-
-These boards send no protocol version or config hash, so ROS cannot tell which firmware is on them.
-
-## 5. What ROS has to change
-
-| Board | Works with ROS today? | Needed |
-|---|---|---|
-| wheels on `main` | **No.** `main` expects protocol 1 and the old type 4 sensor frame | use the wheel-sensors branch |
-| wheels on the wheel-sensors branch | Yes: ids, frames, protocol 3 and hashes match. **Wrong: current and steering zeros** | 5.1, 5.2 |
-| link base | **No**, wrong node id | 5.3 |
-| wrist | Motors and heartbeat yes, sensors no | 5.4 |
-| gripper | **No**, removed from ROS on 2026-12-15 (`b9b41ce9`) | 5.5 |
-
-The edits below are for `configs/can/boards.yaml` of the wheel-sensors branch. Edits 5.1, 5.3 and 5.4 were tried in a
-scratch copy: the config loads and the repository's own consistency check finds no problem.
-
-### 5.1 Wheels: steering zeros (do this before driving)
-
-`configs/mobility/calibration.yaml` still has the old zeros, and ROS uses them even though they are marked
-`unverified`. With them, a straight wheel reads as far off:
-
-| Wheel | `magnet_zero` in ROS | Measured 2026-12-13 | Straight wheel reads as |
-|---|---|---|---|
-| fr | 1724 | **811** | -80 degrees |
-| fl | 319 | **3466** | -83 degrees |
-| br | 3589 | **2148** | -127 degrees |
-| bl | 3292 | **989** | +158 degrees |
-
-Enter the measured values, or measure again with `rover calibrate wheel`. Measure again if a magnet or a steering
-part was moved since.
-
-### 5.2 Wheels: raw current (ROS and firmware have to change together)
-
-ROS reads byte 1 as a signed value in amps. The boards now send an unsigned raw reading, so ROS shows wrong
-amps, and negative ones from raw 129 up. Change the two lines in class `wheel`:
+1. Rename class `wheel` to `stm32` and use it for fr, fl, br, bl, `wrist` and `base`. Remove the classes `wrist` and
+   `base`. The command, heartbeat and sensor frames stay as they are in `wheel`, apart from:
 
 ```yaml
+status:
+  field: heartbeat_reply.state
+  bits: {restarted: 0, limit1: 1, limit2: 2, magnet_lost: 4, motors_timed_out: 5}
+# in motor1_sensors and motor2_sensors:
 motor1.current: {offset: 1, type: uint8, unit: adc}
 motor2.current: {offset: 1, type: uint8, unit: adc}
 ```
 
-**This changes the config hash. Boards with the current firmware are then refused** with "flashed with another
-configuration". So in the same step set `CONFIG_HASH` in each wheel's `board_config.h` and flash all four wheels:
-
-| Board | fr | fl | br | bl |
-|---|---|---|---|---|
-| Hash now | `0x7623` | `0xDA58` | `0x091B` | `0x49E1` |
-| Hash after exactly this change | `0xFB9E` | `0xF4F8` | `0x4CE6` | `0xFE22` |
-
-Any other change to the wheel class or a wheel's calibration can give other values: calculate them again from the
-final config. Until this is done, do not use the wheel currents in ROS for anything.
-
-Amps are then made in ROS, as `(raw - current_offset) * current_gain` in `calibration.yaml`. The offset is the raw
-reading with the motor off, the gain is amps per raw step. Both still have to be measured.
-
-### 5.3 Link base
-
-1. **Node id:** set `node_id: 5` for board `base`, or tell the firmware side to use 8. Nothing works until they match.
-2. In class `base`, replace `feedback` and `limit` with:
-
-```yaml
-motor1_sensors:
-  direction: rx
-  type: 12
-  length: 8
-  period: 0.01
-  fields:
-    motor1.board_time: {offset: 0, type: uint8, mask: 0x3F, unit: count, range: 64}
-    motor1.limit1: {offset: 0, type: uint8, mask: 0x40, unit: pressed}
-    motor1.limit2: {offset: 0, type: uint8, mask: 0x80, unit: pressed}
-    motor1.current: {offset: 1, type: uint8, unit: adc}
-    motor1.encoder: {offset: 2, type: uint16, unit: count}
-    motor1.magnet: {offset: 4, type: uint16, invalid: 65535, unit: count, range: 4096}
-    motor1.rate: {offset: 6, type: int16, scale: 0.00109083, invalid: -32768, unit: rad/s}
-```
-
-3. `heartbeat_reply`: `length: 2` and `sum: {offset: 0, type: uint16, unit: count}`.
-4. Leave the 4 byte `motors` frame as it is. The board has one motor and uses the first two bytes, so `base_2` in
-   `configs/arm/boards.yaml` does nothing.
-5. Both switches now belong to motor 1. Before, the second one was `motor2.limit2`.
-
-### 5.4 Wrist
-
-In class `wrist`, replace `feedback` with `motor1_sensors` (type 12, left) and `motor2_sensors` (type 13, right). Both
-have the layout of 5.3, with `motor2.` names in the second. Motor command, heartbeat and node id stay.
-
-For 5.3 and 5.4, code that reads these boards finds the count in `encoder` instead of `angle`, and the current goes
-from 0-4095 to 0-255.
-
-### 5.5 Gripper
-
-ROS needs the gripper added back:
-
-1. A class `gripper`: `motor1_sensors` and `motor2_sensors` as on the wrist, the wrist's heartbeat frames, and
+2. Set `node_id: 5` for `base`.
+3. Add class `stm32_servo` and a board `gripper` (node 10, can1). The class is `stm32` with this command:
 
 ```yaml
 motors:
   direction: tx
-  type: 18
-  length: 3
+  type: 9
+  length: 6
   kind: command
-  safe: [0, 0, 128]        # see the warning below
+  safe: [0, 0, 0, 0, 0, 0]
+  period: 0.01
+  timeout: 0.2
   fields:
-    motor1.duty: {offset: 1, type: uint8, full: 255, unit: pwm, sign: {offset: 0}}
-    servo: {offset: 2, type: uint8, full: 255, unit: servo}
+    motor2.duty: {offset: 0, type: int16, full: 1000, unit: duty}
+    motor1.duty: {offset: 2, type: int16, full: 1000, unit: duty}
+    sequence: {offset: 4, type: uint8, counter: [1, 255], unit: count}
+    servo: {offset: 5, type: uint8, full: 255, unit: servo}
 ```
 
-2. A board `gripper`: class `gripper`, `node_id: 10`, `bus: can1`.
-3. A new `servo` field. It does not exist today, and the config check refuses the frame without it. It belongs at the
-   end of `Stm32BoardCommand.msg`, in `stm32_fields_logic.cpp` (`command_names`, `command_value`) and in the field list
-   of `rover_configs` (`board_messages.py`).
-4. The rule in `src/tests/tools/lint/configs_check.py` that refuses the word "gripper" has to go.
-5. Arm control and teleop need their gripper commands back.
+These edits have not been tried in ROS yet.
 
-**Warning:** ROS sends the `safe` bytes when commands stop. They always contain a servo position, so 128 moves the
-servo to the middle and **can drop what the gripper holds**. ROS should send the last servo position with a stopped
-motor instead. If it can't, the firmware needs a way to leave the servo alone, for example by accepting a 2 byte
-command.
+### 4.2 Code that goes with it
 
-### 5.6 Tests and other files in ROS
+- `rover_configs/wheel_boards` (`config_loader.py`, `parameter_composer.py`, `header_writer.py`) knows the four wheels
+  only. It has to give every `stm32` board a config hash, without wheel calibration for the arm boards.
+- `class_frames.py` and `wheel_boards_node.py` use the old class, frame and status names (`wheel`, `wrist`, `base`,
+  `steer_cut`).
+- `servo` is a new field: in `Stm32BoardCommand.msg`, in `stm32_fields_logic.cpp` and in `board_messages.py`.
+- The check in `configs_check.py` that refuses the word "gripper" has to go, and arm control needs its gripper commands
+  back.
+- Readers of the link base and wrist find the count in `encoder` instead of `angle`, and the current is 0-255 instead
+  of 0-4095. Both link base switches belong to motor 1; before, the second was `motor2.limit2`.
+- ROS sends motor 2 of the link base too (`base_2` in `configs/arm/boards.yaml`). The board ignores it.
+- No node sends `steer_end` (type 10) any more, and this firmware ignores it. **There is no 130 degree stop on the board,
+  only the limit switches.**
 
-- With 5.1 left out and 5.2 to 5.4 applied, 40 of the 335 tests in `src/tests/unit/config/rover_configs` fail, because
-  they hold the old bytes, hashes and parameter files (294 pass, 1 is skipped). They need updating with the change.
-  Only this test folder was run.
-- `class_frames.py` lists the old `feedback` and `limit` names of `wrist` and `base`.
-- Comments say the link base firmware uses node 9 (`configs/README.md`, `configs/arm/README.md`,
-  `configs/can/boards.yaml`). It uses 5.
-- ROS sends a steering stop frame (type 10, `steer_end`) to the wheels every second. This firmware ignores it: **there
-  is no 130 degree stop on the board, only the limit switches.**
-- The wheel-sensors branch has its own wheel firmware, `firmware/stm32/wheel_board`, which sends a scaled, signed current.
-  It matches that branch's config without 5.2. Choose one of the two and flash it on all four wheels.
-- The wheel-sensors branch still has the old link base, wrist and gripper firmware. Do not flash it from there.
+### 4.3 Order
 
-### Suggested order
+1. Finish the ROS config. The new status names and current type **change the hashes of the wheels too**.
+2. Calculate the hash of all 7 boards from the final config and put each in `CONFIG_HASH` of its `board_config.h`.
+3. Flash all 7 boards and update ROS in one go. Before that, the wheels keep working with what they have now.
 
-1. Agree on the link base node id and on which wheel firmware to use.
-2. Correct the steering zeros (5.1).
-3. Change the link base and wrist in ROS (5.3, 5.4). This doesn't affect the wheels.
-4. Change the wheel current and flash all four wheels in one go (5.2).
-5. Add the gripper (5.5).
+Amps are made in ROS by the board nodes, from the sensor of each motor in `configs/can/current_sensors.yaml`. The
+op-amp's formula there is a placeholder. A change there needs no reflash.
 
-## 6. To check on the bench
+## 5. To check on the bench
 
 Lift the wheels and keep the power stop in reach.
 
@@ -273,8 +215,17 @@ Lift the wheels and keep the power stop in reach.
 |---|---|
 | Turn one motor at a time on the wrist and gripper: does the count change in the right frame? | The encoder to motor pairing is assumed |
 | Same for the currents, also on fl and bl | fl and bl have their two PWM outputs swapped, but the current inputs are not: steering and drive current may be swapped there |
+| Send 10 % duty to motor 1 of the link base (`cansend can1 0A9#0000640001`): it turns, and stops after 200 ms | Motor order and command timeout |
+| The same with sequence 0 (`0A9#0000640000`): it does not turn | Safe frame |
+| Press each link base switch: only its own direction stops | Limit switch wiring |
+| Gripper: send a servo position, then a frame with sequence 0: the servo holds | Safe frame must not drop the load |
+| `cansend can1 0A2#0102`: the link base answers `0A6` with `03 00` first and `03` in byte 3 | Heartbeat |
 | Each motor's direction against its encoder | No signs are applied on the board |
-| Raw current with the motors off | This is `current_offset` |
+| Raw current with the motors off | This is the reading at 0 A that `configs/can/current_sensors.yaml` has to give (128 with the placeholder values) |
 | `candump can0` and `candump can1`: is each sensor id there about 100 times per second? | Confirms node ids and rate |
 
-Bus load, worst case with bit stuffing: about 30 % on can0 for the sensor frames and 100 Hz commands of four wheels.
+Bus load, worst case with bit stuffing: about 30 % on can0 for the sensor frames and 100 Hz commands of four wheels. At
+`BITRATE` 150000 it would be about 101 %, at 250000 about 60 %.
+
+Changing `BITRATE` also needs `bitrate` in ROS `configs/can/buses.yaml` (148148 for 150000). It is part of the wheels'
+config hash, so their `CONFIG_HASH` then has to be recalculated.

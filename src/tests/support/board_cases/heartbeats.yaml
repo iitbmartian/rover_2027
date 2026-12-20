@@ -128,37 +128,37 @@ manager:
     expect: {state: unhealthy, reason_has: none is being sent to it}
   - id: wrist_right_replies
     board: wrist
-    note: "request type 0, reply type 1 with a uint16 sum"
+    note: "every STM32 board has the request and the reply of the wheels"
     frames:
-      - {t: 0.00, from: host, type: 0, data: "0a14"}
-      - {t: 0.02, from: board, type: 1, data: "1e00"}
-      - {t: 0.10, from: host, type: 0, data: "0b14"}
-      - {t: 0.12, from: board, type: 1, data: "1f00"}
-      - {t: 0.20, from: host, type: 0, data: "0c14"}
-      - {t: 0.22, from: board, type: 1, data: "2000"}
-      - {t: 0.30, from: host, type: 0, data: "0d14"}
-      - {t: 0.32, from: board, type: 1, data: "2100"}
-      - {t: 0.40, from: host, type: 0, data: "0e14"}
-      - {t: 0.42, from: board, type: 1, data: "2200"}
-      - {t: 0.50, from: host, type: 0, data: "0f14"}
-      - {t: 0.52, from: board, type: 1, data: "2300"}
+      - {t: 0.00, from: host, type: 2, data: "0a14"}
+      - {t: 0.02, from: board, type: 6, data: "1e00 0000 0000 0000"}
+      - {t: 0.10, from: host, type: 2, data: "0b14"}
+      - {t: 0.12, from: board, type: 6, data: "1f00 0000 0000 0000"}
+      - {t: 0.20, from: host, type: 2, data: "0c14"}
+      - {t: 0.22, from: board, type: 6, data: "2000 0000 0000 0000"}
+      - {t: 0.30, from: host, type: 2, data: "0d14"}
+      - {t: 0.32, from: board, type: 6, data: "2100 0000 0000 0000"}
+      - {t: 0.40, from: host, type: 2, data: "0e14"}
+      - {t: 0.42, from: board, type: 6, data: "2200 0000 0000 0000"}
+      - {t: 0.50, from: host, type: 2, data: "0f14"}
+      - {t: 0.52, from: board, type: 6, data: "2300 0000 0000 0000"}
     expect: {state: healthy, reason_has: heartbeat ok, wrong_heartbeats: 0}
-  - id: base_sum_wraps_in_one_byte
+  - id: base_sum_above_one_byte
     board: base
-    note: "the reply is a uint8: 300 comes back as 44"
+    note: "the sum is a uint16: 200 + 100 comes back as 300"
     frames:
-      - {t: 0.00, from: host, type: 0, data: "c864"}
-      - {t: 0.02, from: board, type: 1, data: "2c"}
-      - {t: 0.10, from: host, type: 0, data: "c964"}
-      - {t: 0.12, from: board, type: 1, data: "2d"}
-      - {t: 0.20, from: host, type: 0, data: "ca64"}
-      - {t: 0.22, from: board, type: 1, data: "2e"}
-      - {t: 0.30, from: host, type: 0, data: "cb64"}
-      - {t: 0.32, from: board, type: 1, data: "2f"}
-      - {t: 0.40, from: host, type: 0, data: "cc64"}
-      - {t: 0.42, from: board, type: 1, data: "30"}
-      - {t: 0.50, from: host, type: 0, data: "cd64"}
-      - {t: 0.52, from: board, type: 1, data: "31"}
+      - {t: 0.00, from: host, type: 2, data: "c864"}
+      - {t: 0.02, from: board, type: 6, data: "2c01 0000 0000 0000"}
+      - {t: 0.10, from: host, type: 2, data: "c964"}
+      - {t: 0.12, from: board, type: 6, data: "2d01 0000 0000 0000"}
+      - {t: 0.20, from: host, type: 2, data: "ca64"}
+      - {t: 0.22, from: board, type: 6, data: "2e01 0000 0000 0000"}
+      - {t: 0.30, from: host, type: 2, data: "cb64"}
+      - {t: 0.32, from: board, type: 6, data: "2f01 0000 0000 0000"}
+      - {t: 0.40, from: host, type: 2, data: "cc64"}
+      - {t: 0.42, from: board, type: 6, data: "3001 0000 0000 0000"}
+      - {t: 0.50, from: host, type: 2, data: "cd64"}
+      - {t: 0.52, from: board, type: 6, data: "3101 0000 0000 0000"}
     expect: {state: healthy, reason_has: heartbeat ok, wrong_heartbeats: 0}
   - id: odrive_heartbeats_stop
     board: elbow
@@ -171,32 +171,32 @@ manager:
       - {t: 0.40, from: board, type: 1, data: "0000 0000 0800"}
     expect: {state: lost, reason_has: no frame for more than}
 
-# sensor: a wheel board's replies and sensors frames at times, and the flags of each state that a
-# sensors frame gives (1 is ready), as wheel_sensor judges them (the board holds `restarted` for
+# sensor: an STM32 board's replies and motor1_sensors frames at times, and the flags of each state that a
+# sensor frame gives (1 is ready), as wheel_sensor judges them (the board holds `restarted` for
 # 1 s after its first reply, the node follows the bit).
 sensor:
   - id: restarted_bit_holds_the_board_not_ready
     board: fr
     config_hash: 46956
     frames:
-      - {t: 0.0, type: 6, data: "0500 0101 6cb7 0300"}
-      - {t: 0.2, type: 4, data: "0000 0000 0000 0000", flags: 0}
-      - {t: 0.9, type: 4, data: "0000 0000 0000 0000", flags: 0}
-      - {t: 1.0, type: 6, data: "0500 0001 6cb7 0300"}
-      - {t: 1.1, type: 4, data: "0000 0000 0000 0000", flags: 1}
+      - {t: 0.0, type: 6, data: "0500 0103 6cb7 0300"}
+      - {t: 0.2, type: 12, data: "0000 0000 0000 0000", flags: 0}
+      - {t: 0.9, type: 12, data: "0000 0000 0000 0000", flags: 0}
+      - {t: 1.0, type: 6, data: "0500 0003 6cb7 0300"}
+      - {t: 1.1, type: 12, data: "0000 0000 0000 0000", flags: 1}
   - id: other_config_hash_is_not_ready_until_the_right_one_comes
     board: fr
     config_hash: 46956
     frames:
-      - {t: 0.0, type: 6, data: "0500 0001 6db7 0300"}
-      - {t: 0.1, type: 4, data: "0000 0000 0000 0000", flags: 0}
-      - {t: 0.2, type: 6, data: "0500 0001 6cb7 0300"}
-      - {t: 0.3, type: 4, data: "0000 0000 0000 0000", flags: 1}
+      - {t: 0.0, type: 6, data: "0500 0003 6db7 0300"}
+      - {t: 0.1, type: 12, data: "0000 0000 0000 0000", flags: 0}
+      - {t: 0.2, type: 6, data: "0500 0003 6cb7 0300"}
+      - {t: 0.3, type: 12, data: "0000 0000 0000 0000", flags: 1}
   - id: no_reply_yet_is_not_ready
     board: fr
     config_hash: 46956
     frames:
-      - {t: 0.0, type: 4, data: "0000 0000 0000 0000", flags: 0}
+      - {t: 0.0, type: 12, data: "0000 0000 0000 0000", flags: 0}
 
 # odrive: a heartbeat at t, then silence. The axis is ready for 0.5 s (heartbeat_timeout); the
 # check timer (check_period 0.5 s) then publishes the numbers of the last heartbeat once, with
@@ -212,9 +212,10 @@ odrive:
 # driver: the requests can_bus sends on its own, per board class: frame type, length, the largest
 # number (configs/can/boards.yaml heartbeat period 0.1 s, value_max) and the count in one second.
 driver:
-  - {board: fr, type: 2, length: 2, value_max: 252, per_second: [6, 12]}
-  - {board: fl, type: 2, length: 2, value_max: 252, per_second: [6, 12]}
-  - {board: br, type: 2, length: 2, value_max: 252, per_second: [6, 12]}
-  - {board: bl, type: 2, length: 2, value_max: 252, per_second: [6, 12]}
-  - {board: wrist, type: 0, length: 2, value_max: 255, per_second: [6, 12]}
-  - {board: base, type: 0, length: 2, value_max: 255, per_second: [6, 12]}
+  - {board: fr, type: 2, length: 2, value_max: 255, per_second: [6, 12]}
+  - {board: fl, type: 2, length: 2, value_max: 255, per_second: [6, 12]}
+  - {board: br, type: 2, length: 2, value_max: 255, per_second: [6, 12]}
+  - {board: bl, type: 2, length: 2, value_max: 255, per_second: [6, 12]}
+  - {board: wrist, type: 2, length: 2, value_max: 255, per_second: [6, 12]}
+  - {board: base, type: 2, length: 2, value_max: 255, per_second: [6, 12]}
+  - {board: gripper, type: 2, length: 2, value_max: 255, per_second: [6, 12]}
