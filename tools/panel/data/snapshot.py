@@ -58,6 +58,7 @@ class BatteryView:
     known: bool = False
     volts: float = 0.0
     amps: float = 0.0
+    level: str = "ok"  # ok, warn or bad, by configs/health/battery.yaml
     volts_trace: Trace = field(default_factory=Trace)
     amps_trace: Trace = field(default_factory=Trace)
 

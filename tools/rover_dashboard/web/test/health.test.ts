@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { config } from "../src/config";
-import { batteryWords, driveVerdict, roverVerdict, verdict } from "../src/panels/health";
+import { BatteryJudge, batteryLimits } from "../src/data/battery";
+import { batteryWords, driveVerdict, heardHealth, roverVerdict, verdict } from "../src/panels/health";
 import { bySave, type LiveChange } from "../src/panels/live";
 import { duration, number } from "../src/ui/format";
 
@@ -44,13 +45,33 @@ describe("the health of the rover", () => {
   it("shows neither an old verdict nor an old battery voltage", () => {
     const old = reader({ [t.health_computers]: { msg: hot, age: 60 }, [t.power_box]: { msg: { battery_voltage: 24 }, age: 60 } });
     expect(verdict(old, t.health_computers).known).toBe(false);
-    expect(batteryWords(old)).toBeUndefined();
+    expect(batteryWords(old)).toEqual({ words: "no data", level: "dim" });
   });
 
-  it("leaves the battery out of the top bar while its voltage is not known", () => {
-    expect(batteryWords(reader({ [t.power_box]: { msg: { battery_voltage: NaN }, age: 0.1 } }))).toBeUndefined();
-    expect(batteryWords(reader({ [t.power_box]: { msg: { battery_voltage: 24.13 }, age: 0.1 } })))
-      .toEqual({ words: "24.1 V", level: "ok" });
+  const box = (battery_voltage: number, age = 0.1) => ({ [t.power_box]: { msg: { battery_voltage }, age } });
+
+  it("shows the battery by its limits, and no data for a voltage that is not known", () => {
+    expect(batteryWords(reader({}))).toBeUndefined();
+    expect(batteryWords(reader(box(NaN)))).toEqual({ words: "no data", level: "dim" });
+    expect(batteryWords(reader(box(24.13)))).toEqual({ words: "24.1 V", level: "ok" });
+    expect(batteryWords(reader(box(batteryLimits.warn - 0.1)))!.level).toBe("warn");
+    expect(batteryWords(reader(box(batteryLimits.error - 0.1)))!.level).toBe("bad");
+  });
+
+  it("keeps a low battery low until the voltage is back by the margin", () => {
+    const judge = new BatteryJudge({ warn: 22.5, error: 21.5, margin: 0.3 });
+    expect([22.5, 22.4, 22.7, 22.8, 21.4, 21.7, 21.8, 23].map((v) => judge.judge(v)))
+      .toEqual(["ok", "warn", "warn", "ok", "bad", "bad", "warn", "ok"]);
+  });
+
+  it("takes the battery into the verdict of the rover, but not into the sound of the health", () => {
+    const ok = { [t.health_computers]: { msg: { status: [{ name: "x", level: 0, message: "ok", values: [] }] }, age: 0.5 } };
+    const low = reader({ ...ok, ...box(20) });
+    expect(roverVerdict(low)).toEqual({ level: "bad", words: "battery: 20.0 V is low", known: true });
+    expect(heardHealth(low)).toEqual({ batteryLow: true, healthBad: false });
+    expect(roverVerdict(reader({ ...ok, ...box(24) })).level).toBe("ok");
+    expect(roverVerdict(reader({ ...ok, ...box(24, 60) }))).toEqual({ level: "dim", words: "battery: no data", known: true });
+    expect(heardHealth(reader(ok)).batteryLow).toBeUndefined();
   });
 
   it("writes unknown values as a dash and times in words", () => {

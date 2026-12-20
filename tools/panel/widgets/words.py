@@ -13,6 +13,7 @@ MARKS = {
 }
 STATE_WORDS = {UP: "up", PARTLY: "partly", WAITING: "waiting", DOWN: "down"}
 BUS_MARKS = {"up": ("●", "green"), "down": ("●", "red"), "unknown": ("○", "grey50")}
+BATTERY_STYLES = {"ok": "green", "warn": "yellow", "bad": "red"}
 EVENT_STYLES = {"ok": "green", "warn": "yellow", "bad": "red", "info": ""}
 
 
@@ -89,8 +90,9 @@ class TopBarText:
         if not battery.known:
             return Text("no battery", "grey50")
         text = Text()
-        text.append(f"{battery.volts:.1f} V", "bold green")
-        text.append(" " + Spark.line(battery.volts_trace.values, 8), "green")
+        colour = BATTERY_STYLES[battery.level]
+        text.append(f"{battery.volts:.1f} V", f"bold {colour}")
+        text.append(" " + Spark.line(battery.volts_trace.values, 8), colour)
         return text
 
     @staticmethod
@@ -215,6 +217,8 @@ class BatteryWords:
         if not battery.known:
             return Text("battery: no readings", "grey50")
         text = Text()
-        text.append(f"{battery.volts:.1f} V ", "bold cyan")
+        low = battery.level != "ok"
+        style = f"bold {BATTERY_STYLES[battery.level]}" if low else "bold cyan"
+        text.append(f"{battery.volts:.1f} V {'LOW ' if low else ''}", style)
         text.append(f"{battery.amps:+.1f} A", "bold magenta")
         return text

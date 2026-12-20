@@ -1,7 +1,8 @@
-// The power box and the computers, as rover_health reports and judges them. The limits are its own:
-// nothing is judged here.
+// The power box and the computers, as rover_health reports them. It judges the computers; the battery
+// is judged here, by configs/health/battery.yaml.
 import type { App, Panel } from "../app";
 import { config } from "../config";
+import { BatteryJudge } from "../data/battery";
 import type { ComputerReadings, DiagnosticArray, DriveStatus, PowerBoxStatus } from "../data/types";
 import { el, panel, readout, text } from "../ui/dom";
 import { duration, number } from "../ui/format";
@@ -50,17 +51,25 @@ function fresh<T>(store: Reader, topic: string): T | undefined {
   return store.age(topic) <= config.health_stale_after ? store.get<T>(topic) : undefined;
 }
 
-/** "24.1 V" for the top bar, undefined without a reading. */
+const judges = new WeakMap<Reader, BatteryJudge>(); // one for each rover, whoever asks
+
+/** "24.1 V" and how low that is; "no data" for an old or unknown voltage, undefined before the first. */
 export function batteryWords(store: Reader): { words: string; level: Level } | undefined {
-  const box = fresh<PowerBoxStatus>(store, config.topics.power_box);
-  if (!box || !Number.isFinite(box.battery_voltage)) return undefined;
-  return { words: number(box.battery_voltage, 1, "V"), level: "ok" };
+  if (!store.get(config.topics.power_box)) return undefined;
+  const volts = fresh<PowerBoxStatus>(store, config.topics.power_box)?.battery_voltage;
+  if (volts === undefined || !Number.isFinite(volts)) return { words: "no data", level: "dim" };
+  if (!judges.has(store)) judges.set(store, new BatteryJudge());
+  return { words: number(volts, 1, "V"), level: judges.get(store)!.judge(volts) };
 }
 
 /** What the sounds need to know of the battery and the verdicts. */
-export function heardHealth(store: Reader): { volts?: number; healthBad?: boolean } {
-  const whole = roverVerdict(store);
-  return { volts: fresh<PowerBoxStatus>(store, config.topics.power_box)?.battery_voltage, healthBad: whole.known ? whole.level === "bad" : undefined };
+export function heardHealth(store: Reader): { batteryLow?: boolean; healthBad?: boolean } {
+  const whole = worst(store, DOMAINS.filter((d) => !d.battery)); // the battery has its own sound
+  const level = batteryWords(store)?.level;
+  return {
+    batteryLow: level === undefined || level === "dim" ? undefined : level !== "ok",
+    healthBad: whole.known ? whole.level === "bad" : undefined,
+  };
 }
 
 function verdictLine() {
@@ -83,7 +92,9 @@ export function powerPanel(app: App): Panel {
 
   function render() {
     const p = fresh<PowerBoxStatus>(store, config.topics.power_box);
-    box.set("Battery voltage", number(p?.battery_voltage, 2, "V"));
+    const battery = batteryWords(store);
+    const known = battery && battery.level !== "dim";
+    box.set("Battery voltage", known ? number(p?.battery_voltage, 2, "V") : "no data", battery?.level ?? "dim");
     box.set("Current", number(p?.current, 1, "A"));
     box.set("Temperature", number(p?.temperature, 1, "°C"));
     box.set("Humidity", number(p?.humidity, 0, "%"));
@@ -133,16 +144,30 @@ export function computersPanel(app: App): Panel {
   return { root, render };
 }
 
+/** The verdict of the battery. */
+function batteryVerdict(store: Reader): { level: Level; words: string; known: boolean } {
+  const battery = batteryWords(store) ?? { level: "dim" as const, words: "no data" };
+  const low = battery.level === "warn" || battery.level === "bad" ? " is low" : "";
+  return { level: battery.level, words: battery.words + low, known: battery.level !== "dim" };
+}
+
 const DOMAINS = [
   { label: "Computers", required: true, say: (store: Reader) => verdict(store, config.topics.health_computers) },
   { label: "Drive", required: false, say: driveVerdict }, // only while the drive stack runs
-] as const;
+  { label: "Battery", required: false, say: batteryVerdict, battery: true }, // a rover without a power box has none
+];
 
 /** The worst verdict of the rover, with the domains that have it. */
 export function roverVerdict(store: Reader): { level: Level; words: string; known: boolean } {
-  const all = DOMAINS.map((d) => ({ ...d, ...d.say(store) }));
+  return worst(store, DOMAINS);
+}
+
+function worst(store: Reader, domains: typeof DOMAINS): { level: Level; words: string; known: boolean } {
+  const all = domains.map((d) => ({ ...d, ...d.say(store) }));
   if (!all.some((d) => d.known)) return verdict(store, config.topics.health_computers);
-  const judged = all.filter((d) => d.known || d.required);
+  // a power box that was heard and went silent counts like a silent required part
+  const heard = store.get(config.topics.power_box) !== undefined;
+  const judged = all.filter((d) => d.known || d.required || (d.battery && heard));
   const level = WORST.find((l) => judged.some((d) => d.level === l))!;
   const words = judged.filter((d) => d.level === level)
     .map((d) => `${d.label.toLowerCase()}: ${d.known ? d.words : "no data"}`);

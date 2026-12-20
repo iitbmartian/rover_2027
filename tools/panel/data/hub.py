@@ -246,6 +246,7 @@ class FakeHub(Hub):
             True,
             volts,
             amps,
+            "ok",
             Trace(volts_series.ages(t), volts_series.values()),
             Trace(amps_series.ages(t), amps_series.values()),
         )

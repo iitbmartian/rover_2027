@@ -18,7 +18,6 @@ class SoundBook:
     link_lost_after: float  # s
     asked_for: float  # s
     page_alive: float  # s
-    battery_low: float  # V
     tones: dict  # name to its ((Hz, s), ...), the most important first
     again: dict  # name to the seconds between two repeats
 
@@ -26,7 +25,7 @@ class SoundBook:
     def load(cls, repo):
         path = Path(repo) / "configs" / "stack" / "sounds.yaml"
         data = yaml.safe_load(path.read_text("utf-8"))
-        numbers = ("volume", "link_lost_after", "asked_for", "page_alive", "battery_low")
+        numbers = ("volume", "link_lost_after", "asked_for", "page_alive")
         return cls(
             **{name: float(data[name]) for name in numbers},
             tones={
@@ -49,7 +48,7 @@ class Heard:
     brake: bool | None = None
     boards: dict = field(default_factory=dict)  # name to True while it is lost
     health_bad: bool | None = None
-    volts: float | None = None  # of the battery
+    battery_low: bool | None = None
     processes: dict = field(default_factory=dict)  # name to True while it is up
     failure: str = ""  # the last failure of a start or stop, "" for none
     stopping: bool = False  # a person stops something now
@@ -133,8 +132,7 @@ class SoundWatch:
             if heard.health_bad and self._health_bad is False:
                 yield "health_bad"
             self._health_bad = heard.health_bad
-        low = heard.volts is not None and heard.volts < self._book.battery_low
-        if low and self._due("battery_low", now):
+        if heard.battery_low and self._due("battery_low", now):
             yield "battery_low"
         if heard.bench - self._bench:
             yield "bench_start"
