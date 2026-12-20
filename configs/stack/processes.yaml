@@ -16,11 +16,12 @@
 #     selects         the nodes `argument` can choose (default: nodes)
 #     also            nodes the launch starts always, which belong to another process. When one of
 #                     them already runs, the launch cannot start again without a copy
-#     only            gazebo or unity: the entry is for that simulator only
+#     only            gazebo, unity or mock: the entry is for that one only
 #     suffix          the ending of a node name that `argument` leaves out (fr_board: fr)
 #     requires        a ROS package that must be installed, else the process is refused
-#     sim             per simulator: args (replace an argument of the same name, add the others),
-#                     nodes and also (replace the lists)
+#     sim             per simulator, and mock (the fake adapter of rover_fakes, no simulator): args
+#                     (replace an argument of the same name, add the others); nodes, also, package
+#                     and file (replace). `nodes: []`: nothing to start there
 #   stands_in_for  (sim only) processes the simulator replaces when --sim is given
 
 start_wait: 40   # s a process has to show all its nodes on the graph after its launch starts
@@ -90,6 +91,8 @@ processes:
             args: [input:=none, "params:={repo}/configs/mobility/parameters/gazebo.yaml"]
           unity:
             args: [input:=none, "params:={repo}/configs/mobility/parameters/unity.yaml"]
+          mock:
+            nodes: []   # the launch of the loops starts it
 
   loops:  # angle and speed of each wheel: what rover.sh start loops runs
     description: wheel loops
@@ -108,6 +111,11 @@ processes:
             args: [parameters:=gazebo]
           unity:  # Unity runs the wheel loops; wheel_controller judges them
             args: [parameters:=unity]
+          mock:  # one launch with the model, the fake adapter, the brake and the controls
+            package: rover_fakes
+            file: mock.launch.py
+            args: []
+            nodes: [wheel_controller, twist_mux, mock_adapter, brake, robot_state_publisher]
 
   drive:  # a velocity command moves the rover
     description: drive
@@ -125,6 +133,11 @@ processes:
             args: [parameters:=gazebo]
           unity:
             args: [parameters:=unity]
+          mock:
+            package: rover_fakes
+            file: mock.launch.py
+            args: []
+            also: [twist_mux, mock_adapter, brake, robot_state_publisher]
 
   arm:  # arm joint control
     description: arm control
@@ -150,6 +163,8 @@ processes:
             args: ["params:={repo}/configs/mobility/parameters/gazebo.yaml"]
           unity:
             args: ["params:={repo}/configs/mobility/parameters/unity.yaml"]
+          mock:
+            args: ["params:={repo}/src/tests/support/rover_fakes/config/mock_drive.yaml"]
 
   localization:  # EKF and SLAM
     description: EKF and SLAM
@@ -228,3 +243,5 @@ processes:
           unity:  # the executable of unity_endpoint is ros_tcp_endpoint; Unity itself is opened by a person
             args: [sim:=unity]
             nodes: [unity_endpoint, unity_adapter, robot_state_publisher]
+          mock:
+            nodes: []   # no simulator: the fake adapter comes with the loops

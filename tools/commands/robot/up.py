@@ -15,7 +15,7 @@ class UpCommand(Command):
     group = "Robot"
     usage = "up [user@pi] [--setup] [--sim [gazebo|unity]]"
     description = "the whole rover from the laptop: dashboard, the Pi's stack and joystick"
-    PROCESSES = "up <process ...> [name=value] [--plan] [--sim gazebo|unity] [--here]"
+    PROCESSES = "up <process ...> [name=value] [--plan] [--sim gazebo|unity|mock] [--here]"
     passthrough = True
     see_also = ("down", "status", "logs")
     summaries = {

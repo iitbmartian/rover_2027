@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-SIMULATORS = ("gazebo", "unity")
+SIMULATORS = ("gazebo", "unity", "mock")  # what can take the place of the rover
 HERE = "{computer}"  # in a node name: one node for each computer that runs the process
 
 
@@ -29,9 +29,11 @@ class Launch:
     argument: str = ""  # the launch argument that chooses the nodes, "" for none
     selects: tuple = ()  # the nodes `argument` can choose
     also: tuple = ()  # nodes the launch starts whatever `argument` says, of another process
-    only: str = ""  # gazebo or unity
+    only: str = ""  # one of SIMULATORS
     requires: str = ""  # a ROS package that has to be installed
-    sim: dict = field(default_factory=dict)  # simulator -> {"args", "nodes", "also"}
+    sim: dict = field(
+        default_factory=dict
+    )  # simulator -> {"package", "file", "args", "nodes", "also"}
     suffix: str = ""  # the ending of a node name that `argument` leaves out: fr_board -> fr
     once_on: str = ""  # the computer of the nodes whose name has no {computer}; "" is any
 
@@ -59,8 +61,8 @@ class Launch:
             tuple(n for n in self.selects if n in nodes) if "nodes" in change else self.selects
         )
         return Launch(
-            self.package,
-            self.file,
+            change.get("package", self.package),
+            change.get("file", self.file),
             kept + tuple(change.get("args", ())),
             nodes,
             self.argument,
@@ -134,8 +136,9 @@ class Process:
             for launch in self.launches
             if not launch.only or launch.only == simulator
         )
+        found = tuple(launch for launch in found if launch.nodes)
         if self.places is None:
-            return tuple(found)
+            return found
         return tuple(p for p in (launch.placed(self.places, simulator) for launch in found) if p)
 
     def nodes_for(self, simulator) -> tuple:
@@ -281,7 +284,11 @@ class Processes:
             return process.needs
         replaced = set(self.stand_ins())
         needs = [self._replacement(n) if n in replaced else n for n in process.needs]
-        return tuple(dict.fromkeys(needs))
+        return tuple(n for n in dict.fromkeys(needs) if self._exists(n, simulator))
+
+    def _exists(self, name, simulator) -> bool:
+        """Whether it has something to start: the mock has no process for the simulator."""
+        return bool(self.get(name).launches_for(simulator))
 
     def stand_ins(self) -> dict:
         """{process: the process that replaces it on a simulator}."""
@@ -301,13 +308,16 @@ class Processes:
             if name in wanted:
                 return
             if simulator and name in self.stand_ins():
-                add(self._replacement(name))
-                return
+                name = self._replacement(name)
+                if name in wanted or not self._exists(name, simulator):
+                    return
             wanted.add(name)
             for need in self.needs_of(name, simulator):
                 add(need)
 
         for name in names:
+            if simulator and not self._exists(name, simulator):
+                raise ProcessesError(f"{name} has nothing to start on {simulator}")
             add(name)
         ordered, placed = [], set()
         while len(ordered) < len(wanted):
