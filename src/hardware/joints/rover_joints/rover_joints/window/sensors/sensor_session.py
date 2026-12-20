@@ -3,14 +3,11 @@
 The window calls these from a worker thread and shows what they return. Nothing here knows Qt.
 """
 
-from rover_joints.calibration.fits.calibration_fit import FitError
-from rover_joints.window.number_rows import NumberRows
-from rover_joints.window.steps import SENSOR_STEPS, StepBoard
-
-NOT_RUN = "the motor did not run: {why}"
+from rover_joints.window.session.step_session import StepSession
+from rover_joints.window.session.steps import SENSOR_STEPS
 
 
-class SensorSession:
+class SensorSession(StepSession):
     """wheel: the RoverWheel (or a stand-in with its methods), runs: the RunSettings, file: the
     CalibrationFile of sensors.yaml, save: the Save of the window.
 
@@ -23,10 +20,8 @@ class SensorSession:
     """
 
     def __init__(self, wheel, runs, file, save):
-        self._wheel, self._runs, self._file, self._save = wheel, runs, file, save
-        self.board = StepBoard(SENSOR_STEPS)
-        self.rows = NumberRows(lambda motor: file.values(wheel.config.wheel, motor))
-        self.found = {}  # step -> FitResult
+        super().__init__(SENSOR_STEPS, wheel, lambda motor: file.values(wheel.config.wheel, motor))
+        self._runs, self._file, self._save = runs, file, save
 
     # -- the steps ---------------------------------------------------------------------
     def zero(self):
@@ -58,31 +53,7 @@ class SensorSession:
         steps = [key for key in self.found]
         return self._save.write(self._wheel.config.wheel, values, verified, steps)
 
-    def reset(self):
-        """Start the steps again, for another wheel."""
-        self.board.reset()
-        self.rows.clear()
-        self.found = {}
-
     # -- inside ------------------------------------------------------------------------
-    def _step(self, key, how):
-        if not self.board.start(key):
-            return False, f"{self.board.running} is still running"
-        try:
-            found = how()
-        except (FitError, OSError, RuntimeError) as error:
-            self.board.finish(key, False, str(error))
-            return False, str(error)
-        self.found[key] = found
-        self.rows.add(found)
-        self.board.finish(key, True, found.message)
-        return True, found.message
-
-    def _run(self, motor, duty, seconds, until_end=False):
-        ok, why = self._wheel.run(motor, duty, seconds, until_end)
-        if not ok:
-            raise RuntimeError(NOT_RUN.format(why=why))
-
     def _signs(self):
         signs = self._runs.signs
         for motor in ("steer", "drive"):

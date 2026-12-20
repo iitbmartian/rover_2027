@@ -10,14 +10,16 @@ from rover_joints.calibration.session.calibration_file import CalibrationFile
 from rover_joints.calibration.session.rover_wheel import RoverWheel
 from rover_joints.calibration.session.wheel_config import (
     BENCH_FILE,
+    FILTER_FILE,
     NODE,
     SENSORS_FILE,
     WheelConfig,
 )
-from rover_joints.window.live_push import LivePush
-from rover_joints.window.save import Save
+from rover_joints.window.filter.filter_session import FilterSession
+from rover_joints.window.ros.live_push import LivePush
 from rover_joints.window.sensors.sensor_session import SensorSession
-from rover_joints.window.wheel_part import WheelPart
+from rover_joints.window.session.save import Save
+from rover_joints.window.session.wheel_part import WheelPart
 
 STOP_WAIT = 2.0  # s for the Bench to say it stopped everything
 
@@ -53,6 +55,16 @@ class RosWiring:
         file = CalibrationFile(self._files.path(SENSORS_FILE))
         save = Save(file, self._push, "sensors", "rover calibrate sensors")
         session = SensorSession(wheel, config.runs, file, save)
+        return WheelPart(session, wheel.samples, config.numbers, config.steer_counts)
+
+    def filter_part(self, name):
+        """The WheelPart of the filter window for this wheel."""
+        config = WheelConfig.read(self._files, name)
+        wheel = RoverWheel(self._node, config)
+        self._wheels[name] = wheel
+        file = CalibrationFile(self._files.path(FILTER_FILE), "steer_filter", per_motor=False)
+        save = Save(file, self._push, "steer_filter", "rover calibrate filter")
+        session = FilterSession(wheel, config.runs, file, save)
         return WheelPart(session, wheel.samples, config.numbers, config.steer_counts)
 
     def stop_all(self):

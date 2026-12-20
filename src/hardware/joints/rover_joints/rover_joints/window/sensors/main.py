@@ -6,7 +6,7 @@ import sys
 import threading
 from pathlib import Path
 
-from rover_joints.window.ros_wiring import RosWiring
+from rover_joints.window.ros.ros_wiring import RosWiring
 
 
 def main(argv=None):

@@ -1,7 +1,7 @@
 """The table of the old and the new numbers."""
 
-from rover_joints.window.number_rows import NumberRow
 from rover_joints.window.qt import QtGui, QtWidgets
+from rover_joints.window.session.number_rows import NumberRow
 
 CHANGED = QtGui.QColor("#fff3bf")
 HEADERS = ("motor", "value", "file now", "found")

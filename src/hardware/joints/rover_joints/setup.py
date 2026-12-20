@@ -16,6 +16,7 @@ setup(
         "console_scripts": [
             "wheel_joints = rover_joints.wheels.wheel_joints_node:main",
             "calibrate_sensors = rover_joints.window.sensors.main:main",
+            "calibrate_filter = rover_joints.window.filter.main:main",
         ]
     },
 )

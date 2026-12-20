@@ -5,9 +5,9 @@ import pytest
 import yaml
 from rover_joints.calibration.fits.calibration_fit import FitError
 from rover_joints.calibration.session.calibration_file import CalibrationFile
-from rover_joints.window.save import Save
 from rover_joints.window.sensors.sensor_session import SensorSession
-from rover_joints.window.steps import DONE, FAILED, TODO
+from rover_joints.window.session.save import Save
+from rover_joints.window.session.steps import DONE, FAILED, TODO
 from sensor_stand_ins import FOUND, RUNS, SENSORS, Wheel
 
 pytestmark = pytest.mark.unit

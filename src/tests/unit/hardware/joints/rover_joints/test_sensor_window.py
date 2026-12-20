@@ -14,11 +14,11 @@ qt = pytest.importorskip("PyQt5.QtWidgets")
 from rover_joints.calibration.samples.board_samples import BoardSamples  # noqa: E402
 from rover_joints.calibration.samples.sample_recorder import Sample  # noqa: E402
 from rover_joints.calibration.session.calibration_file import CalibrationFile  # noqa: E402
-from rover_joints.window.live_view import LiveText, LiveTrace  # noqa: E402
-from rover_joints.window.save import Save  # noqa: E402
 from rover_joints.window.sensors.sensor_session import SensorSession  # noqa: E402
 from rover_joints.window.sensors.sensor_window import SensorWindow  # noqa: E402
-from rover_joints.window.wheel_part import WheelPart  # noqa: E402
+from rover_joints.window.session.save import Save  # noqa: E402
+from rover_joints.window.session.wheel_part import WheelPart  # noqa: E402
+from rover_joints.window.widgets.live_view import LiveText, LiveTrace  # noqa: E402
 from sensor_stand_ins import FOUND, RUNS, SENSORS, Wheel  # noqa: E402
 
 pytestmark = pytest.mark.unit

@@ -48,3 +48,19 @@ FOUND = {
     ),
     "turns": FitResult("turns", drive={"counts_per_turn": 10500.0}),
 }
+
+
+class FilterWheel(Wheel):
+    """A wheel for the filter window: it records what a rest and a run would."""
+
+    def __init__(self, config, rest, moving, refuse=""):
+        super().__init__(refuse=refuse)
+        self.config = config
+        self._rest, self._moving = rest, moving
+
+    def watch(self, seconds):
+        self.calls.append(("watch", seconds))
+        return self._rest
+
+    def recording(self, motor="steer"):
+        return self._moving

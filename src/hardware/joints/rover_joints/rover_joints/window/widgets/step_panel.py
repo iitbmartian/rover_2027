@@ -1,7 +1,7 @@
 """One step of a window: its text, its buttons and where it stands."""
 
 from rover_joints.window.qt import QtWidgets
-from rover_joints.window.steps import DONE, FAILED, RUNNING, TODO
+from rover_joints.window.session.steps import DONE, FAILED, RUNNING, TODO
 
 MARKS = {TODO: "[ ]", RUNNING: "[...]", DONE: "[x]", FAILED: "[!]"}
 
