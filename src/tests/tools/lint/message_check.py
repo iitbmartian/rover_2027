@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Fail when rover_msgs changes in a way that breaks a user of it, compared with origin/main.
 
-Fields and constants may only be added. A removed file, field or constant, a rename, a type change,
-a new constant value, a changed, added or removed default of an old field, or a new order of the old
-fields fails. Without origin/main there is nothing to
-compare with: that passes with a note, and fails in CI.
+A message in use only grows: fields and constants may be added. A removed field or constant, a
+rename, a type change, a new constant value, a changed, added or removed default of an old field, or
+a new order of the old fields fails. A message that nothing uses is deleted: a removed file passes
+when no code names its type any more. Without origin/main there is nothing to compare with: that
+passes with a note, and fails in CI.
 
 The branches listed under message_check.skip_branches in tools/config.yaml (a name prefix each) skip
 the check: the branch comes from GITHUB_HEAD_REF (pull requests), GITHUB_REF_NAME (pushes) or the
@@ -24,6 +25,8 @@ REPO = Path(__file__).resolve().parents[4]
 BASE = "origin/main"
 PACKAGE = "src/interfaces/rover_msgs"
 SUFFIXES = (".msg", ".srv", ".action")
+# files that can use a type; Markdown is left out, as reports and plans name old types
+USER_FILES = ("*.py", "*.cpp", "*.hpp", "*.h", "*.cs", "*.ts", "*.yaml", "*.xml")
 # the text of a line before its comment; a '#' inside quotes is part of a default
 CODE = re.compile(r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^#"']|["'])*""")
 CONSTANT = re.compile(r"^(\S+)\s+([A-Z][A-Z0-9_]*)\s*=\s*(.*)$")
@@ -73,17 +76,25 @@ class Interface:
 
 
 class MessageCheck:
-    """old and new are {file name: text} of the interface files."""
+    """old and new are {file name: text} of the interface files; users(type) lists its users.
 
-    def __init__(self, old, new):
+    Example:
+        >>> MessageCheck({"msg/Old.msg": "bool a"}, {}, lambda kind: ["node.py"]).problems()
+        ['msg/Old.msg: removed, but still used in node.py']
+    """
+
+    def __init__(self, old, new, users):
         self._old = old
         self._new = new
+        self._users = users
 
     def problems(self):
         found = []
         for name, text in sorted(self._old.items()):
             if name not in self._new:
-                found.append(f"{name}: removed or renamed")
+                users = self._users(Path(name).stem)
+                if users:
+                    found.append(f"{name}: removed, but still used in {', '.join(users)}")
                 continue
             before, after = Interface.parse(text), Interface.parse(self._new[name])
             if len(before.parts) != len(after.parts):
@@ -174,6 +185,13 @@ class Repository:
             if path.suffix in SUFFIXES
         }
 
+    def users(self, kind):
+        """The files that name the type: code that also names rover_msgs, and other interfaces."""
+        both = ("--all-match", "-e", "rover_msgs", "-e", kind)
+        code = self._git("grep", "-lwI", *both, "--", *USER_FILES)
+        nested = self._git("grep", "-lwI", "-e", kind, "--", PACKAGE, ":!*.md")
+        return sorted({*code.stdout.split("\n"), *nested.stdout.split("\n")} - {""})
+
 
 def current_branch(repository, environ):
     """The pull request branch, the pushed branch or the checked out one; "" when there is none."""
@@ -188,17 +206,18 @@ def main(root=REPO, environ=os.environ):
         return 0
     old = repository.at(BASE)
     if old is None:
-        required = os.environ.get("GITHUB_ACTIONS") == "true"
+        required = environ.get("GITHUB_ACTIONS") == "true"
         print(f"message_check: no {BASE} here, nothing compared")
         if required:
             print("fix: fetch main before the rules (checkout with fetch-depth: 0)")
         return 1 if required else 0
-    errors = MessageCheck(old, repository.now()).problems()
+    errors = MessageCheck(old, repository.now(), repository.users).problems()
     for error in errors:
         print("message_check:", error)
     print(f"message_check: {len(old)} files of {BASE}, {len(errors)} problems")
     if errors:
-        print("fix: add new fields and constants, and keep the old ones as they are")
+        print("fix: only add fields and constants to a message in use. For a breaking change, add")
+        print("     a new message name, move every user to it and delete the old message")
     return 1 if errors else 0
 
 

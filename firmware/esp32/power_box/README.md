@@ -5,7 +5,8 @@ current sensor, reads a DHT11, sounds two buzzers when the battery is low, and
 serves one text line a second over Wi-Fi on a WebSocket. The Pi side is `power_box_bridge` in
 [rover_health](../../../src/hardware/rover_health/README.md).
 
-@@STATUS@@
+**Status: compiles, not flashed.** CI builds it on core 3.3.13, and it takes about 70% of the default partition.
+Nothing has run on the board or on the rover. See [what is untested](#untested).
 
 ## Board and libraries
 
