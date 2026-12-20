@@ -114,3 +114,18 @@ def test_a_wrong_own_file_is_refused_with_the_reason(own, text, words):
 def test_a_computer_without_an_address_is_refused_with_where_to_put_it(own):
     with pytest.raises(ComputersError, match="pi has no address.*computers.yaml"):
         own("this: laptop").reach("pi")
+
+
+def test_every_process_is_on_a_computer_that_has_what_it_uses(computers):
+    processes = load_processes()
+    for process in map(processes.get, processes.names):
+        for place in computers.runs(process.name):
+            computers.check_provides(place, process)
+
+
+def test_a_process_is_refused_where_something_it_uses_is_missing(computers):
+    camera = load_processes().get("camera")
+    with pytest.raises(ComputersError, match=r"camera uses gpu, zed, which pi .*\(jetson does\)"):
+        computers.check_provides("pi", camera)
+    computers.check_provides("jetson", camera)
+    computers.check_provides("somebody", camera)  # a computer the file does not know

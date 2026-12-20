@@ -3,6 +3,7 @@
 #
 # Each process has:
 #   needs        processes that must be up before it starts
+#   uses         what its computer must provide (computers.yaml); left out for nothing
 #   launch       the ros2 launch files that start it (one entry each), with
 #     package, file   the launch file
 #     args            launch arguments that start this process only; {repo} is the checkout and
@@ -32,6 +33,7 @@ default: [drive, arm, teleop, bench]   # what a plain `rover up` will start (use
 processes:
   can:  # CAN driver, manager and supervisor of each bus
     description: CAN buses
+    uses: [can]
     needs: []
     launch:
       - package: rover_can_bus
@@ -151,6 +153,7 @@ processes:
 
   teleop:  # joystick; runs on the laptop or the Pi
     description: joystick
+    uses: [joystick]
     needs: [drive]
     launch:
       - package: rover_teleop   # the brake is its own process: a second one would fight it
@@ -202,6 +205,7 @@ processes:
 
   camera:  # ZED 2i on the Jetson; the driver is Stereolabs' zed_wrapper, not in this repo
     description: ZED 2i camera
+    uses: [gpu, zed]
     needs: []
     launch:
       - package: zed_wrapper
