@@ -37,9 +37,7 @@ def test_the_offset_between_the_sensors():
     assert fit.relative_offset(1, 1, 16128) == pytest.approx(0.0, abs=1e-3)
 
 
-@pytest.mark.parametrize(
-    "call", [lambda f: f.signs(1), lambda f: f.zero(1)]
-)
+@pytest.mark.parametrize("call", [lambda f: f.signs(1), lambda f: f.zero(1)])
 def test_too_few_values_or_too_little_motion_is_refused(call):
     with pytest.raises(FitError):
         call(CalibrationFit([Sample(t=0.0), Sample(t=1.0)]))
