@@ -50,9 +50,9 @@ def test_only_the_missing_boards_start_when_some_run(rig):
     rig.world.nodes += ["fr_board", "fl_board"]
     assert rig.runner.up(["boards"]) == 0
     words = rig.world.started[-1]
-    assert "boards:=br,bl,wrist,shoulder,elbow,base" in words
+    assert "boards:=br,bl,wrist,shoulder,elbow,base,gripper" in words
     assert sorted(set(rig.world.nodes)) == sorted(rig.processes.get("boards").nodes)
-    assert len(rig.world.nodes) == 8
+    assert len(rig.world.nodes) == 9
 
 
 def test_a_process_partly_up_without_a_way_to_start_the_rest_is_refused(rig):

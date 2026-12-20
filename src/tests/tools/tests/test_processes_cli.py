@@ -55,7 +55,7 @@ def test_up_with_a_process_starts_processes_not_the_dashboard(dry):
     assert commands(lines) == [
         "ros2 launch rover_can_bus can.launch.py",
         "ros2 launch rover_can_boards boards.launch.py boards:=fr,fl,br,bl,wrist,shoulder,"
-        "elbow,base",
+        "elbow,base,gripper",
     ]
 
 
