@@ -42,7 +42,7 @@ def test_the_expected_transforms_pass():
         ([base(node="rsp"), lidar()], ["base", "published by rsp", "ekf"]),
         ([base(), base(parent="map"), lidar()], ["base", "parent changes", "map", "odom", "ekf"]),
         ([base(stamp=90.0, received=90.0), lidar()], ["base", "stale", "odom", "ekf"]),
-        ([base(stamp=99.0, received=99.9), base(), lidar()], ["base", "stale"]),
+        ([base(stamp=99.0, received=99.2), lidar()], ["base", "stale", "up to 1.00 s old"]),
         ([base(stamp=101.0), lidar()], ["base", "future", "ekf"]),
         ([base(), lidar(), lidar(pose=(1.0, *POSE[1:]))], ["lidar", "moves", "base", "rsp"]),
         ([base(), lidar(static=False)], ["lidar", "on /tf,", "static"]),
@@ -53,6 +53,43 @@ def test_the_expected_transforms_pass():
 def test_a_fault_is_named_with_frame_parent_and_nodes(seen, words):
     found = problems(*seen)
     assert [word for word in words if word not in found] == [], found
+
+
+def stream(begin, end, period, lag=0.0):
+    """Transforms of base that arrive every period, each lag older than its arrival."""
+    count = round((end - begin) / period)
+    times = [begin + i * period for i in range(count)]
+    return [base(stamp=t - lag, received=t) for t in times]
+
+
+def judged(seen, since=98.0):
+    rules = TransformRules(EXPECTED, 0.1)
+    return "\n".join(rules.problems([*seen, lidar()], {"ekf", "rsp"}, NOW, since))
+
+
+def test_one_pause_of_a_busy_machine_passes():
+    assert judged(stream(98.0, 98.6, 0.05) + stream(99.3, 100.0, 0.05)) == ""
+
+
+def test_a_pause_at_the_very_end_passes():
+    assert judged(stream(98.0, 99.3, 0.05)) == ""
+
+
+def test_old_stamps_from_the_start_up_do_not_count():
+    late = [base(stamp=90.0, received=91.0)]
+    assert judged([*late, *stream(91.0, 100.0, 0.05)]) == ""
+
+
+@pytest.mark.parametrize(
+    "seen",
+    [
+        stream(98.0, 100.0, 0.05, lag=0.7),  # every one comes late
+        stream(90.0, 98.1, 0.05),  # it stopped
+        stream(92.0, 100.0, 2.0),  # it comes too rarely
+    ],
+)
+def test_a_frame_that_is_old_most_of_the_time_is_stale(seen):
+    assert "frame base: stale for" in judged(seen)
 
 
 def test_a_tf_publisher_that_owns_nothing_is_reported():

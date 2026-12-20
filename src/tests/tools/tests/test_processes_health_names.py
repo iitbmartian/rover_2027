@@ -11,7 +11,7 @@ from stack.session import Session
 pytestmark = pytest.mark.unit
 
 MONITORS = ["computer_monitor_pi", "computer_monitor_jetson", "computer_monitor_nuc"]
-ONCE = ["power_box_bridge", "power_health", "computer_health"]
+ONCE = ["power_box_bridge", "computer_health"]
 
 
 def test_a_launch_names_a_node_for_each_computer_and_the_rest_once():
@@ -34,17 +34,17 @@ def test_the_health_process_expects_a_monitor_for_each_computer_that_runs_it():
     assert sorted(processes.get("health").nodes) == sorted([*ONCE, *MONITORS])
 
 
-def test_each_computer_starts_only_its_own_monitor_and_the_pi_the_three_others():
+def test_each_computer_starts_only_its_own_monitor_and_the_pi_the_two_others():
     processes = load_processes()
     assert processes.placed(lambda _: ("jetson",)).get("health").nodes == (
         "computer_monitor_jetson",
     )
     assert processes.placed(lambda _: ("pi",)).get("health").nodes == (
-        "power_box_bridge", "computer_monitor_pi", "power_health", "computer_health",
+        "power_box_bridge", "computer_monitor_pi", "computer_health",
     )  # fmt: skip
 
 
-def test_the_pi_starts_all_four_with_the_launch_argument_of_the_names(tmp_path):
+def test_the_pi_starts_all_three_with_the_launch_argument_of_the_names(tmp_path):
     rig = Rig(tmp_path)
     assert rig.runner.up(["health"]) == 0
     (words,) = rig.world.started
@@ -60,7 +60,7 @@ def test_the_jetson_starts_its_monitor_only_beside_the_nodes_of_the_pi(tmp_path)
     assert jetson.runner.up(["health"]) == 0
     (words,) = jetson.world.started
     assert "computer:=jetson" in words and "nodes:=computer_monitor_jetson" in words
-    assert jetson.world.nodes.count("power_health") == 1  # nothing runs twice
+    assert jetson.world.nodes.count("computer_health") == 1  # nothing runs twice
 
 
 def test_status_on_the_laptop_has_a_row_for_each_computer(tmp_path):

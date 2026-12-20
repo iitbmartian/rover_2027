@@ -1,4 +1,6 @@
-"""rover_msgs may only grow against main."""
+"""A message of rover_msgs in use only grows against main, and one that nothing uses may go."""
+
+import subprocess
 
 import message_check
 import pytest
@@ -10,9 +12,9 @@ OLD = "uint8 A=1  # first\nstring name\nfloat64 value\n"
 SRV = "string action\n---\nbool success\n"
 
 
-def problems(new, old=OLD, file="msg/M.msg"):
+def problems(new, old=OLD, file="msg/M.msg", users=()):
     new_files = {} if new is None else {file: new}
-    return "\n".join(MessageCheck({file: old}, new_files).problems())
+    return "\n".join(MessageCheck({file: old}, new_files, lambda kind: list(users)).problems())
 
 
 @pytest.mark.parametrize(
@@ -32,11 +34,50 @@ def test_additions_and_comments_pass(new):
         (OLD.replace("A=1", "A=2"), "constant A"),
         (OLD.replace("uint8 A=1  # first\n", ""), "constant A is gone"),
         ("uint8 A=1\nfloat64 value\nstring name\n", "order"),
-        (None, "removed"),
     ],
 )
 def test_other_changes_fail(new, word):
     assert word in problems(new)
+
+
+def test_a_message_that_nothing_uses_may_be_removed():
+    assert problems(None) == ""
+
+
+def test_a_removed_message_with_a_user_fails_and_names_the_user():
+    assert problems(None, users=["src/a/node.py"]) == (
+        "msg/M.msg: removed, but still used in src/a/node.py"
+    )
+
+
+@pytest.fixture
+def repository(tmp_path):
+    """A git repository with code, a nested message and prose that name types."""
+    files = {
+        "src/a/node.py": "from rover_msgs.msg import Used\n",
+        "src/b/own.py": "class Gone:  # a class of its own, not the message\n    pass\n",
+        f"{message_check.PACKAGE}/msg/Outer.msg": "Inner[] parts\n",
+        "docs/report.md": "rover_msgs/Gone was here\n",
+    }
+    for name, text in files.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    for words in (["init", "-q"], ["add", "-A"]):
+        subprocess.run(["git", *words], cwd=tmp_path, check=True)
+    return message_check.Repository(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "kind,users",
+    [
+        ("Used", ["src/a/node.py"]),
+        ("Inner", [f"{message_check.PACKAGE}/msg/Outer.msg"]),
+        ("Gone", []),
+    ],
+)
+def test_the_users_of_a_type_are_code_and_other_interfaces(repository, kind, users):
+    assert repository.users(kind) == users
 
 
 def test_the_parts_of_a_service_are_compared_apart():

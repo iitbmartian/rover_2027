@@ -192,6 +192,7 @@ int main(void)
 
     if (HAL_GetTick() - last_cmd_tick >= CMD_TTL_MS){
       motor_stop(); // no command -> stop the motor, the servo holds
+      motors_timed_out = true; // reported in the heartbeat reply
     }
 
     if (HAL_GetTick() - last_can_tx_tick >= CAN_TX_PERIOD_MS){

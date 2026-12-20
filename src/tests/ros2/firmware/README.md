@@ -63,5 +63,7 @@ those skips into failures. These suites are run by `board_runner.py` alone, apar
 
 [What a change runs](../../../../docs/ci/selection.md#boards) says which boards a change selects.
 
-The job `3 firmware` is skipped when no board is selected, and the `gate` job prints `no boards yet` or
-`no board selected`. A compiler is installed only for a chip that has a selected board.
+The job `3 firmware` is skipped when no board and no imported project is selected, and the `gate` job prints
+`no boards yet` or `no board selected`, and the imported projects it covered. A compiler is installed only for a
+chip that has a selected board or imported project. Imported projects (the folders `firmware/<chip>/imported.txt`
+lists) take a compile check and their host tests instead of the four tests: `src/tests/tools/run/project_build.py`.

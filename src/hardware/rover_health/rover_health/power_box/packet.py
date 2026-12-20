@@ -18,31 +18,17 @@ REQUIRED = (
     "uptime",
     "wifi_rssi",
     "buzzer_alarm",
-    "bms_age",
     "current_sensor_volts",
     "battery_volts",
     "box_temperature",
     "box_humidity",
-    "pack_voltage",
-    "pack_current",
-    "soc",
-    "remaining_capacity",
-    "cycles",
-    "charge_mos",
-    "discharge_mos",
-    "bms_temperature_max",
-    "bms_temperature_min",
 )
-CELL_FIELD = "cell_voltage_{number}"
 UINT32 = (0, 2**32 - 1)
 # whole-number fields and the values the readings messages can hold; another field is not limited
 RANGES = MappingProxyType(
     {
         "sequence": UINT32,
         "uptime": UINT32,
-        "cycles": (-1, 2**31 - 1),  # int32, -1 not known
-        "charge_mos": (-1, 1),  # 1 on, 0 off, -1 not known
-        "discharge_mos": (-1, 1),
     }
 )
 CHECKSUM_DIGITS = re.compile(r"[0-9A-Fa-f]{2}")
@@ -84,14 +70,13 @@ class FieldSpec:
 class PacketSettings:
     """What a packet looks like, as configs/health/power_box.yaml says it.
 
-    Build it with `of`. A definition without a required field, or with fewer cell fields than
-    `cell_count`, is refused.
+    Build it with `of`. A definition without a required field is refused.
 
     Example:
         >>> PacketSettings.of(
         ...     prefix="PB", version=1, separator=",", marker="*", names=("sequence",),
         ...     kinds=("int",), scales=(1.0,), alarm_codes=(0, 1, 2), maximum_length=80,
-        ...     cell_count=0, required=("sequence",),
+        ...     required=("sequence",),
         ... ).fields
         (FieldSpec(name='sequence', kind='int', scale=1.0),)
     """
@@ -103,7 +88,6 @@ class PacketSettings:
     fields: tuple  # of FieldSpec, in the order on the wire
     alarm_codes: tuple  # the values buzzer_alarm may have
     maximum_length: int  # bytes, a longer datagram is refused
-    cell_count: int  # cell_voltage_1 to cell_voltage_<cell_count> must be fields
     required: tuple = REQUIRED
 
     def __post_init__(self):
@@ -111,11 +95,10 @@ class PacketSettings:
             raise ValueError("prefix, version and maximum_length are not usable")
         if len(self.separator) != 1 or len(self.marker) != 1 or self.separator == self.marker:
             raise ValueError("separator and marker must be two different single characters")
-        if self.cell_count < 0 or not self.alarm_codes:
-            raise ValueError("cell_count must not be negative and alarm_codes must not be empty")
+        if not self.alarm_codes:
+            raise ValueError("alarm_codes must not be empty")
         names = {spec.name for spec in self.fields}
-        cells = [CELL_FIELD.format(number=n) for n in range(1, self.cell_count + 1)]
-        missing = [name for name in (*self.required, *cells) if name not in names]
+        missing = [name for name in self.required if name not in names]
         if missing:
             raise ValueError(f"the packet definition lacks the fields {', '.join(missing)}")
 
@@ -123,7 +106,7 @@ class PacketSettings:
     def of(cls, prefix, version, separator, marker, names, kinds, scales, **others):
         """Settings from the parallel lists that the parameter file holds.
 
-        others: alarm_codes, maximum_length, cell_count and optionally required.
+        others: alarm_codes, maximum_length and optionally required.
         """
         if not len(names) == len(kinds) == len(scales):
             raise ValueError("names, kinds and scales must have the same length")
@@ -143,7 +126,6 @@ class PowerBoxPacket:
 
     version: int
     values: object  # read-only mapping of field name to int or float
-    cell_voltages: tuple  # V, cell 1 first
 
     def __getitem__(self, name):
         return self.values[name]
@@ -192,8 +174,7 @@ class PacketDecoder:
             for spec, token in zip(s.fields, tokens[1:], strict=True)
         }
         self._check_alarm(values)
-        cells = tuple(values[CELL_FIELD.format(number=n)] for n in range(1, s.cell_count + 1))
-        return PowerBoxPacket(s.version, MappingProxyType(values), cells)
+        return PowerBoxPacket(s.version, MappingProxyType(values))
 
     def _without_checksum(self, text):
         """The text before the marker, once the checksum after it agrees with it."""

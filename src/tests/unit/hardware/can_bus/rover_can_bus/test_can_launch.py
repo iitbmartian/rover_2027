@@ -36,10 +36,11 @@ def launch(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("can_launch", LAUNCH)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    module.seen = {}
+    module.seen, module.loads = {}, []
     monkeypatch.setattr(module, "LaunchFiles", Files)
     for action in ("Node", "ComposableNode", "ComposableNodeContainer"):
         monkeypatch.setattr(module, action, lambda **kw: module.seen.setdefault(kw["name"], kw))
+    monkeypatch.setattr(module, "LoadComposableNodes", lambda **kw: module.loads.append(kw))
     return module
 
 
@@ -107,6 +108,13 @@ def test_by_default_every_bus_gets_a_driver_a_manager_and_one_supervisor(started
     ]
     assert nodes["can_container"]["package"] == "rclcpp_components"
     assert nodes["can_supervisor"]["executable"] == "can_supervisor"
+
+
+def test_each_driver_is_loaded_by_itself_so_a_lost_answer_stops_no_other(started, launch):
+    started()
+    assert [load["target_container"] for load in launch.loads] == ["can_container"] * 2
+    loaded = [[n["name"] for n in x["composable_node_descriptions"]] for x in launch.loads]
+    assert loaded == [["can_bus_can0"], ["can_bus_can1"]]
 
 
 def test_the_drivers_wait_for_the_supervisor_to_activate_them(started):

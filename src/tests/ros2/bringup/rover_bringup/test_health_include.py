@@ -16,10 +16,8 @@ def test_the_include_starts_the_nodes_it_is_asked_for_and_only_those(ros):
     )  # fmt: skip
     probe = Probe("health_include_probe")
     probe.listen("health/computers", DiagnosticArray, 10)
-    probe.listen("health/power", DiagnosticArray, 10)
     try:
         with ros.running(probe):
             wait_for(lambda: probe.count("health/computers"), 30, "the computers verdict")
-            assert probe.count("health/power") == 0, "power_health was not asked for"
     finally:
         launch.stop()

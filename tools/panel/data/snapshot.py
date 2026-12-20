@@ -58,7 +58,6 @@ class BatteryView:
     known: bool = False
     volts: float = 0.0
     amps: float = 0.0
-    percent: float = 0.0  # 0 to 100
     volts_trace: Trace = field(default_factory=Trace)
     amps_trace: Trace = field(default_factory=Trace)
 

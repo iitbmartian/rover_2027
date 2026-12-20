@@ -69,7 +69,7 @@ check:
     - check_file_size
 
 message_check:
-  # a branch whose name starts with one of these skips the append-only rule of rover_msgs; main keeps it
+  # a branch whose name starts with one of these skips the rule; main keeps it
   skip_branches: [boards-restructure/]
 
 test:

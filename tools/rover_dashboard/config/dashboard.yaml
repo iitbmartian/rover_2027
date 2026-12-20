@@ -15,11 +15,9 @@ topics:                      # relative ROS names
   base: hw/base/state
   arm_command: arm/motor_command   # the six arm motors
   arm_state: arm/state          # latched: which boards take commands, and why the others wait
-  health_power: health/power          # rover_health: the verdict on battery and power box
   health_computers: health/computers  # and on the computers
   health_mobility: mobility/health    # and of the drive stack, while it runs
-  battery: health/battery             # readings of the power box
-  power_box: health/power_box
+  power_box: health/power_box         # current, battery voltage, temperature and humidity of the power box
   computer_pi: health/computers/pi
   computer_jetson: health/computers/jetson
   computer_nuc: health/computers/nuc

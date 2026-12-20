@@ -9,29 +9,16 @@
 
 #include "main.h"
 #include "CANSPI.h"
+#include "board_config.h"
 #include <stdbool.h>
 #include <stdint.h>
 
-/* CAN node and message IDs --------------------------------------------------*/
-#define lb 5                 // link base node (ROS configs/can/nodes.yaml "base" still says 8; wrist = 9, gripper = 10)
-
-#define HEARTBEAT 0b00000      //heartbeat received
-#define HEARTBEATED 0b00001    //heartbeat sent back
-#define MOTOR1_SENSORS 0b01100 //motor sensor frame, type 12, same layout as the wheel nodes
-#define PWM 0b10010            //PWM for the motor
-
-#define MAKE_ARBITRATION_ID(node, msg) (((node) << 5) | (msg))
-
-// PWM frame: data0 = dir, data1 = pwm. Only those 2 bytes are used; a longer frame is accepted and
-// the rest ignored (ROS base.yaml "motors" still sends 4 bytes, the 2nd motor's dir + pwm).
-#define PWM_FRAME_MIN_DLC 2
-
-// Sent for sensors this board doesn't have, read as NaN (same values as the wheel nodes)
-#define MAGNET_INVALID 0xFFFF
-#define RATE_INVALID (-32768)
+/* CAN: node id, message types and lengths are in board_config.h ---------------*/
+#define MAKE_ARBITRATION_ID(node, msg) (((node) << ID_SHIFT) | (msg))
 
 /* Motor and limit switches --------------------------------------------------*/
-// One motor: TIM5 CH3 (PA2) + DIR1 (PA4). TIM5 CH4 / DIR2 (PA5) and the TIM2 encoder are not used.
+// One motor: TIM5 CH3 (PA2) + DIR1 (PA4). TIM5 CH4 / DIR2 (PA5) are not used.
+// The TIM2 encoder and PB1 current inputs are spare: they are only reported, in sensor frame type 13.
 #define MOTOR_PWM_CH TIM_CHANNEL_3
 // Both switches limit the one motor, each in one direction: PB2 blocks direction 0, PB10 blocks
 // direction 1 (rising edge, pull-down, high = pressed). The other direction stays free, so the
@@ -39,11 +26,11 @@
 #define DEBOUNCE_TIME 20           // ms, PLACEHOLDER: set to the switch's bounce time
 
 /* Timing --------------------------------------------------------------------*/
-#define CAN_TX_PERIOD_MS 10        // 100 Hz sensor frame, same as the wheel nodes
-#define CMD_TTL_MS 200             // the motor stops if no PWM command arrives within this time
+#define CAN_TX_PERIOD_MS BOARD_PERIOD_MS // 100 Hz sensor frames, same as the wheel nodes
+#define CMD_TTL_MS COMMAND_TIMEOUT_MS    // the motor stops if no motor command arrives within this time
 #define CAN_RX_MAX_PER_PASS 8      // CAN_ProcessRx drains at most this many frames per main-loop pass
 // MCP2515 health: one 7-register SPI read every CAN_HEALTH_PERIOD_MS (catches a chip reset, a
-// wrong mode, bus-off, dead SPI or an un-ACKed TXB0) -> CANSPI_Recover(). Same as the wheel nodes.
+// wrong mode, bus-off, dead SPI or an un-ACKed TXB0 / TXB1) -> CANSPI_Recover(). Same as the wheel nodes.
 // After a failed recovery (chip not answering) the next attempt waits CAN_RECOVER_RETRY_MS.
 #define CAN_HEALTH_PERIOD_MS 10
 #define CAN_RECOVER_RETRY_MS 100
@@ -52,6 +39,7 @@
 /* CubeMX handles (defined in main.c) ----------------------------------------*/
 extern ADC_HandleTypeDef hadc1;
 extern TIM_HandleTypeDef htim1;
+extern TIM_HandleTypeDef htim2;
 extern TIM_HandleTypeDef htim3;
 extern TIM_HandleTypeDef htim5;
 
@@ -60,11 +48,12 @@ extern volatile uint16_t adc_buf[2];
 extern volatile bool CAN_checker;
 extern volatile uint32_t can_init_attempts;
 extern volatile uint32_t last_cmd_tick;
+extern volatile bool motors_timed_out;
 
 /* Functions -----------------------------------------------------------------*/
 // CAN
 void CAN_Send_Msgs(void);
-void CAN_Heartbeat(void);
+void CAN_Heartbeat(uint16_t sum);
 void CAN_ProcessRx(void);
 void CAN_FlushRx(void);
 void CAN_ConfigFilters(void);

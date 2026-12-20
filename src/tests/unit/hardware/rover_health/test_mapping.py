@@ -1,4 +1,4 @@
-"""The packet to readings mapping: rails, the current of the sensor rail, BMS values."""
+"""The packet to reading mapping: rails, the sensor current and the four published values."""
 
 import math
 
@@ -17,13 +17,14 @@ def mapper(rails=None):
         voltage_fields=("battery_volts", "current_sensor_volts"),
         current_rail="current_sensor",
         current_field="current_sensor_volts",
+        battery_rail="battery",
     )
     sensor = CurrentSensor(CurrentSensorSettings(zero_volts=2.5, sensitivity=0.033))
     return PacketMapper(rails, sensor)
 
 
 def packet(**changes):
-    return PacketDecoder(settings()).decode(line(f"PB1,{numbers(**changes)}"))
+    return PacketDecoder(settings()).decode(line(f"PB2,{numbers(**changes)}"))
 
 
 def test_the_rails_keep_their_order_and_only_the_sensor_rail_has_a_current():
@@ -47,35 +48,33 @@ def test_an_rssi_is_clamped_to_the_message_range():
     assert mapper().power_box(packet(wifi_rssi=99999), link_loss=0.0).wifi_rssi == 32767
 
 
-def test_the_battery_values_come_from_the_bms_fields():
-    battery = mapper().battery(packet())
-    assert (battery.voltage, battery.current) == (24.7, 3.2)
-    assert battery.soc == pytest.approx(0.875)
-    assert (battery.remaining_capacity, battery.cycles) == (17.5, 12)
-    assert battery.cell_voltages == (4.11, 4.12, 4.10, 4.11, 4.12, 4.11)
-    assert battery.cell_temperatures == (31.0, 29.0)
-    assert (battery.charge_mos, battery.discharge_mos, battery.bms_age) == (1, 1, 0.4)
+def test_the_published_values_are_the_sensor_current_and_the_battery_voltage():
+    box = mapper().power_box(packet(current_sensor_volts=2.83), link_loss=0.0)
+    assert box.current == pytest.approx(10.0)
+    assert box.battery_voltage == 24.6
 
 
-def test_a_bms_that_never_answered_keeps_nan_and_minus_one():
-    battery = mapper().battery(
-        packet(pack_voltage="nan", cycles=-1, bms_age=-1, charge_mos=-1, discharge_mos=-1)
-    )
-    assert math.isnan(battery.voltage)
-    assert (battery.cycles, battery.bms_age, battery.charge_mos) == (-1, -1.0, -1)
+def test_a_battery_voltage_that_is_not_known_stays_nan():
+    box = mapper().power_box(packet(battery_volts="nan"), link_loss=0.0)
+    assert math.isnan(box.battery_voltage)
 
 
 def test_rails_with_unequal_lists_are_refused():
     with pytest.raises(ValueError, match="same length"):
-        RailSettings(("a", "b"), ("x",), "a", "x")
+        RailSettings(("a", "b"), ("x",), "a", "x", "a")
 
 
 def test_a_current_rail_that_is_not_a_rail_is_refused():
     with pytest.raises(ValueError, match="current_rail"):
-        RailSettings(("a",), ("x",), "b", "x")
+        RailSettings(("a",), ("x",), "b", "x", "a")
+
+
+def test_a_battery_rail_that_is_not_a_rail_is_refused():
+    with pytest.raises(ValueError, match="battery_rail"):
+        RailSettings(("a",), ("x",), "a", "x", "b")
 
 
 def test_a_rail_field_that_the_packet_lacks_is_refused_when_mapping():
-    rails = RailSettings(("a",), ("no_such_field",), "a", "no_such_field")
+    rails = RailSettings(("a",), ("no_such_field",), "a", "no_such_field", "a")
     with pytest.raises(KeyError):
         mapper(rails).power_box(packet(), link_loss=0.0)
