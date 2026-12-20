@@ -10,6 +10,7 @@ ament_python_install_package(${PROJECT_NAME})
 set(CONFIGS_DATA ${CMAKE_CURRENT_SOURCE_DIR}/../../../configs)
 install(DIRECTORY ${CONFIGS_DATA}/can ${CONFIGS_DATA}/mobility ${CONFIGS_DATA}/arm
         ${CONFIGS_DATA}/health ${CONFIGS_DATA}/bench ${CONFIGS_DATA}/joints
+        ${CONFIGS_DATA}/cameras
         DESTINATION share/${PROJECT_NAME})
 install(PROGRAMS scripts/config_hashes DESTINATION lib/${PROJECT_NAME})
 

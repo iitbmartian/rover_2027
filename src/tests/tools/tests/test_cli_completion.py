@@ -68,7 +68,7 @@ def test_each_command_lists_its_fixed_words_options_and_packages(script):
         ),
         ("can st", {"start", "stop", "status"}),
         ("test li", {"lint"}),
-        ("build rover_ca", {"rover_can_boards", "rover_can_bus"}),
+        ("build rover_ca", {"rover_can_boards", "rover_can_bus", "rover_cameras"}),
     ],
 )
 def test_bash_completes_the_last_word(script, line, expected):

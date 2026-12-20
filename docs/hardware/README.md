@@ -70,7 +70,7 @@ Node ids are in [configs/can](../../configs/README.md).
 | Limit switches | wheels and link base | [boards](boards.md) |
 | Chassis IMU | model unknown, driver planned | none yet |
 | GPS | model unknown, driver planned | none yet |
-| Cameras | models unknown, drivers planned | [cameras](../../src/hardware/cameras/README.md) |
+| Cameras | LuckFox Pico Plus boards with pan and tilt servos, `rover_cameras`; untested on the Jetson | [rover_cameras](../../src/hardware/cameras/rover_cameras/README.md) |
 | Lidar | model unknown | |
 
 The simulator carries an IMU, a 16 ring 3D lidar and an RGB-D camera named `zed2i_front`
