@@ -50,8 +50,8 @@ processes:
         args: []
         # the launch also starts <board>_command_mux beside each board node. The muxes are left out here, as
         # boards:= cannot start a mux alone; the launch starts a mux again when it dies.
-        # all eight boards; tools/pi/rover.sh starts the four wheel boards alone when can1 is down
-        nodes: [fr_board, fl_board, br_board, bl_board, wrist_board, shoulder_board, elbow_board, base_board]
+        # all nine boards; tools/pi/rover.sh starts the four wheel boards alone when can1 is down
+        nodes: [fr_board, fl_board, br_board, bl_board, wrist_board, shoulder_board, elbow_board, base_board, gripper_board]
         argument: boards
         suffix: _board   # boards:=fr,fl names the boards without this ending
 

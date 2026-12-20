@@ -2,6 +2,8 @@
 # tools/pi/bench_gui.py), with which boxes and up to what. One form for every board: a board's class in
 # configs/can/boards.yaml picks its block here, so a new board of a known class needs only its name below.
 #
+#   forms        the form of a board whose class in configs/can/boards.yaml is shared: the wheels, the wrist and
+#                the base are all class stm32. A board not listed takes the form named like its class.
 #   message      the command message of the class: stm32 (Stm32BoardCommand) or odrive (OdriveAxisCommand)
 #   seconds      what the time box starts with
 #   boxes        one per motor. motor: the board motor it runs (stm32 only), unit, max either way, default,
@@ -14,6 +16,7 @@
 # configs/arm/boards.yaml. Units of the readings come from configs/can/boards.yaml.
 boards: [fl, fr, bl, br, wrist, base, shoulder, elbow]   # the order of the buttons
 zero_frames: 25          # zeros sent after a run, then the topic is left alone
+forms: {fl: wheel, fr: wheel, bl: wheel, br: wheel, wrist: wrist, base: base}
 classes:
   wheel:
     message: stm32
@@ -26,14 +29,14 @@ classes:
   wrist:
     message: stm32
     seconds: 1.0
-    plot: [motor1.angle, motor2.angle]
+    plot: [motor1.current, motor2.current]
     boxes:
       motor1: {motor: motor1, unit: duty, max: 0.2, default: 0.1, max_seconds: 2.0}
       motor2: {motor: motor2, unit: duty, max: 0.2, default: 0.1, max_seconds: 2.0}
   base:
     message: stm32
     seconds: 1.0
-    plot: [motor1.angle, motor2.angle]
+    plot: [motor1.current, motor2.current]
     boxes:
       motor1: {motor: motor1, unit: duty, max: 0.2, default: 0.1, max_seconds: 2.0}
       motor2: {motor: motor2, unit: duty, max: 0.2, default: 0.1, max_seconds: 2.0}

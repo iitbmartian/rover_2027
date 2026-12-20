@@ -25,7 +25,7 @@ WHEELS = ("fr", "fl", "br", "bl")
 
 
 class Drive:
-    """hw/<w>/command of every wheel at full rate, watched as frames on the bus."""
+    """hw/<w>/controls_command of every wheel, through its command mux, at full rate, watched as frames on the bus."""
 
     def __init__(self, observer, expected, boards):
         self.settings = expected.stop
@@ -35,7 +35,7 @@ class Drive:
             Commander(
                 observer,
                 Stm32BoardCommand,
-                f"/hw/{w}/command",
+                f"/hw/{w}/controls_command",
                 Stm32BoardCommand(
                     motor1=Stm32MotorCommand(duty=0.0), motor2=Stm32MotorCommand(duty=duty)
                 ),

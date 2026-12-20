@@ -71,7 +71,9 @@ class BoardForms:
         can = cls._read(configs, CAN_FILE)
         forms = {}
         for board in bench["boards"]:
-            name = can["boards"][board]["class"]
+            can_class = can["boards"][board]["class"]
+            # the wheels, the wrist and the base are one class of boards, with a form each
+            name = bench.get("forms", {}).get(board, can_class)
             body = bench["classes"][name]
             boxes = tuple(Box(name=n, **values) for n, values in body["boxes"].items())
             wheel = bool(body.get("loops"))
@@ -84,7 +86,7 @@ class BoardForms:
                 body["seconds"],
                 tuple(loops) if wheel else (),
                 tuple(body.get("plot", ())),
-                cls._fields(can["classes"][name]),
+                cls._fields(can["classes"][can_class]),
             )
         return forms
 

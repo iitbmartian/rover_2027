@@ -21,25 +21,23 @@ def book():
     return BoardBook(BoardForms.load(ROOT / "configs"))
 
 
-def motor(angle=math.nan, current=math.nan, limit1=-1, limit2=-1):
-    return Msg(angle=angle, current=current, limit1=limit1, limit2=limit2)
+def motor(current=math.nan, limit1=-1, limit2=-1):
+    return Msg(current=current, limit1=limit1, limit2=limit2)
 
 
 def test_a_board_shows_the_fields_of_its_class_with_their_units(book):
-    base = Msg(motor1=motor(1200.0, 512.0, limit1=1), motor2=motor(40.0, limit2=0))
+    base = Msg(motor1=motor(5.5, limit1=1), motor2=motor(limit2=0))
     book.take_state("base", base, 10.0)
     book.take_health("base", READY, 10.0)
     text = "\n".join(book.lines("base", 10.1))
     for words in (
-        "motor1.angle      1200 count",
-        "motor1.current    512 adc",
+        "motor1.current    5.5 adc",
         "LIMIT pressed",
         "free",
     ):
         assert words in text
-    assert "motor2.current" not in text  # the base does not report it
     assert "ready, answers in 4 ms" in text
-    assert book.plots("base", 10.1)[1] == ("motor2.angle", "count", 40.0)
+    assert book.plots("base", 10.1)[0] == ("motor1.current", "adc", 5.5)
 
 
 def test_an_axis_says_its_state_in_words_and_an_error_blocks_it(book):

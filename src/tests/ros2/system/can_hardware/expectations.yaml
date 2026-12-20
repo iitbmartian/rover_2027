@@ -24,6 +24,16 @@ nodes:
   - {name: base_board, lifecycle: false}
   - {name: shoulder_board, lifecycle: false}
   - {name: elbow_board, lifecycle: false}
+  - {name: gripper_board, lifecycle: false}
+  - {name: fr_command_mux, lifecycle: false}
+  - {name: fl_command_mux, lifecycle: false}
+  - {name: br_command_mux, lifecycle: false}
+  - {name: bl_command_mux, lifecycle: false}
+  - {name: wrist_command_mux, lifecycle: false}
+  - {name: base_command_mux, lifecycle: false}
+  - {name: gripper_command_mux, lifecycle: false}
+  - {name: shoulder_command_mux, lifecycle: false}
+  - {name: elbow_command_mux, lifecycle: false}
 topics:
   - name: /can/base/rx
     type: rover_msgs/msg/CanFrame
@@ -210,76 +220,36 @@ topics:
       br_board: ["reliable, transient local"]
     subscribers:
       can_supervisor: ["reliable, transient local"]
-  - name: /hw/fr/command
-    type: rover_msgs/msg/Stm32BoardCommand
-    publishers: {}
-    subscribers:
-      fr_board: ["reliable, volatile"]
   - name: /hw/fr/state
     type: rover_msgs/msg/Stm32BoardState
     publishers:
       fr_board: ["reliable, volatile"]
     subscribers: {}
-  - name: /hw/fl/command
-    type: rover_msgs/msg/Stm32BoardCommand
-    publishers: {}
-    subscribers:
-      fl_board: ["reliable, volatile"]
   - name: /hw/fl/state
     type: rover_msgs/msg/Stm32BoardState
     publishers:
       fl_board: ["reliable, volatile"]
     subscribers: {}
-  - name: /hw/br/command
-    type: rover_msgs/msg/Stm32BoardCommand
-    publishers: {}
-    subscribers:
-      br_board: ["reliable, volatile"]
   - name: /hw/br/state
     type: rover_msgs/msg/Stm32BoardState
     publishers:
       br_board: ["reliable, volatile"]
     subscribers: {}
-  - name: /hw/bl/command
-    type: rover_msgs/msg/Stm32BoardCommand
-    publishers: {}
-    subscribers:
-      bl_board: ["reliable, volatile"]
   - name: /hw/bl/state
     type: rover_msgs/msg/Stm32BoardState
     publishers:
       bl_board: ["reliable, volatile"]
     subscribers: {}
-  - name: /hw/wrist/command
-    type: rover_msgs/msg/Stm32BoardCommand
-    publishers: {}
-    subscribers:
-      wrist_board: ["reliable, volatile"]
   - name: /hw/wrist/state
     type: rover_msgs/msg/Stm32BoardState
     publishers:
       wrist_board: ["reliable, volatile"]
     subscribers: {}
-  - name: /hw/base/command
-    type: rover_msgs/msg/Stm32BoardCommand
-    publishers: {}
-    subscribers:
-      base_board: ["reliable, volatile"]
   - name: /hw/base/state
     type: rover_msgs/msg/Stm32BoardState
     publishers:
       base_board: ["reliable, volatile"]
     subscribers: {}
-  - name: /hw/shoulder/command
-    type: rover_msgs/msg/OdriveBoardCommand
-    publishers: {}
-    subscribers:
-      shoulder_board: ["reliable, volatile"]
-  - name: /hw/elbow/command
-    type: rover_msgs/msg/OdriveBoardCommand
-    publishers: {}
-    subscribers:
-      elbow_board: ["reliable, volatile"]
   - name: /hw/shoulder/state
     type: rover_msgs/msg/OdriveBoardState
     publishers:
@@ -320,18 +290,233 @@ topics:
       wrist_board: ["reliable, transient local"]
     subscribers:
       can_supervisor: ["reliable, transient local"]
+  - name: /hw/fr/command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers:
+      fr_command_mux: ["reliable, volatile"]
+    subscribers:
+      fr_board: ["reliable, volatile"]
+  - name: /hw/fr/command_source
+    type: std_msgs/msg/String
+    publishers:
+      fr_command_mux: ["reliable, transient local"]
+    subscribers: {}
+  - name: /hw/fr/controls_command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers: {}
+    subscribers:
+      fr_command_mux: ["reliable, volatile"]
+  - name: /hw/fr/bench_command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers: {}
+    subscribers:
+      fr_command_mux: ["reliable, volatile"]
+  - name: /hw/fl/command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers:
+      fl_command_mux: ["reliable, volatile"]
+    subscribers:
+      fl_board: ["reliable, volatile"]
+  - name: /hw/fl/command_source
+    type: std_msgs/msg/String
+    publishers:
+      fl_command_mux: ["reliable, transient local"]
+    subscribers: {}
+  - name: /hw/fl/controls_command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers: {}
+    subscribers:
+      fl_command_mux: ["reliable, volatile"]
+  - name: /hw/fl/bench_command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers: {}
+    subscribers:
+      fl_command_mux: ["reliable, volatile"]
+  - name: /hw/br/command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers:
+      br_command_mux: ["reliable, volatile"]
+    subscribers:
+      br_board: ["reliable, volatile"]
+  - name: /hw/br/command_source
+    type: std_msgs/msg/String
+    publishers:
+      br_command_mux: ["reliable, transient local"]
+    subscribers: {}
+  - name: /hw/br/controls_command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers: {}
+    subscribers:
+      br_command_mux: ["reliable, volatile"]
+  - name: /hw/br/bench_command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers: {}
+    subscribers:
+      br_command_mux: ["reliable, volatile"]
+  - name: /hw/bl/command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers:
+      bl_command_mux: ["reliable, volatile"]
+    subscribers:
+      bl_board: ["reliable, volatile"]
+  - name: /hw/bl/command_source
+    type: std_msgs/msg/String
+    publishers:
+      bl_command_mux: ["reliable, transient local"]
+    subscribers: {}
+  - name: /hw/bl/controls_command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers: {}
+    subscribers:
+      bl_command_mux: ["reliable, volatile"]
+  - name: /hw/bl/bench_command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers: {}
+    subscribers:
+      bl_command_mux: ["reliable, volatile"]
+  - name: /hw/wrist/command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers:
+      wrist_command_mux: ["reliable, volatile"]
+    subscribers:
+      wrist_board: ["reliable, volatile"]
+  - name: /hw/wrist/command_source
+    type: std_msgs/msg/String
+    publishers:
+      wrist_command_mux: ["reliable, transient local"]
+    subscribers: {}
+  - name: /hw/wrist/controls_command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers: {}
+    subscribers:
+      wrist_command_mux: ["reliable, volatile"]
+  - name: /hw/wrist/bench_command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers: {}
+    subscribers:
+      wrist_command_mux: ["reliable, volatile"]
+  - name: /hw/base/command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers:
+      base_command_mux: ["reliable, volatile"]
+    subscribers:
+      base_board: ["reliable, volatile"]
+  - name: /hw/base/command_source
+    type: std_msgs/msg/String
+    publishers:
+      base_command_mux: ["reliable, transient local"]
+    subscribers: {}
+  - name: /hw/base/controls_command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers: {}
+    subscribers:
+      base_command_mux: ["reliable, volatile"]
+  - name: /hw/base/bench_command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers: {}
+    subscribers:
+      base_command_mux: ["reliable, volatile"]
+  - name: /hw/gripper/command
+    type: rover_msgs/msg/Stm32ServoBoardCommand
+    publishers:
+      gripper_command_mux: ["reliable, volatile"]
+    subscribers:
+      gripper_board: ["reliable, volatile"]
+  - name: /hw/gripper/command_source
+    type: std_msgs/msg/String
+    publishers:
+      gripper_command_mux: ["reliable, transient local"]
+    subscribers: {}
+  - name: /hw/gripper/controls_command
+    type: rover_msgs/msg/Stm32ServoBoardCommand
+    publishers: {}
+    subscribers:
+      gripper_command_mux: ["reliable, volatile"]
+  - name: /hw/gripper/bench_command
+    type: rover_msgs/msg/Stm32ServoBoardCommand
+    publishers: {}
+    subscribers:
+      gripper_command_mux: ["reliable, volatile"]
+  - name: /hw/shoulder/command
+    type: rover_msgs/msg/OdriveBoardCommand
+    publishers:
+      shoulder_command_mux: ["reliable, volatile"]
+    subscribers:
+      shoulder_board: ["reliable, volatile"]
+  - name: /hw/shoulder/command_source
+    type: std_msgs/msg/String
+    publishers:
+      shoulder_command_mux: ["reliable, transient local"]
+    subscribers: {}
+  - name: /hw/shoulder/controls_command
+    type: rover_msgs/msg/OdriveBoardCommand
+    publishers: {}
+    subscribers:
+      shoulder_command_mux: ["reliable, volatile"]
+  - name: /hw/shoulder/bench_command
+    type: rover_msgs/msg/OdriveBoardCommand
+    publishers: {}
+    subscribers:
+      shoulder_command_mux: ["reliable, volatile"]
+  - name: /hw/elbow/command
+    type: rover_msgs/msg/OdriveBoardCommand
+    publishers:
+      elbow_command_mux: ["reliable, volatile"]
+    subscribers:
+      elbow_board: ["reliable, volatile"]
+  - name: /hw/elbow/command_source
+    type: std_msgs/msg/String
+    publishers:
+      elbow_command_mux: ["reliable, transient local"]
+    subscribers: {}
+  - name: /hw/elbow/controls_command
+    type: rover_msgs/msg/OdriveBoardCommand
+    publishers: {}
+    subscribers:
+      elbow_command_mux: ["reliable, volatile"]
+  - name: /hw/elbow/bench_command
+    type: rover_msgs/msg/OdriveBoardCommand
+    publishers: {}
+    subscribers:
+      elbow_command_mux: ["reliable, volatile"]
+  - name: /hw/gripper/state
+    type: rover_msgs/msg/Stm32ServoBoardState
+    publishers:
+      gripper_board: ["reliable, volatile"]
+    subscribers: {}
+  - name: /hw/gripper/health
+    type: rover_msgs/msg/BoardHeartbeat
+    publishers:
+      gripper_board: ["reliable, transient local"]
+    subscribers:
+      can_supervisor: ["reliable, transient local"]
+  - name: /can/gripper/rx
+    type: rover_msgs/msg/CanFrame
+    publishers:
+      can_bus_can1: ["reliable, volatile"]
+    subscribers:
+      can_supervisor: ["best effort, volatile"]
+      gripper_board: ["reliable, volatile"]
+  - name: /can/gripper/tx
+    type: rover_msgs/msg/CanFrame
+    publishers:
+      gripper_board: ["reliable, volatile"]
+    subscribers:
+      can_supervisor: ["best effort, volatile"]
+      can_bus_can1: ["reliable, volatile"]
   - name: /safety/brake
     type: std_msgs/msg/Bool
     publishers: {}
     subscribers:
-      fr_board: ["reliable, transient local", "reliable, volatile"]
-      fl_board: ["reliable, transient local", "reliable, volatile"]
-      br_board: ["reliable, transient local", "reliable, volatile"]
-      bl_board: ["reliable, transient local", "reliable, volatile"]
-      wrist_board: ["reliable, transient local", "reliable, volatile"]
-      base_board: ["reliable, transient local", "reliable, volatile"]
-      shoulder_board: ["reliable, transient local", "reliable, volatile"]
-      elbow_board: ["reliable, transient local", "reliable, volatile"]
+      fr_command_mux: ["reliable, transient local", "reliable, volatile"]
+      fl_command_mux: ["reliable, transient local", "reliable, volatile"]
+      br_command_mux: ["reliable, transient local", "reliable, volatile"]
+      bl_command_mux: ["reliable, transient local", "reliable, volatile"]
+      wrist_command_mux: ["reliable, transient local", "reliable, volatile"]
+      base_command_mux: ["reliable, transient local", "reliable, volatile"]
+      gripper_command_mux: ["reliable, transient local", "reliable, volatile"]
+      shoulder_command_mux: ["reliable, transient local", "reliable, volatile"]
+      elbow_command_mux: ["reliable, transient local", "reliable, volatile"]
 services:
   - {name: /can/can0/control, type: rover_msgs/srv/CanControl, server: can_manager_can0, clients: [can_supervisor]}
   - {name: /can/can0/health/reset, type: std_srvs/srv/Trigger, server: can_manager_can0, clients: []}
@@ -353,6 +538,7 @@ services:
   - {name: /base_board/dump, type: std_srvs/srv/Trigger, server: base_board, clients: []}
   - {name: /shoulder_board/dump, type: std_srvs/srv/Trigger, server: shoulder_board, clients: []}
   - {name: /elbow_board/dump, type: std_srvs/srv/Trigger, server: elbow_board, clients: []}
+  - {name: /gripper_board/dump, type: std_srvs/srv/Trigger, server: gripper_board, clients: []}
   - {name: /can/supervisor/control, type: rover_msgs/srv/CanControl, server: can_supervisor, clients: []}
   - {name: /can/supervisor/snapshot, type: std_srvs/srv/Trigger, server: can_supervisor, clients: []}
   - {name: /can_container/_container/list_nodes, type: composition_interfaces/srv/ListNodes, server: can_container, clients: []}
@@ -360,15 +546,25 @@ services:
   - {name: /can_container/_container/unload_node, type: composition_interfaces/srv/UnloadNode, server: can_container, clients: []}
 actions: []
 outside_inputs:
-  /hw/fr/command: wheel_boards of mobility.launch.py domain:=real
-  /hw/fl/command: wheel_boards of mobility.launch.py domain:=real
-  /hw/br/command: wheel_boards of mobility.launch.py domain:=real
-  /hw/bl/command: wheel_boards of mobility.launch.py domain:=real
+  /hw/fr/controls_command: wheel_boards of mobility.launch.py domain:=real
+  /hw/fl/controls_command: wheel_boards of mobility.launch.py domain:=real
+  /hw/br/controls_command: wheel_boards of mobility.launch.py domain:=real
+  /hw/bl/controls_command: wheel_boards of mobility.launch.py domain:=real
+  /hw/wrist/controls_command: arm_boards of rover_arm_control, with arm:=true
+  /hw/base/controls_command: arm_boards of rover_arm_control, with arm:=true
+  /hw/gripper/controls_command: arm_boards of rover_arm_control, with arm:=true
+  /hw/shoulder/controls_command: arm_boards of rover_arm_control, with arm:=true
+  /hw/elbow/controls_command: arm_boards of rover_arm_control, with arm:=true
+  /hw/fr/bench_command: the Bench
+  /hw/fl/bench_command: the Bench
+  /hw/br/bench_command: the Bench
+  /hw/bl/bench_command: the Bench
+  /hw/wrist/bench_command: the Bench
+  /hw/base/bench_command: the Bench
+  /hw/gripper/bench_command: the Bench
+  /hw/shoulder/bench_command: the Bench
+  /hw/elbow/bench_command: the Bench
   /safety/brake: the brake node of mobility.launch.py
-  /hw/wrist/command: arm_boards of rover_arm_control, with arm:=true
-  /hw/base/command: arm_boards of rover_arm_control, with arm:=true
-  /hw/shoulder/command: arm_boards of rover_arm_control, with arm:=true
-  /hw/elbow/command: arm_boards of rover_arm_control, with arm:=true
 flow:
   window: 4.0  # s
   # nominal rates: the periods of support/fakes/firmware_boards.py and the settings files. per: a field
@@ -388,7 +584,7 @@ frames:
   messages: []
 stop:
   duty: 0.5
-  rate: 20.0  # Hz of each hw/<w>/command
+  rate: 20.0  # Hz of each hw/<w>/controls_command
   wheel_nodes: [1, 2, 3, 4]
-  motors_type: 9  # configs/can/boards.yaml (class wheel)
+  motors_type: 9  # configs/can/boards.yaml (class stm32)
   deadline: 3.0  # s: command_timeout 0.2, driver_timeout 2.0, and slack
