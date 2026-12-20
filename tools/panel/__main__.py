@@ -42,7 +42,7 @@ class PanelMain:
             PanelApp(
                 hub,
                 theme=settings.theme,
-                sounds=lambda bell: PanelSounds.of(REPO, bell, domain),
+                sounds=lambda bell: PanelSounds.of(REPO, bell, domain, hub.events.add),
             ).run()
         finally:
             hub.close()

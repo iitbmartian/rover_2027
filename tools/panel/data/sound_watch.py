@@ -53,10 +53,12 @@ class Heard:
     failure: str = ""  # the last failure of a start or stop, "" for none
     stopping: bool = False  # a person stops something now
     bench: frozenset = frozenset()  # the boards that run
+    words: dict = field(default_factory=dict)  # sound to why, for health_bad and battery_low
 
 
 class SoundWatch:
-    """Compares each look with the one before and names the sounds.
+    """Compares each look with the one before and names the sounds. `why` says what asked for each
+    one of the last look, as {"board_lost": ("fl", "fr")}.
 
     Example:
         watch = SoundWatch(book, time.monotonic)
@@ -72,18 +74,22 @@ class SoundWatch:
         self._bench = frozenset()
         self._lost = self._quiet = False
         self._asked_at = float("-inf")
+        self.why = {}
 
     def look(self, heard) -> set:
         now = self._clock()
         if heard.stopping:
             self._asked_at = now
         asked = now - self._asked_at <= self._book.asked_for
-        return {
+        self.why = {}
+        for name, cause in (
             *self._link(heard, asked, now),
             *self._boards_of(heard),
             *self._processes_of(heard, asked),
             *self._levels(heard, now),
-        }
+        ):
+            self.why[name] = (*self.why.get(name, ()), *((cause,) if cause else ()))
+        return set(self.why)
 
     def _link(self, heard, asked, now):
         if heard.silence is None:
@@ -92,10 +98,10 @@ class SoundWatch:
         if lost and not self._lost:
             self._quiet = asked  # the stack was stopped: silence is what was asked for
         if self._lost and not lost and not self._quiet:
-            yield "link_back"
+            yield "link_back", ""
         self._lost = lost
         if lost and not self._quiet and self._due("link_lost", now):
-            yield "link_lost"
+            yield "link_lost", ""
 
     def _due(self, name, now) -> bool:
         """True once in each `again` of a sound that lasts, however often it comes and goes."""
@@ -108,34 +114,34 @@ class SoundWatch:
         for name, lost in heard.boards.items():
             before = self._boards.get(name)
             if before is not None and lost != before:
-                yield "board_lost" if lost else "board_back"
+                yield "board_lost" if lost else "board_back", name
             self._boards[name] = lost
 
     def _processes_of(self, heard, asked):
         if self._failure is not None and heard.failure and heard.failure != self._failure:
-            yield "process_failed"
+            yield "process_failed", heard.failure
         self._failure = heard.failure
         if self._lost and not self._quiet:  # without the link nothing is known of them
             return
         for name, up in heard.processes.items():
             before = self._processes.get(name)
             if before is not None and up != before and (up or not (asked or self._quiet)):
-                yield "process_up" if up else "process_failed"
+                yield "process_up" if up else "process_failed", name
             self._processes[name] = up
 
     def _levels(self, heard, now):
         if heard.brake is not None:
             if self._brake not in (None, heard.brake):
-                yield "brake_on" if heard.brake else "brake_off"
+                yield "brake_on" if heard.brake else "brake_off", ""
             self._brake = heard.brake
         if heard.health_bad is not None:
             if heard.health_bad and self._health_bad is False:
-                yield "health_bad"
+                yield "health_bad", heard.words.get("health_bad", "")
             self._health_bad = heard.health_bad
         if heard.battery_low and self._due("battery_low", now):
-            yield "battery_low"
+            yield "battery_low", heard.words.get("battery_low", "")
         if heard.bench - self._bench:
-            yield "bench_start"
+            yield "bench_start", ", ".join(sorted(heard.bench - self._bench))
         elif self._bench and not heard.bench:
-            yield "bench_stop"
+            yield "bench_stop", ", ".join(sorted(self._bench))
         self._bench = heard.bench

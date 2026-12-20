@@ -240,4 +240,5 @@ def test_real_topics_run_the_probe_only_while_watched():
     topics.message("/a")
     wait(lambda: topics.message("/a") == "data: 1")
     topics.watch(False)
-    assert not topics.running and process.poll() is not None
+    assert not topics.running
+    wait(lambda: process.poll() is not None)  # it ends without the screen waiting

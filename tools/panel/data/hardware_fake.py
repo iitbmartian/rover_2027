@@ -9,6 +9,8 @@ from .hardware_data import (
     DoctorView,
     HardwareView,
     HealthView,
+    JointRow,
+    JointsView,
     PowerBoxView,
     VerdictRow,
 )
@@ -59,6 +61,7 @@ class FakeHardware:
             tuple(self._computer(name, t, i) for i, name in enumerate(("pi", "jetson", "nuc"))),
             self.doctor,
             self._health(),
+            self._joints(t),
         )
 
     def _health(self) -> HealthView:
@@ -68,6 +71,15 @@ class FakeHardware:
         )
         reason = "computers: jetson: the firmware throttles the CPU"
         return HealthView("warn", reason, rows, "health" in self.stale)
+
+    def _joints(self, t) -> JointsView:
+        rows = [
+            JointRow(f"{wheel}_{part}", "warn", "not calibrated", math.sin(t), math.cos(t), 0.01)
+            for part in ("steer", "drive")
+            for wheel in ("fl", "fr", "bl", "br")
+        ]
+        rows.append(JointRow("commands", "ok", "sending"))
+        return JointsView("ok", "published", tuple(rows), "joints" in self.stale)
 
     def _bus(self, name, t) -> BusRow:
         boards = tuple(b for b, bus in BOARDS if bus == name)

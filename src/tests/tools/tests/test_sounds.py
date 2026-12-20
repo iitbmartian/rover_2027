@@ -10,12 +10,13 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "tools" / "pi"))
 from processes_fakes import REPO
 
+from panel.data.events import EventLog
 from panel.data.hardware_data import BoardRow, HardwareView, HealthView
 from panel.data.readings import Readings
 from panel.data.snapshot import BAD, UP, EventView, ProcessView, Snapshot
 from panel.data.sound_player import RATE, SoundPlayer, Tones
 from panel.data.sound_watch import Heard, SoundBook, SoundWatch
-from panel.sounds import PanelSounds
+from panel.sounds import SAYS, PanelSounds
 
 pytestmark = pytest.mark.unit
 BOOK = SoundBook.load(REPO)
@@ -197,6 +198,35 @@ def test_a_bad_event_of_an_action_is_a_failure_and_others_are_not(panel):
     panel.sounds.update(snapshot(events=(first, second)), ())
     panel.sounds.update(snapshot(events=(first, second)), ())
     assert panel.played == ["process_failed"]
+
+
+def test_each_sound_says_why_in_the_events_and_that_line_is_no_failure(tmp_path):
+    log, played = EventLog(), []
+    player = SimpleNamespace(play=played.append)
+    sounds = PanelSounds(BOOK, player, lambda: None, tmp_path / "off", Clock(), log.add)
+
+    def look(*lost, **values):
+        rows = tuple(BoardRow(b, "can0", "lost" if b in lost else "healthy") for b in ("fl", "fr"))
+        health = HealthView("error" if lost else "ok", "mobility: no data")
+        hardware = HardwareView(boards=rows, health=health)
+        sounds.update(snapshot(hardware=hardware, events=log.view(), **values), ())
+
+    look(brake=False)
+    look("fl", "fr", brake=True, busy="up can")
+    look("fl", "fr", brake=True, busy="up can")
+    assert [e.text for e in log.view()] == [
+        "♪ board lost: fl, fr",
+        "♪ health is bad: mobility: no data",
+        "♪ brake on",
+    ]
+    assert played == ["board_lost"]  # and no process_failed from its own lines
+    sounds.toggle()
+    look("fl", brake=True)
+    assert len(log.view()) == 3  # off: nothing beeped
+
+
+def test_every_sound_has_words():
+    assert set(SAYS) == set(BOOK.tones)
 
 
 def test_stop_all_is_no_failure(panel):

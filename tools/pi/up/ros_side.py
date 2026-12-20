@@ -15,6 +15,7 @@ from std_srvs.srv import SetBool
 from params.param_client import ParamClient
 from up.drive_session import DriveSession, DriveTimes
 from up.nav_side import NavSide
+from up.quick_network import quick_network
 from up.spinner import Spinner
 
 BRAKE_REQUEST = "safety/brake_request"
@@ -32,9 +33,10 @@ class RosSide:
     def __init__(self, repo, settings, joystick):
         """repo: the checkout. settings: the target's drive settings file. joystick(): True while
         it drives."""
-        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
-        self._executor = Spinner()
-        self._node = rclpy.create_node("rover_up")
+        with quick_network(repo):
+            rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+            self._executor = Spinner()
+            self._node = rclpy.create_node("rover_up")
         self._brake = None
         for qos in (STATE_SUB, LATCHED):  # latched or live, as BrakeFollower
             self._node.create_subscription(Bool, BRAKE, self._on_brake, qos)

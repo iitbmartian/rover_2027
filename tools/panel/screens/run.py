@@ -11,6 +11,7 @@ from ..widgets.modals import Confirm
 from ..widgets.run_log import FilterInput, LogView
 from ..widgets.run_tree import RunTable
 from ..widgets.run_words import RunWords
+from ..widgets.still import StillText
 from .base import PanelScreen
 from .overview import ASK as SET_ASK
 
@@ -74,11 +75,11 @@ class RunScreen(PanelScreen):
         with Horizontal():
             with Box("Processes", id="run-processes"):
                 yield RunTable(id="run-tree")
-                yield Static(id="run-detail")
+                yield StillText(id="run-detail")
             with Box("Log", id="run-log"):
-                yield Static(id="run-status")
+                yield StillText(id="run-status")
                 yield LogView(id="run-lines")
-                yield Static(id="run-note")
+                yield StillText(id="run-note")
                 yield FilterInput(id="run-filter")
 
     def on_mount(self):

@@ -142,6 +142,19 @@ class ProcessWords:
         return "  ".join(p for p in parts if p)
 
 
+class EventWords:
+    """The events, newest last, one line each. A line with ♪ says why a sound was played."""
+
+    @staticmethod
+    def lines(events) -> Text:
+        text = Text(no_wrap=True, overflow="ellipsis")
+        for number, event in enumerate(events):
+            text.append("\n" if number else "")
+            text.append(event.when + " ", "dim")
+            text.append(event.text, EVENT_STYLES.get(event.kind, ""))
+        return text
+
+
 class WheelWords:
     """The two lines of a wheel box."""
 

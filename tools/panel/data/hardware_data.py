@@ -7,7 +7,7 @@ stale, and the screen greys it.
 
 import math
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 BOARD_STATES = ("unknown", "healthy", "unhealthy", "lost", "stopped")  # BoardHealth.state
 DOCTOR_LEVELS = ("PASS", "WARN", "FAIL")
@@ -125,6 +125,38 @@ class HealthView:
 
 
 @dataclass(frozen=True)
+class JointRow:
+    """One joint as the joints process reports it. The commands row has no numbers."""
+
+    name: str  # fl_steer, fl_drive, ... or commands
+    level: str  # one of VERDICTS
+    reason: str = ""  # every reason that holds, in words, the headline first
+    angle: float | None = None  # rad
+    speed: float | None = None  # rad/s
+    age: float | None = None  # s since its newest sample
+
+
+@dataclass(frozen=True)
+class JointsView:
+    """Whether the joint states go out, and each joint. They are held back while one steering
+    joint is not usable."""
+
+    level: str = ""  # one of VERDICTS, "" while nothing was heard
+    words: str = ""
+    rows: tuple = ()
+    stale: bool = False
+
+    def trouble(self, wheel) -> str:
+        """Why a wheel shows no data: its own fault, else the joints that hold all back."""
+        if self.stale or self.level != "error":
+            return ""
+        bad = [r for r in self.rows if r.level == "error"]
+        own = [r.reason for r in bad if r.name.startswith(f"{wheel}_")]
+        others = [r.name.replace("_", " ") for r in bad if r.name.endswith("_steer")]
+        return own[0].split(", ")[0] if own else f"waits for {', '.join(others)}" if others else ""
+
+
+@dataclass(frozen=True)
 class HardwareView:
     """Everything of the Hardware screen but the battery graph, which Snapshot.battery has."""
 
@@ -134,6 +166,7 @@ class HardwareView:
     computers: tuple = ()
     doctor: DoctorView = field(default_factory=DoctorView)
     health: HealthView = field(default_factory=HealthView)
+    joints: JointsView = field(default_factory=JointsView)
 
 
 def number(value):
@@ -194,6 +227,7 @@ class HardwareBook:
         self._power = None
         self._computers = {}
         self._doctor = DoctorView()
+        self._joints = None  # (when, JointsView)
 
     # -- written by HardwareLink ---------------------------------------------------------------
     def bus(self, name, state, connected, load, counters, boards, driver=True, strangers=()):
@@ -245,6 +279,11 @@ class HardwareBook:
         with self._lock:
             self._health[domain] = (self._clock(), VerdictRow(domain, level, reason))
 
+    def joints(self, level, words, rows):
+        """rows: the JointRow of each joint."""
+        with self._lock:
+            self._joints = (self._clock(), JointsView(level, words, tuple(rows)))
+
     def doctor(self, lines, running):
         with self._lock:
             self._doctor = DoctorView(tuple(lines), running)
@@ -263,6 +302,7 @@ class HardwareBook:
                 tuple(self._computer_row(n, now) for n in computers),
                 self._doctor,
                 self._health_view(now),
+                self._joints_view(now),
             )
 
     def _health_view(self, now) -> HealthView:
@@ -279,6 +319,12 @@ class HardwareBook:
         bad = [f"{r.name}: {r.reason}" for r in judged if r.level == top.level != "ok"]
         silent = all(r.level == "stale" for r in rows)
         return HealthView(top.level, "; ".join(bad) or "ok", tuple(rows), silent)
+
+    def _joints_view(self, now) -> JointsView:
+        if self._joints is None:
+            return JointsView()
+        at, view = self._joints
+        return replace(view, stale=now - at > self._times.health)
 
     def _bus_row(self, name, heard, now) -> BusRow:
         if heard is None:

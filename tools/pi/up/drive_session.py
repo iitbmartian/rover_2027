@@ -42,6 +42,11 @@ class DriveSession:
         self._held, self._boost = frozenset(), False
         self._heard = self._next = 0.0
 
+    @property
+    def open(self):
+        """True while the node is there. The first keys make it, which can take seconds."""
+        return self._node is not None
+
     def _ready(self):
         if self._joystick():
             raise ValueError("the joystick is on: press J to drive with the keys")

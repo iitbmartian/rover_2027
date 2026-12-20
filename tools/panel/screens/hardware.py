@@ -1,5 +1,5 @@
 """Hardware (F4): CAN buses, boards with start, stop, restart and the doctor, the battery, the
-the power box and the computers."""
+joints, the power box and the computers."""
 
 from textual.app import ComposeResult
 from textual.binding import Binding
@@ -14,6 +14,7 @@ from ..widgets.hardware_words import (
     ComputerWords,
     DoctorWords,
     HealthWords,
+    JointWords,
     PowerWords,
 )
 from ..widgets.modals import Confirm
@@ -40,9 +41,9 @@ BOARD_KEYS = "G start  K stop  E restart  D doctor"
 
 
 class HardwareScreen(PanelScreen):
-    """CAN buses, boards and the doctor on the left, the battery, power box and computers
-    on the right. G start, K stop, E restart the selected board (each asked first), D runs the
-    doctor, H shows the verdicts of rover_health: on a low terminal the two share a box.
+    """CAN buses, boards and the doctor on the left, the battery, joints, power box and
+    computers on the right. G start, K stop, E restart the selected board (each asked first), D
+    runs the doctor, H shows the verdicts of rover_health: on a low terminal the two share a box.
     Capital and small letters do the same.
 
     Example:
@@ -71,6 +72,8 @@ class HardwareScreen(PanelScreen):
     HardwareScreen.-low #hw-doctor-box { display: none; }
     HardwareScreen.-low.-doctor #hw-health-box { display: none; }
     HardwareScreen.-low.-doctor #hw-doctor-box { display: block; }
+    #hw-joints-box { height: 12; }
+    HardwareScreen.-low #hw-joints-box { height: 3; }
     #hw-power-box { height: 3; }
     #hw-computers-box { height: 5; }
     #hw-doctor { height: 1fr; }
@@ -96,6 +99,8 @@ class HardwareScreen(PanelScreen):
             with Vertical(id="hw-right"):
                 with Box("Battery", id="hw-battery-box"):
                     yield BatteryPlots(id="hw-battery")
+                with Box("Joints", id="hw-joints-box"):
+                    yield Static(id="hw-joints")
                 with Box("Power box", id="hw-power-box"):
                     yield Static(id="hw-power")
                 with Box("Computers (°C, load)", id="hw-computers-box"):
@@ -116,6 +121,7 @@ class HardwareScreen(PanelScreen):
         room = max(1, self.query_one("#hw-doctor", Static).size.height)
         self._text("hw-doctor", DoctorWords.lines(hardware.doctor, room))
         self._text("hw-health", HealthWords.lines(hardware.health))
+        self._text("hw-joints", JointWords.lines(hardware.joints))
         self._text("hw-power", PowerWords.lines(hardware.power_box))
         self._text("hw-computers", ComputerWords.lines(hardware.computers))
         graphs = self._updates % GRAPH_EVERY == 1
