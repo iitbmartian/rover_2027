@@ -1,5 +1,6 @@
 # The processes of the rover, bottom first. `rover up <process>` starts the process and the processes it needs;
 # `rover down <process>` stops it and what only ran for it. Read by tools/stack/processes.py; the code holds no list.
+# The name of a system (below) stands for its processes in every command.
 #
 # Each process has:
 #   needs        processes that must be up before it starts
@@ -29,6 +30,11 @@ start_wait: 40   # s a process has to show all its nodes on the graph after its 
 stop_wait: 10    # s between SIGINT and SIGTERM when a process stops
 poll: 1.5        # s between two looks at the graph while waiting
 default: [drive, arm, teleop, bench]   # what a plain `rover up` will start (used from phase C)
+
+systems:   # one name for several processes: `rover up autonomy`. arm, health and teleop are processes themselves
+  mobility: [drive]
+  cameras: [camera]
+  autonomy: [localization, nav]
 
 processes:
   can:  # CAN driver, manager and supervisor of each bus

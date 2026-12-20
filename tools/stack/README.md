@@ -10,6 +10,7 @@ Set up the laptop once: [connect](../connect/README.md#setup).
 ```bash
 rover up drive              # drive, and what it needs: can, boards, joints, brake, loops
 rover up teleop             # the joystick, on this laptop
+rover up autonomy           # a system: localization and nav, and what they need
 rover up drive --plan       # what that would start, in which order and where; starts nothing
 rover status                # every process, where it runs and its state; --watch repeats, -v lists the nodes
 rover logs boards -f        # follow a log, from the computer that runs it
@@ -39,6 +40,16 @@ rover up drive --sim mock   # the drive stack on a fake rover: no simulator, sta
 | `nav` | Nav2 | `localization` | Pi |
 | `health` | battery, power box and computer readings | | Pi |
 | `camera` | ZED 2i | | nowhere yet, it needs the Jetson |
+
+A **system** is one name for several processes, in every command:
+
+| System | Its processes |
+|---|---|
+| `mobility` | `drive` |
+| `cameras` | `camera` |
+| `autonomy` | `localization`, `nav` |
+
+`arm`, `health` and `teleop` are processes with that name.
 
 The list is [processes.yaml](../../configs/stack/processes.yaml): launch file, nodes and needs of each process. Where
 each one runs is [computers.yaml](../../configs/stack/computers.yaml). To move one to the NUC, move its name to that line.

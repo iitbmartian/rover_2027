@@ -162,8 +162,10 @@ class Processes:
         ['can', 'boards']
     """
 
-    def __init__(self, processes, timing, default=()):
+    def __init__(self, processes, timing, default=(), systems=None):
+        """systems: {name: the processes it stands for}."""
         self._processes = {process.name: process for process in processes}
+        self.systems = {name: tuple(members) for name, members in (systems or {}).items()}
         self.timing = timing
         self.default = tuple(default)
         self._check()
@@ -176,9 +178,9 @@ class Processes:
         try:
             processes = [cls._process(name, body) for name, body in data["processes"].items()]
             timing = Timing(*(float(data[k]) for k in ("start_wait", "stop_wait", "poll")))
+            return cls(processes, timing, data.get("default", ()), data.get("systems"))
         except (KeyError, TypeError, AttributeError) as error:
             raise ProcessesError(f"{path}: {error!r} is missing or of the wrong kind") from error
-        return cls(processes, timing, data.get("default", ()))
 
     @staticmethod
     def _process(name, body):
@@ -218,9 +220,20 @@ class Processes:
         for stand in (s for process in self._processes.values() for s in process.stands_in_for):
             if stand not in self._processes:
                 raise ProcessesError(f"a process stands in for {stand}, which is not a process")
+        self._check_systems()
         self._refuse_cycles()
         for target in ("", *SIMULATORS):
             self._refuse_two_owners(target)
+
+    def _check_systems(self):
+        for system, members in self.systems.items():
+            if system in self._processes:
+                raise ProcessesError(f"{system} is a process and a system: rename the system")
+            if not members:  # `rover down` with no process stops every one
+                raise ProcessesError(f"the system {system} has no process")
+            for name in members:
+                if name not in self._processes:
+                    raise ProcessesError(f"the system {system} has {name}, which is not a process")
 
     def _refuse_two_owners(self, target):
         """A node belongs to one process; the others list it under `also`."""
@@ -261,7 +274,7 @@ class Processes:
         processes = [
             replace(lv, places=tuple(places_of(lv.name))) for lv in self._processes.values()
         ]
-        return Processes(processes, self.timing, self.default)
+        return Processes(processes, self.timing, self.default, self.systems)
 
     @property
     def names(self) -> tuple:
@@ -269,10 +282,17 @@ class Processes:
 
     def get(self, name) -> Process:
         if name not in self._processes:
+            systems = f"; the systems are {', '.join(self.systems)}" if self.systems else ""
             raise ProcessesError(
-                f"{name} is not a process; the processes are {', '.join(self._processes)}"
+                f"{name} is not a process; the processes are {', '.join(self._processes)}{systems}"
             )
         return self._processes[name]
+
+    def members(self, names) -> list:
+        """The names with each system replaced by its processes, once each: autonomy and arm give
+        localization, nav and arm."""
+        found = [member for name in names for member in self.systems.get(name, (name,))]
+        return list(dict.fromkeys(found))
 
     def check_names(self, names):
         for name in names:

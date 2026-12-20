@@ -305,3 +305,30 @@ def test_a_process_does_not_start_where_its_hardware_is_missing(dry):
     assert code == 1 and not commands(lines)
     assert "can uses can, which laptop does not have (pi does)" in "\n".join(lines)
     assert dry("up", "drive", "--sim", "mock", "--here", "--computer", "laptop")[0] == 0
+
+
+def test_a_system_starts_its_processes_as_if_each_was_named(dry):
+    (system,) = commands(dry("up", "autonomy", "--computer", "laptop")[1])
+    (named,) = commands(dry("up", "localization", "nav", "--computer", "laptop")[1])
+    assert system == named
+    assert system.endswith(" --needed=can,boards,joints,brake,loops,drive")
+
+
+def test_an_argument_goes_to_every_process_of_the_system(dry):
+    (ssh,) = commands(dry("up", "autonomy", "a=1", "--computer", "laptop")[1])
+    assert "--for=localization,nav a:=1" in ssh
+
+
+def test_a_system_stops_and_restarts_as_its_processes(dry):
+    down = commands(dry("down", "autonomy", "--alone", "--computer", "laptop")[1])
+    assert len(down) == 1 and "rover down nav localization --here" in down[0]
+    again = commands(dry("restart", "mobility", "--here", "--computer", "pi")[1])
+    assert again[0].startswith("stop drive") and "mobility.launch.py" in again[1]
+
+
+def test_logs_of_a_system_are_those_of_its_only_process(dry):
+    code, lines = dry("logs", "mobility", "--computer", "laptop")
+    assert code == 0 and "rover logs drive --here" in commands(lines)[0]
+    code, lines = dry("logs", "autonomy", "--computer", "laptop")
+    assert code == 1 and not commands(lines)
+    assert "autonomy is localization and nav" in "\n".join(lines)
