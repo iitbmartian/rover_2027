@@ -67,7 +67,7 @@ def test_every_key_of_the_mock_settings_is_declared(ros, monkeypatch):
     [
         ("substeps", 0),
         ("update_rate", 0.0),
-        ("command_timeout", 0.0),
+        ("effort_timeout", 0.0),
         ("drive_motor.resistance", 0.0),
         ("steer_plant.inertia", 0.0),
     ],

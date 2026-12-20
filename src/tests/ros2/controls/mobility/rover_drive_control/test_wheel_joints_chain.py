@@ -214,6 +214,7 @@ def test_a_board_that_is_not_ready_is_named_by_the_health(ros):
     node = node_with()
     try:
         with ros.running(rig.probe, node):
+            rig.efforts = {"fr_drive": 0.5}  # with no effort the row says no_effort first
             rig.report(healthy=["fr", "fl", "br"], unready=["bl"])
             wait_for(lambda: rig.health().get("bl_steer"), 10.0, "the health report")
             settle(0.5)

@@ -41,7 +41,7 @@ class JointsRig:
         self.state = {
             w: self.probe.create_publisher(Stm32BoardState, f"hw/{w}/state", 100) for w in WHEELS
         }
-        self.health = {
+        self.heartbeats = {
             w: self.probe.create_publisher(BoardHeartbeat, f"hw/{w}/health", LATCHED)
             for w in WHEELS
         }
@@ -117,7 +117,7 @@ class JointsRig:
                 board=wheel, ready=wheel not in unready, flags=flags.get(wheel, [])
             )
             msg.header.stamp = stamp
-            self.health[wheel].publish(msg)
+            self.heartbeats[wheel].publish(msg)
 
     # -- what came out -------------------------------------------------------
     def joint_states(self):

@@ -32,18 +32,11 @@ def test_stm32_motor_state():
         ("current", "double"),
         ("limit1", "int8"),
         ("limit2", "int8"),
-        *(
-            (n, "double")
-            for n in (
-                "encoder",
-                "encoder_range",
-                "magnet",
-                "magnet_range",
-                "gyro_rate",
-                "board_time",
-                "board_time_range",
-            )
-        ),
+        ("board_time", "double"),
+        ("board_time_range", "double"),
+        ("encoder", "rover_msgs/Stm32Encoder"),
+        ("magnetic_encoder", "rover_msgs/Stm32MagneticEncoder"),
+        ("imu", "rover_msgs/Stm32Imu"),
     ]
 
 
@@ -60,32 +53,23 @@ def test_stm32_board_command():
     assert fields(Stm32BoardCommand) == [
         ("motor1", "rover_msgs/Stm32MotorCommand"),
         ("motor2", "rover_msgs/Stm32MotorCommand"),
-        ("servo", "double"),
     ]
 
 
 def test_odrive_axis_state():
     assert fields(OdriveBoardState) == [
         ("board", "string"),
-        ("frame", "string"),
-        ("status_stamp", TIME),
         ("axis_error", "int64"),
         ("axis_state", "int32"),
         ("procedure_result", "int32"),
-        ("estimates_stamp", TIME),
-        ("position_estimate", "double"),
-        ("velocity_estimate", "double"),
     ]
 
 
 def test_odrive_axis_command():
     assert fields(OdriveBoardCommand) == [
-        ("estop", "boolean"),
         ("requested_state", "int32"),
         ("control_mode", "int32"),
         ("input_mode", "int32"),
-        ("input_position", "double"),
-        ("velocity_feedforward", "double"),
         ("input_velocity", "double"),
     ]
 

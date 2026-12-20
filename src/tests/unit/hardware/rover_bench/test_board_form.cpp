@@ -60,7 +60,8 @@ TEST(BoardForm, ABoxIsFoundByName)
 
 TEST(BoardForm, ADutyUpToOneEitherWayIsTaken)
 {
-  const auto & box = *stm32_form().box("motor1");
+  const BoardForm form = stm32_form();  // the box lives in the form
+  const auto & box = *form.box("motor1");
   EXPECT_EQ(box.problem(1.0), "");
   EXPECT_EQ(box.problem(-1.0), "");
   EXPECT_EQ(box.problem(0.0), "");
@@ -68,14 +69,16 @@ TEST(BoardForm, ADutyUpToOneEitherWayIsTaken)
 
 TEST(BoardForm, ADutyBeyondOneIsRefused)
 {
-  const auto & box = *stm32_form().box("motor1");
+  const BoardForm form = stm32_form();  // the box lives in the form
+  const auto & box = *form.box("motor1");
   EXPECT_EQ(box.problem(1.1), "motor1 is a duty, -1 to 1");
   EXPECT_EQ(box.problem(-1.1), "motor1 is a duty, -1 to 1");
 }
 
 TEST(BoardForm, AServoIsAPositionFromZeroToOne)
 {
-  const auto & box = *servo_form().box("servo");
+  const BoardForm form = servo_form();  // the box lives in the form
+  const auto & box = *form.box("servo");
   EXPECT_EQ(box.problem(0.0), "");
   EXPECT_EQ(box.problem(1.0), "");
   EXPECT_EQ(box.problem(1.5), "servo is a position, 0 to 1");
@@ -84,7 +87,8 @@ TEST(BoardForm, AServoIsAPositionFromZeroToOne)
 
 TEST(BoardForm, ASpeedIsTakenAtAnySizeThatFitsAFloat)
 {
-  const auto & box = *odrive_form().box("input_velocity");
+  const BoardForm form = odrive_form();  // the box lives in the form
+  const auto & box = *form.box("input_velocity");
   EXPECT_EQ(box.problem(0.7), "");
   EXPECT_EQ(box.problem(-25.0), "");
   EXPECT_EQ(box.problem(FLT_MAX), "");
@@ -94,7 +98,8 @@ TEST(BoardForm, ASpeedIsTakenAtAnySizeThatFitsAFloat)
 
 TEST(BoardForm, AValueThatIsNoNumberIsRefused)
 {
-  const auto & box = *stm32_form().box("motor1");
+  const BoardForm form = stm32_form();  // the box lives in the form
+  const auto & box = *form.box("motor1");
   EXPECT_EQ(box.problem(std::nan("")), "motor1 is not a number");
   EXPECT_EQ(box.problem(INFINITY), "motor1 is not a number");
 }

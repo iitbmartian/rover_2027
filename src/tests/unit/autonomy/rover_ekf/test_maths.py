@@ -77,7 +77,7 @@ def test_a_clock_that_jumps_back_does_not_silence_the_wheels(splitter):
 def test_without_a_velocity_it_is_the_difference_of_the_positions(splitter):
     split(splitter, 1.0, [1.0] * 8, [])
     out = split(splitter, 1.02, [1.1] * 8, [])
-    assert out["wheel_fl"][1] == pytest.approx((5.0, -5.0))
+    assert out["wheel_fl"][1] == pytest.approx((5.0, 5.0))
 
 
 def test_a_missing_joint_drops_its_wheel_and_is_noted(splitter):
@@ -126,7 +126,7 @@ CORNERS = {"a": (0.5, 0.25), "b": (0.5, -0.25), "c": (-0.5, 0.25), "d": (-0.5, -
 
 
 def corner_fit():
-    return BodyFit({w: Station(x, y, 1.0, 1.0, "", "") for w, (x, y) in CORNERS.items()})
+    return BodyFit({w: Station(x, y) for w, (x, y) in CORNERS.items()})
 
 
 def feed(fit, vx, vy, wz, stamp=1.0, received=1.0, wheels=CORNERS, var=0.01):

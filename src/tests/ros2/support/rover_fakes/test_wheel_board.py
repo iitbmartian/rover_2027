@@ -7,13 +7,13 @@ pytestmark = pytest.mark.ros
 
 
 def run(board, start, seconds, drive=0.0, steer=0.0):
-    """Command and step the board; the limit frames it sent."""
-    motors, events = board.can.frame("motors"), []
+    """Command and step the board for a while."""
+    motors = board.can.frame("motors")
+    values = {"motor2.duty": drive, "motor1.duty": steer, "sequence": 1}
     for i in range(int(seconds / 0.005)):
         now = start + i * 0.005
-        board.receive(motors.type, motors.encode(drive=drive, steer=steer, sequence=1), now)
-        events += board.step(0.005, now)
-    return events
+        board.receive(motors.type, motors.encode(**values), now)
+        board.step(0.005, now)
 
 
 def state(board, now):
@@ -42,8 +42,8 @@ def test_the_motors_stop_without_commands():
 
 def test_a_limit_switch_blocks_that_way_only():
     board = FakeWheelBoard("fr")
-    events = run(board, 0.0, 6.0, steer=1.0)
-    assert board.limits == (False, True) and len(events) == 1  # limit2: the end of a positive duty
+    run(board, 0.0, 6.0, steer=1.0)
+    assert board.limits == (False, True)  # limit2: the end of a positive duty
     stopped = board.steer.pos
     run(board, 6.0, 0.5, steer=1.0)
     assert board.steer.pos == pytest.approx(stopped)

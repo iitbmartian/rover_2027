@@ -155,7 +155,7 @@ def test_the_node_matches_its_contract(ros):
 
     probe, request, node = setup(ros)
     with ros.running(probe, node):
-        contract = load_contract(SHARE / "contract.yaml")
+        contract = load_contract(SHARE / "contract.yaml", by="brake")
         assert contract_problems(probe, contract, [node.get_name()], timeout=10) == []
 
 

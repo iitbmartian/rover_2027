@@ -185,5 +185,5 @@ def test_a_flag_that_is_no_boolean_is_refused(started):
 def test_a_file_with_an_old_node_block_stops_the_launch(started, tmp_path):
     old = tmp_path / "old.yaml"
     old.write_text("wheel:\n  ros__parameters: {brake_hold: false}\n")
-    with pytest.raises(RuntimeError, match="wheel_boards"):
+    with pytest.raises(RuntimeError, match="wheel_joints"):
         started(can_params=str(old))

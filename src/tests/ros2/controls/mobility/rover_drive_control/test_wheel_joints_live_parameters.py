@@ -130,7 +130,7 @@ def test_a_brake_stays_engaged_through_a_restart(running):
     moving(rig)
     rig.brake.publish(Bool(data=True))
     wait_for(lambda: drive(rig) == 0.0, 5.0, "the brake")
-    assert not change(node, joints__fr_drive__cmd_sign=1.0)
+    assert not change(node, joints__fr_drive__cmd_sign=-1.0)
     wait_for(lambda: node._restart.count == 1, 10.0, "the restart")
     settle(1.0)
     assert node.brake and drive(rig) == 0.0
@@ -142,7 +142,7 @@ def test_a_brake_stays_engaged_through_a_restart(running):
     settle(0.5)
     rig.report()
     rig.efforts = MOVING
-    wait_for(lambda: math.isclose(drive(rig) or 0.0, 0.9, abs_tol=1e-3), 10.0, "the motion")
+    wait_for(lambda: math.isclose(drive(rig) or 0.0, -0.9, abs_tol=1e-3), 10.0, "the new sign")
 
 
 @pytest.mark.limit(60)
