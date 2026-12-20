@@ -42,7 +42,7 @@ class ParamCells:
         by = (
             row.file
             if row.nodes == ("CAN system",)
-            else f"{row.file}, used by {', '.join(row.nodes)}"
+            else f"{row.file}, used by {', '.join(row.nodes) or 'what reads it at its start'}"
         )
         first = Text(f"{row.name}: {row.comment or 'no meaning written'}")
         second = Text(by, style="grey50")

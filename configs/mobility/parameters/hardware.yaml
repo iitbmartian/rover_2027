@@ -18,8 +18,9 @@ wheel_controller:
     # mode limits the current. The steering gains below are stable on the MODEL up to 150 ms of delay.
     # They are calculated from the datasheets and an assumed delay, NOT yet checked on the rover:
     # recalculate and check them as the README says before relying on them.
-    # four periods of 20 Hz wheel data, the slowest expected [OPEN Q16]
-    feedback_timeout: 0.2
+    # above source_timeout and ready_grace of wheel_joints (0.4 s), so a moment without wheel data on a busy Pi does
+    # not stop the drive. The wheels run on old data for up to this long
+    feedback_timeout: 0.5
     # Lower drive gains than in the simulators: 20 Hz data and a 0.1 s speed window make about
     # 0.1 s of delay, and the simulator gains oscillate with it. Retune on the rover.
     # static friction is compensated once, by the deadband of wheel_joints, not by a loop gain
@@ -35,9 +36,6 @@ wheel_controller:
     steer: {kp: 2.5, ki: 0.8, kd: 0.05, deadzone: 0.0873}
     # fr steering hunted on the bench: lower gains
     fr_steer: {kp: 1.5, ki: 0.3, kd: 0.05}
-    # fr turns about 1.9 times faster than the others, so its feedforward is 0.19 / 1.9. A small i_limit and kp
-    # keep a wrong encoder reading from adding much duty (as rover_2027_main on the rover, 2026-12-16).
-    fr_drive: {kp: 0.01, kv: 0.1, i_limit: 0.1}
 
 # The wheel hardware of the real rover (the board topics, signs, counts per turn and calibration of its
 # sensors) is in configs/joints/mobility/, read by wheel_joints of rover_joints.

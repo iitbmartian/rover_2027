@@ -149,7 +149,7 @@ export function paramsPanel(app: App): Panel {
         out.push(el("tr", { class: "param-group" }, el("th", { colspan: "5" }, name)));
       }
       const running = el("td"), file = el("td"), said = el("div", { class: "param-said" });
-      const by = row.kind === "can" ? row.file : `${row.file}, used by ${row.nodes.join(", ")}`;
+      const by = row.kind === "can" ? row.file : `${row.file}, used by ${row.nodes.join(", ") || "what reads it at its start"}`;
       const line = el("tr", { title: by },
         el("td", {}, el("div", {}, leaf(row)), el("small", { class: "dim" }, row.comment), said),
         el("td", {}, field(row)), running, file,

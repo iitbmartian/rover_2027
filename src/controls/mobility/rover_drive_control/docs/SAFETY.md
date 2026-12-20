@@ -19,7 +19,7 @@
   their integrators like the local ones do. They keep them when braking starts, since cutting the loops there
   would drop the brake.
 - The only feedback is `mobility/joint_states`. The joint side publishes it only while all four steering joints are
-  fresh, and leaves out a drive joint that is not fresh. With no message for `feedback_timeout` (0.2 s) every joint
+  fresh, and leaves out a drive joint that is not fresh. With no message for `feedback_timeout` (0.2 s, 0.5 s on the rover) every joint
   gets zero effort and the state is `feedback_stale`, reason `no_joint_states`. When messages come again the loops
   stay off until the drive setpoints have been at rest once (`rest_speed`), so a held stick does not drive off.
   Why the joint states stopped is in `mobility/joint_health`, which this package does not read.

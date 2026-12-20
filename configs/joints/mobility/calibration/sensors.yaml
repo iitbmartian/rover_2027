@@ -20,93 +20,93 @@ wheel_joints:
     sensors:
       fr:
         steer:
-          magnet_zero: 811
+          magnet_zero: 802
           magnet_sign: 1
           quad_sign: 1
           gyro_sign: 1
-          gyro_scale: 1.0
-          backlash: 0.0
-          harmonic_a1: 35.15
-          harmonic_b1: -101.93
-          harmonic_a2: -28.95
-          harmonic_b2: 126.6
+          gyro_scale: 0.9706
+          backlash: 2.01
+          harmonic_a1: 28.43
+          harmonic_b1: -102.83
+          harmonic_a2: -29.1
+          harmonic_b2: 139.17
           counts_per_turn: 0.0
-          status: unverified
-          date: "2026-12-19"
-          method: "harmonics: rover calibrate wheel (the old tool); zero: measured 2026-12-13 for the wheel firmware"
+          status: verified
+          date: "2026-12-20"
+          method: "rover calibrate sensors: zero, signs, sweep"
         drive:
           quad_sign: 1
           counts_per_turn: 0.0
           coupling: 0.0
-          status: unverified
-          date: ""
-          method: ""
+          status: verified
+          date: "2026-12-20"
+          method: "rover calibrate sensors: zero, signs, sweep"
       fl:
         steer:
-          magnet_zero: 3466
+          magnet_zero: 3488
           magnet_sign: 1
           quad_sign: 1
-          gyro_sign: 1
-          gyro_scale: 1.0
-          backlash: 0.0
-          harmonic_a1: 0.0
-          harmonic_b1: 0.0
-          harmonic_a2: 0.0
-          harmonic_b2: 0.0
+          gyro_sign: -1
+          gyro_scale: 0.9743
+          backlash: 1.45
+          harmonic_a1: -12.26
+          harmonic_b1: -16.99
+          harmonic_a2: 19.16
+          harmonic_b2: 4.06
           counts_per_turn: 0.0
-          status: unverified
-          date: "2026-12-13"
-          method: "zero measured for the wheel firmware"
+          status: verified
+          date: "2026-12-20"
+          method: "rover calibrate sensors: zero, signs, sweep"
         drive:
           quad_sign: 1
           counts_per_turn: 0.0
           coupling: 0.0
-          status: unverified
-          date: ""
-          method: ""
+          status: verified
+          date: "2026-12-20"
+          method: "rover calibrate sensors: zero, signs, sweep"
       br:
         steer:
-          magnet_zero: 2148
+          magnet_zero: 2228
           magnet_sign: 1
-          quad_sign: 1
+          quad_sign: -1
           gyro_sign: 1
-          gyro_scale: 1.0
-          backlash: 0.0
-          harmonic_a1: -15.45
-          harmonic_b1: -39.62
-          harmonic_a2: -43.3
-          harmonic_b2: 28.13
+          gyro_scale: 0.9167
+          backlash: 0.92
+          harmonic_a1: -14.84
+          harmonic_b1: -15.62
+          harmonic_a2: -13.5
+          harmonic_b2: 22.32
           counts_per_turn: 0.0
-          status: unverified
-          date: "2026-12-19"
-          method: "harmonics: rover calibrate wheel (the old tool); zero: measured 2026-12-13 for the wheel firmware"
+          status: verified
+          date: "2026-12-20"
+          method: "rover calibrate sensors: zero, signs, sweep"
         drive:
           quad_sign: 1
           counts_per_turn: 0.0
           coupling: 0.0
-          status: unverified
-          date: ""
-          method: ""
+          status: verified
+          date: "2026-12-20"
+          method: "rover calibrate sensors: zero, signs, sweep"
       bl:
         steer:
           magnet_zero: 989
           magnet_sign: 1
-          quad_sign: 1
+          quad_sign: -1
           gyro_sign: 1
-          gyro_scale: 1.0
+          gyro_scale: 0.9689
           backlash: 0.0
-          harmonic_a1: 0.0
-          harmonic_b1: 0.0
-          harmonic_a2: 0.0
-          harmonic_b2: 0.0
+          harmonic_a1: 13.87
+          harmonic_b1: 28.07
+          harmonic_a2: -83.33
+          harmonic_b2: 59.55
           counts_per_turn: 0.0
-          status: unverified
-          date: "2026-12-13"
-          method: "zero measured for the wheel firmware"
+          status: verified
+          date: "2026-12-20"
+          method: "rover calibrate sensors: zero, signs, sweep"
         drive:
           quad_sign: 1
           counts_per_turn: 0.0
-          coupling: 0.0
-          status: unverified
-          date: ""
-          method: ""
+          coupling: 0.4
+          status: verified
+          date: "2026-12-20"
+          method: "rover calibrate sensors: zero, signs, sweep"

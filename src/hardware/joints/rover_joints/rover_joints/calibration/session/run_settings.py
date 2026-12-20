@@ -38,6 +38,8 @@ class SignRun(_Block):
 
     def __post_init__(self):
         _number("signs.duty", self.duty)
+        if self.duty > 1.0:
+            raise ValueError(f"signs.duty {self.duty} is above 1")
         _number("signs.seconds", self.seconds)
 
 
@@ -115,6 +117,7 @@ class RunSettings:
     """
 
     hold: float
+    retry_seconds: float
     record_folder: str
     signs: SignRun
     sweep: SweepRun
@@ -124,6 +127,7 @@ class RunSettings:
 
     def __post_init__(self):
         _number("hold", self.hold)
+        _number("retry_seconds", self.retry_seconds)
         if not isinstance(self.record_folder, str) or not self.record_folder:
             raise ValueError(f"record_folder {self.record_folder!r} is not a folder")
 
@@ -145,7 +149,7 @@ class RunSettings:
         try:
             tree = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
             values = dict(tree.get("runs") or {})
-            wrong = set(values) ^ ({"hold", "record_folder"} | set(blocks))
+            wrong = set(values) ^ ({"hold", "retry_seconds", "record_folder"} | set(blocks))
             if wrong:
                 raise ValueError(f"missing or unknown in runs: {', '.join(sorted(wrong))}")
             for name, block in blocks.items():

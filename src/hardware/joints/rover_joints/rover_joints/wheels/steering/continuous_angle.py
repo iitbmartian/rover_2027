@@ -1,8 +1,10 @@
-"""A steering angle that never jumps by a turn."""
+"""A steering angle that goes on past half a turn and never keeps a wrong turn."""
 
 import math
 
 TURN = 2.0 * math.pi
+# rad, 200 deg: past the end stops, which stand within 150 deg of straight on every wheel
+FARTHEST = math.radians(200.0)
 
 
 class ContinuousAngle:
@@ -10,9 +12,9 @@ class ContinuousAngle:
     representation nearest to the one before, so a wheel turning on through 180 deg reads 190 deg,
     not -170 deg. The first angle after `restart` stays in -pi..pi.
 
-    A wheel whose board was silent goes on from the angle before: it cannot have made most of a turn
-    in a dropout. The first angle after the start of the node is a guess of the turn, so start with
-    the wheels within half a turn of the front.
+    A wheel whose board was silent goes on from the angle before. A wrong reading or a long dropout
+    can make that the wrong turn, so an angle past FARTHEST, where no wheel can stand, is taken back
+    by whole turns. The first angle after the start of the node is within half a turn of the front.
 
     A wrong magnet zero puts the jump of the filter's angle inside the wheel's real travel; a loop
     that sees the sign flip drives the wheel into its limit switch.
@@ -34,5 +36,7 @@ class ContinuousAngle:
         """The angle nearest to the one before, in rad."""
         if self._last is not None:
             angle = self._last + (angle - self._last + math.pi) % TURN - math.pi
+            if abs(angle) > FARTHEST:
+                angle = (angle + math.pi) % TURN - math.pi
         self._last = angle
         return angle

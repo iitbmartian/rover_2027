@@ -136,7 +136,7 @@ def test_a_board_that_is_not_ready_is_sent_nothing_and_the_others_still_are(comm
     on_the_bus(commanded, case["expect"])
     silent, others = case["silent"], case["others"]
     commanded.report(healthy=others, unready=[silent])
-    settle(0.2)
+    settle(0.7)  # ready_grace is 0.4 s
     counts = {w: len(commanded.commands(w)) for w in WHEELS}
     settle(case["quiet_for"])
     assert len(commanded.commands(silent)) == counts[silent]
@@ -286,13 +286,16 @@ def newest(rig):
 
 @pytest.mark.limit(60)
 def test_the_counts_of_the_boards_become_the_angles_of_the_joints(commanded):
-    """fl of the config files: magnet zero 3466 of 4096, drive 28 x 377.22 counts per turn and
-    read_sign -1. 410 counts below the zero is -0.629 rad, 500 drive counts are -0.297 rad."""
+    """fl of the config files: its magnet zero, drive 28 x 377.22 counts per turn and read_sign -1.
+    410 counts below the zero is -0.629 rad, give or take the magnet correction, and 500 drive
+    counts are -0.297 rad."""
+    zero = file_overrides("wheel_joints", *JOINT_FILES)
+    zero = next(p.value for p in zero if p.name == "sensors.fl.steer.magnet_zero")
     commanded.keep_ready = True
-    commanded.magnets = {"fl": 3466 - 410}
+    commanded.magnets = {"fl": (zero - 410) % 4096}
     commanded.limits = {}
     wait_for(lambda: len(newest(commanded)) == 2 * len(WHEELS), 10.0, "all eight joints")
-    assert newest(commanded)["fl_steer"][0] == pytest.approx(-410 / 4096 * math.tau, abs=0.01)
+    assert newest(commanded)["fl_steer"][0] == pytest.approx(-410 / 4096 * math.tau, abs=0.03)
     assert newest(commanded)["fl_drive"] == pytest.approx((0.0, 0.0), abs=1e-6)
     for count in range(50, 501, 50):
         commanded.drive_counts = {"fl": count}

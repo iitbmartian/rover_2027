@@ -30,6 +30,11 @@ class StepSession:
         self.rows.clear()
         self.found = {}
 
+    @property
+    def waiting(self):
+        """In words: what a step waits for, empty while it goes on."""
+        return self._wheel.waiting
+
     def _run(self, motor, duty, seconds, until_end=False):
         """A run of the Bench; RuntimeError says why the motor did not run."""
         ok, why = self._wheel.run(motor, duty, seconds, until_end)
@@ -39,6 +44,7 @@ class StepSession:
     def _step(self, key, how):
         if not self.board.start(key):
             return False, f"{self.board.running} is still running"
+        self._wheel.begin()
         try:
             found = how()
         except (FitError, OSError, RuntimeError) as error:

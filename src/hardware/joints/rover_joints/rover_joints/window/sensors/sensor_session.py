@@ -22,7 +22,8 @@ class SensorSession(StepSession):
     def __init__(self, wheel, runs, file, save):
         super().__init__(SENSOR_STEPS, wheel, lambda motor: file.values(wheel.config.wheel, motor))
         self._runs, self._file, self._save = runs, file, save
-        self.turn_duty = runs.turn.duty  # of the turn buttons; the window changes it
+        # of each step, 0 to 1; the window changes it, and it counts from the next run
+        self.duty = {"zero": runs.turn.duty, "signs": runs.signs.duty, "sweep": runs.sweep.duty}
 
     # -- the steps ---------------------------------------------------------------------
     def turn(self, way, size):
@@ -30,14 +31,15 @@ class SensorSession(StepSession):
         or -1, size "small" or "large". It finds no value and leaves the steps as they are."""
         if self.board.running:
             return False, f"{self.board.running} is still running"
-        turn = self._runs.turn
+        turn, duty = self._runs.turn, self.duty["zero"]
         seconds = {"small": turn.small_seconds, "large": turn.large_seconds}[size]
+        self._wheel.begin()
         try:
-            self._run("steer", way * self.turn_duty, seconds)
+            self._run("steer", way * duty, seconds)
         except RuntimeError as error:
             return False, str(error)
         return True, (
-            f"turned {seconds:g} s at duty {self.turn_duty:g}: "
+            f"turned {seconds:g} s at duty {duty:g}: "
             "press Take when the wheel points straight ahead"
         )
 
@@ -80,21 +82,19 @@ class SensorSession(StepSession):
 
     # -- inside ------------------------------------------------------------------------
     def _signs(self):
-        signs = self._runs.signs
+        seconds, duty = self._runs.signs.seconds, self.duty["signs"]
         for motor in ("steer", "drive"):
-            self._run(motor, signs.duty, signs.seconds)
-            self._run(
-                motor, -signs.duty, signs.seconds
-            )  # back, so the wheel stays about where it was
+            self._run(motor, duty, seconds)
+            self._run(motor, -duty, seconds)  # back, so the wheel stays about where it was
         return self._wheel.fit("signs")
 
     def _sweep(self):
-        sweep = self._runs.sweep
+        sweep, duty = self._runs.sweep, self.duty["sweep"]
         self._wheel.mark("steer", "drive")
         try:
             for _ in range(sweep.passes):
-                self._run("steer", sweep.duty, sweep.pass_seconds, until_end=True)
-                self._run("steer", -sweep.duty, sweep.pass_seconds, until_end=True)
+                self._run("steer", duty, sweep.pass_seconds, until_end=True)
+                self._run("steer", -duty, sweep.pass_seconds, until_end=True)
         finally:
             self._wheel.stop()
         return self._wheel.fit("sweep")

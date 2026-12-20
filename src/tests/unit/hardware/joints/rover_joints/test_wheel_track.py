@@ -218,17 +218,17 @@ def test_a_new_calibration_while_driving_does_not_jump_the_position(changed):
     assert abs(track.position - before) < TURN * 25.0 / 1000.0
 
 
-def test_sensors_that_disagree_leave_the_angle_unknown_until_calibrated_again():
-    track = calibrated()
-    run(track, 40, magnet=lambda i: 20 * i, count=0)  # the quadrature never moves
-    assert track.disagrees and track.angle is None and not track.magnet_ok
-    run(track, 5, magnet=0, count=0)
-    assert track.angle is None
-    track.configure(
-        replace(SETTINGS, calibration=WheelCalibration(MotorCalibration(magnet_zero=1)))
-    )
-    run(track, 5, magnet=1, count=0)
-    assert not track.disagrees and track.angle == pytest.approx(0.0, abs=1e-3)
+def test_sensors_that_disagree_keep_the_old_angle_a_while_and_go_on_from_the_magnet():
+    track = WheelTrack(SETTINGS)
+    seen, held = [], []
+    for i in range(100):  # the encoder misses a move of 500 magnet counts
+        t = 10.0 + i * 0.010
+        track.take(t, *motors(t, magnet=0 if i < 20 else 500), ready=True)
+        seen.append(track.angle)
+        held += [track.angle] if track.disagrees else []
+    assert track.disagreements == 1 and not track.disagrees and track.magnet_ok
+    assert None not in seen and len(held) == 5 and len(set(held)) == 1
+    assert track.angle == pytest.approx(500 * TURN / 4096, abs=1e-3)
 
 
 @pytest.mark.parametrize("gap", [0.02, 5.0], ids=["not ready", "silent for long"])

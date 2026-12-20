@@ -25,7 +25,7 @@ def test_a_joint_with_nothing_wrong_is_ok():
         ({"ready": False}, r.BOARD_NOT_READY, DiagnosticStatus.ERROR),
         ({"fresh": False}, r.STALE, DiagnosticStatus.ERROR),
         ({"magnet": False}, r.MAGNET_MISSING, DiagnosticStatus.ERROR),
-        ({"agree": False}, r.SENSORS_DISAGREE, DiagnosticStatus.ERROR),
+        ({"agree": False}, r.SENSORS_DISAGREE, DiagnosticStatus.WARN),
         ({"speed_ok": False}, r.SPEED_IMPLAUSIBLE, DiagnosticStatus.ERROR),
         ({"gyro": False}, r.GYRO_MISSING, DiagnosticStatus.WARN),
         ({"calibrated": False}, r.NOT_CALIBRATED, DiagnosticStatus.WARN),
@@ -68,8 +68,8 @@ def _without(facts, reason):
 
 def test_the_reasons_are_exactly_the_fixed_set():
     assert [reason for reason, _ in r.JOINT_ORDER] == [
-        "no_state", "board_not_ready", "stale", "magnet_missing", "sensors_disagree",
-        "speed_implausible", "limit_pressed", "gyro_missing", "not_calibrated",
+        "no_state", "board_not_ready", "stale", "magnet_missing",
+        "speed_implausible", "limit_pressed", "sensors_disagree", "gyro_missing", "not_calibrated",
     ]  # fmt: skip
     assert [reason for reason, _ in r.COMMAND_ORDER] == ["brake", "no_effort", "board_not_ready"]
 

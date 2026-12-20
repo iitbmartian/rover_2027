@@ -107,7 +107,7 @@ The eight joints are `fl_steer`, `fr_steer`, `bl_steer`, `br_steer`, `fl_drive`,
 
 **What controls do about it**
 
-- No `joint_states` for `feedback_timeout` (0.2 s): every effort is zero, and `mobility/state` gives the reason
+- No `joint_states` for `feedback_timeout` (0.2 s, 0.5 s on the rover): every effort is zero, and `mobility/state` gives the reason
   `no_joint_states`.
 - A drive joint missing: that wheel runs on its feed forward alone, and the rover keeps driving.
 - After such a stop, the command must be at rest once before the rover moves again.

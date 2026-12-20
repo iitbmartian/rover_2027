@@ -5,11 +5,21 @@ from types import SimpleNamespace
 
 from rover_configs import ConfigFiles
 from rover_joints.calibration.fits.wheel_fits import FitResult
+from rover_joints.calibration.session.calibration_file import CalibrationFile
 from rover_joints.calibration.session.run_settings import RunSettings
 
 FILES = ConfigFiles(share=None)
 SENSORS = FILES.path("joints/mobility/calibration/sensors.yaml")
+OLD_ZERO = CalibrationFile(SENSORS).values("fl", "steer")["magnet_zero"]  # of the file now
 RUNS = RunSettings.read(FILES.path("joints/mobility/calibration/runs.yaml"))
+
+
+def unverified_sensors(folder):
+    """A copy of sensors.yaml in this folder in which nobody verified a wheel yet."""
+    path = folder / "sensors.yaml"
+    text = SENSORS.read_text(encoding="utf-8")
+    path.write_text(text.replace("status: verified", "status: unverified"), encoding="utf-8")
+    return path
 
 
 class Wheel:
@@ -19,6 +29,11 @@ class Wheel:
         self.config = SimpleNamespace(wheel="fl")
         self.calls, self.seconds, self._refuse = [], [], refuse
         self._fits = fits or {}
+
+        self.waiting, self.begun = "", 0
+
+    def begin(self):
+        self.begun += 1
 
     def mark(self, *motors):
         self.calls.append(("mark", motors))

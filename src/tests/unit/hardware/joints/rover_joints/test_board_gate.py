@@ -7,8 +7,8 @@ from rover_msgs.msg import BoardHeartbeat
 pytestmark = pytest.mark.unit
 
 
-def report(board, ready=True, flags=()):
-    return BoardHeartbeat(board=board, ready=ready, flags=list(flags))
+def report(board, ready=True, flags=(), restarted=0):
+    return BoardHeartbeat(board=board, ready=ready, flags=list(flags), restarted=restarted)
 
 
 def test_closed_until_a_report_names_the_wheel_ready():
@@ -65,3 +65,21 @@ def test_a_restart_held_in_many_reports_counts_once_for_each_board():
     assert restarted("fr", 1)
     assert not restarted("fl", 0)
     assert restarted("fl", 1)  # the next restart
+
+
+def test_a_short_dropout_keeps_the_wheel_for_the_grace_and_no_longer():
+    gate = BoardGate(required=True, timeout=2.0, grace=0.4)
+    gate.take(report("fl", ready=True), 10.0)
+    gate.take(report("fl", ready=False), 10.5)
+    assert gate.open("fl", 10.8)  # the dropout began at 10.5
+    gate.take(report("fl", ready=False), 10.8)
+    assert not gate.open("fl", 10.95)
+
+
+def test_a_board_that_restarts_or_was_never_ready_gets_no_grace():
+    gate = BoardGate(required=True, timeout=2.0, grace=0.4)
+    gate.take(report("fl", ready=False), 10.0)
+    assert not gate.open("fl", 10.1)
+    gate.take(report("fl", ready=True), 11.0)
+    gate.take(report("fl", ready=False, restarted=1), 11.1)
+    assert not gate.open("fl", 11.2)

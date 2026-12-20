@@ -55,7 +55,13 @@ from rover_joints.wheels.wheel_facts import WheelFacts
 from rover_joints.wheels.wheel_map import DutyCheck, WheelMap
 from rover_joints.wheels.wheel_track import WheelTrack
 
-NUMBERS = ("feedback_max_wait", "max_stamp_offset", "health_timeout", "restart_delay")
+NUMBERS = (
+    "feedback_max_wait",
+    "max_stamp_offset",
+    "health_timeout",
+    "ready_grace",
+    "restart_delay",
+)
 
 
 class WheelJointsNode(AdapterNode):
@@ -82,7 +88,9 @@ class WheelJointsNode(AdapterNode):
         self.max_stamp_offset = float(values["max_stamp_offset"])
         estimation = EstimationParameters.read(p, self.has_parameter)
         self.tracks = {w: WheelTrack(estimation[w]) for w in WHEELS}
-        self.gate = BoardGate(settings.require_health, float(values["health_timeout"]))
+        self.gate = BoardGate(
+            settings.require_health, float(values["health_timeout"]), float(values["ready_grace"])
+        )
         self.age = DataAge(self.max_stamp_offset, self.source_timeout)
         self.facts = WheelFacts(self.tracks, self.gate, self.age, self.max_speed)
         self.limit_guard = bool(p("limit_guard"))  # no steering duty into a pressed end stop
@@ -257,6 +265,7 @@ class WheelJointsNode(AdapterNode):
         for wheel, track in self.tracks.items():
             track.configure(estimation[wheel])
         self.gate.timeout = float(value("health_timeout"))
+        self.gate.grace = float(value("ready_grace"))
         self.live.set_delay(float(value("restart_delay")))
         period = 1.0 / float(value("update_rate"))
         self.pacer.configure(
@@ -293,7 +302,11 @@ class WheelJointsNode(AdapterNode):
         self.links.close()
         self.links = links
         self._take_settings(settings)
-        self.gate = BoardGate(settings.require_health, float(self._value("health_timeout")))
+        self.gate = BoardGate(
+            settings.require_health,
+            float(self._value("health_timeout")),
+            float(self._value("ready_grace")),
+        )
         self.facts.gate = self.gate
         self.duty_on = dict.fromkeys(JOINTS, False)
         self.pacer = self._make_pacer(self._value)
@@ -326,8 +339,15 @@ class WheelJointsNode(AdapterNode):
         stamp = max(self._nanoseconds(steer.stamp), self._nanoseconds(drive.stamp))
         sample = stamp if stamp > 0 and self._fresh(stamp, now, track, wheel) else None
         ready = self.gate.open(wheel, self._seconds())
+        before = track.disagreements
         if not track.take(None if sample is None else sample * 1e-9, steer, drive, ready):
             return
+        if track.disagreements > before:
+            self.get_logger().warn(
+                f"{wheel}: the steering magnet and encoder moved apart, old angle held "
+                f"({track.disagreements} times so far)",
+                throttle_duration_sec=5.0,
+            )
         stamp = min(stamp, now)  # a stamp just ahead of the clock would not count as fresh
         self.age.accepted(wheel, self._seconds())
         joints = (f"{wheel}_steer", f"{wheel}_drive")
