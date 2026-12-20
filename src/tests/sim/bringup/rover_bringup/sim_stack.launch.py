@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """The simulated rover as the simulator tests run it, without a window.
 
 ros2 launch sim_stack.launch.py world:=flat.sdf
