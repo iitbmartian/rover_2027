@@ -118,6 +118,7 @@ class Process:
     needs: tuple
     launches: tuple
     stands_in_for: tuple = ()
+    uses: tuple = ()  # what its computer must provide, such as can
     places: "tuple | None" = None  # the computers {computer} stands for; None: not placed yet
 
     @property
@@ -188,6 +189,7 @@ class Processes:
             tuple(body["needs"]),
             launches,
             tuple(body.get("stands_in_for", ())),
+            tuple(body.get("uses", ())),
         )
 
     @staticmethod

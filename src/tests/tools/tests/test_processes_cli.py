@@ -298,3 +298,10 @@ def test_the_mock_has_no_simulator_and_no_brake_process(dry, name):
     assert code == 1 and f"{name} has nothing to start on mock" in "\n".join(lines)
     rows = dry("status", "--plain", "--sim", "mock", "--computer", "laptop")[1]
     assert not any(line.split()[:1] == [name] for line in rows)
+
+
+def test_a_process_does_not_start_where_its_hardware_is_missing(dry):
+    code, lines = dry("up", "can", "--here", "--computer", "laptop")
+    assert code == 1 and not commands(lines)
+    assert "can uses can, which laptop does not have (pi does)" in "\n".join(lines)
+    assert dry("up", "drive", "--sim", "mock", "--here", "--computer", "laptop")[0] == 0

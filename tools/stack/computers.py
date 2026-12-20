@@ -20,6 +20,7 @@ class Computer:
     user: str = ""
     checkout: str = ""  # empty: the checkout of the others
     number: int | None = None  # the last number of its address on the rover network
+    provides: tuple | None = None  # what is connected to it; None: the file does not say
 
     @property
     def target(self) -> str:
@@ -66,7 +67,12 @@ class Computers:
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         try:
             found = [
-                Computer(name, tuple(body["processes"]), number=body.get("number"))
+                Computer(
+                    name,
+                    tuple(body["processes"]),
+                    number=body.get("number"),
+                    provides=tuple(body["provides"]) if "provides" in body else None,
+                )
                 for name, body in data["computers"].items()
             ]
             stands_for = str(data.get("sim_computer", "pi"))
@@ -162,6 +168,22 @@ class Computers:
                 else:
                     steps.append(Step(place, (process,)))
         return steps
+
+    def check_provides(self, name, process):
+        """ComputersError when the computer lacks something the process uses."""
+        computer = self._computers.get(name)
+        if computer is None or computer.provides is None:
+            return
+        missing = [thing for thing in process.uses if thing not in computer.provides]
+        if not missing:
+            return
+        wanted = set(process.uses)
+        having = [c.name for c in self._computers.values() if wanted <= set(c.provides or ())]
+        others = f" ({', '.join(having)} does)" if having else ""
+        raise ComputersError(
+            f"{process.name} uses {', '.join(missing)}, which {name} does not have{others}: "
+            "see provides in configs/stack/computers.yaml"
+        )
 
     def domain_for(self, simulator="") -> int:
         return self.sim_domain if simulator else self.domain
