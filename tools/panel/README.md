@@ -36,7 +36,7 @@ A sound says what changed. Nothing brakes or stops because of one.
 | When | Sound |
 |---|---|
 | link to the rover lost | low double beep every 5 s until it is back |
-| battery low | two beeps once a minute |
+| battery low, by [battery.yaml](../../configs/health/battery.yaml) | two beeps once a minute |
 | board lost, health red, a process failed or ended by itself | low tone |
 | link or board back, process up | short high tone |
 | brake on, brake off | low click, high click |

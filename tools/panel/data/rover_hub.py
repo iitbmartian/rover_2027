@@ -13,6 +13,7 @@ from commands.base import Context
 from commands.robot.processes import ProcessSession
 from shell.ros import RosShell
 
+from .battery import BatteryJudge, BatteryLimits
 from .events import EventLog
 from .hardware_data import HardwareBook  # hardware screen
 from .hardware_tool import CanTool  # hardware screen
@@ -64,7 +65,8 @@ class RoverHub(Hub):
         self._built = ProcessSession(context, simulator, computer, out=EventOutput(self.events))
         self._recorder = Recorder(self._repo, settings.stack.script)
         self._buses = tuple(settings.up.server["can"])
-        self._readings = Readings(clock, WHEEL_RADIUS)
+        judge = BatteryJudge(BatteryLimits.load(self._repo))
+        self._readings = Readings(clock, WHEEL_RADIUS, battery=judge)
         self._dashboard = dashboard  # hardware screen
         self._hardware = HardwareBook(  # hardware screen
             clock, self._bitrates(), self._config_hashes(), expected=self._bus_boards()

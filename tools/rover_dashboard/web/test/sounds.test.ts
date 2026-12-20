@@ -55,10 +55,10 @@ it("sounds for a process that ends by itself and for a failed start", () => {
 
 it("sounds for the bench and a low battery", () => {
   const look = watcher();
-  expect(look({ bench: ["fl"], volts: 25 })).toEqual(["bench_start"]);
-  expect(look({ bench: [], volts: book.battery_low - 0.1 })).toEqual(["battery_low", "bench_stop"]);
-  expect(look({ volts: 20 })).toEqual([]);
-  expect(look({ volts: 20 }, 61)).toEqual(["battery_low"]);
+  expect(look({ bench: ["fl"], batteryLow: false })).toEqual(["bench_start"]);
+  expect(look({ bench: [], batteryLow: true })).toEqual(["battery_low", "bench_stop"]);
+  expect(look({ batteryLow: true })).toEqual([]);
+  expect(look({ batteryLow: true }, 61)).toEqual(["battery_low"]);
 });
 
 it("plays the most important of several", () => {

@@ -79,7 +79,7 @@ class PanelSounds:
                 if not b.stale and b.state != "unknown"
             },
             health_bad=None if health.stale or not health.level else health.level == "error",
-            volts=battery.volts if battery.known else None,
+            battery_low=battery.level != "ok" if battery.known else None,
             processes={p.name: p.state == UP for p in snap.processes},
             failure=self._failure,
             stopping=bool(STOPS.match(snap.busy)),

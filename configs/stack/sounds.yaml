@@ -1,4 +1,5 @@
 # The sounds of `rover panel` and of the dashboard. A sound only tells: nothing brakes or stops because of one.
+# The battery is low by configs/health/battery.yaml.
 # When two things happen at once the upper one of the list is played.
 #   tones   [Hz, s] one after the other; 0 Hz is a pause
 #   again   s between two repeats while it lasts; without it the sound comes once
@@ -6,7 +7,6 @@ volume: 0.4            # 0 to 1
 link_lost_after: 3.0   # s without any message from the rover; the CAN health comes twice a second
 asked_for: 10.0        # s after a person stopped something in which its end is no failure
 page_alive: 5.0        # s after its last word in which the dashboard's page is the one that plays
-battery_low: 22.5      # V, the pack under this. PLACEHOLDER: 3.75 V a cell of the 6S pack, no bench test yet
 sounds:
   link_lost: {tones: [[300, 0.18], [0, 0.08], [300, 0.18]], again: 5}
   board_lost: {tones: [[260, 0.35]]}

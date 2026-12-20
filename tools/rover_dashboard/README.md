@@ -48,7 +48,7 @@ browser that `rover up` opened on this laptop has working buttons; another devic
 | F4 | Science | see the science data |
 | F5 | Systems | start, stop or restart a board, see the buses and the radio |
 | F6 | Launch | start and stop the rover, follow live parameters |
-| F7 | Health | see battery, cells, power box and computers |
+| F7 | Health | see battery, power box and computers |
 | F8 | Parameters | change any value of the YAML files |
 
 | Key | Does |
@@ -92,8 +92,9 @@ a terminal: [params](../params/README.md).
 
 ### Health
 
-Battery, cells, power box and computers, with the verdicts of [rover_health](../../src/hardware/rover_health/README.md). The
-limits are placeholders until the bench test of the power box.
+Battery, power box and computers, with the verdicts of [rover_health](../../src/hardware/rover_health/README.md). The
+battery turns yellow, then red, under the voltages of [battery.yaml](../../configs/health/battery.yaml), and a voltage
+that is old or unknown shows as "no data". The limits are placeholders until a test with the battery.
 
 ## Arrange the page
 

@@ -41,7 +41,7 @@ def look():
 
 
 def test_every_sound_of_the_file_can_be_played():
-    assert 0 < BOOK.volume <= 1 and BOOK.battery_low > 0
+    assert 0 < BOOK.volume <= 1
     for tones in BOOK.tones.values():
         assert all(0 <= hz < RATE / 2 and 0 < seconds < 1 for hz, seconds in tones)
     assert BOOK.first({"process_up", "link_lost"}) == "link_lost" and BOOK.first(()) == ""
@@ -83,10 +83,10 @@ def test_a_process_that_ends_by_itself_sounds(look):
 
 
 def test_the_bench_and_a_low_battery_sound(look):
-    assert look(bench=frozenset({"fl"}), volts=25.0) == {"bench_start"}
-    assert look(volts=BOOK.battery_low - 0.1) == {"bench_stop", "battery_low"}
-    assert look(volts=20.0) == set()
-    assert look(61, volts=20.0) == {"battery_low"}
+    assert look(bench=frozenset({"fl"}), battery_low=False) == {"bench_start"}
+    assert look(battery_low=True) == {"bench_stop", "battery_low"}
+    assert look(battery_low=True) == set()
+    assert look(61, battery_low=True) == {"battery_low"}
 
 
 def test_silence_counts_the_rover_and_not_our_commands():
