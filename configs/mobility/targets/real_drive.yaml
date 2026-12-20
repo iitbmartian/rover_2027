@@ -2,14 +2,14 @@
 #   /**:
 #     ros__parameters:
 #       max_speed: 0.5        # m/s, never above configs/mobility/limits.yaml
-# The real rover, through rover_can_bus and rover_can_boards: the wheel controller overrides, the wheel
-# boards (wheel_boards of rover_drive_control) and the wheel odometry in one file.
+# The real rover, through rover_can_bus and rover_can_boards: the wheel controller overrides and the wheel
+# odometry in one file.
 # [ELEC] is taken from the electronics code, [OPEN Qn] is a guess (open questions in that file).
 
 wheel_controller:
   ros__parameters:
     # a brake cuts the effort of all eight motors (state brake_cut) instead of holding the wheels on
-    # the angles and zero speed of the moment it engaged; wheel_boards below sends zero as well
+    # the angles and zero speed of the moment it engaged; wheel_joints sends zero as well
     brake_hold: false
     # WARNING, READ BEFORE ANY TEST ON THE ROVER (README.md of this folder). The steering gains of loops.yaml (kp 14.7, ki 4.9,
     # kd 0.49) are unstable once the feedback loop delay reaches about 50 ms, and this chain has about
@@ -39,58 +39,8 @@ wheel_controller:
     # keep a wrong encoder reading from adding much duty (as rover_2027_main on the rover, 2026-12-16).
     fr_drive: {kp: 0.01, kv: 0.1, i_limit: 0.1}
 
-# The real rover's wheel boards (rover_drive_control wheel_boards): efforts to duties and back from board
-# states. Duties go to hw/<w>/controls_command already signed; the board node's command mux passes them
-# on as hw/<w>/command, which the board node only encodes. Read at start.
-wheel_boards:
-  ros__parameters:
-    feedback_source: real      # what mobility/wheel_feedback names as its source
-    update_rate: 100.0         # [ELEC] commands at 100 Hz; Hz of the feedback while no set completes
-    # true: a new mobility/effort_cmd (and a brake that engages) is sent at once, the timer only
-    # repeats. false: only the timer sends, at update_rate, and the two settings below are unused
-    send_on_arrival: true
-    # The next two go with update_rate: min_send_interval at most 1/update_rate, repeat_after from
-    # 1/update_rate to effort_timeout.
-    min_send_interval: 0.008   # s, smallest spacing of two sends (not for an engaging brake)
-    repeat_after: 0.02         # s without a new effort before the last one is repeated at update_rate
-    effort_timeout: 0.25       # s without an effort, then zeros; also how long the sent effort counts as fresh
-    brake_hold: false          # a brake sends zero duty; true passes the controller's braking effort
-    max_duty: 0.9              # [OPEN Q3]
-    deadband: 0.05             # [OPEN Q3, Q22] duty needed to overcome static friction
-    start_effort: 0.15         # an effort from this size turns the duty on
-    stop_effort: 0.12         # and one below this turns it off, in between it holds (no chatter)
-    publish_on_new_data: false
-    feedback_on_complete: true # publish as soon as every wheel has new data
-    feedback_max_wait: 0.06    # s without a complete set, then the timer publishes what is fresh
-    max_stamp_offset: 0.5      # s, a sample stamped further from the node clock is dropped
-    source_timeout: 0.15       # s without data of a wheel: dropped, and its wheel angle holds
-    steer_rate_window: 0.04    # s over which the steering rate is taken from the angle
-    require_health: true       # a wheel counts and is commanded only while hw/<w>/health is ready
-    health_timeout: 2.0        # s, an older hw/<w>/health counts as none
-    restart_delay: 0.5         # s from the first change of a restart parameter to the restart (switches, depths, topics, wheel map, signs); changes inside it share it
-    # history of each hw/<w>/state subscription: kept short, so a busy computer skips old samples and
-    # reads the newest instead of working through a backlog that is all too late
-    state_depth: 5
-    command_depth: 1           # only the newest command
-    topics:                    # {w} is the wheel name; the board nodes' topics of configs/can/boards.yaml
-      command: hw/{w}/controls_command  # an input of the board node's command mux
-      state: hw/{w}/state
-      health: hw/{w}/health
-    wheel:                     # the same for every wheel board
-      steer_motor: motor1      # its duty, its angle (rad) and its limit switches
-      drive_motor: motor2      # its duty and its velocity (rad/s at the wheel)
-    # Rover, 2026-12-16. cmd_sign flips the duty sent, read_sign the reading. fr, br from 2026-12-15, fl
-    # from a GUI test on 12-16. bl_steer flipped both ways: it steered mirrored. fr_drive read -1 after it ran away.
-    # read_scale (default 1.0): fr_drive turns 1.9 times faster than its board reports (timed hand runs, 2026-12-16).
-    joints:
-      fr_drive: {cmd_sign: 1.0, read_sign: -1.0, read_scale: 1.9, deadband: 0.1}
-      fr_steer: {cmd_sign: 1.0, read_sign: -1.0}
-      fl_drive: {cmd_sign: 1.0, read_sign: -1.0, deadband: 0.1}
-      fl_steer: {cmd_sign: 1.0, read_sign: 1.0}
-      br_drive: {cmd_sign: 1.0, read_sign: -1.0, deadband: 0.1}
-      br_steer: {cmd_sign: 1.0, read_sign: 1.0}
-      bl_drive: {cmd_sign: -1.0, read_sign: 1.0, deadband: 0.1}   # motor flipped on the rover 2026-12-16 evening, as bl_steer
-      bl_steer: {cmd_sign: -1.0, read_sign: 1.0}
+# The wheel hardware of the real rover (the board topics, signs, counts per turn and calibration of its
+# sensors) is in configs/joints/mobility/, read by wheel_joints of rover_joints.
 
 # No IMU on the rover yet, so wheel odometry owns odom -> base_footprint.
 wheel_odometry:

@@ -10,7 +10,8 @@ import math
 import struct
 from dataclasses import replace
 
-from rover_configs import ConfigHashes, ConfigLoader
+import yaml
+from rover_configs import ConfigFiles, ConfigHashes, ConfigLoader
 from rover_motor_model.joint_plant import JointPlant
 from rover_motor_model.motor_settings import (
     DRIVE_MOTOR,
@@ -46,7 +47,7 @@ class FakeWheelBoard:
             for motor in ("motor1", "motor2")
         }
         self.limit_angle = RoverValues.limits()["steer_limit"]
-        self.encoders = RoverValues.motors()["encoders"]
+        self.encoders = self._encoders()
         end = self.limit_angle + 0.01
         self.steer = JointPlant(STEER_MOTOR, replace(STEER_PLANT, pos_min=-end, pos_max=end))
         self.drive = JointPlant(DRIVE_MOTOR, DRIVE_PLANT)
@@ -55,6 +56,20 @@ class FakeWheelBoard:
         self.mute = False
         self.limits = (False, False)  # left, right
         self.reboot()
+
+    @staticmethod
+    def _encoders():
+        """The counts per turn of the sensors: the magnet's from rover_motors.yaml, the quadrature
+        ones from the wheel hardware's file (configs/joints/mobility/wheels.yaml), as the node reads."""
+        wheels = ConfigFiles().path("joints/mobility/wheels.yaml").read_text(encoding="utf-8")
+        found = yaml.safe_load(wheels)["wheel_joints"]["ros__parameters"]
+        return {
+            "steer_mag_counts_per_rev": RoverValues.motors()["encoders"][
+                "steer_mag_counts_per_rev"
+            ],
+            "steer_quad_counts_per_rev": found["steer_counts_per_turn"],
+            "drive_ticks_per_rev": found["drive_counts_per_turn"],
+        }
 
     @staticmethod
     def _reading_at_rest(sensor):

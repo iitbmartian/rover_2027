@@ -1,0 +1,69 @@
+# The wheel hardware of the real rover, read by the node wheel_joints of rover_joints (the only node
+# that takes it): which board and motor is each joint, the signs, the counts per turn, the duty limits
+# and the timeouts. Read at start; a live value applies at once (the parameter table of wheel_joints
+# says which). The boards are in configs/can/, what was measured of the sensors in calibration/ beside
+# this file, the drive control in configs/mobility/.
+# [ELEC] is taken from the electronics code, [OPEN Qn] is a guess (open questions in that file).
+wheel_joints:
+  ros__parameters:
+    update_rate: 100.0         # [ELEC] commands at 100 Hz; Hz of the joint states while no set completes
+    # a new mobility/effort_cmd (and a brake that engages) is sent at once, the timer only repeats
+    # The next two go with update_rate: min_send_interval at most 1/update_rate, repeat_after from
+    # 1/update_rate to effort_timeout.
+    min_send_interval: 0.008   # s, smallest spacing of two sends (not for an engaging brake)
+    repeat_after: 0.02         # s without a new effort before the last one is repeated at update_rate
+    effort_timeout: 0.25       # s without an effort, then zeros; also how long the sent effort counts as fresh
+    max_duty: 0.9              # [OPEN Q3]
+    deadband: 0.05             # [OPEN Q3, Q22] duty needed to overcome static friction
+    start_effort: 0.15         # an effort from this size turns the duty on
+    stop_effort: 0.12          # and one below this turns it off, in between it holds (no chatter)
+    feedback_max_wait: 0.06    # s without a complete set, then the timer publishes what is fresh
+    max_stamp_offset: 0.5      # s, a sample stamped further from the node clock is dropped
+    source_timeout: 0.15       # s without data of a wheel: dropped, and its wheel angle holds
+    require_health: true       # a wheel counts and is commanded only while hw/<w>/health is ready
+    health_timeout: 2.0        # s, an older hw/<w>/health counts as none
+    restart_delay: 0.5         # s from the first change of a restart parameter to the restart (switches, depths, topics, wheel map, signs); changes inside it share it
+    # history of each hw/<w>/state subscription: kept short, so a busy computer skips old samples and
+    # reads the newest instead of working through a backlog that is all too late
+    state_depth: 5
+    command_depth: 1           # only the newest command
+    topics:                    # {w} is the wheel name; the board nodes' topics of configs/can/boards.yaml
+      command: hw/{w}/controls_command  # an input of the board node's command mux
+      state: hw/{w}/state
+      health: hw/{w}/health
+    wheel:                     # the same for every wheel board
+      steer_motor: motor1      # its duty, its quadrature count, its magnet, its rate sensor and its limit switches
+      drive_motor: motor2      # its duty and its quadrature count
+
+    # The encoders. 7 pulses * 4 edges * 576 = 16128 and 5281.1 * 2 = 10562, from the team's fr wheel
+    # firmware code (docs/plans/2026-12-09-fr-wheel-firmware-review.md), still to be confirmed by
+    # electronics. A wheel's own measured value is counts_per_turn in calibration/sensors.yaml.
+    steer_counts_per_turn: 16128.0   # quadrature counts of one steering turn
+    drive_counts_per_turn: 10562.0   # quadrature counts of one wheel turn
+    drive_rate_window: 0.04    # s over which the drive speed is taken from the counts
+    # A new drive speed counts 1/20 per 10 ms, so one reading is no jerk. The speed loop and the
+    # odometry see a change about 0.2 s later: check the first drive with the wheels lifted.
+    drive_speed_new_weight: 0.05
+    drive_speed_weight_period: 0.01
+
+    # The steering filter's limits, in rad and s. Its noise is in calibration/filter.yaml.
+    steer_filter:
+      motor_time_constant: 0.15  # s, the rate decays with it
+      slip_limit: 0.1745       # rad (10 deg): encoder and magnet further apart than this anchor the encoder again
+      slip_hold: 1.0           # s the slip stays reported
+      magnet_timeout: 0.2      # s without a magnet reading restarts the filter
+      encoder_stall: 3.0       # s with the same count and the encoder is not fused
+      max_step: 0.05           # s, the longest predict step over a gap between two frames
+
+    # Rover, 2026-12-16. cmd_sign flips the duty sent, read_sign the reading. fr, br from 2026-12-15, fl
+    # from a GUI test on 12-16. bl_steer flipped both ways: it steered mirrored. fr_drive read -1 after it ran away.
+    # read_scale (default 1.0): fr_drive turns 1.9 times faster than its board reports (timed hand runs, 2026-12-16).
+    joints:
+      fr_drive: {cmd_sign: 1.0, read_sign: -1.0, read_scale: 1.9, deadband: 0.1}
+      fr_steer: {cmd_sign: 1.0, read_sign: -1.0}
+      fl_drive: {cmd_sign: 1.0, read_sign: -1.0, deadband: 0.1}
+      fl_steer: {cmd_sign: 1.0, read_sign: 1.0}
+      br_drive: {cmd_sign: 1.0, read_sign: -1.0, deadband: 0.1}
+      br_steer: {cmd_sign: 1.0, read_sign: 1.0}
+      bl_drive: {cmd_sign: -1.0, read_sign: 1.0, deadband: 0.1}   # motor flipped on the rover 2026-12-16 evening, as bl_steer
+      bl_steer: {cmd_sign: -1.0, read_sign: 1.0}
