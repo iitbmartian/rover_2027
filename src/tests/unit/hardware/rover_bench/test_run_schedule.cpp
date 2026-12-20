@@ -122,6 +122,20 @@ TEST(RunSchedule, AllZeroIsRefused)
   EXPECT_EQ(runs.start("fr", {}, 1.0, 0.0), "every value is 0: nothing to run");
 }
 
+TEST(RunSchedule, AZeroForABoxTheBoardLacksIsNotGivenButAnyOtherValueIsRefused)
+{
+  auto runs = schedule();
+  const Values typed{{"motor1", 0.2}, {"motor2", 0.0}, {"input_velocity", 0.0}};  // goal defaults
+  EXPECT_EQ(runs.given("fr", typed), (Values{{"motor1", 0.2}, {"motor2", 0.0}}));
+  EXPECT_EQ(runs.start("fr", runs.given("fr", typed), 2.0, 0.0), "");
+  const Values wrong{{"motor1", 0.2}, {"input_velocity", 0.3}};
+  EXPECT_EQ(runs.given("fr", wrong), wrong);  // kept, so that start says why
+  EXPECT_EQ(
+    runs.start("fr", runs.given("fr", wrong), 2.0, 0.0),
+    "fr has no input_velocity: it has motor1, motor2");
+  EXPECT_EQ(runs.given("drill", typed), typed);
+}
+
 TEST(RunSchedule, AnUnknownBoxOrBoardIsRefused)
 {
   auto runs = schedule();

@@ -4,10 +4,12 @@
 # stops the run the same way. The brake is above the Bench: engaged, it ends a run and refuses a new one.
 # There is no limit on duty or time. Refused, with the reason: a duty outside -1 to 1, a servo outside
 # 0 to 1, a value the board has no motor for, seconds that are not a number above 0, every value 0.
+# A box the board does not have counts as not given when it is exactly 0 (the default) or NaN; any other
+# value for it is refused. So "{board: fr, motor1_duty: 0.2, seconds: 2}" runs fr.
 string board              # a board of configs/bench/boards.yaml: fr, wrist, shoulder, ...
-float64 motor1_duty       # STM32 motor driver 1: -1 to 1, sign: direction, size: PWM; NaN: not sent
-float64 motor2_duty       # STM32 board, motor driver 2, as motor1_duty; NaN: not sent
-float64 input_velocity    # ODrive axis: turn/s of the motor; NaN: not sent
+float64 motor1_duty       # STM32 motor driver 1: -1 to 1, sign: direction, size: PWM; default 0
+float64 motor2_duty       # STM32 board, motor driver 2, as motor1_duty; default 0
+float64 input_velocity    # ODrive axis: turn/s of the motor; default 0
 float64 seconds           # s the run lasts, above 0
 float64 servo -1.0        # board with a servo: its position, 0 to 1; below 0: not sent
 ---

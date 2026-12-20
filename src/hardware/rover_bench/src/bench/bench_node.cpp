@@ -49,7 +49,8 @@ using Stm32Command = rover_msgs::msg::Stm32BoardCommand;
 using ServoCommand = rover_msgs::msg::Stm32ServoBoardCommand;
 using OdriveCommand = rover_msgs::msg::OdriveBoardCommand;
 
-// {box: value} of a goal: every field that is set, that is not NaN and, for the servo, not below 0.
+// {box: value} of a goal: every field that is not NaN and, for the servo, not below 0. A field the
+// board has no box for and that is 0 is dropped later by RunSchedule::given, as it is the default.
 Values goal_values(const BenchRun::Goal & goal)
 {
   Values values;
@@ -226,7 +227,8 @@ private:
       why = "no command mux of " + asked.board + " listens: is its board node running?";
     } else {
       why = schedule_->start(
-        asked.board, goal_values(asked), asked.seconds, rover_can_bus::steady_now());
+        asked.board, schedule_->given(asked.board, goal_values(asked)), asked.seconds,
+        rover_can_bus::steady_now());
     }
     if (!why.empty()) {
       finish(goal, "refused", why, false);

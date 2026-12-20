@@ -99,6 +99,28 @@ def test_a_run_sends_its_duties_then_zeros_then_nothing(ros, tmp_path):
 
 
 @pytest.mark.limit(60)
+def test_a_goal_left_at_its_defaults_for_the_boxes_the_board_lacks_runs(ros, tmp_path):
+    side = BenchSide()
+    with ros.running(side), BenchProcess.running(tmp_path) as node:
+        side.wait_for_bench()
+        # what `ros2 action send_goal` sends: input_velocity and the servo stay at their defaults
+        goal = BenchRun.Goal(board=BOARD, motor1_duty=0.2, seconds=0.5)
+        future = side.run.send_goal_async(goal)
+        wait_for(future.done, 5.0, "the goal accepted")
+        answer = BenchSide.result(future.result())
+        assert (answer.result.outcome, answer.result.reason) == ("finished", "")
+        assert 0.2 in side.duties()
+        # the same goal with a value for a box that fr lacks is refused with the reason
+        wrong = BenchRun.Goal(board=BOARD, motor1_duty=0.2, input_velocity=0.3, seconds=0.5)
+        future = side.run.send_goal_async(wrong)
+        wait_for(future.done, 5.0, "the goal answered")
+        answer = BenchSide.result(future.result())
+        assert answer.result.outcome == "refused"
+        assert answer.result.reason == "fr has no input_velocity: it has motor1, motor2"
+        assert node.alive(), node.output()
+
+
+@pytest.mark.limit(60)
 def test_a_cancel_stops_the_run_with_zeros(ros, tmp_path):
     side = BenchSide()
     with ros.running(side), BenchProcess.running(tmp_path) as node:

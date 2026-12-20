@@ -87,6 +87,18 @@ std::string RunSchedule::time_refusal(
   return "";
 }
 
+Values RunSchedule::given(const std::string & board, const Values & values) const
+{
+  const BoardForm * found = form(board);
+  Values kept;
+  for (const auto & value : values) {
+    if (found == nullptr || found->box(value.first) != nullptr || value.second != 0.0) {
+      kept.insert(value);
+    }
+  }
+  return kept;
+}
+
 void RunSchedule::stop(const std::string & board)
 {
   if (runs_.erase(board) > 0 || zeros_.count(board) > 0) {

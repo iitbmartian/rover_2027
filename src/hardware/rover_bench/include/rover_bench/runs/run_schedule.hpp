@@ -34,6 +34,12 @@ public:
   std::string start(
     const std::string & board, const Values & values, double seconds, double now);
 
+  // `values` as a goal types them, without the zeros of boxes the board does not have: a client that
+  // fills every field of a goal with its default 0 gives the box of another class of board as 0,
+  // which is as good as not given. A value that is not 0 stays, so that start refuses it with its
+  // reason. An unknown board gives `values` unchanged.
+  Values given(const std::string & board, const Values & values) const;
+
   // End a board's run now; zeros follow. Nothing for a quiet board.
   void stop(const std::string & board);
 
