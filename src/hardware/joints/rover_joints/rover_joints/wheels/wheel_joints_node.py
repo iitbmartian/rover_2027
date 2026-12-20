@@ -309,6 +309,8 @@ class WheelJointsNode(AdapterNode):
             )
             return
         self.gate.take(msg, self._seconds())
+        if msg.restarted == 1:
+            self.tracks[wheel].board_restarted()
 
     def on_state(self, msg, wheel):
         """One state of one wheel board. A state naming another board is dropped."""

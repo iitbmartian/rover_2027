@@ -10,6 +10,10 @@ class ContinuousAngle:
     representation nearest to the one before, so a wheel turning on through 180 deg reads 190 deg,
     not -170 deg. The first angle after `restart` stays in -pi..pi.
 
+    A wheel whose board was silent goes on from the angle before: it cannot have made most of a turn
+    in a dropout. The first angle after the start of the node is a guess of the turn, so start with
+    the wheels within half a turn of the front.
+
     A wrong magnet zero puts the jump of the filter's angle inside the wheel's real travel; a loop
     that sees the sign flip drives the wheel into its limit switch.
 
@@ -23,7 +27,7 @@ class ContinuousAngle:
         self._last = None
 
     def restart(self):
-        """The next angle starts again in -pi..pi: a lost board, a new calibration, no angle."""
+        """The next angle starts again in -pi..pi: a new calibration."""
         self._last = None
 
     def update(self, angle):

@@ -11,8 +11,8 @@ pytestmark = pytest.mark.unit
 TURN = 10562.0
 
 
-def counter(window=0.04):
-    return DriveCounter(DriveCounterSettings(ticks_per_rev=TURN, rate_window=window))
+def counter():
+    return DriveCounter(DriveCounterSettings(ticks_per_rev=TURN))
 
 
 def test_the_first_sample_is_angle_zero_and_no_speed():
@@ -29,12 +29,29 @@ def test_example_c_88_counts_in_10_ms_over_the_wrap_is_5_235_rad_per_s():
     assert estimate.speed == pytest.approx(5.235, abs=0.001)
 
 
-def test_the_speed_runs_over_the_window_so_one_count_is_not_a_spike():
-    drive = counter(window=0.04)
-    for i in range(5):
-        drive.update(1000 + (1 if i == 2 else 0) * 1, 0.01 * i)  # a single count at i == 2
-    estimate = drive.update(1001, 0.05)
-    assert abs(estimate.speed) <= 1 / TURN * 2 * math.pi / 0.04 + 1e-9
+def test_the_speed_is_the_step_from_the_reading_before_per_time():
+    drive = counter()
+    drive.update(1000, 0.0)
+    drive.update(1040, 0.01)
+    assert drive.update(1060, 0.02).speed == pytest.approx(20 / TURN * 2 * math.pi / 0.01)
+
+
+def test_the_average_is_19_parts_of_the_last_speed_and_one_part_of_the_new_one():
+    drive = averaged()
+    speeds = [drive.update(count, 0.01 * i).speed for i, count in enumerate((0, 80, 200))]
+    per_count = 2 * math.pi / TURN / 0.01
+    assert speeds[2] == pytest.approx((19 * 80 + 120) / 20 * per_count)
+
+
+def test_a_counter_that_restarts_is_no_motion():
+    drive = averaged()
+    drive.update(40000, 0.0)
+    angle = drive.update(40080, 0.01).angle
+    jumped = drive.update(0, 0.10)  # 40080 counts in 90 ms: no motor does that
+    assert (jumped.angle, jumped.speed) == (angle, None)
+    drive.counter_restarted()
+    assert drive.update(500, 0.20).angle == angle
+    assert drive.update(580, 0.21).angle == pytest.approx(angle + 80 / TURN * 2 * math.pi)
 
 
 def test_a_backward_wheel_has_a_negative_speed_and_angle():
@@ -49,8 +66,8 @@ def test_the_angle_goes_on_over_many_wraps():
     drive = counter()
     raw, total = 0, 0
     for i in range(400):
-        raw = (raw + 9000) % 65536
-        total += 9000 if i else 0  # the first count is the zero
+        raw = (raw + 900) % 65536
+        total += 900 if i else 0  # the first count is the zero
         estimate = drive.update(raw, 0.010 * i)
     assert estimate.angle == pytest.approx(total / TURN * 2 * math.pi)
 
@@ -59,7 +76,6 @@ def averaged():
     return DriveCounter(
         DriveCounterSettings(
             ticks_per_rev=TURN,
-            rate_window=0.01,
             average=SpeedAverageSettings(new_weight=0.05, weight_period=0.01),
         )
     )
@@ -106,5 +122,5 @@ def test_a_new_weight_applies_while_the_counter_runs():
     drive = averaged()
     drive.update(0, 0.0)
     drive.update(0, 0.01)
-    drive.configure(DriveCounterSettings(ticks_per_rev=TURN, rate_window=0.01))
+    drive.configure(DriveCounterSettings(ticks_per_rev=TURN))
     assert drive.update(80, 0.02).speed == pytest.approx(80 / TURN * 2 * math.pi / 0.01)

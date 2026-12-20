@@ -15,6 +15,15 @@ It also holds the two calibration windows. It sits in `hardware/joints`, below `
 Topics, types and QoS are in [`contract.yaml`](contract.yaml). All values are in
 [`configs/joints/mobility`](../../../../configs/joints/mobility/README.md).
 
+## Run
+
+```bash
+ros2 launch rover_bringup hardware.launch.py     # with the buses, the boards and the Bench
+ros2 launch rover_joints joints.launch.py        # wheel_joints alone, when the board nodes run already
+```
+
+It loads `wheels.yaml`, `sensors.yaml` and `filter.yaml` of `configs/joints/mobility`, then the files of `params:=`.
+
 ## What `wheel_joints` does
 
 - Counts per turn are `encoder_counts_per_motor_turn x gear_ratio`, unless `sensors.yaml` holds a measured value.
@@ -24,7 +33,9 @@ Topics, types and QoS are in [`contract.yaml`](contract.yaml). All values are in
 - A position is never averaged: the steering angle is one filtered value per wheel (`wheels/steering/steer_filter.py`:
   magnet, encoder and gyro in a two-state Kalman filter with a play band).
 - The steering angle is continuous (`continuous_angle.py`): it goes past 180 deg as 190 deg and does not wrap to
-  -170 deg. A wrapped angle makes the controller turn the other way and drive the wheel into its end stop.
+  -170 deg. A wrapped angle makes the controller turn the other way and drive the wheel into its end stop. A short
+  dropout of the board or the magnet keeps the turn. A start of the node cannot know the turn and takes the angle
+  within 180 deg of the front.
 - `joint_states` goes out only when all four steering joints are usable, so the controller never steers on three
   wheels and a guess.
 - `joint_health` goes out every cycle, with a row per joint and the reasons a joint is not usable, in a fixed order
@@ -46,8 +57,8 @@ wired the other way, set `limit_guard: false` for it until it is rewired.
 ## Calibrate a wheel
 
 Both windows run the motor through the Bench action `bench/run` (never around the command mux), so the brake, the
-timeouts and the board's own limits stay in force. Lift the wheel, start `hardware.launch.py` and `mobility.launch.py`,
-and keep a hand near the power cut.
+timeouts and the board's own limits stay in force. Lift the wheel, start `hardware.launch.py` and the
+brake (`ros2 launch rover_teleop teleop.launch.py input:=none`), and keep a hand near the power cut.
 
 ```bash
 rover calibrate sensors --wheel fr    # steps, in this order

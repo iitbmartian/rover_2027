@@ -57,8 +57,7 @@ wheel_joints:
       # sensor window (turn the wheel 5 times by hand).
       gear_ratio: 377.22
 
-    drive_rate_window: 0.04    # s over which the drive speed is taken from the counts
-    # A new drive speed counts 1/20 per 10 ms, so one reading is no jerk. The speed loop and the
+    # The drive speed of a reading is its step from the one before, per time. It counts 1/20 per 10 ms, so one reading is no jerk. The speed loop and the
     # odometry see a change about 0.2 s later: check the first drive with the wheels lifted.
     drive_speed_new_weight: 0.05
     drive_speed_weight_period: 0.01

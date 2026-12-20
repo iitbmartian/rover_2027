@@ -1,8 +1,9 @@
-"""The same board values give the same angles and speeds as the WheelTrack of the old drive control.
+"""The same board values give the angles, rates and positions of the old drive control's WheelTrack.
 
 The sequences are synthetic. GOLDEN holds what that WheelTrack (rover_drive_control.estimation of
 pull request 196) gave for them, taken once. The board values reach the new one in the nested
-messages of rover_msgs, where the old one read flat fields.
+messages of rover_msgs, where the old one read flat fields. The drive speed is left out: it is the
+step between two readings now, see test_drive_counter.py.
 """
 
 import math
@@ -20,7 +21,7 @@ pytestmark = pytest.mark.unit
 STEPS = 300
 EVERY = 25  # the numbers of GOLDEN are every 25th step and the last one
 SETTINGS = WheelTrackSettings(
-    drive=DriveCounterSettings(ticks_per_rev=10562.0, rate_window=0.04),
+    drive=DriveCounterSettings(ticks_per_rev=10562.0),
     calibration=WheelCalibration(
         steer=MotorCalibration(
             magnet_zero=811,
@@ -86,7 +87,6 @@ def sample(track):
         known(track.angle),
         known(track.angle_rate),
         known(track.position),
-        known(track.speed),
         track.limit1,
     )
 
@@ -102,21 +102,21 @@ def replay():
     return found
 
 
-NAMES = ("angle", "rate", "position", "speed", "limit1")
-GOLDEN = [  # angle, angle_rate, position, speed, limit1; None: unknown
-    (0.0, 0.29968533, 0.0, None, False),
-    (0.186687644, 0.274332514, -0.036882928, -0.267698673, False),
-    (0.341703197, 0.201723426, -0.148721485, -0.565141644, False),
-    (0.438355993, 0.094596662, -0.334325899, -0.862584614, False),
-    (0.459858302, -0.028716902, -0.594885941, -1.160027585, True),
-    (0.402077365, -0.147116606, -0.92921184, -1.457470555, False),
-    (None, 0.0, -1.320646789, None, False),  # the board was not ready
-    (0.104013054, -0.292442677, -1.821540751, -2.052356496, False),
-    (-0.086841053, -0.294501737, -2.379543763, -2.349799466, False),
-    (-0.262634298, -0.246167467, -3.011312633, -2.647242437, False),
-    (-0.393534268, -0.155710529, -3.71803713, -2.944685407, False),
-    (-0.457035719, -0.038609361, -4.498527485, -3.242128378, False),
-    (-0.443813995, 0.080292194, -5.318280311, -3.539571348, False),
+NAMES = ("angle", "rate", "position", "limit1")
+GOLDEN = [  # angle, angle_rate, position, limit1; None: unknown
+    (0.0, 0.29968533, 0.0, False),
+    (0.186687644, 0.274332514, -0.036882928, False),
+    (0.341703197, 0.201723426, -0.148721485, False),
+    (0.438355993, 0.094596662, -0.334325899, False),
+    (0.459858302, -0.028716902, -0.594885941, True),
+    (0.402077365, -0.147116606, -0.92921184, False),
+    (None, 0.0, -1.320646789, False),  # the board was not ready
+    (0.104013054, -0.292442677, -1.821540751, False),
+    (-0.086841053, -0.294501737, -2.379543763, False),
+    (-0.262634298, -0.246167467, -3.011312633, False),
+    (-0.393534268, -0.155710529, -3.71803713, False),
+    (-0.457035719, -0.038609361, -4.498527485, False),
+    (-0.443813995, 0.080292194, -5.318280311, False),
 ]
 
 
@@ -124,9 +124,7 @@ def test_the_new_track_gives_what_the_old_one_gave():
     found = replay()
     assert len(found) == len(GOLDEN)
     for step, (new, old) in enumerate(zip(found, GOLDEN, strict=True)):
-        for name, a, b in zip(
-            ("angle", "rate", "position", "speed", "limit1"), new, old, strict=True
-        ):
+        for name, a, b in zip(NAMES, new, old, strict=True):
             if b is None or isinstance(b, bool):
                 assert a == b, f"sample {step} {name}"
             else:

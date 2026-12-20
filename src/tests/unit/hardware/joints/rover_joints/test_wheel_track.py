@@ -15,7 +15,7 @@ from rover_msgs.msg import Stm32Encoder, Stm32Imu, Stm32MagneticEncoder, Stm32Mo
 pytestmark = pytest.mark.unit
 
 TURN = 2.0 * math.pi
-SETTINGS = WheelTrackSettings(drive=DriveCounterSettings(ticks_per_rev=1000.0, rate_window=0.04))
+SETTINGS = WheelTrackSettings(drive=DriveCounterSettings(ticks_per_rev=1000.0))
 
 
 def stamp(seconds):
@@ -90,7 +90,7 @@ def test_a_steering_angle_past_half_a_turn_is_negative():
     assert track.angle == pytest.approx(-math.pi / 2, abs=1e-3)
 
 
-def test_the_steering_angle_goes_on_past_180_deg_and_starts_again_after_a_lost_board():
+def test_the_steering_angle_goes_on_past_180_deg_and_keeps_its_turn_after_a_lost_board():
     track, angles = WheelTrack(SETTINGS), []
     counts = 16128 / 4096  # quadrature counts per magnet count
     for i in range(100):  # from 158 deg on at 35 deg/s: the filter's own angle wraps at 180 deg
@@ -108,7 +108,7 @@ def test_the_steering_angle_goes_on_past_180_deg_and_starts_again_after_a_lost_b
     assert track.angle is None
     for i in range(1, 21):
         track.take(11.0 + i * 0.010, *motors(11.0 + i * 0.010, **still), ready=True)
-    assert track.angle == pytest.approx(still["magnet"] * TURN / 4096 - TURN, abs=1e-3)
+    assert track.angle == pytest.approx(still["magnet"] * TURN / 4096, abs=1e-3)
 
 
 def test_the_steering_follows_a_turn_and_reports_its_rate():
@@ -178,7 +178,7 @@ def test_a_new_setting_applies_while_the_track_runs_and_keeps_the_position():
     run(track, 11, count=lambda i: 10 * i)
     position = track.position
     track.configure(
-        WheelTrackSettings(drive=DriveCounterSettings(ticks_per_rev=1000.0, rate_window=0.1))
+        WheelTrackSettings(drive=DriveCounterSettings(ticks_per_rev=1000.0, max_gap=2.0))
     )
     assert track.position == position
 
@@ -197,6 +197,27 @@ def test_the_calibration_gives_the_angle_from_the_zero_and_turns_the_drive_over(
     assert track.position == pytest.approx(-TURN * 100.0 / 1000.0)
 
 
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"drive": MotorCalibration(quad_sign=1)},
+        {"drive": MotorCalibration(quad_sign=-1, coupling=500.0)},
+        {"steer": MotorCalibration(quad_sign=-1), "drive": MotorCalibration(quad_sign=-1)},
+    ],
+    ids=["drive sign", "coupling", "steering sign"],
+)
+def test_a_new_calibration_while_driving_does_not_jump_the_position(changed):
+    track = calibrated()
+    run(track, 11, count=lambda i: 3000 + 10 * i, steer_count=lambda i: 7000 + 5 * i)
+    before = track.position
+    track.configure(replace(SETTINGS, calibration=WheelCalibration(**changed)))
+    assert track.position == before
+    for i in range(1, 3):
+        t = 10.1 + i * 0.010
+        track.take(t, *motors(t, count=3100 + 10 * i, steer_count=7050 + 5 * i), ready=True)
+    assert abs(track.position - before) < TURN * 25.0 / 1000.0
+
+
 def test_sensors_that_disagree_leave_the_angle_unknown_until_calibrated_again():
     track = calibrated()
     run(track, 40, magnet=lambda i: 20 * i, count=0)  # the quadrature never moves
@@ -208,6 +229,37 @@ def test_sensors_that_disagree_leave_the_angle_unknown_until_calibrated_again():
     )
     run(track, 5, magnet=1, count=0)
     assert not track.disagrees and track.angle == pytest.approx(0.0, abs=1e-3)
+
+
+@pytest.mark.parametrize("gap", [0.02, 5.0], ids=["not ready", "silent for long"])
+def test_a_dropout_after_a_turn_is_no_disagreement_of_the_sensors(gap):
+    track = WheelTrack(SETTINGS)
+    counts = 16128 / 4096  # both sensors see the same turn
+    turn = {"magnet": lambda i: 4 * i, "steer_count": lambda i: round(4 * i * counts)}
+    run(track, 100, **turn)
+    if gap < 1.0:
+        track.take(11.0, *motors(11.0, magnet=400), ready=False)
+    for i in range(60):  # the wheel was turned on by hand in the dropout
+        t = 11.0 + gap + i * 0.010
+        track.take(t, *motors(t, magnet=900, steer_count=round(900 * counts)), ready=True)
+    assert not track.disagrees and track.angle == pytest.approx(900 * TURN / 4096, abs=1e-3)
+
+
+@pytest.mark.parametrize("count", [40000, 12000, 65000])
+def test_a_board_that_restarts_its_counter_is_no_motion_of_the_wheel(count):
+    track = WheelTrack(SETTINGS)
+    run(track, 100, count=count, magnet=512)
+    position, speeds = track.position, []
+    for i in range(130):  # frames come at once, 80 ms later the board says for 1 s it restarted
+        t, told = 11.05 + i * 0.010, 8 <= i < 108
+        if told:
+            track.board_restarted()
+        track.take(t, *motors(t, count=0, magnet=512), ready=not told)
+        speeds.append(track.speed or 0.0)
+    missed = 536 if count == 65000 else 0  # so close to the wrap a restart looks like a step
+    assert abs(track.position - position) == pytest.approx(TURN * missed / 1000.0)
+    assert missed or max(map(abs, speeds)) == 0.0
+    assert not track.disagrees and track.angle == pytest.approx(math.pi / 4, abs=1e-3)
 
 
 def coupled(counts_per_turn):
@@ -266,7 +318,6 @@ def test_new_counts_per_turn_keep_the_position_of_the_wheel():
 AVERAGED = WheelTrackSettings(
     drive=DriveCounterSettings(
         ticks_per_rev=1000.0,
-        rate_window=0.04,
         average=SpeedAverageSettings(new_weight=0.05, weight_period=0.01),
     )
 )

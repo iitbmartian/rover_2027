@@ -1,8 +1,6 @@
-"""wheel_joints against fake board topics (hw/<w>/state, hw/<w>/health,
-hw/<w>/controls_command), checked
-with the wheel chain cases of support/board_cases/chains.yaml through the views of the wheel book:
-mobility/effort_cmd to the duties of motor1 (steering) and motor2 (drive), and the joint health
-when no board state comes."""
+"""wheel_joints against fake board topics (hw/<w>/state, hw/<w>/health, hw/<w>/controls_command):
+mobility/effort_cmd to the duties of motor1 (steering) and motor2 (drive), with the wheel chain
+cases of support/board_cases/chains.yaml, and the counts of the boards to mobility/joint_states."""
 
 import math
 import struct
@@ -20,7 +18,7 @@ from wheel_joints_rig import JointsRig
 pytestmark = pytest.mark.ros
 
 CHAINS = case_file("chains")
-COMMAND, FEEDBACK = CHAINS["wheel_command"], CHAINS["wheel_feedback"]
+COMMAND = CHAINS["wheel_command"]
 JOINT_FILES = [
     ConfigFiles().path(name)
     for name in (
@@ -242,6 +240,7 @@ def test_no_steering_duty_goes_into_a_pressed_end_stop_and_the_row_says_so(
 ):
     """limit1 blocks a negative duty and limit2 a positive one, as sent to the board: one of the
     two efforts is cut whatever cmd_sign is, and the other goes through."""
+    commanded.keep_ready = True
     commanded.limits = {"fl": pressed}
     commanded.efforts = {"fl_steer": effort}
     wait_for(lambda: commanded.health().get("fl_steer"), 10.0, "the health report")
@@ -266,9 +265,57 @@ def test_no_steering_duty_goes_into_a_pressed_end_stop_and_the_row_says_so(
 
 @pytest.mark.limit(60)
 def test_a_wheel_with_no_switches_reported_is_not_held_back(commanded):
+    commanded.keep_ready = True
     commanded.limits = {"fl": (-1, -1)}
     commanded.efforts = {"fl_steer": 0.5}
     wait_for(lambda: commanded.last_duty("fl") not in (None, (0.0, 0.0)), 8.0, "a duty")
     wait_for(lambda: commanded.health().get("fl_steer"), 10.0, "the health report")
     values = {kv.key: kv.value for kv in commanded.health()["fl_steer"].values}
     assert values["limit1"] == values["limit2"] == "not_reported"
+
+
+def newest(rig):
+    """{joint: (position, velocity)} of the newest mobility/joint_states, empty before any."""
+    found = rig.joint_states()
+    if not found:
+        return {}
+    last = found[-1]
+    return dict(zip(last.name, zip(last.position, last.velocity, strict=True), strict=True))
+
+
+@pytest.mark.limit(60)
+def test_the_counts_of_the_boards_become_the_angles_of_the_joints(commanded):
+    """fl of the config files: magnet zero 3466 of 4096, drive 28 x 377.22 counts per turn and
+    read_sign -1. 410 counts below the zero is -0.629 rad, 500 drive counts are -0.297 rad."""
+    commanded.keep_ready = True
+    commanded.magnets = {"fl": 3466 - 410}
+    commanded.limits = {}
+    wait_for(lambda: len(newest(commanded)) == 2 * len(WHEELS), 10.0, "all eight joints")
+    assert newest(commanded)["fl_steer"][0] == pytest.approx(-410 / 4096 * math.tau, abs=0.01)
+    assert newest(commanded)["fl_drive"] == pytest.approx((0.0, 0.0), abs=1e-6)
+    for count in range(50, 501, 50):
+        commanded.drive_counts = {"fl": count}
+        settle(0.1)
+    turned = -500 / (28.0 * 377.22) * math.tau
+    wait_for(
+        lambda: math.isclose(newest(commanded)["fl_drive"][0], turned, abs_tol=1e-3),
+        5.0,
+        "the turn of the wheel",
+    )
+    assert newest(commanded)["fl_drive"][1] < 0.0
+
+
+@pytest.mark.limit(60)
+def test_joint_states_stop_when_one_board_is_no_longer_ready(commanded):
+    """One missing steering angle stops every joint state, so the controller stops the rover."""
+    commanded.keep_ready = True
+    commanded.limits = {}
+    wait_for(lambda: newest(commanded), 10.0, "the joint states")
+    commanded.keep_ready = False
+    commanded.report(healthy=["fr", "fl", "br"], unready=["bl"])
+    settle(0.5)
+    count = len(commanded.joint_states())
+    settle(0.5)
+    assert len(commanded.joint_states()) == count
+    commanded.report()
+    wait_for(lambda: len(commanded.joint_states()) > count, 5.0, "the joint states again")

@@ -35,6 +35,9 @@ class JointsRig:
         self.probe = Probe("wheel_joints_rig")
         self.efforts = None  # {joint: effort} published at 20 Hz while set
         self.limits = None  # {wheel: (limit1, limit2)} of the states published at 20 Hz while set
+        self.magnets = {}  # {wheel: magnet count of the steering}, 0 for a wheel not named
+        self.drive_counts = {}  # {wheel: quadrature count of the drive}, 0 for a wheel not named
+        self.keep_ready = False  # True: every board reports ready at 20 Hz, as a running one does
         self.state = {
             w: self.probe.create_publisher(Stm32BoardState, f"hw/{w}/state", 100) for w in WHEELS
         }
@@ -51,6 +54,8 @@ class JointsRig:
         self.probe.create_timer(0.05, self._publish)
 
     def _publish(self):
+        if self.keep_ready:
+            self.report()
         if self.efforts is not None:
             self.effort.publish(self.effort_message(self.efforts))
         if self.limits is not None:
@@ -58,24 +63,30 @@ class JointsRig:
                 self.send_state(wheel, *self.limits.get(wheel, (0, 0)))
 
     def send_state(self, wheel, limit1=0, limit2=0):
-        """A board state with fresh stamps, both motors still, with these end stop values."""
-        now = self.probe.get_clock().now().to_msg()
-        board_time = float(round(now.nanosec / 1e6) % 64)
+        """A board state with fresh stamps, the counts set on the rig and these end stop values."""
+        clock = self.probe.get_clock().now()
+        now = clock.to_msg()
+        board_time = float(clock.nanoseconds // 1_000_000 % 64)
 
-        def motor():
+        def motor(count=0, magnet=0):
             return Stm32MotorState(
                 stamp=now,
                 board_time=board_time,
                 board_time_range=64.0,
                 limit1=limit1,
                 limit2=limit2,
-                encoder=Stm32Encoder(count=0.0, range=65536.0),
-                magnetic_encoder=Stm32MagneticEncoder(count=0.0, range=4096.0),
+                encoder=Stm32Encoder(count=float(count), range=65536.0),
+                magnetic_encoder=Stm32MagneticEncoder(count=float(magnet), range=4096.0),
                 imu=Stm32Imu(gyro_rate=0.0),
             )
 
         self.state[wheel].publish(
-            Stm32BoardState(header=Header(stamp=now), board=wheel, motor1=motor(), motor2=motor())
+            Stm32BoardState(
+                header=Header(stamp=now),
+                board=wheel,
+                motor1=motor(magnet=self.magnets.get(wheel, 0)),
+                motor2=motor(count=self.drive_counts.get(wheel, 0)),
+            )
         )
 
     @staticmethod

@@ -10,7 +10,6 @@ from rover_joints.wheels.parameters.sensor_parameters import SensorParameters
 from rover_joints.wheels.steering.steer_filter import SteerFilterSettings
 from rover_joints.wheels.wheel_track import WheelTrackSettings
 
-RATE_WINDOW = "drive_rate_window"
 NEW_WEIGHT = "drive_speed_new_weight"  # the share of a new drive speed, at most 1
 WEIGHT_PERIOD = "drive_speed_weight_period"
 MAGNET_COUNTS = "steer.magnet_counts_per_turn"
@@ -26,7 +25,6 @@ LIMITS = (
     "max_step",
 )
 NUMBERS = (
-    RATE_WINDOW,
     NEW_WEIGHT,
     WEIGHT_PERIOD,
     MAGNET_COUNTS,
@@ -111,9 +109,7 @@ class EstimationParameters:
             new_weight=number(NEW_WEIGHT, get), weight_period=number(WEIGHT_PERIOD, get)
         )
         ticks = EstimationParameters.counts_per_turn(wheel, "drive", calibration.drive, get, has)
-        drive = DriveCounterSettings(
-            ticks_per_rev=ticks, rate_window=number(RATE_WINDOW, get), average=average
-        )
+        drive = DriveCounterSettings(ticks_per_rev=ticks, average=average)
         return WheelTrackSettings(
             drive=drive,
             steer=steer,

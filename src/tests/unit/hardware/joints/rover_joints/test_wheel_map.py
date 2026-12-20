@@ -16,7 +16,6 @@ def test_each_duty_goes_to_its_motor():
     assert (command.motor1.duty, command.motor2.duty) == (0.25, -0.5)
     swapped = WheelMap("motor2", "motor1").command(Time(), steer_duty=0.25, drive_duty=-0.5)
     assert (swapped.motor1.duty, swapped.motor2.duty) == (-0.5, 0.25)
-    assert not command.request_check
 
 
 def test_the_motors_of_a_state_are_the_steering_and_the_drive_one():

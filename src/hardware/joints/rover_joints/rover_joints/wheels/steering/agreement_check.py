@@ -30,6 +30,12 @@ class AgreementCheck:
         self._above = 0
         self.disagrees = False
 
+    def rebase(self):
+        """The quadrature count started again: compare from the next sample on. A disagreement that
+        was found stays."""
+        self._reference = None
+        self._above = 0
+
     def take(self, magnet, quad):
         if self._reference is None:
             self._reference = (magnet, quad)

@@ -31,16 +31,34 @@ def test_the_wrap_at_the_range_is_a_small_step_both_ways():
 def test_the_step_is_the_shortest_one_either_side_of_half_the_range():
     forward = unwrap()
     forward.update(0, 0.0)
-    assert forward.update(32767, 0.01) == 32767  # just under half: forward
+    assert forward.update(32767, 2.5) == 32767  # just under half: forward
     backward = unwrap()
     backward.update(0, 0.0)
-    assert backward.update(32769, 0.01) == -32767  # just over half: backward
+    assert backward.update(32769, 2.5) == -32767  # just over half: backward
+
+
+def test_a_step_no_motor_can_make_is_a_counter_that_restarted():
+    counts = unwrap()
+    counts.update(40000, 0.0)
+    counts.update(40080, 0.01)
+    assert counts.update(0, 0.02) == 80
+    assert counts.restarted
+    assert counts.update(90, 0.03) == 170
+
+
+def test_a_restart_that_was_told_adds_no_step_however_small():
+    counts = unwrap()
+    counts.update(500, 0.0)
+    counts.counter_restarted()
+    assert counts.update(0, 0.01) == 0
+    assert counts.restarted
+    assert counts.update(40, 0.02) == 40
 
 
 def test_a_lost_frame_loses_no_distance():
     counts = unwrap()
-    counts.update(65000, 0.0)
-    assert counts.update(2000, 0.05) == 2536  # three frames lost, 65000 to 2000 over the wrap
+    counts.update(65300, 0.0)
+    assert counts.update(120, 0.05) == 356  # four frames lost, over the wrap
 
 
 def test_a_range_that_is_no_multiple_of_a_turn_causes_no_jump():
