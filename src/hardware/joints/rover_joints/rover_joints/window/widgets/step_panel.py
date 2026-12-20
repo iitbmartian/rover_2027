@@ -29,11 +29,17 @@ class StepPanel(QtWidgets.QGroupBox):
         for button in self._buttons.values():
             row.addWidget(button)
         row.addStretch(1)
+        self._row = row
         layout = QtWidgets.QVBoxLayout(self)
         for part in (self._text, row, self._line):
             layout.addWidget(part) if isinstance(part, QtWidgets.QWidget) else layout.addLayout(
                 part
             )
+
+    def add_beside(self, *widgets):
+        """Put these to the right of the buttons."""
+        for widget in widgets:
+            self._row.insertWidget(self._row.count() - 1, widget)  # before the stretch
 
     def add_row(self, *widgets):
         """Put these side by side under the buttons."""

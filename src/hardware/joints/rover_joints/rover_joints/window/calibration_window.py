@@ -1,7 +1,7 @@
 """What the two calibration windows share: the wheel to choose, the steps with their buttons, the
 numbers with Save, the live view, and Stop. A step runs off the screen's thread."""
 
-from rover_joints.window.qt import QtWidgets
+from rover_joints.window.qt import QtCore, QtWidgets
 from rover_joints.window.session.steps import RUNNING
 from rover_joints.window.widgets.job import Job
 from rover_joints.window.widgets.live_view import LiveView
@@ -9,6 +9,7 @@ from rover_joints.window.widgets.number_table import NumberTable
 from rover_joints.window.widgets.step_panel import StepPanel
 
 WHEELS = ("fl", "fr", "bl", "br")
+WAITING_MS = 200  # how often the window looks whether a step waits for data
 STEER_COUNTS = 16128.0  # until a wheel is chosen
 
 
@@ -35,6 +36,10 @@ class CalibrationWindow(QtWidgets.QMainWindow):
         self._current = ""
         self._build(wheels)
         self._choose(wheel or wheels[0])
+        self._running = ""  # the key of the step that runs
+        self._watch = QtCore.QTimer(self)
+        self._watch.timeout.connect(self._show_waiting)
+        self._watch.start(WAITING_MS)
 
     # -- for a window to fill in ---------------------------------------------------------
     def _actions(self, session):
@@ -153,12 +158,18 @@ class CalibrationWindow(QtWidgets.QMainWindow):
             return
         if self._starting(key, name) is False:
             return
+        self._running = key
         self._job = Job(work, self)
         self._job.done.connect(lambda ok, line, k=key, n=name: self._finished(k, n, ok, line))
         self._job.start()
         for panel in self._panels.values():
             panel.allow(())
         self._save.setEnabled(False)
+
+    def _show_waiting(self):
+        """Under the step that runs: that it waits for lost data, for as long as it does."""
+        if self._job is not None:
+            self._panels[self._running].show_state(RUNNING, self.part.session.waiting)
 
     def _finished(self, key, name, ok, line):
         job, self._job = self._job, None

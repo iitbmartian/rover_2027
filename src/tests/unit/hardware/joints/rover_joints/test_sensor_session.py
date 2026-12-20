@@ -8,7 +8,7 @@ from rover_joints.calibration.session.calibration_file import CalibrationFile
 from rover_joints.window.sensors.sensor_session import SensorSession
 from rover_joints.window.session.save import Save
 from rover_joints.window.session.steps import DONE, FAILED, TODO
-from sensor_stand_ins import FOUND, RUNS, SENSORS, Wheel
+from sensor_stand_ins import FOUND, OLD_ZERO, RUNS, SENSORS, Wheel
 
 pytestmark = pytest.mark.unit
 
@@ -31,7 +31,7 @@ def test_a_step_that_is_fitted_is_done_and_its_numbers_are_shown_beside_the_old(
     ok, line = session.zero()
     assert (ok, line) == (True, "zero") and session.board.state("zero") == DONE
     (row,) = session.rows.rows()
-    assert (row.motor, row.key, row.new) == ("steer", "magnet_zero", 500) and row.old == 3466
+    assert (row.motor, row.key, row.new) == ("steer", "magnet_zero", 500) and row.old == OLD_ZERO
 
 
 def test_the_signs_run_each_motor_a_little_each_way(made):
@@ -91,9 +91,34 @@ def test_the_motor_turns_the_steering_towards_straight_and_no_value_changes(made
 
 def test_a_turn_runs_at_the_duty_the_person_set(made):
     session, wheel, *_ = made
-    session.turn_duty = 0.35
+    session.duty["zero"] = 0.35
     session.turn(-1, "large")
     assert wheel.calls == [("run", "steer", -0.35, False)]
+
+
+def test_the_signs_and_the_sweep_run_at_the_duty_the_person_set_for_each(made):
+    session, wheel, *_ = made
+    session.duty.update(signs=0.15, sweep=0.55)
+    session.signs()
+    assert [c[2] for c in wheel.calls if c[0] == "run"] == [0.15, -0.15, 0.15, -0.15]
+    wheel.calls.clear()
+    session.sweep()
+    assert [c[2] for c in wheel.calls if c[0] == "run"] == [0.55, -0.55] * RUNS.sweep.passes
+
+
+@pytest.mark.parametrize("step", ["signs", "sweep"])
+def test_a_duty_changed_while_a_step_runs_waits_for_the_next_run(made, step):
+    session, wheel, *_ = made
+    session.duty[step] = 0.3
+    run = wheel.run
+
+    def changed_meanwhile(*args):
+        session.duty[step] = 0.9
+        return run(*args)
+
+    wheel.run = changed_meanwhile
+    getattr(session, step)()
+    assert {abs(c[2]) for c in wheel.calls if c[0] == "run"} == {0.3}
 
 
 def test_a_turn_after_the_zero_keeps_the_zero(made):
@@ -101,6 +126,15 @@ def test_a_turn_after_the_zero_keeps_the_zero(made):
     session.zero()
     session.turn(1, "small")
     assert session.board.state("zero") == DONE and len(session.rows.rows()) == 1
+
+
+def test_every_step_and_turn_takes_back_an_earlier_stop_first(made):
+    session, wheel, *_ = made
+    for count, step in enumerate((session.zero, session.signs, session.sweep), start=1):
+        step()
+        assert wheel.begun == count
+    session.turn(1, "small")
+    assert wheel.begun == 4
 
 
 def test_a_turn_says_why_the_motor_did_not_run(made):

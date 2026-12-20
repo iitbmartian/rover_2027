@@ -111,6 +111,7 @@ def test_the_file_of_the_rover_gives_the_run_settings():
     [
         (None, {"hold": 0}, "hold"),
         (None, {"hold": "long"}, "hold"),
+        (None, {"retry_seconds": 0}, "retry_seconds"),
         (None, {"record_folder": ""}, "record_folder"),
         (None, {"holdd": 1.0}, "holdd"),
         ("sweep", {"duty": 1.5}, "duty"),
@@ -120,6 +121,7 @@ def test_the_file_of_the_rover_gives_the_run_settings():
         ("signs", {"seconds": math.nan}, "seconds"),
         ("filter", {"speeds": []}, "speeds"),
         ("turn", {"duty": 1.5}, "duty"),
+        ("signs", {"duty": 1.5}, "duty"),
         ("turn", {"small_seconds": 0}, "small_seconds"),
         ("turn", {"large_seconds": "long"}, "large_seconds"),
         (None, {"drive": {"turns": 5}}, "drive"),

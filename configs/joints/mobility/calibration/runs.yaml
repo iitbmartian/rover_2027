@@ -5,7 +5,10 @@
 runs:
   hold: 2.0              # s of one request to the Bench, asked for again at half of it: a window that dies
                          # or loses the network stops the motor within it; at most max_seconds of the box
+  retry_seconds: 60.0    # s a step waits in all for lost board data, its motor standing, before it fails
   record_folder: ~/rover_data/calibration   # every recording, on the computer that calibrates, to fit again later
+  # The duty of turn, signs and sweep is what the sensor window starts with: the box `Duty` of each step
+  # changes it until the window closes.
   # step signs: the wheel is turned a little each way
   signs: {duty: 0.1, seconds: 2.0}
   # step sweep: the steering turned from end to end and back with the drive motor still
@@ -19,7 +22,6 @@ runs:
   zero: {seconds: 1.0}
   # the turn buttons of step zero: the motor brings the steering to straight ahead, a small or a large
   # turn at a press. Unverified on the rover: change the times when a press turns too far or not at all.
-  # duty is what the window starts with: its box "Turn duty" changes it until the window closes
   turn: {duty: 0.2, small_seconds: 0.2, large_seconds: 1.0}   # duty 0 to 1
   # the filter window: the wheel stands still for a time, then the steering goes end to end and back
   # once at each speed. The Bench takes a duty, not a speed, so a speed is a share of `duty`.
