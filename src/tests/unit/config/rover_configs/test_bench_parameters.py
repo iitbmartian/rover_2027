@@ -79,6 +79,23 @@ def test_the_bench_sends_where_the_mux_listens_and_reads_its_source(bench, muxes
     assert bench[f"{board}.state_topic"] == f"hw/{board}/state"
 
 
+def test_the_bench_gets_the_hold_and_the_node_name_of_each_mux(bench, muxes):
+    assert bench["mux_hold"] == 0.5
+    for board in (*WHEELS, *ARM):
+        assert bench[f"{board}.mux_node"] in muxes
+        assert bench[f"{board}.mux_node"] == f"{board}_command_mux"
+    assert all(found["bench_hold"] == bench["mux_hold"] for found in muxes.values())
+
+
+def test_the_bench_sends_several_commands_within_the_hold(bench, muxes):
+    """A mux holds the board for bench_hold after each command, so the Bench must send more than
+    one in that time. This holds for the arm too: while an ODrive axis is not in closed loop its
+    start request comes only every start_retry_period (0.5 s, as long as the hold), and the empty
+    command of every tick between requests (CommandMaker) keeps the hold."""
+    assert all(found["bench_hold"] >= 5 * bench["tick_period"] for found in muxes.values())
+    assert bench["odrive.start_retry_period"] >= min(f["bench_hold"] for f in muxes.values())
+
+
 def test_a_bench_board_that_is_not_on_the_bus_is_refused(tmp_path):
     copy = tmp_path / "configs"
     shutil.copytree(CONFIGS, copy)
