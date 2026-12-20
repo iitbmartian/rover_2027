@@ -18,7 +18,7 @@ from rover_configs.write_parameters import ParameterWriter  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
-PACKAGE = REPO / "src" / "hardware" / "can_bus" / "rover_can_bus"
+PACKAGE = REPO / "src" / "hardware" / "can" / "rover_can_bus"
 LAUNCH = PACKAGE / "launch" / "can.launch.py"
 
 
@@ -156,12 +156,13 @@ def yaml_driver():
     return yaml.safe_load(path.read_text())["can_bus"]["ros__parameters"]
 
 
-def test_the_supervisor_gets_the_hash_of_each_wheel_board(started):
-    from rover_configs.wheel_boards.parameter_composer import ParameterComposer
+def test_the_supervisor_gets_the_hash_of_each_board_that_reports_one(started):
+    from rover_configs.config_hash import ConfigHashes
 
     hashes = setting(started()["can_supervisor"], "board_hash")
-    assert hashes == ParameterComposer.installed().config_hashes()
-    assert sorted(hashes) == ["bl", "br", "fl", "fr"] and len(set(hashes.values())) == 4
+    assert hashes == ConfigHashes.installed().all()
+    assert sorted(hashes) == sorted(["fr", "fl", "br", "bl", "wrist", "base", "gripper"])
+    assert len(set(hashes.values())) == len(hashes)
 
 
 def test_boards_set_the_boards_that_run_and_leave_out_a_bus_without_them(started):

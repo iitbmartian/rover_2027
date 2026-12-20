@@ -20,11 +20,15 @@ The stop of an STM32 board is duty 0 for each of its motors; the servo of the gr
 last thing it was told: after a mode change a velocity would move it. A release sends nothing, so the next command
 moves the board again.
 
+The board node passes a command that is not zero only while the board is ready, whoever sends it, the Bench too. A
+silent board, one flashed with another configuration and one that just restarted get their stop instead, and the
+dump and the diagnostics say why. A zero command always passes.
+
 The mux says who drives on `hw/<board>/command_source`, a latched `std_msgs/String`: `brake`, `bench`, `controls`, or
 `none` before the first command. The Bench is the node of
 `rover_bench`. Simulators start neither: they take `hw/<board>/command` directly.
 
-Who owns what: the board node decodes and encodes only. `wheel_boards` of rover_drive_control owns the mobility
+Who owns what: the board node decodes and encodes only. `wheel_joints` of rover_joints owns the mobility
 physics and safety of the wheels, and `arm_boards` of rover_arm_control the arm's (motor map and signs, zero lock,
 ODrive start sequence). `configs/can/boards.yaml` holds board facts only and is the one place for each board's topic
 names. [boards](../../../../docs/hardware/boards.md) describes each board class and how to add a board or a class.
@@ -171,6 +175,7 @@ a repeat shows `(x3)`), newest last.
 | `rx.refused` rises | `last refusals` in the dump names the frame; trace `rx` to see its bytes |
 | `tx.commands_refused` rises | the dump's `tx` refusal names the command field; trace `tx` shows what was sent |
 | commands are refused with `waiting for a zero command after a restart` | a restart parameter changed: send a zero command (the control package does after its own restart) |
+| commands are refused with `the board is not ready: <reason>` | the reason is the one of `hw/<board>/health`, see the rows above |
 | frames go out while the brake is engaged | `hw/<board>/command_source` says `brake`: these are the stop the mux sends |
 
 The theory is in [docs/can](../../../../docs/can/README.md).

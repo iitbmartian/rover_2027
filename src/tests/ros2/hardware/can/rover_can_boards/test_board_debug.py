@@ -10,7 +10,6 @@ from rcl_interfaces.srv import SetParameters
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import BoardHeartbeat, CanFrame
 from rover_test_utils import NodeProcess, Probe, wait_for
-from std_msgs.msg import Bool
 from std_srvs.srv import Trigger
 
 pytestmark = pytest.mark.ros
@@ -28,7 +27,6 @@ class DebugSide(Probe):
     def __init__(self):
         super().__init__("board_debug_probe")
         self.feed = self.create_publisher(CanFrame, f"can/{BOARD}/rx", 100)
-        self.brake = self.create_publisher(Bool, "safety/brake", LATCHED)
         self.listen(f"hw/{BOARD}/health", BoardHeartbeat, LATCHED)
 
     def dump(self):
@@ -61,15 +59,14 @@ def test_the_dump_answers_with_the_settings_the_verdict_the_counters_and_the_eve
         wait_for(lambda: bool(side.messages(f"hw/{BOARD}/health")), 10.0, "the node")
         text = side.dump()
         assert text.startswith(f"{NODE} (stm32), board {BOARD}\n")
-        for part in ("settings:", "heartbeat:", "counters:", "brake:", "last refusals:"):
+        for part in ("settings:", "heartbeat:", "counters:", "restart:", "last refusals:"):
             assert part in text
         assert "  dump_service fr_board/dump\n" in text
         assert "  trace.direction none\n" in text
         assert "  verdict not ready: " in text
         assert "heartbeat not ready" in text.split("recent events")[1]
-        side.brake.publish(Bool(data=True))
-        wait_for(lambda: "  engaged yes\n" in side.dump(), 5.0, "the brake in the dump")
-        assert "brake engaged" in side.dump().split("recent events")[1]
+        assert "  waiting_for_zero no\n" in text
+        assert "  tx none\n" in text  # no command was refused yet
 
 
 @pytest.mark.limit(60)
@@ -102,7 +99,7 @@ def test_a_wrong_trace_setting_and_a_wrong_value_of_another_parameter_are_refuse
         assert not negative.successful and "trace.throttle" in negative.reason
         negative_period = side.set("health_period", double_value=-1.0)
         assert not negative_period.successful and "health_period" in negative_period.reason
-        unknown = side.set("brake_depth", integer_value=1)
+        unknown = side.set("speed_limit", integer_value=1)
         assert not unknown.successful
         assert side.set("health_period", double_value=1.0).successful
         assert side.set("event_log_size", integer_value=5).successful

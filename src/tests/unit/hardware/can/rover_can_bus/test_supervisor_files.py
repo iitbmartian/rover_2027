@@ -13,7 +13,7 @@ pytestmark = pytest.mark.unit
 
 CONFIG = REPO / "configs" / "can"
 TOPICS = CONFIG / "names.yaml"
-PACKAGE = REPO / "src" / "hardware" / "can_bus" / "rover_can_bus"
+PACKAGE = REPO / "src" / "hardware" / "can" / "rover_can_bus"
 READER = PACKAGE / "src" / "can_supervisor" / "supervisor_parameters.cpp"
 # read by the node, given by the launch from driver.yaml
 FROM_LAUNCH = {"irq_priority"}
@@ -98,23 +98,23 @@ def test_the_buses_follow_buses_yaml_and_the_manager_blocks_of_the_names_file():
     assert second["health_topic"] == "can/can1/health"
     assert second["change_state_service"] == "can_bus_can1/change_state"
     assert first["boards"] == ["fr", "fl", "br", "bl"]
-    assert second["boards"] == ["wrist", "shoulder", "elbow", "base"]
+    assert second["boards"] == ["wrist", "shoulder", "elbow", "base", "gripper"]
     assert (first["interface"], first["bitrate"], first["txqueuelen"]) == ("can0", 500000, 4)
 
 
 def test_the_layouts_of_the_classes_are_written_for_the_board_collector():
     written = node_values("can_supervisor")
     assert written["devices"][:2] == ["fr", "fl"]
-    assert written["device"]["wrist"] == {"node_id": 9, "class": "wrist"}
-    wheel = written["class"]["wheel"]
-    assert wheel["heartbeat"] == "heartbeat_reply"
-    assert wheel["restarted_bit"] == 0
-    sensors = wheel["frame"]["sensors"]
-    assert sensors["direction"] == "rx" and "sensors" in wheel["frames"]
+    assert written["device"]["wrist"] == {"node_id": 9, "class": "stm32"}
+    stm32 = written["class"]["stm32"]
+    assert stm32["heartbeat"] == "heartbeat_reply"
+    assert stm32["restarted_bit"] == 0
+    sensors = stm32["frame"]["motor1_sensors"]
+    assert sensors["direction"] == "rx" and "motor1_sensors" in stm32["frames"]
     # one flat key per value, field.<name>.<key>, so a dot in a field name stays in its key
     assert all(f"field.{name}.offset" in sensors for name in sensors["fields"])
     assert all(isinstance(sensors[f"field.{name}.scale"], float) for name in sensors["fields"])
-    assert "field.vel_l.direction.offset" in written["class"]["wrist"]["frame"]["motors"]
+    assert "field.servo.offset" in written["class"]["stm32_servo"]["frame"]["motors"]
 
 
 def test_every_status_row_is_in_exactly_one_group_of_the_aggregator_file():

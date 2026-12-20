@@ -120,7 +120,7 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
                 for topic in ("moved/can/can0/health", "moved/can/can1/health"):
                     messages = probe.messages(topic, 1)
                     states |= {b.name: b.state for b in messages[0].boards} if messages else {}
-                wanted = ("wrist", "base")
+                wanted = ("wrist", "base", "gripper")
                 return all(states.get(n) == 1 for n in wanted)
 
             wait_for(healthy, 20.0, "every fake board healthy")

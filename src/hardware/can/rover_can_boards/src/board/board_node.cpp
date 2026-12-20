@@ -245,19 +245,36 @@ void BoardNode<Fields>::publish_state()
 }
 
 template<typename Fields>
-void BoardNode<Fields>::on_command(const Command & command)
+void BoardNode<Fields>::refuse_command(const std::string & why)
+{
+  ++counts_.commands_refused;
+  counts_.last_tx_refusal = why;
+  events_.refusal("tx", why, steady_ns());
+  RCLCPP_WARN_THROTTLE(
+    command_log_, *get_clock(), 5000, "command refused: %s", why.c_str());
+}
+
+template<typename Fields>
+std::string BoardNode<Fields>::held_back() const
 {
   if (waiting_for_zero_) {
-    if (!Fields::is_zero(command)) {
-      const std::string why = "waiting for a zero command after a restart";
-      ++counts_.commands_refused;
-      counts_.last_tx_refusal = why;
-      events_.refusal("tx", why, steady_ns());
-      RCLCPP_WARN_THROTTLE(
-        command_log_, *get_clock(), 5000, "command refused: %s", why.c_str());
+    return "waiting for a zero command after a restart";
+  }
+  const HeartbeatReport report = check_.report(rover_can_bus::steady_now());
+  return report.ready ? "" : "the board is not ready: " + report.reason;
+}
+
+template<typename Fields>
+void BoardNode<Fields>::on_command(const Command & command)
+{
+  if (!Fields::is_zero(command)) {
+    const std::string why = held_back();
+    if (!why.empty()) {
+      refuse_command(why);
       send_safe_frames(counts_.stop_frames_sent);
       return;
     }
+  } else if (waiting_for_zero_) {
     waiting_for_zero_ = false;
     events_.commands_resumed(steady_ns());
     RCLCPP_INFO(command_log_, "zero command received, commands pass again");
@@ -265,11 +282,7 @@ void BoardNode<Fields>::on_command(const Command & command)
   const Encoding found = encoder_.encode(
     [&command](const std::string & name) {return Fields::command_value(command, name);});
   if (!found.refusal.empty()) {
-    ++counts_.commands_refused;
-    counts_.last_tx_refusal = found.refusal;
-    events_.refusal("tx", found.refusal, steady_ns());
-    RCLCPP_WARN_THROTTLE(
-      command_log_, *get_clock(), 5000, "command refused: %s", found.refusal.c_str());
+    refuse_command(found.refusal);
     return;
   }
   for (const EncodedFrame & frame : found.frames) {

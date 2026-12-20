@@ -69,7 +69,7 @@ def manager_argv(folder, channel=CHANNEL, **params):
 
 
 class FakeBoards:
-    """The three boards, and the heartbeat frames of the wheel and wrist, every 50 ms: the manager
+    """The three boards, and the heartbeat frames of the two STM32 boards, every 50 ms: the manager
     counts them as frames, the heartbeat is the board node's."""
 
     def __init__(self, bus):
@@ -89,15 +89,12 @@ class FakeBoards:
         while not self._stop.wait(0.05):
             count = (count + 1) % 100
             a, b = count, 200
-            self.send(can_id(NODES["fr"], 2), bytes([a, b]))  # the host's
-            if "fr" not in self.silent:
-                self.send(can_id(NODES["fr"], 4), bytes(8))  # sensors of the wheel class
-                # heartbeat_reply of the wheel class: 8 bytes, the sum first, the rest zero
-                self.send(can_id(NODES["fr"], 6), (a + b).to_bytes(2, "little") + bytes(6))
-            self.send(can_id(NODES["wrist"], 0), bytes([a, b]))  # the host's
-            if "wrist" not in self.silent:
-                self.send(can_id(NODES["wrist"], 2), bytes(8))
-                self.send(can_id(NODES["wrist"], 1), (a + b).to_bytes(2, "little"))
+            for board in ("fr", "wrist"):
+                self.send(can_id(NODES[board], 2), bytes([a, b]))  # the host's
+                if board not in self.silent:
+                    self.send(can_id(NODES[board], 12), bytes(8))  # motor1_sensors
+                    # heartbeat_reply: 8 bytes, the sum first, the rest zero
+                    self.send(can_id(NODES[board], 6), (a + b).to_bytes(2, "little") + bytes(6))
             if "elbow" not in self.silent:
                 self.send(can_id(NODES["elbow"], 1), bytes(8))
 
@@ -271,13 +268,17 @@ def test_boards_stop_and_return(ros, bus, fakes, tmp_path):
         def counted():
             board = manager.board("fr")
             types = {t.name: t for t in board.types}
-            enough = board.rx_frames > 20 and board.tx_frames > 10 and "sensors" in types
-            return board if board.rx_rate > 10 and enough and types["sensors"].frames > 10 else None
+            enough = board.rx_frames > 20 and board.tx_frames > 10 and "motor1_sensors" in types
+            return (
+                board
+                if board.rx_rate > 10 and enough and types["motor1_sensors"].frames > 10
+                else None
+            )
 
         fr = wait_for(counted, 8.0, "the rate and the counts of fr")
         types = {t.name: t for t in fr.types}
         assert types["heartbeat"].sent
-        assert types["sensors"].longest_gap > 0.5  # the silence above
+        assert types["motor1_sensors"].longest_gap > 0.5  # the silence above
 
         reset = manager.probe.create_client(Trigger, "can/can0/health/reset")
         assert manager.call(reset, Trigger.Request()).success

@@ -13,6 +13,8 @@
 //
 // Command: with accept_commands, hw/<board>/command is encoded into the frames of tx_frames and
 // sent at once. The node knows no brake: its command mux sends it the stop as a command.
+// While the heartbeat says the board is not ready (silent, another protocol or configuration, just
+// restarted), a command that is not zero is refused and answered with the safe frames.
 //
 // Live parameters: BoardParameterTable gives every parameter a kind. A live value acts at once
 // (diagnostics_rate, health_period, heartbeat.period, heartbeat.timeout, restart_delay, the trace
@@ -77,6 +79,9 @@ private:
   // Labels the state with the board name and the stamp of its last frame, and publishes it.
   void publish_state();
   void on_command(const Command & command);
+  // Why a command that is not zero may not go out now, empty when it may.
+  std::string held_back() const;
+  void refuse_command(const std::string & why);
   void on_heartbeat();
   void on_report();
   void on_diagnostics();

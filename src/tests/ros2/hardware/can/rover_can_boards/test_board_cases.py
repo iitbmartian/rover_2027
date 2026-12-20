@@ -5,7 +5,10 @@ rover_configs tests (one class for every STM32 board); the ODrive boards from th
 support/board_cases/odrive.yaml, whose `views` name the new field of each value. What the book keeps
 for the control packages (the lock after the start, a stale command, the ODrive start sequence) and
 for the heartbeat is not asked of a board node and is left out. A fake CAN driver feeds the
-topics."""
+topics. A board node sends a command that is not zero only while its board is ready, so the tests
+that command a node let a fake board answer its heartbeat (board_replies); the refusal of a board
+that is not ready is in test_board_not_ready.py. The node knows no brake: that is the command mux
+(test_command_mux.py)."""
 
 import math
 from pathlib import Path
@@ -15,6 +18,7 @@ import yaml
 from board_case_book import BoardCaseBook
 from board_case_nodes import can_frame
 from board_node_files import board_argv
+from board_replies import BoardReplies
 from configs_values import CONFIG
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
@@ -26,7 +30,6 @@ from rover_msgs.msg import (
     Stm32BoardState,
 )
 from rover_test_utils import NodeProcess, Probe, settle, wait_for
-from std_msgs.msg import Bool
 
 pytestmark = pytest.mark.ros
 
@@ -37,16 +40,15 @@ ODRIVES = ("shoulder", "elbow")
 EXAMPLES = Path(__file__).resolve().parents[4] / "unit" / "config" / "rover_configs"
 EXAMPLES = yaml.safe_load((EXAMPLES / "frame_examples.yaml").read_text())["examples"]
 WHEELS = {CONFIG.node(b).node_id: b for b in ("fr", "fl", "br", "bl")}
-STM32 = ("fr", "wrist", "base")  # one class: the frames are the same, the node ids differ
 QUIET = 0.15  # s a node gets to answer a frame that should give nothing
 
 
 class BoardSide(Probe):
     """The CAN driver's side of one board node and the users of its topics: feeds
-    can/<board>/rx, records the state, the health and the frames the node sends, and sends commands
-    and the brake."""
+    can/<board>/rx, records the state, the health and the frames the node sends, and sends commands.
+    With `answers` a fake board answers the heartbeat of the node, so its commands pass."""
 
-    def __init__(self, board):
+    def __init__(self, board, answers=False):
         super().__init__(f"{board}_cases")
         self.board = board
         self.odrive = board in ("shoulder", "elbow")
@@ -54,17 +56,21 @@ class BoardSide(Probe):
         self.command_type = OdriveBoardCommand if self.odrive else Stm32BoardCommand
         self.feed = self.create_publisher(CanFrame, f"can/{board}/rx", 100)
         self.command = self.create_publisher(self.command_type, f"hw/{board}/command", 10)
-        self.brake = self.create_publisher(Bool, "safety/brake", LATCHED)
         self.listen(f"hw/{board}/state", self.state_type, 100)
         self.listen(f"hw/{board}/health", BoardHeartbeat, LATCHED)
         self.listen(f"can/{board}/tx", CanFrame, 1000)
+        self.replies = BoardReplies(self, board) if answers else None
 
     def ready(self, commands=True):
-        """The node answered with its health and hears this side's topics."""
+        """The node answered with its health and hears this side's topics; with a fake board that
+        answers, the node also says its board is ready."""
         heard = self.feed.get_subscription_count() > 0
         if commands:
             heard = heard and self.command.get_subscription_count() > 0
-        return bool(self.messages(f"hw/{self.board}/health")) and heard
+        health = self.messages(f"hw/{self.board}/health")
+        if self.replies is not None:
+            return heard and bool(health) and health[-1].ready
+        return bool(health) and heard
 
     def states(self):
         return self.messages(f"hw/{self.board}/state")
@@ -78,9 +84,9 @@ class BoardSide(Probe):
         ]
 
 
-def started(board, tmp_path, **more):
+def started(board, tmp_path, answers=False, **more):
     """A running node and the side that feeds it, once both see each other."""
-    side = BoardSide(board)
+    side = BoardSide(board, answers)
     node = NodeProcess(board_argv(board, tmp_path, **more))
     return side, node
 
@@ -231,9 +237,9 @@ def test_a_duty_command_gives_the_motors_frame_of_the_examples(ros, tmp_path, ex
     kind = example["can_id"] & 0x1F
     wanted = bytes.fromhex(example["data"])
     safe = example["values"]["sequence"] == 0
-    side, node = started(board, tmp_path, accept_commands=True)
+    side, node = started(board, tmp_path, answers=True, accept_commands=True)
     with ros.running(side), node:
-        wait_for(side.ready, 10.0, "the node")
+        wait_for(side.ready, 10.0, "the node and its board")
         side.command.publish(
             duty_message(
                 {
@@ -288,10 +294,10 @@ ODRIVE = [
 @pytest.mark.limit(120)
 def test_an_odrive_command_gives_its_canSimple_frames_in_order(ros, tmp_path, board):
     types = {7, 11, 13}
-    side, node = started(board, tmp_path, accept_commands=True)
+    side, node = started(board, tmp_path, answers=True, accept_commands=True)
     problems = []
     with ros.running(side), node:
-        wait_for(side.ready, 10.0, "the node")
+        wait_for(side.ready, 10.0, "the node and its axis")
         for name, values, wanted in ODRIVE:
             wanted = [(t, bytes.fromhex(d)) for t, d in wanted]
             got = send_and_collect(side, odrive_message(**values), 1, types, bool(wanted))
@@ -317,56 +323,3 @@ def test_commands_are_not_read_while_accept_commands_is_false(ros, tmp_path, boa
         assert node.alive(), node.output()
         assert side.sent({9, 13}) == []
         assert side.command.get_subscription_count() == 0
-
-
-# the safe frame of the STM32 class: the type and the bytes
-SAFE = dict.fromkeys(STM32, (9, "0000000000"))  # one class: every STM32 board has the same stop
-
-
-@pytest.mark.parametrize("board", sorted(SAFE))
-@pytest.mark.limit(120)
-def test_the_brake_sends_the_safe_frame_once_and_for_each_command(ros, tmp_path, board):
-    kind, text = SAFE[board]
-    safe = [(kind, bytes.fromhex(text))]
-    side, node = started(board, tmp_path, accept_commands=True)
-    with ros.running(side), node:
-        wait_for(side.ready, 10.0, "the node")
-        side.brake.publish(Bool(data=True))
-        wait_for(lambda: side.sent({kind}) == safe, 5.0, "the safe frame at the brake")
-        settle(QUIET)
-        assert side.sent({kind}) == safe  # once, not repeated
-        message = duty_message({"motor1.duty": 0.5, "motor2.duty": 0.5})
-        side.command.publish(message)
-        wait_for(lambda: side.sent({kind}) == safe * 2, 5.0, "the safe frame for a command")
-        side.brake.publish(Bool(data=False))
-        settle(QUIET)
-        side.command.publish(message)
-        wait_for(lambda: len(side.sent({kind})) == 3, 5.0, "the command after the release")
-        assert side.sent({kind})[-1] != safe[0]
-        assert node.alive(), node.output()
-
-
-@pytest.mark.limit(120)
-def test_the_brake_is_heard_with_commands_off_too(ros, tmp_path):
-    side, node = started("fr", tmp_path)
-    with ros.running(side), node:
-        wait_for(lambda: bool(side.messages("hw/fr/health")), 10.0, "the node")
-        side.brake.publish(Bool(data=True))
-        wait_for(lambda: side.sent({9}) == [(9, bytes(5))], 5.0, "the safe frame")
-
-
-@pytest.mark.limit(120)
-def test_an_odrive_brake_sends_the_zero_velocity_only_after_a_velocity_was_sent(ros, tmp_path):
-    zero = [(13, bytes(8))]
-    side, node = started("shoulder", tmp_path, accept_commands=True)
-    with ros.running(side), node:
-        wait_for(side.ready, 10.0, "the node")
-        side.brake.publish(Bool(data=True))
-        settle(QUIET)
-        assert side.sent({13}) == []  # no velocity was sent: there is nothing to stop
-        side.brake.publish(Bool(data=False))
-        settle(QUIET)
-        side.command.publish(odrive_message(input_velocity=3.0))
-        wait_for(lambda: len(side.sent({13})) == 1, 5.0, "the velocity")
-        side.brake.publish(Bool(data=True))
-        wait_for(lambda: side.sent({13})[1:] == zero, 5.0, "the zero velocity at the brake")

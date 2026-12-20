@@ -247,4 +247,21 @@ TEST(OdriveFields, AZeroCommandHasAVelocityOfZero)
   EXPECT_FALSE(OdriveFields::is_zero(command));  // no velocity at all is no zero
 }
 
+TEST(OdriveFields, ACommandWithOnlyAStateOrAModeIsNoZeroCommand)
+{
+  OdriveFields::Command command;
+  command.requested_state = 8;
+  command.control_mode = -1;
+  command.input_mode = -1;
+  command.input_velocity = std::nan("");
+  EXPECT_FALSE(OdriveFields::is_zero(command));
+  command.requested_state = -1;
+  command.control_mode = 2;
+  command.input_mode = 1;
+  EXPECT_FALSE(OdriveFields::is_zero(command));
+  command.requested_state = 8;
+  command.input_velocity = 0.0;
+  EXPECT_TRUE(OdriveFields::is_zero(command));  // only the velocity counts
+}
+
 }  // namespace

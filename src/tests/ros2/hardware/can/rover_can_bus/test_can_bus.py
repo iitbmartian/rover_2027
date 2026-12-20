@@ -41,9 +41,12 @@ DEVICES = {
     "wrist": 9,
     "shoulder": 6,
     "elbow": 7,
-    "base": 8,
+    "base": 5,
+    "gripper": 10,
 }
-MOTORS = 9  # type of the wheel class's motors frame: drive, steer and sequence, 5 bytes
+MOTORS = (
+    9  # type of the motors frame of the stm32 class: motor 2, motor 1 and the sequence, 5 bytes
+)
 COMMAND = bytes([1, 100, 0, 0, 1])  # a motors command that is not the safe frame
 SAFE = bytes(5)  # the safe frame of motors
 EVENT_DEPTH = 4  # tx_depth of the ODrives in configs/can/boards.yaml, the boards sent events
@@ -204,9 +207,9 @@ def test_frames_of_the_tx_topics_appear_on_the_bus(ros, boards):
         cases = [
             (frame(1, MOTORS, COMMAND), DRIVE_FR, COMMAND),
             (frame(4, 2, [5, 6]), can_id(4, 2), bytes([5, 6])),
-            (frame(9, 18, range(4)), can_id(9, 18), bytes(range(4))),
+            (frame(9, MOTORS, COMMAND), can_id(9, MOTORS), COMMAND),
             (frame(6, 2), can_id(6, 2), b""),  # estop
-            (frame(8, 18, [1, 2, 3, 4]), can_id(8, 18), bytes([1, 2, 3, 4])),
+            (frame(10, MOTORS, [*COMMAND, 7]), can_id(10, MOTORS), bytes([*COMMAND, 7])),  # servo
         ]
         for msg, ident, data in cases:
             since = time.monotonic()
@@ -254,12 +257,12 @@ def test_wrong_frames_are_refused(ros, boards):
             frame(1, 30, [9] * 5),  # no such type
             frame(1, 32 + MOTORS, [9] * 5),  # type does not fit in the id
             frame(20, MOTORS, [9] * 5),  # no such board
-            frame(6, MOTORS, [9] * 5),  # a wheel type sent to an ODrive
+            frame(6, MOTORS, [9] * 5),  # an stm32 type sent to an ODrive
         ):
             tx.publish(msg)
         # a board's topic only takes frames of that board
         tx.publish(frame(2, MOTORS, [9] * 5), board="fr")
-        tx.publish(frame(9, 18, [9] * 4), board="base")
+        tx.publish(frame(9, MOTORS, [9] * 5), board="base")
         tx.publish(frame(1, MOTORS, [9] * 5), board="elbow")
         tx.publish(frame(1, 2, [7, 7]))
         boards.wait_for_frame(HEARTBEAT_FR, bytes([7, 7]), since)
@@ -398,7 +401,7 @@ def reports(probe, level, text):
     "name,value",
     [
         ("command_timeout", 1),  # an integer where a double is declared
-        ("class.wheel.motors.length", "two"),
+        ("class.stm32.motors.length", "two"),
         ("autostart", 1),
     ],
 )
@@ -680,7 +683,7 @@ def test_boards_left_out_of_start_boards_hear_nothing(ros, boards):
         assert sent_to == {1, 2}, sent_to
         since = time.monotonic()
         assert set_boards(probe, client, ["base"], True).success
-        boards.wait_for_frame(can_id(8, 18), bytes(4), since)
+        boards.wait_for_frame(can_id(5, MOTORS), SAFE, since)
         code = node.stop(signal.SIGINT)
         assert_clean_exit(code, node.output())
 

@@ -11,8 +11,9 @@ from ament_index_python.packages import get_package_prefix
 from board_case_book import case_file, frame_bytes
 from board_case_nodes import can_frame
 from board_node_files import board_argv, board_parameters
+from board_replies import reply_frame
 from can_boards import can_id, require_bus
-from configs_values import CONFIG, DRIVER, DRIVER_FILE, full, node_args, node_id
+from configs_values import DRIVER, DRIVER_FILE, full, node_args, node_id
 from firmware_boards import FirmwareBoards
 from lifecycle_msgs.msg import State
 from lifecycle_msgs.srv import GetState
@@ -35,7 +36,7 @@ MODES = {
     "reply_late_by_two_requests_is_wrong": "late2",
     "no_reply_while_requests_go_out": "none",
     "wrist_right_replies": "right",
-    "base_sum_wraps_in_one_byte": "right",
+    "base_sum_above_one_byte": "right",
 }
 # the book's replies carry protocol 0 and no hash: these cases judge the sum and the delay only
 READY = {"ready.conditions": ["fresh_start"]}
@@ -54,7 +55,6 @@ class FakeBusSide(Probe):
     def __init__(self, board, mode="right"):
         super().__init__(f"{board}_fake_driver")
         self.board, self.mode = board, mode
-        self.layout = CONFIG.can_class(CONFIG.node(board).class_name)
         self.requests = []
         self.feed = self.create_publisher(CanFrame, f"can/{board}/rx", 100)
         self.create_subscription(CanFrame, f"can/{board}/tx", self._on_request, 100)
@@ -71,12 +71,7 @@ class FakeBusSide(Probe):
 
     def reply(self, total, **values):
         """A reply that says `total`, with the other fields as the board has them at its start."""
-        reply = self.layout.frame(self.layout.heartbeat)
-        sum_field = next(f for f in reply.fields if f.name == "sum")
-        total %= sum_field.raw_range[1] + 1  # the board's sum wraps in its field
-        fields = {f.name: 0 for f in reply.fields} | {"sum": total} | values
-        data = reply.encode(**fields)
-        self.feed.publish(can_frame(node_id(self.board), reply.type, data))
+        self.feed.publish(reply_frame(self.board, total, **values))
 
     def health(self):
         found = self.messages(f"hw/{self.board}/health")

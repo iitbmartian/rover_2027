@@ -11,7 +11,13 @@ from configs_values import CONFIG
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from firmware_boards import BASE, WRIST, FirmwareBoards, can_id, release_brake
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
-from rover_msgs.msg import BoardHealth, CanHealth, Stm32BoardCommand, Stm32BoardState
+from rover_msgs.msg import (
+    BoardHealth,
+    BoardHeartbeat,
+    CanHealth,
+    Stm32BoardCommand,
+    Stm32BoardState,
+)
 from rover_test_utils import Probe, wait_for
 
 # firmware_boards put the folder of the driver's tests on the path
@@ -35,6 +41,8 @@ def boards():
 def listen(probe):
     probe.listen("hw/wrist/state", Stm32BoardState, 100)
     probe.listen("hw/base/state", Stm32BoardState, 200)
+    probe.listen("hw/wrist/health", BoardHeartbeat, LATCHED)
+    probe.listen("hw/base/health", BoardHeartbeat, LATCHED)
     probe.listen("diagnostics", DiagnosticArray, 100)
     probe.listen("can/can0/health", CanHealth, LATCHED)
     probe.listen("can/can1/health", CanHealth, LATCHED)  # the payload bus has its own manager
@@ -79,8 +87,17 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
         assert probe.messages("hw/base/state")[-1].motor1.limit2 == 0
 
         # commands reach the bus as the boards read them: the board node encodes the duties it is
-        # given, the zero lock and the signs are arm_boards'
-        time.sleep(1.0)
+        # given, the zero lock and the signs are arm_boards'. A node sends a command that is not
+        # zero only while its board is ready, so both nodes say so first.
+        for board in ("wrist", "base"):
+            wait_for(
+                lambda b=board: (
+                    bool(probe.messages(f"hw/{b}/health"))
+                    and probe.messages(f"hw/{b}/health")[-1].ready
+                ),
+                10.0,
+                f"the {board} ready",
+            )
         since = time.monotonic()
         wrist.publish(duties(1.0, -0.5))
         base.publish(duties(-1.0, 0.4))

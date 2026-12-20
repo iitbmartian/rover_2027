@@ -25,7 +25,8 @@ WHEELS = ("fr", "fl", "br", "bl")
 
 
 class Drive:
-    """hw/<w>/controls_command of every wheel, through its command mux, at full rate, watched as frames on the bus."""
+    """hw/<w>/controls_command of every wheel, through its command mux, at full rate, watched as
+    frames on the bus."""
 
     def __init__(self, observer, expected, boards):
         self.settings = expected.stop

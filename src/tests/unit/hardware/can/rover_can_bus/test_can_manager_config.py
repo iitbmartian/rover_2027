@@ -50,11 +50,12 @@ def test_what_is_sent_is_what_the_driver_sends(board_class):
     }
 
 
-BOARD_OF = {"wheel": "fr", "wrist": "wrist", "base": "base", "odrive": "shoulder"}
+BOARD_OF = {"stm32": "fr", "stm32_servo": "gripper", "odrive": "shoulder"}
 
 
 def test_the_board_node_asks_with_a_frame_the_driver_passes_and_reads_one_the_manager_counts():
     classes = MANAGER["class"]
+    assert set(BOARD_OF) == set(classes)
     for name in BOARD_OF:
         if name == "odrive":
             continue

@@ -6,6 +6,7 @@ import pytest
 from board_case_book import BoardCaseBook
 from board_case_nodes import can_frame
 from board_node_files import board_argv
+from board_replies import BoardReplies, health_of, wait_for_ready
 from configs_values import CONFIG
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import SetParameters
@@ -94,10 +95,13 @@ class LiveSide(Probe):
         self.listen(f"hw/{board}/{NEXT_STATE}", self.case["state"], 100)
         self.listen(f"hw/{board}/health", BoardHeartbeat, LATCHED)
         self.listen(f"can/{board}/tx", CanFrame, 1000)
+        self.replies = BoardReplies(self, board)  # the board is ready, as long as it answers
 
     def ready(self):
+        """The node hears this side and says its board is ready: commands pass."""
         heard = self.feed.get_subscription_count() > 0 and self.command.get_subscription_count() > 0
-        return bool(self.messages(f"hw/{self.board}/health")) and heard
+        health = health_of(self, self.board)
+        return heard and health is not None and health.ready
 
     def frames(self, kind):
         """The bytes of the frames of this type the node sent, in order."""
@@ -243,6 +247,7 @@ def test_a_restart_value_sends_the_stop_rebuilds_and_waits_for_a_zero_command(ro
         side.command.publish(case["zero"]())
         wait_for(lambda: side.dump_value("waiting_for_zero") == "no", 5.0, "the zero command")
         assert "zero command received" in side.dump().split("recent events")[1]
+        wait_for_ready(side, board)  # the verdict started again as not ready
         mark = len(side.frames(case["type"]))
         side.command.publish(case["moving"]())
         wait_for(
@@ -301,7 +306,7 @@ def test_a_wrong_value_is_refused_with_its_reason_and_changes_nothing(ros, tmp_p
             "rx_topic": side.set(rx_topic="can fr rx"),
             "accept_commands": side.set(accept_commands=5),
             "tx.motors.length": side.set(tx__motors__length=9),
-            "brake_depth": side.set(brake_depth=1),
+            "speed_limit": side.set(speed_limit=1),
         }
         for name, result in refused.items():
             assert not result.successful, name

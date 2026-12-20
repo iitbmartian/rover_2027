@@ -20,7 +20,7 @@ struct BoardCounts
   uint64_t states_published = 0;  // states on the state topic: one per cycle of a group of frames
   uint64_t frames_refused = 0;  // data frames refused (too short, a field that cannot be read)
   uint64_t commands_sent = 0;
-  uint64_t commands_refused = 0;  // a value that does not fit or a frame partly set
+  uint64_t commands_refused = 0;  // held back, a value that does not fit or a frame partly set
   uint64_t frames_sent = 0;       // every frame published on the tx topic
   uint64_t restarts = 0;          // rebuilds after a change of a restart parameter
   uint64_t stop_frames_sent = 0;  // safe frames sent for a restart or for a command held back

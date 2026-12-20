@@ -120,11 +120,11 @@ class RoverHub(Hub):
 
     @staticmethod
     def _config_hashes() -> dict:
-        """The hash each wheel board should report; {} where rover_configs is not built."""
+        """The hash each board should report; {} where rover_configs is not built."""
         try:
-            from rover_configs.wheel_boards.parameter_composer import ParameterComposer
+            from rover_configs.config_hash import ConfigHashes
 
-            return dict(ParameterComposer.installed().config_hashes())
+            return dict(ConfigHashes.installed().all())
         except Exception:  # not built, or files missing: the screen shows no hash verdict
             return {}
 
