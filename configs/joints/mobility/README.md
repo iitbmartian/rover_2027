@@ -15,3 +15,14 @@ Counts per joint turn = counts per motor turn x gear ratio, unless `sensors.yaml
 
 The simulator's motor model `rover_motors.yaml` keeps its own gear ratios; the test
 `test_wheel_settings.py` fails when they and `wheels.yaml` differ by more than 0.1 %.
+
+## Calibrating
+
+`rover calibrate sensors` and `rover calibrate filter` read all three calibration files and write the first two, with
+the comments kept ([steps](../../../src/hardware/joints/rover_joints/README.md#calibrate-a-wheel)). In `runs.yaml` the
+filter `speeds` are shares of the filter `duty` (the Bench takes a duty, not a speed), so `[0.5, 0.75, 1.0]` with
+`duty: 0.4` runs at 0.2, 0.3 and 0.4. The steering `duty` must be large enough to turn the wheel.
+
+`limit_guard: true` in `wheels.yaml` cuts the steering duty into a pressed end stop. It needs each switch wired to its own
+direction (`limit1` blocks the negative duty, `limit2` the positive): check it with the wheels lifted before the first
+drive.
