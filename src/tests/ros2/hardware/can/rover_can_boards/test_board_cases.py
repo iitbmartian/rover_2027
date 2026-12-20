@@ -1,16 +1,21 @@
-"""The board cases of support/board_cases against the board nodes of rover_can_boards: the frames of
-each book on can/<board>/rx become the state on hw/<board>/state, and, with accept_commands true,
-the commands on hw/<board>/command become the frames on can/<board>/tx. The books are today's
-cases; their `views` name the new field of each value. What the books keep for the control packages
-(a command above 1, the lock after the start, a stale command, the ODrive start sequence) and for
-the heartbeat is not asked of a board node and is left out. A fake CAN driver feeds the topics."""
+"""The board nodes of rover_can_boards against byte cases: the frames on can/<board>/rx become the
+state on hw/<board>/state, and, with accept_commands true, the commands on hw/<board>/command become
+the frames on can/<board>/tx. The STM32 boards take their bytes from frame_examples.yaml of the
+rover_configs tests (one class for every STM32 board); the ODrive boards from the book
+support/board_cases/odrive.yaml, whose `views` name the new field of each value. What the book keeps
+for the control packages (the lock after the start, a stale command, the ODrive start sequence) and
+for the heartbeat is not asked of a board node and is left out. A fake CAN driver feeds the
+topics."""
 
 import math
+from pathlib import Path
 
 import pytest
-from board_case_book import BOARDS, BoardCaseBook
+import yaml
+from board_case_book import BoardCaseBook
 from board_case_nodes import can_frame
 from board_node_files import board_argv
+from configs_values import CONFIG
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
     BoardHeartbeat,
@@ -28,7 +33,11 @@ pytestmark = pytest.mark.ros
 LATCHED = QoSProfile(
     depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL
 )
-STM32 = tuple(b for b in BOARDS if b not in ("shoulder", "elbow"))
+ODRIVES = ("shoulder", "elbow")
+EXAMPLES = Path(__file__).resolve().parents[4] / "unit" / "config" / "rover_configs"
+EXAMPLES = yaml.safe_load((EXAMPLES / "frame_examples.yaml").read_text())["examples"]
+WHEELS = {CONFIG.node(b).node_id: b for b in ("fr", "fl", "br", "bl")}
+STM32 = ("fr", "wrist", "base")  # one class: the frames are the same, the node ids differ
 QUIET = 0.15  # s a node gets to answer a frame that should give nothing
 
 
@@ -133,7 +142,7 @@ def frame_problems(side, book, case):
     return problems
 
 
-@pytest.mark.parametrize("board", BOARDS)
+@pytest.mark.parametrize("board", ODRIVES)
 @pytest.mark.limit(120)
 def test_the_frames_of_the_book_give_the_state_the_views_name(ros, tmp_path, board):
     book = BoardCaseBook.of(board)
@@ -145,23 +154,6 @@ def test_the_frames_of_the_book_give_the_state_the_views_name(ros, tmp_path, boa
             problems += frame_problems(side, book, case)
         assert node.alive(), node.output()
     assert not problems, "\n".join(problems)
-
-
-def commands_of(book, case):
-    """The command message of a case of the book through the views, None for a case that asks
-    something the board node does not."""
-    views = {
-        k.split(".", 1)[1]: v
-        for k, v in book.views.items()
-        if k.split(".")[0].endswith(("Duty", "Command"))
-    }
-    command = {k: v for k, v in case.command.items() if k != "count"}
-    if not command or any(k not in views for k in command):
-        return None
-    refused_here = any(isinstance(v, float) and math.isnan(v) for v in command.values())
-    if not case.expect and not refused_here:
-        return None  # a refusal the control package makes (above 1, lock, age), not the node
-    return {views[k]: v for k, v in command.items()}
 
 
 def duty_message(values):
@@ -187,33 +179,80 @@ def send_and_collect(side, message, repeat, types, want):
     return side.sent(types)[before:]
 
 
-@pytest.mark.parametrize("board", STM32)
+def state_value(state, name):
+    """The state field of a frame field of the examples, as the message holds it."""
+    motor, field = name.split(".", 1)
+    value = getattr(state, motor)
+    if field in ("encoder", "magnetic_encoder"):
+        return getattr(value, field).count
+    for part in field.split("."):
+        value = getattr(value, part)
+    return value
+
+
+def sensor_examples():
+    return [e for e in EXAMPLES if e["message"] in ("motor1_sensors", "motor2_sensors")]
+
+
+@pytest.mark.parametrize("example", sensor_examples(), ids=lambda e: f"{e['message']}-{e['node']}")
 @pytest.mark.limit(120)
-def test_the_commands_of_the_book_give_the_bytes_of_the_book(ros, tmp_path, board):
-    book = BoardCaseBook.of(board, inverted=False)
-    types = {f.type for case in book.tx for f in case.expect}
+def test_a_sensor_frame_of_the_examples_gives_the_state_with_its_values(ros, tmp_path, example):
+    board = WHEELS[example["node"]]
+    side, node = started(board, tmp_path)
+    kind = example["can_id"] & 0x1F
+    other = 13 if example["message"] == "motor1_sensors" else 12  # the frame of the other motor
+    with ros.running(side), node:
+        wait_for(lambda: side.ready(commands=False), 10.0, "the node")
+        side.feed.publish(can_frame(example["node"], kind, bytes.fromhex(example["data"])))
+        side.feed.publish(can_frame(example["node"], other, bytes(8)))  # completes the cycle
+        wait_for(lambda: len(side.states()) > 0, 5.0, "the state")
+        state = side.states()[-1]
+        problems = []
+        for name, wanted in example["values"].items():
+            if name.endswith(".current"):
+                continue  # amps by the sensor profile, in the tests of rover_configs
+            got = state_value(state, name)
+            if not same(got, math.nan if wanted is None else wanted):
+                problems.append(f"{name} is {got}, the example says {wanted}")
+        assert not problems, "\n".join(problems)
+        assert node.alive(), node.output()
+
+
+def motors_examples():
+    return [e for e in EXAMPLES if e["message"] == "motors"]
+
+
+@pytest.mark.parametrize(
+    "example", motors_examples(), ids=lambda e: f"seq{e['values']['sequence']}"
+)
+@pytest.mark.limit(120)
+def test_a_duty_command_gives_the_motors_frame_of_the_examples(ros, tmp_path, example):
+    board = WHEELS[example["node"]]
+    kind = example["can_id"] & 0x1F
+    wanted = bytes.fromhex(example["data"])
+    safe = example["values"]["sequence"] == 0
     side, node = started(board, tmp_path, accept_commands=True)
-    problems = []
     with ros.running(side), node:
         wait_for(side.ready, 10.0, "the node")
-        for case in book.tx:
-            values = commands_of(book, case)
-            if values is None:
-                continue
-            repeat = int(case.command.get("count", 1))
-            wanted = [(f.type, f.data) for f in case.expect]
-            got = send_and_collect(side, duty_message(values), repeat, types, bool(wanted))
-            got = got[-len(wanted) :] if wanted else got
-            if got != wanted:
-                problems.append(f"{case.id}: sent {[(t, d.hex()) for t, d in got]}")
+        side.command.publish(
+            duty_message(
+                {
+                    "motor1.duty": example["values"]["motor1.duty"],
+                    "motor2.duty": example["values"]["motor2.duty"],
+                }
+            )
+        )
+        wait_for(lambda: side.sent({kind}), 5.0, "the motors frame")
+        got = side.sent({kind})[0][1]
+        assert got[:4] == wanted[:4]  # the duties; the sequence of a first frame is 1, of a stop 0
+        assert got[4] == (0 if safe else 1)
         assert node.alive(), node.output()
-    assert not problems, "\n".join(problems)
 
 
 def odrive_message(**values):
     message = OdriveBoardCommand()
     message.requested_state = message.control_mode = message.input_mode = -1
-    message.input_position = message.velocity_feedforward = message.input_velocity = float("nan")
+    message.input_velocity = float("nan")
     for name, value in values.items():
         setattr(message, name, value)
     return message
@@ -223,40 +262,22 @@ def odrive_message(**values):
 ODRIVE = [
     ("velocity", {"input_velocity": 100.0}, [(13, "0000c84200000000")]),
     ("negative velocity", {"input_velocity": -50.0}, [(13, "000048c200000000")]),
-    ("position", {"input_position": 50.0, "velocity_feedforward": 0.0}, [(12, "0000484200000000")]),
-    (
-        "position with feed forward",
-        {"input_position": 50.0, "velocity_feedforward": 1.0},
-        [(12, "00004842e8030000")],
-    ),
-    (
-        "position holds the velocity back",
-        {
-            "input_position": 50.0,
-            "velocity_feedforward": 0.0,
-            "input_velocity": 3.0,
-        },
-        [(12, "0000484200000000")],
-    ),
-    ("position without feed forward is refused", {"input_position": 50.0}, []),
     ("closed loop", {"requested_state": 8}, [(7, "08000000")]),
     ("mode", {"control_mode": 2, "input_mode": 1}, [(11, "0200000001000000")]),
     ("mode with one number is refused", {"control_mode": 2}, []),
-    ("estop", {"estop": True}, [(2, "")]),
     (
         "all in the order of the frames",
         {
-            "estop": True,
             "requested_state": 8,
             "control_mode": 2,
             "input_mode": 1,
             "input_velocity": 100.0,
         },
-        [(2, ""), (7, "08000000"), (11, "0200000001000000"), (13, "0000c84200000000")],
+        [(7, "08000000"), (11, "0200000001000000"), (13, "0000c84200000000")],
     ),
     (
         "a value that does not fit is refused",
-        {"input_position": 1e39, "velocity_feedforward": 0.0},
+        {"input_velocity": 1e39},
         [],
     ),
     ("nothing set sends nothing", {}, []),
@@ -266,7 +287,7 @@ ODRIVE = [
 @pytest.mark.parametrize("board", ("shoulder", "elbow"))
 @pytest.mark.limit(120)
 def test_an_odrive_command_gives_its_canSimple_frames_in_order(ros, tmp_path, board):
-    types = {2, 7, 11, 12, 13}
+    types = {7, 11, 13}
     side, node = started(board, tmp_path, accept_commands=True)
     problems = []
     with ros.running(side), node:
@@ -294,12 +315,12 @@ def test_commands_are_not_read_while_accept_commands_is_false(ros, tmp_path, boa
         side.command.publish(message)
         settle(0.5)
         assert node.alive(), node.output()
-        assert side.sent({9, 18, 13}) == []
+        assert side.sent({9, 13}) == []
         assert side.command.get_subscription_count() == 0
 
 
-# the safe frame of a class: the type and the bytes
-SAFE = {"fr": (9, "0000000000"), "wrist": (18, "00000000"), "base": (18, "00000000")}
+# the safe frame of the STM32 class: the type and the bytes
+SAFE = dict.fromkeys(STM32, (9, "0000000000"))  # one class: every STM32 board has the same stop
 
 
 @pytest.mark.parametrize("board", sorted(SAFE))
@@ -342,7 +363,7 @@ def test_an_odrive_brake_sends_the_zero_velocity_only_after_a_velocity_was_sent(
         wait_for(side.ready, 10.0, "the node")
         side.brake.publish(Bool(data=True))
         settle(QUIET)
-        assert side.sent({13}) == []  # position control may be on: a velocity zero would move it
+        assert side.sent({13}) == []  # no velocity was sent: there is nothing to stop
         side.brake.publish(Bool(data=False))
         settle(QUIET)
         side.command.publish(odrive_message(input_velocity=3.0))

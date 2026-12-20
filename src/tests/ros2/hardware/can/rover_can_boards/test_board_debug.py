@@ -2,9 +2,9 @@
 the frame trace is set while the node runs and logs under the rx and tx child loggers."""
 
 import pytest
-from board_case_book import BoardCaseBook
 from board_case_nodes import can_frame
 from board_node_files import board_argv
+from configs_values import CONFIG
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import SetParameters
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
@@ -74,8 +74,6 @@ def test_the_dump_answers_with_the_settings_the_verdict_the_counters_and_the_eve
 
 @pytest.mark.limit(60)
 def test_the_trace_is_set_while_the_node_runs_and_logs_under_the_rx_and_tx_loggers(ros, tmp_path):
-    book = BoardCaseBook.of(BOARD)
-    case = next(c for c in book.rx if c.expect)
     side, node = started(ros, tmp_path)
     with ros.running(side), node:
         wait_for(lambda: bool(side.messages(f"hw/{BOARD}/health")), 10.0, "the node")
@@ -84,7 +82,7 @@ def test_the_trace_is_set_while_the_node_runs_and_logs_under_the_rx_and_tx_logge
         assert side.set("trace.direction", string_value="both").successful
 
         def traced():
-            side.feed.publish(can_frame(book.node_id, case.type, case.data, case.stamp))
+            side.feed.publish(can_frame(CONFIG.node(BOARD).node_id, 12, bytes(8)))  # motor1_sensors
             output = node.output()
             return f"{NODE}.rx]: {BOARD} rx " in output and f"{NODE}.tx]: {BOARD} tx " in output
 

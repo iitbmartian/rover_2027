@@ -6,6 +6,7 @@ import pytest
 from board_case_book import BoardCaseBook
 from board_case_nodes import can_frame
 from board_node_files import board_argv
+from configs_values import CONFIG
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import SetParameters
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
@@ -40,7 +41,6 @@ def duty(first, second):
 def velocity(value):
     message = OdriveBoardCommand()
     message.requested_state = message.control_mode = message.input_mode = -1
-    message.input_position = message.velocity_feedforward = NAN
     message.input_velocity = value
     return message
 
@@ -65,6 +65,17 @@ CASES = {
         "zero": lambda: velocity(0.0),
     },
 }
+
+
+def cycle_of(board):
+    """The CanFrames a board sends in one cycle that give a state: both sensor frames of an STM32
+    board, the heartbeat of an ODrive axis."""
+    if board in ("shoulder", "elbow"):
+        book = BoardCaseBook.of(board)
+        found = {c.type: c for c in reversed(book.rx) if c.expect}.values()
+        return [can_frame(book.node_id, c.type, c.data, c.stamp) for c in found]
+    node = CONFIG.node(board).node_id
+    return [can_frame(node, kind, bytes(8)) for kind in (12, 13)]  # motor1_sensors, motor2_sensors
 
 
 class LiveSide(Probe):
@@ -195,9 +206,8 @@ def test_a_live_value_acts_at_once_and_starts_no_restart(ros, tmp_path):
 @pytest.mark.limit(90)
 def test_a_restart_value_sends_the_stop_rebuilds_and_waits_for_a_zero_command(ros, tmp_path, board):
     case = CASES[board]
-    book = BoardCaseBook.of(board)
     # one frame of each type: frames the board sends together give one state, once all are there
-    cycle = {c.type: c for c in reversed(book.rx) if c.expect}.values()
+    cycle = cycle_of(board)
     side, node = started(board, tmp_path)
     with ros.running(side), node:
         wait_for(side.ready, 10.0, "the node")
@@ -216,7 +226,7 @@ def test_a_restart_value_sends_the_stop_rebuilds_and_waits_for_a_zero_command(ro
         before = len(side.messages(f"hw/{board}/{NEXT_STATE}"))
         old = len(side.messages(f"hw/{board}/state"))
         for frame in cycle:
-            side.feed.publish(can_frame(book.node_id, frame.type, frame.data, frame.stamp))
+            side.feed.publish(frame)
         wait_for(lambda: len(side.messages(f"hw/{board}/{NEXT_STATE}")) > before, 5.0, "new state")
         assert len(side.messages(f"hw/{board}/state")) == old
 
