@@ -1,5 +1,7 @@
 """rover stack: the script of the rover computer, and the joystick of another computer."""
 
+import subprocess
+import uuid
 from pathlib import Path
 
 import pytest
@@ -53,3 +55,28 @@ def test_joy_starts_the_joystick_with_the_files_of_the_real_rover(dry):
 
 def test_an_unknown_action_is_refused(dry):
     assert dry("fly")[0] != 0
+
+
+def test_the_script_gives_ros2_launch_no_argument_without_a_value():
+    """ros2 launch refuses `name:=`: the full start then has no CAN buses and no boards."""
+    text = (REPO / "tools/pi/rover.sh").read_text("utf-8")
+    starts = [
+        line.split("#")[0] for line in text.splitlines() if line.lstrip().startswith("launch ")
+    ]
+    assert starts and not [w for line in starts for w in line.split() if w.endswith(":=")]
+
+
+@pytest.mark.parametrize("arguments", ["", " boards:=fr"])
+def test_the_script_finds_a_launch_with_and_without_arguments(arguments):
+    """A launch it does not find would start a second time."""
+    text = (REPO / "tools/pi/rover.sh").read_text("utf-8")
+    running = next(line for line in text.splitlines() if line.startswith("running() "))
+    name = f"rover_{uuid.uuid4().hex}"
+    look = f"{running}\nrunning {name} x.launch.py"
+    words = f"ros2 launch {name} x.launch.py{arguments}".split()
+    program = subprocess.Popen(["python3", "-c", "input()", *words], stdin=subprocess.PIPE)
+    try:
+        assert subprocess.run(["bash", "-c", look]).returncode == 0
+    finally:
+        program.stdin.close()
+        program.wait()

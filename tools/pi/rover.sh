@@ -31,7 +31,7 @@ source /opt/ros/jazzy/setup.bash
 # shellcheck source=/dev/null
 source install/setup.bash || exit 1
 
-running() { pgrep -f "[r]os2 launch $1 $2 " >/dev/null; } # package, launch file
+running() { pgrep -f "[r]os2 launch $1 $2( |\$)" >/dev/null; } # package, launch file
 
 launch() { # package, launch file and arguments; the log is $DATA/logs/rover_<launch file>.log
     local log="$DATA/logs/rover_${2%.launch.py}.log"
@@ -77,7 +77,7 @@ start() { # full | boards | loops | health
         exit 1
     fi
     if [ "$ARM" = true ] && { [ "$part" = full ] || ip link show can1 2>/dev/null | grep -q "state UP"; }; then
-        launch rover_bringup hardware.launch.py buses:= # every board; boards and loops: when can1 is up
+        launch rover_bringup hardware.launch.py # every board; boards and loops: when can1 is up
     else
         launch rover_bringup hardware.launch.py boards:=$BOARDS
     fi
@@ -105,7 +105,7 @@ start() { # full | boards | loops | health
 # the CAN ids and frames are written into the node files when rover_configs is built
 restart_can() {
     local pid group words
-    pid=$(pgrep -f "[r]os2 launch rover_bringup hardware.launch.py " | head -1)
+    pid=$(pgrep -f "[r]os2 launch rover_bringup hardware.launch.py( |\$)" | head -1)
     colcon build --symlink-install --cmake-args -DBUILD_TESTING=OFF --packages-select rover_configs ||
         { echo "rover_configs does not build"; exit 1; }
     [ -z "$pid" ] && { echo "the CAN system was not running: the new values count from the next start"; return; }
