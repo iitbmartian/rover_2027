@@ -4,6 +4,7 @@ import os
 import sys
 import threading
 import time
+from functools import cached_property
 from pathlib import Path
 
 import yaml
@@ -13,11 +14,15 @@ from commands.base import Context
 from commands.robot.processes import ProcessSession
 from shell.ros import RosShell
 
+from .arm_readings import ArmReadings
+from .battery import BatteryJudge, BatteryLimits
 from .bench_data import BenchView
+from .bench_remote import PAGE, BenchChoice
 from .events import EventLog
 from .hardware_data import HardwareBook  # hardware screen
 from .hardware_tool import CanTool  # hardware screen
 from .hub import SETS, Hub
+from .opener import Opener
 from .params_data import ParamsDesk, ParamsView
 from .quiet import EventOutput, QuietShell
 from .readings import Readings
@@ -25,6 +30,7 @@ from .recorder import Recorder
 from .snapshot import BAD, INFO, OK, UP, WARN, ProcessView, RecordingView, Snapshot
 from .topics_ros import RosTopics
 
+CONNECTING = "connecting to the boards..."
 LOOK = 2.0  # s between two looks at the processes and the recording
 WHEEL_RADIUS = 0.15  # m, when the geometry cannot be read (as the dashboard shows)
 STEP = 0.1  # of the speed scale, from dashboard.yaml when it says
@@ -49,6 +55,8 @@ class RoverHub(Hub):
         hub.request_brake(True)
     """
 
+    _choice = None  # BenchChoice, made at the first use
+
     def __init__(self, repo, simulator="", computer="", clock=time.monotonic):
         self._repo, self._simulator, self._clock = Path(repo), simulator, clock
         self.events = EventLog()
@@ -65,7 +73,9 @@ class RoverHub(Hub):
         self._built = ProcessSession(context, simulator, computer, out=EventOutput(self.events))
         self._recorder = Recorder(self._repo, settings.stack.script)
         self._buses = tuple(settings.up.server["can"])
-        self._readings = Readings(clock, WHEEL_RADIUS)
+        judge = BatteryJudge(BatteryLimits.load(self._repo))
+        self._readings = Readings(clock, WHEEL_RADIUS, battery=judge)
+        self._arm = ArmReadings(clock, ArmReadings.motor_names(self._repo))
         self._dashboard = dashboard  # hardware screen
         self._hardware = HardwareBook(  # hardware screen
             clock, self._bitrates(), self._config_hashes(), expected=self._bus_boards()
@@ -105,8 +115,8 @@ class RoverHub(Hub):
             self.events.add(self._problem, WARN)
             return
         target = rover_up.SIMULATORS[self._simulator] if self._simulator else rover_up.REAL_SETTINGS
-        self._ros = RosSide(self._repo, None, self._repo / target, lambda: self._joystick_on)
-        RosLink(self._ros.node, self._readings, self._topics, self._buses)
+        self._ros = RosSide(self._repo, self._repo / target, lambda: self._joystick_on)
+        RosLink(self._ros.node, self._readings, self._topics, self._buses, self._arm)
         self._link_hardware()  # hardware screen
         self._domain = str(domain)
 
@@ -121,11 +131,11 @@ class RoverHub(Hub):
 
     @staticmethod
     def _config_hashes() -> dict:
-        """The hash each wheel board should report; {} where rover_configs is not built."""
+        """The hash each board should report; {} where rover_configs is not built."""
         try:
-            from rover_configs.wheel_boards.parameter_composer import ParameterComposer
+            from rover_configs.config_hash import ConfigHashes
 
-            return dict(ParameterComposer.installed().config_hashes())
+            return dict(ConfigHashes.installed().all())
         except Exception:  # not built, or files missing: the screen shows no hash verdict
             return {}
 
@@ -207,10 +217,12 @@ class RoverHub(Hub):
             domain=self._domain,
             simulator=self._simulator,
             brake=brake,
+            silence=readings.silence(),
             battery=readings.battery_view(),
             buses=readings.bus_views(self._buses),
             processes=processes,
             wheels=readings.wheel_views(),
+            arm=self._arm.views(),
             command=readings.command_view(self._scale, source, self._modes, self._held),
             recording=RecordingView(since is not None, self._clock() - since if since else 0.0),
             events=self.events.view(),
@@ -289,7 +301,7 @@ class RoverHub(Hub):
         self._job("can doctor", work)
 
     def run_set(self, name):
-        self.bench_leave()  # a set takes the wheels over: the bench goes first, as in Controller
+        self._bench_shut()  # a set takes the wheels over: the bench goes first, as in Controller
         if name == "stop":
             self._processes_action("stop all", "down", [])
         else:
@@ -317,14 +329,19 @@ class RoverHub(Hub):
 
         self._job("record" if on else "unrecord", work)
 
+    @cached_property
+    def _opener(self):
+        """Opens the bench and the drive node, which can take seconds on a bad link."""
+        return Opener(lambda words: self.events.add(words, BAD))
+
     # -- driving -------------------------------------------------------------------------------
     def hold(self, keys):
         self._held = tuple(keys)
-        self._drive(lambda drive: drive.hold(list(keys), False, self._scale))
+        self._drive(lambda drive: drive.hold(list(keys), False, self._scale), opens=bool(keys))
 
     def stop_driving(self):
         self._held = ()
-        self._drive(lambda drive: drive.hold([], False, self._scale, stop=True))
+        self._drive(lambda drive: drive.hold([], False, self._scale, stop=True), opens=False)
 
     def choose_mode(self, number):
         if 0 < number <= len(self._modes):
@@ -341,43 +358,82 @@ class RoverHub(Hub):
         else:
             self.process_up(name)
 
-    def _drive(self, work):
+    def _drive(self, work, opens=True):
+        """opens: work makes the drive node when there is none. A release does not."""
         if self._ros is None:
             self.events.add(self._problem or "no ROS", BAD)
+            return
+        if self._opener.busy:  # it holds the lock of every node: nothing drives meanwhile
+            return
+        if not self._ros.drive.open:  # no keys make the node ready; a held key comes again
+            if opens:
+                self._opener.start(lambda: self._ros.drive.hold([], False, self._scale))
             return
         try:
             work(self._ros.drive)
         except ValueError as error:
             self.events.add(str(error), WARN)
 
-    # -- BENCH: the bench of rover_up, BenchSession through RosSide.bench ----------------------
+    # -- BENCH: the bench of rover_up: the running dashboard's, else BenchSession in RosSide ----
     def _bench(self):
-        """The BenchSession, or ValueError with why there is none: real rover only, and ROS."""
+        """The bench to use now, or ValueError with why there is none: real rover only."""
         if self._simulator:
             from up.sim_side import REAL_ONLY
 
             raise ValueError(REAL_ONLY)
+        if self._choice is None:
+            from up.server_file import ServerFile
+
+            self._choice = BenchChoice(ServerFile().read, self._own_bench, self._domain)
+        return self._choice.now()
+
+    def _own_bench(self):
         if self._ros is None:
             raise ValueError(self._problem or "no ROS")
         return self._ros.bench
 
     def bench_poll(self, mode) -> BenchView:
         try:
-            return BenchView.from_poll(mode, self._bench().poll(mode))
+            if self._opener.busy:
+                return BenchView.closed(CONNECTING, mode)
+            bench = self._bench()
+            if not self._choice.shared and not bench.open:
+                self._opener.start(lambda: bench.poll(mode, PAGE))
+                return BenchView.closed(CONNECTING, mode)
+            return BenchView.from_poll(mode, bench.poll(mode, PAGE))
         except ValueError as error:
             return BenchView.closed(str(error), mode)
 
     def bench_run(self, board, values, seconds):
-        self._bench().run(board, values, seconds)
+        self._bench().run(board, values, seconds, PAGE)
 
     def bench_stop(self, board=None):
+        if self._opener.busy:  # no node yet, so nothing runs
+            return
         bench = self._bench()
         bench.stop_all() if board is None else bench.stop(board)
 
     def bench_leave(self):
-        """Stop every board and drop the node. Nothing to do without a bench."""
-        if self._ros is not None and not self._simulator:
-            self._ros.bench.shut()
+        """Stop the boards the panel runs. Those of the dashboard run on."""
+        if self._simulator or self._opener.busy:
+            return
+        try:
+            self._bench().leave(PAGE)
+        except ValueError:  # no bench, or it ended: its boards stop a second after the last poll
+            pass
+
+    def _bench_shut(self):
+        """Stop every board, and drop the panel's own node: another program takes the boards."""
+        if not self._simulator:
+            self._opener.then(self._shut_now)
+
+    def _shut_now(self):
+        try:
+            bench = self._bench()
+            bench.stop_all() if self._choice.shared else bench.shut()
+        except ValueError as error:
+            if self._ros is not None:
+                self.events.add(f"bench: {error}", WARN)
 
     # -- end of BENCH ---------------------------------------------------------------------------
     # -- PARAMS: ParamPage of rover_up, with its own Restarter ----------------------------------
@@ -390,7 +446,6 @@ class RoverHub(Hub):
         return self._desk
 
     def _param_page(self):
-        import rover_up
         from up.restarter import Restarter
 
         from params.file_values import FileValues
@@ -398,9 +453,11 @@ class RoverHub(Hub):
         from params.live_params import LiveParams
         from params.param_page import ParamPage
 
-        link = self._pi_link(rover_up)
+        link = self._pi_link()
         target = self._simulator or "real"
-        keep = link.store if link else None
+        keep = None  # a simulator has no other computer
+        if not self._simulator:
+            keep = link.store if link else lambda *_: self._no_pi()
         live = LiveParams(
             self._repo,
             FileValues(self._repo, target),
@@ -417,16 +474,17 @@ class RoverHub(Hub):
         )
         return ParamPage(self._repo, live, live.files, self._ros.params, restart, can)
 
-    def _pi_link(self, rover_up):
-        """What restarts nodes: the simulator's programs here, or the Pi that `rover up` used
-        last. None when no Pi is known yet."""
+    def _pi_link(self):
+        """What restarts nodes: the simulator's programs here, or the Pi of the own file. None
+        when its address is unknown."""
         if self._simulator:
             from up.sim_side import SimRig
 
             return SimRig
-        if not rover_up.MEMORY.is_file():
-            return None
         from up.pi_link import LinkError, PiLink
+
+        from connect.profiles import Profiles
+        from stack.network import ComputersError
 
         values = {
             **yaml.safe_load((self._repo / "tools" / "config.yaml").read_text("utf-8"))["up"][
@@ -435,15 +493,19 @@ class RoverHub(Hub):
             "domain": self._domain or 10,
         }
         try:
-            return PiLink(rover_up.MEMORY.read_text("utf-8").strip(), values)
-        except LinkError:
+            profiles = Profiles.of(self._repo)
+            profiles.take_over()
+            computers = profiles.computers()
+            values["pi_repo"] = computers.checkout_on("pi")
+            return PiLink(computers.reach("pi").target, values)
+        except (ComputersError, LinkError, OSError):
             return None
 
     def _no_pi_end(self, nodes):
         raise ValueError(self._no_pi())
 
     def _no_pi(self):
-        return "no Pi is known here: start `rover up <user>@<pi>` once, or restart by hand"
+        return "no Pi is known here: run `rover connect --setup pi` once, or restart by hand"
 
     def params_view(self) -> ParamsView:
         try:

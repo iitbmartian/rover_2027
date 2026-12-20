@@ -63,6 +63,9 @@ class World:
     def alive(self, pid):
         return pid in self.pids
 
+    def group_alive(self, pid):
+        return pid in self.pids
+
     def send(self, pid, number):
         self.signals.append((pid, number))
         if number == self.INTERRUPT and self.ignore_interrupt:
@@ -156,3 +159,20 @@ class Rig:
 
     def states(self):
         return {name: state for name, state, _ in self.out.steps}
+
+
+def split_computers():
+    """A rover whose processes are spread over three computers, all with an address."""
+    from stack.computers import Computer, Computers
+
+    found = [
+        Computer("pi", ("can", "boards", "joints", "bench", "health"), "<pi-address>", "<user>"),
+        Computer("jetson", ("camera", "health"), "<jetson-address>", "<user>"),
+        Computer(
+            "nuc",
+            ("brake", "loops", "drive", "arm", "localization", "nav", "health"),
+            "<nuc-address>",
+        ),
+        Computer("laptop", ("teleop",)),
+    ]
+    return Computers(found, 10, 42, "~/rover")

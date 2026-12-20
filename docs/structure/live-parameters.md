@@ -45,18 +45,18 @@ rows["health_period"] = live(Checks::above_zero("health_period"));
 rows["node_id"] = restart(Checks::whole_number("node_id", 0, 255));
 ```
 
-The Python adapters of the boards (`wheel_boards`, `arm_boards`) use the same rows. `rover_node_kit` holds the
+The Python adapters of the boards (`wheel_joints`, `arm_boards`) use the same rows. `rover_node_kit` holds the
 checks, the table of a node, the restart burst and the wait for a zero (`node/live_changes.py`) and their rclpy
 wiring (`node/live_parameters.py`); each node has its table next to its logic. A change is checked whole, so a pair
 such as a start effort below a stop effort is judged with the values the change would leave.
 
 | Node | Live, applied at once | Restart, rebuilt `restart_delay` after the first change |
 |---|---|---|
-| `wheel_boards` (`WheelParameterTable`) | `max_duty`, `deadband`, `joints.<joint>.deadband`, `start_effort`, `stop_effort`, `update_rate`, `min_send_interval`, `repeat_after`, `effort_timeout`, `feedback_max_wait`, `max_stamp_offset`, `steer_rate_window`, `source_timeout`, `health_timeout`, `restart_delay` | `feedback_source`, the switches, the depths, `topics.*`, `wheel.*`, `joints.<joint>.cmd_sign` |
+| `wheel_joints` (`WheelParameterTable`) | duties, efforts, timeouts and rates, `limit_guard`, `joints.<joint>.deadband`, the drive speed average, `steer_filter.*`, and every value of `calibration/` | `require_health`, the depths, `topics.*`, `board_motor`, `joints.<joint>.cmd_sign`, `read_sign` and `read_scale` |
 | `arm_boards` (`ArmParameterTable`) | `lock.*`, the axis limits, `timing.*`, `restart_delay` | `motors.*`, `axes.<axis>.board`, `gear_ratio`, `zero_offset_turns`, `invert`, `odrive.*` |
 
 Both stop their boards before a restart rebuilds anything: every commanded board gets its zero duty or zero axis
-velocity on the topics in use, the node then refuses motion until a zero command arrives (`wheel_boards`: every
+velocity on the topics in use, the node then refuses motion until a zero command arrives (`wheel_joints`: every
 effort at or below `stop_effort`; `arm_boards`: every `arm/motor_command` value zero), and a rebuild that fails keeps
 the old parts, the stops and the wait. A brake stays engaged across it.
 
@@ -64,9 +64,8 @@ These nodes take their live values at once and refuse the ones they use at start
 
 | Node | Live | At start only |
 |---|---|---|
-| `wheel_controller` (`LoopParameterTable`) | every gain, the rates, the timeouts, `steer_release`, `cos_scaling`, `brake_hold`, `stale_brake` | `remote`, `remote_config_period`, `sync_to_feedback`, `feedback_msg` |
+| `wheel_controller` (`LoopParameterTable`) | every gain, the rates, the timeouts, `steer_release`, `cos_scaling`, `brake_hold`, `stale_brake`, `feedback_timeout`, `rest_speed` | `remote`, `remote_config_period`, `sync_to_feedback` |
 | `swerve_kinematics` (`SteeringParameterTable`) | the limits, the ramps, the timeouts, the rates | the steering modes, `kinematics_file`, the message types, `seed_from_feedback` |
-| `mobility_health` | the timeouts, `zero_command` | `rate_window`, `publish_rate`, the message types, `remote` |
 | `arm_joint_control` (`JointParameterTable`) | the tops, `arm_speed_scale`, the ramps, `jog_timeout` | `update_rate`, `idle_zeros`, `pitch_same_way` |
 | `teleop_joy` | the ramps, `deadband`, `expo`, `joy_timeout`, the axes and buttons, the dead man | the names, `update_rate`, `speed_scale`, `idle_zeros` |
 

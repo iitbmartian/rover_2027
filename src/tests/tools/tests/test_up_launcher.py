@@ -6,6 +6,7 @@ import sys
 import threading
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -23,6 +24,7 @@ pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[4]
 VALUES = yaml.safe_load((REPO / "tools" / "config.yaml").read_text())["up"]["server"]
+VALUES["pi_repo"] = "~/rover"
 PARTS = tuple(VALUES["parts"])
 PAGE = "http://localhost:5173"
 
@@ -46,6 +48,21 @@ def test_the_probe_script_runs_and_does_not_find_itself():
     assert not any(state.parts.values())
 
 
+@pytest.mark.parametrize("arguments", ["", " boards:=fr"])
+def test_the_probe_finds_a_launch_with_and_without_arguments(arguments):
+    """Mobility starts without arguments: the page would show it as stopped."""
+    name = f"rover_{uuid.uuid4().hex}"
+    link = PiLink("pi@x", {**VALUES, "parts": {"mobility": f"{name} x.launch.py"}})
+    words = f"ros2 launch {name} x.launch.py{arguments}".split()
+    program = subprocess.Popen(["python3", "-c", "input()", *words], stdin=subprocess.PIPE)
+    try:
+        done = subprocess.run(["bash", "-c", link._probe_script()], capture_output=True, text=True)
+        assert PiLink.parse(done.stdout).parts == {"mobility": True}
+    finally:
+        program.stdin.close()
+        program.wait()
+
+
 def test_a_failed_ssh_is_a_state_with_its_words():
     failed = SimpleNamespace(returncode=255, stdout="", stderr="Permission denied (publickey).\n")
     state = PiLink("pi@x", VALUES, run=lambda *a, **k: failed).probe()
@@ -56,6 +73,47 @@ def test_a_failed_ssh_is_a_state_with_its_words():
 def test_an_address_that_is_not_one_is_refused(host):
     with pytest.raises(LinkError):
         PiLink(host, VALUES)
+
+
+# -- a saved file --------------------------------------------------------------------------------
+@pytest.fixture
+def checkout(tmp_path):
+    """A PiLink whose Pi is a folder here: the script runs in bash instead of over SSH."""
+    (tmp_path / "configs").mkdir()
+    link = PiLink("pi@x", {**VALUES, "pi_repo": str(tmp_path)})
+    link.ssh = lambda script: ["bash", "-c", script]
+    return link, tmp_path / "configs/loops.yaml"
+
+
+BEFORE = "kp: 1.0\nki: 2.0\nkd: 3.0\nrate: 50\n"
+
+
+def test_a_save_replaces_the_file_of_the_pi(checkout):
+    link, file = checkout
+    file.write_text(BEFORE)
+    after = BEFORE.replace("1.0", "1.5")
+    assert link.store("configs/loops.yaml", BEFORE, after) == "" and file.read_text() == after
+
+
+def test_a_pi_with_other_values_keeps_them_and_gets_the_saved_one(checkout):
+    link, file = checkout
+    file.write_text(BEFORE.replace("50", "100"))  # tuned on the Pi
+    assert link.store("configs/loops.yaml", BEFORE, BEFORE.replace("1.0", "1.5")) == ""
+    assert file.read_text() == BEFORE.replace("50", "100").replace("1.0", "1.5")
+
+
+def test_the_same_value_changed_on_both_sides_is_left_alone_and_said(checkout):
+    link, file = checkout
+    theirs = BEFORE.replace("1.0", "9.0")
+    file.write_text(theirs)
+    assert "rover sync" in link.store("configs/loops.yaml", BEFORE, BEFORE.replace("1.0", "1.5"))
+    assert file.read_text() == theirs
+
+
+def test_a_pi_that_does_not_answer_is_said():
+    failed = SimpleNamespace(returncode=255, stdout="", stderr="no route")
+    link = PiLink("pi@x", VALUES, run=lambda *a, **k: failed)
+    assert link.store("configs/loops.yaml", "a", "b") == "no answer from pi@x"
 
 
 # -- the buttons -------------------------------------------------------------------------------
@@ -100,12 +158,12 @@ class FakeJoystick:
         self.history.append("stop")
 
 
-def press(pi, button, joystick=None):
+def press(pi, button, joystick=None, halt=None):
     joystick, said = joystick or FakeJoystick(), []
     controller = Controller(
         pi,
         joystick,
-        lambda: None,
+        halt or (lambda: None),
         lambda: None,
         "rover-can.service",
         lambda: pi.brake,
@@ -134,15 +192,29 @@ def test_full_on_a_running_stack_leaves_it_alone_and_only_adds_the_joystick():
 
 
 def test_full_adds_the_health_to_a_stack_that_runs_without_it_and_touches_nothing_else():
-    pi = FakePi(running=("hardware", "mobility"))
+    pi = FakePi(running=("hardware", "teleop", "mobility"))
     press(pi, "full")
     assert pi.asked == ["start health"]
 
 
-def test_full_after_the_bench_loops_stops_them_first():
-    pi = FakePi(running=PARTS, loops=True)
+def test_a_stack_whose_teleop_and_brake_are_gone_is_started_again():
+    pi = FakePi(running=("hardware", "mobility", "health"))
     press(pi, "full")
-    assert pi.asked == ["stop", "start full"]
+    assert pi.asked == ["start full"]
+
+
+@pytest.mark.parametrize("button", ["full", "bench", "bench_loops", "stop"])
+def test_every_start_and_stop_ends_what_the_bench_runs_first(button):
+    pi, order = FakePi(), []
+    press(pi, button, halt=lambda: order.append(list(pi.asked)))
+    assert order == [[]]  # before anything was asked of the Pi
+
+
+def test_the_bench_stops_the_drive_and_the_joystick_and_starts_the_boards_alone():
+    pi, joystick = FakePi(running=PARTS), FakeJoystick()
+    joystick.start()
+    press(pi, "bench", joystick)
+    assert pi.asked == ["stop", "start boards"] and not joystick.running
 
 
 def test_no_joystick_without_a_brake():
@@ -150,27 +222,6 @@ def test_no_joystick_without_a_brake():
     with pytest.raises(LinkError, match="brake"):
         press(FakePi(brake=False), "full", joystick)
     assert not joystick.running
-
-
-def test_bench_stops_the_joystick_and_the_driving_stack():
-    pi, joystick = FakePi(running=PARTS), FakeJoystick()
-    joystick.running = True
-    press(pi, "bench", joystick)
-    assert pi.asked == ["stop", "start boards"] and not joystick.running
-
-
-def test_bench_does_not_start_beside_a_stack_that_would_not_stop():
-    pi = FakePi(running=PARTS)
-    pi.deaf = True
-    with pytest.raises(LinkError, match="still running"):
-        press(pi, "bench")
-    assert pi.asked == ["stop"]
-
-
-def test_bench_loops_after_the_boards_adds_the_loops():
-    pi = FakePi(running=PARTS[:1])
-    press(pi, "bench_loops")
-    assert pi.asked == ["start loops"] and pi.loops
 
 
 def test_a_board_is_restarted_on_the_pi_and_an_odd_name_is_not():
@@ -187,7 +238,7 @@ def test_a_board_is_restarted_on_the_pi_and_an_odd_name_is_not():
 
 def test_parts_that_start_by_any_hand_give_the_page_a_new_bridge():
     refreshed = []
-    services = Services(None, None, None, None, None, None, None, {}, lambda: refreshed.append(1))
+    services = Services(None, None, None, None, None, None, {}, lambda: refreshed.append(1))
     off, on = PiState(True, parts={"a": False}), PiState(True, parts={"a": True})
     services._follow(off, on, 100.0)
     services._follow(on, on, 104.0)

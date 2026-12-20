@@ -45,7 +45,7 @@ def test_the_map_the_gear_and_the_odrive_numbers_restart_the_node_when_changed(r
 @pytest.mark.parametrize(
     "changes",
     [
-        {"axes.elbow.max_position": -1.0, "axes.elbow.min_position": 0.0},
+        {"axes.elbow.max_velocity": -1.0},
         {"timing.status_timeout": 0.0},
         {"lock.max_command_age": -1.0},
     ],

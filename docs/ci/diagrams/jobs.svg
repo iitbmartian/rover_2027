@@ -33,7 +33,7 @@
 <rect x="580" y="323" width="240" height="80" rx="3" fill="#e9e3fa" stroke="#7c3aed" stroke-width="2"/><rect x="580" y="323" width="7" height="80" rx="2" fill="#7c3aed"/>
 <text x="700" y="351.1" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">3 firmware</text>
 <text x="700" y="371.2" font-size="12" fill="#475569" text-anchor="middle">needs: scope, lint</text>
-<text x="700" y="387.2" font-size="12" fill="#475569" text-anchor="middle">boards against their drivers</text>
+<text x="700" y="387.2" font-size="12" fill="#475569" text-anchor="middle">boards, imported projects</text>
 <polygon points="180,449 680,449 690,459 690,519 680,529 180,529 170,519 170,459" fill="#e9e3fa" stroke="#7c3aed" stroke-width="2"/>
 <text x="430" y="477.1" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">gate</text>
 <text x="430" y="497.2" font-size="12" fill="#475569" text-anchor="middle">needs: scope, lint, unit, ros2, firmware</text>

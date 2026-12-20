@@ -14,7 +14,6 @@ shoulder_board:
     restart_delay: 0.5
     state_topic: hw/shoulder/state
     command_topic: hw/shoulder/command
-    brake_topic: safety/brake
     state_depth: 10
     command_depth: 1
     accept_commands: true
@@ -38,19 +37,13 @@ shoulder_board:
     rx.heartbeat.field.procedure_result.type: uint8
     rx_frames:
     - heartbeat
+    rx.heartbeat.period: 0.1
     rx.heartbeat.field.axis_error.unit: bits
     rx.heartbeat.field.axis_state.unit: state
     rx.heartbeat.field.procedure_result.unit: state
     tx_frames:
-    - estop
     - axis_state
     - controller_mode
-    - input_pos
-    - input_vel
-    tx.estop.type: 2
-    tx.estop.length: 0
-    tx.estop.send_when: estop
-    tx.estop.cancels:
     - input_vel
     tx.axis_state.type: 7
     tx.axis_state.length: 4
@@ -72,26 +65,10 @@ shoulder_board:
     tx.controller_mode.field.input_mode.offset: 4
     tx.controller_mode.field.input_mode.type: uint32
     tx.controller_mode.field.input_mode.unit: state
-    tx.input_pos.type: 12
-    tx.input_pos.length: 8
-    tx.input_pos.fields:
-    - input_position
-    - velocity_feedforward
-    tx.input_pos.cancels:
-    - input_vel
-    tx.input_pos.field.input_position.offset: 0
-    tx.input_pos.field.input_position.type: float32
-    tx.input_pos.field.input_position.unit: turn
-    tx.input_pos.field.velocity_feedforward.offset: 4
-    tx.input_pos.field.velocity_feedforward.type: int16
-    tx.input_pos.field.velocity_feedforward.scale: 0.001
-    tx.input_pos.field.velocity_feedforward.unit: turn/s
     tx.input_vel.type: 13
     tx.input_vel.length: 8
     tx.input_vel.fields:
     - input_velocity
-    tx.input_vel.unless:
-    - input_position
     tx.input_vel.safe:
     - 0
     - 0

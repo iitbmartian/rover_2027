@@ -9,7 +9,7 @@ a fact still waiting for a source.
 |---|---|---|
 | Jetson (model unknown) | runs the rover software, `linux/arm64` | [README](../../README.md), [Dockerfile.ci](../../docker/Dockerfile.ci) |
 | Intel NUC (model unknown) | runs the rover software, `linux/amd64` | [README](../../README.md), [Dockerfile.ci](../../docker/Dockerfile.ci) |
-| Raspberry Pi 5 | runs the CAN driver | [rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md) |
+| Raspberry Pi 5 | runs the CAN driver | [rover_can_bus](../../src/hardware/can/rover_can_bus/README.md) |
 | Development laptops | development, `linux/amd64` | [README](../../README.md) |
 
 How the Jetson, the NUC and the Pi share the work and connect to each other: unknown.
@@ -22,7 +22,7 @@ How the Jetson, the NUC and the Pi share the work and connect to each other: unk
 | STM32 | wheels, wrist and link base, on the CAN bus | [firmware](../../firmware/README.md) |
 | ESP32, classic, Arduino core | the ESP32 boards | team knowledge |
 | ESP32 | biobox and others | [firmware](../../firmware/README.md) |
-| ESP32, DOIT ESP32 DEVKIT V1 | the power box: battery and current sensing, DHT11, buzzers, BLE link to the Daly BMS, a WebSocket server on Wi-Fi at a fixed address | [power_box_packet](power_box_packet.md); sketch in [power_box](../../firmware/esp32/power_box/README.md), written and not yet flashed |
+| ESP32, DOIT ESP32 DEVKIT V1 | the power box: battery and current sensing, DHT11, buzzers, a WebSocket server on Wi-Fi at a fixed address | [power_box_packet](power_box_packet.md); sketch in [power_box](../../firmware/esp32/power_box/README.md), written and not yet flashed |
 
 The four wheel boards are `stm32f401ccu` in [boards.yaml](../../configs/can/boards.yaml); chip and crystal of the other boards: unknown.
 The firmware source is outside this repository today.
@@ -104,7 +104,7 @@ fitted to the makers' data: [motors](motors.md) shows the working and what is st
 
 | Topic | One source | Another source |
 |---|---|---|
-| Onboard computer | Jetson and Intel NUC ([README](../../README.md)) | Raspberry Pi 5 ([rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md)) |
-| MCP2515 testing | measured on a test bus on the Pi 5 ([architecture overview](../can/rover_can_architecture.pdf)) | the chip is not yet measured ([rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md)) |
+| Onboard computer | Jetson and Intel NUC ([README](../../README.md)) | Raspberry Pi 5 ([rover_can_bus](../../src/hardware/can/rover_can_bus/README.md)) |
+| MCP2515 testing | measured on a test bus on the Pi 5 ([architecture overview](../can/rover_can_architecture.pdf)) | the chip is not yet measured ([rover_can_bus](../../src/hardware/can/rover_can_bus/README.md)) |
 | Link base node id | the firmware uses 9, the wrist's id | the configuration expects 8 ([configs/can](../../configs/README.md)) |
 | Board crystals | wheel code: 8 MHz | other boards: 16 MHz ([boards](boards.md)) |

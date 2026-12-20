@@ -33,6 +33,7 @@ can_supervisor:
         - shoulder
         - elbow
         - base
+        - gripper
         health_topic: can/can1/health
         get_state_service: can_bus_can1/get_state
         change_state_service: can_bus_can1/change_state
@@ -46,22 +47,23 @@ can_supervisor:
     - shoulder
     - elbow
     - base
+    - gripper
     device:
       fr:
         node_id: 1
-        class: wheel
+        class: stm32
       fl:
         node_id: 2
-        class: wheel
+        class: stm32
       br:
         node_id: 3
-        class: wheel
+        class: stm32
       bl:
         node_id: 4
-        class: wheel
+        class: stm32
       wrist:
         node_id: 9
-        class: wrist
+        class: stm32
       shoulder:
         node_id: 6
         class: odrive
@@ -69,118 +71,22 @@ can_supervisor:
         node_id: 7
         class: odrive
       base:
-        node_id: 8
-        class: base
+        node_id: 5
+        class: stm32
+      gripper:
+        node_id: 10
+        class: stm32_servo
     classes:
-    - base
     - odrive
-    - wheel
-    - wrist
+    - stm32
+    - stm32_servo
     class:
-      base:
-        heartbeat: heartbeat_reply
-        frames:
-        - feedback
-        - limit
-        - heartbeat_reply
-        - motors
-        - heartbeat
-        frame:
-          feedback:
-            direction: rx
-            type: 2
-            length: 6
-            period: 0.01
-            fields:
-            - quad_1
-            - quad_2
-            - current
-            field.quad_1.offset: 0
-            field.quad_1.type: uint16
-            field.quad_1.scale: 1.0
-            field.quad_1.unit: count
-            field.quad_2.offset: 2
-            field.quad_2.type: uint16
-            field.quad_2.scale: 1.0
-            field.quad_2.unit: count
-            field.current.offset: 4
-            field.current.type: uint16
-            field.current.scale: 1.0
-            field.current.unit: adc
-          limit:
-            direction: rx
-            type: 10
-            length: 2
-            fields:
-            - left
-            - right
-            field.left.offset: 0
-            field.left.type: uint8
-            field.left.scale: 1.0
-            field.left.unit: pressed
-            field.right.offset: 1
-            field.right.type: uint8
-            field.right.scale: 1.0
-            field.right.unit: pressed
-          heartbeat_reply:
-            direction: rx
-            type: 1
-            length: 1
-            fields:
-            - sum
-            field.sum.offset: 0
-            field.sum.type: uint8
-            field.sum.scale: 1.0
-            field.sum.unit: count
-          motors:
-            direction: tx
-            type: 18
-            length: 4
-            fields:
-            - velocity.direction
-            - velocity.pwm
-            - velocity_2.direction
-            - velocity_2.pwm
-            field.velocity.direction.offset: 0
-            field.velocity.direction.type: uint8
-            field.velocity.direction.scale: 1.0
-            field.velocity.direction.unit: direction
-            field.velocity.pwm.offset: 1
-            field.velocity.pwm.type: uint8
-            field.velocity.pwm.scale: 1.0
-            field.velocity.pwm.unit: pwm
-            field.velocity_2.direction.offset: 2
-            field.velocity_2.direction.type: uint8
-            field.velocity_2.direction.scale: 1.0
-            field.velocity_2.direction.unit: direction
-            field.velocity_2.pwm.offset: 3
-            field.velocity_2.pwm.type: uint8
-            field.velocity_2.pwm.scale: 1.0
-            field.velocity_2.pwm.unit: pwm
-          heartbeat:
-            direction: tx
-            type: 0
-            length: 2
-            period: 0.1
-            fields:
-            - first
-            - second
-            field.first.offset: 0
-            field.first.type: uint8
-            field.first.scale: 1.0
-            field.first.unit: count
-            field.second.offset: 1
-            field.second.type: uint8
-            field.second.scale: 1.0
-            field.second.unit: count
       odrive:
         heartbeat: heartbeat
         frames:
         - heartbeat
-        - estop
         - axis_state
         - controller_mode
-        - input_pos
         - input_vel
         frame:
           heartbeat:
@@ -204,10 +110,6 @@ can_supervisor:
             field.procedure_result.type: uint8
             field.procedure_result.scale: 1.0
             field.procedure_result.unit: state
-          estop:
-            direction: tx
-            type: 2
-            length: 0
           axis_state:
             direction: tx
             type: 7
@@ -233,21 +135,6 @@ can_supervisor:
             field.input_mode.type: uint32
             field.input_mode.scale: 1.0
             field.input_mode.unit: state
-          input_pos:
-            direction: tx
-            type: 12
-            length: 8
-            fields:
-            - input_position
-            - velocity_feedforward
-            field.input_position.offset: 0
-            field.input_position.type: float32
-            field.input_position.scale: 1.0
-            field.input_position.unit: turn
-            field.velocity_feedforward.offset: 4
-            field.velocity_feedforward.type: int16
-            field.velocity_feedforward.scale: 0.001
-            field.velocity_feedforward.unit: turn/s
           input_vel:
             direction: tx
             type: 13
@@ -258,63 +145,125 @@ can_supervisor:
             field.input_velocity.type: float32
             field.input_velocity.scale: 1.0
             field.input_velocity.unit: turn/s
-      wheel:
+      stm32:
         heartbeat: heartbeat_reply
         restarted_bit: 0
         frames:
-        - sensors
+        - motor1_sensors
+        - motor2_sensors
         - motors
         - heartbeat
         - heartbeat_reply
-        - limit
         frame:
-          sensors:
+          motor1_sensors:
             direction: rx
-            type: 4
+            type: 12
             length: 8
-            period: 0.02
+            period: 0.01
             fields:
-            - drive_current
-            - steer_current
-            - drive_velocity
-            - steer_angle
-            field.drive_current.offset: 0
-            field.drive_current.type: int16
-            field.drive_current.scale: 0.01
-            field.drive_current.unit: A
-            field.drive_current.invalid: -32768
-            field.steer_current.offset: 2
-            field.steer_current.type: int16
-            field.steer_current.scale: 0.01
-            field.steer_current.unit: A
-            field.steer_current.invalid: -32768
-            field.drive_velocity.offset: 4
-            field.drive_velocity.type: int16
-            field.drive_velocity.scale: 0.001
-            field.drive_velocity.unit: rad/s
-            field.drive_velocity.invalid: -32768
-            field.steer_angle.offset: 6
-            field.steer_angle.type: int16
-            field.steer_angle.scale: 0.0001
-            field.steer_angle.unit: rad
-            field.steer_angle.invalid: -32768
+            - motor1.board_time
+            - motor1.limit1
+            - motor1.limit2
+            - motor1.current
+            - motor1.encoder
+            - motor1.magnetic_encoder
+            - motor1.imu.gyro_rate
+            field.motor1.board_time.offset: 0
+            field.motor1.board_time.type: uint8
+            field.motor1.board_time.scale: 1.0
+            field.motor1.board_time.unit: count
+            field.motor1.board_time.mask: 63
+            field.motor1.limit1.offset: 0
+            field.motor1.limit1.type: uint8
+            field.motor1.limit1.scale: 1.0
+            field.motor1.limit1.unit: pressed
+            field.motor1.limit1.mask: 64
+            field.motor1.limit2.offset: 0
+            field.motor1.limit2.type: uint8
+            field.motor1.limit2.scale: 1.0
+            field.motor1.limit2.unit: pressed
+            field.motor1.limit2.mask: 128
+            field.motor1.current.offset: 1
+            field.motor1.current.type: uint8
+            field.motor1.current.scale: 1.0
+            field.motor1.current.unit: adc
+            field.motor1.encoder.offset: 2
+            field.motor1.encoder.type: uint16
+            field.motor1.encoder.scale: 1.0
+            field.motor1.encoder.unit: count
+            field.motor1.magnetic_encoder.offset: 4
+            field.motor1.magnetic_encoder.type: uint16
+            field.motor1.magnetic_encoder.scale: 1.0
+            field.motor1.magnetic_encoder.unit: count
+            field.motor1.magnetic_encoder.invalid: 65535
+            field.motor1.imu.gyro_rate.offset: 6
+            field.motor1.imu.gyro_rate.type: int16
+            field.motor1.imu.gyro_rate.scale: 0.00109083
+            field.motor1.imu.gyro_rate.unit: rad/s
+            field.motor1.imu.gyro_rate.invalid: -32768
+          motor2_sensors:
+            direction: rx
+            type: 13
+            length: 8
+            period: 0.01
+            fields:
+            - motor2.board_time
+            - motor2.limit1
+            - motor2.limit2
+            - motor2.current
+            - motor2.encoder
+            - motor2.magnetic_encoder
+            - motor2.imu.gyro_rate
+            field.motor2.board_time.offset: 0
+            field.motor2.board_time.type: uint8
+            field.motor2.board_time.scale: 1.0
+            field.motor2.board_time.unit: count
+            field.motor2.board_time.mask: 63
+            field.motor2.limit1.offset: 0
+            field.motor2.limit1.type: uint8
+            field.motor2.limit1.scale: 1.0
+            field.motor2.limit1.unit: pressed
+            field.motor2.limit1.mask: 64
+            field.motor2.limit2.offset: 0
+            field.motor2.limit2.type: uint8
+            field.motor2.limit2.scale: 1.0
+            field.motor2.limit2.unit: pressed
+            field.motor2.limit2.mask: 128
+            field.motor2.current.offset: 1
+            field.motor2.current.type: uint8
+            field.motor2.current.scale: 1.0
+            field.motor2.current.unit: adc
+            field.motor2.encoder.offset: 2
+            field.motor2.encoder.type: uint16
+            field.motor2.encoder.scale: 1.0
+            field.motor2.encoder.unit: count
+            field.motor2.magnetic_encoder.offset: 4
+            field.motor2.magnetic_encoder.type: uint16
+            field.motor2.magnetic_encoder.scale: 1.0
+            field.motor2.magnetic_encoder.unit: count
+            field.motor2.magnetic_encoder.invalid: 65535
+            field.motor2.imu.gyro_rate.offset: 6
+            field.motor2.imu.gyro_rate.type: int16
+            field.motor2.imu.gyro_rate.scale: 0.00109083
+            field.motor2.imu.gyro_rate.unit: rad/s
+            field.motor2.imu.gyro_rate.invalid: -32768
           motors:
             direction: tx
             type: 9
             length: 5
             period: 0.01
             fields:
-            - drive
-            - steer
+            - motor2.duty
+            - motor1.duty
             - sequence
-            field.drive.offset: 0
-            field.drive.type: int16
-            field.drive.scale: 0.001
-            field.drive.unit: duty
-            field.steer.offset: 2
-            field.steer.type: int16
-            field.steer.scale: 0.001
-            field.steer.unit: duty
+            field.motor2.duty.offset: 0
+            field.motor2.duty.type: int16
+            field.motor2.duty.scale: 0.001
+            field.motor2.duty.unit: duty
+            field.motor1.duty.offset: 2
+            field.motor1.duty.type: int16
+            field.motor1.duty.scale: 0.001
+            field.motor1.duty.unit: duty
             field.sequence.offset: 4
             field.sequence.type: uint8
             field.sequence.scale: 1.0
@@ -370,93 +319,85 @@ can_supervisor:
             field.overflows.type: uint8
             field.overflows.scale: 1.0
             field.overflows.unit: count
-          limit:
-            direction: rx
-            type: 10
-            length: 2
-            fields:
-            - left
-            - right
-            field.left.offset: 0
-            field.left.type: uint8
-            field.left.scale: 1.0
-            field.left.unit: pressed
-            field.right.offset: 1
-            field.right.type: uint8
-            field.right.scale: 1.0
-            field.right.unit: pressed
-      wrist:
+      stm32_servo:
         heartbeat: heartbeat_reply
+        restarted_bit: 0
         frames:
-        - feedback
-        - heartbeat_reply
+        - motor1_sensors
         - motors
         - heartbeat
+        - heartbeat_reply
         frame:
-          feedback:
+          motor1_sensors:
             direction: rx
-            type: 2
+            type: 12
             length: 8
-            period: 0.2
+            period: 0.01
             fields:
-            - quad_1
-            - quad_2
-            - acs_1
-            - acs_2
-            field.quad_1.offset: 0
-            field.quad_1.type: uint16
-            field.quad_1.scale: 1.0
-            field.quad_1.unit: count
-            field.quad_2.offset: 2
-            field.quad_2.type: uint16
-            field.quad_2.scale: 1.0
-            field.quad_2.unit: count
-            field.acs_1.offset: 4
-            field.acs_1.type: uint16
-            field.acs_1.scale: 1.0
-            field.acs_1.unit: adc
-            field.acs_2.offset: 6
-            field.acs_2.type: uint16
-            field.acs_2.scale: 1.0
-            field.acs_2.unit: adc
-          heartbeat_reply:
-            direction: rx
-            type: 1
-            length: 2
-            fields:
-            - sum
-            field.sum.offset: 0
-            field.sum.type: uint16
-            field.sum.scale: 1.0
-            field.sum.unit: count
+            - motor1.board_time
+            - motor1.limit1
+            - motor1.limit2
+            - motor1.current
+            - motor1.encoder
+            - motor1.magnetic_encoder
+            - motor1.imu.gyro_rate
+            field.motor1.board_time.offset: 0
+            field.motor1.board_time.type: uint8
+            field.motor1.board_time.scale: 1.0
+            field.motor1.board_time.unit: count
+            field.motor1.board_time.mask: 63
+            field.motor1.limit1.offset: 0
+            field.motor1.limit1.type: uint8
+            field.motor1.limit1.scale: 1.0
+            field.motor1.limit1.unit: pressed
+            field.motor1.limit1.mask: 64
+            field.motor1.limit2.offset: 0
+            field.motor1.limit2.type: uint8
+            field.motor1.limit2.scale: 1.0
+            field.motor1.limit2.unit: pressed
+            field.motor1.limit2.mask: 128
+            field.motor1.current.offset: 1
+            field.motor1.current.type: uint8
+            field.motor1.current.scale: 1.0
+            field.motor1.current.unit: adc
+            field.motor1.encoder.offset: 2
+            field.motor1.encoder.type: uint16
+            field.motor1.encoder.scale: 1.0
+            field.motor1.encoder.unit: count
+            field.motor1.magnetic_encoder.offset: 4
+            field.motor1.magnetic_encoder.type: uint16
+            field.motor1.magnetic_encoder.scale: 1.0
+            field.motor1.magnetic_encoder.unit: count
+            field.motor1.magnetic_encoder.invalid: 65535
+            field.motor1.imu.gyro_rate.offset: 6
+            field.motor1.imu.gyro_rate.type: int16
+            field.motor1.imu.gyro_rate.scale: 0.00109083
+            field.motor1.imu.gyro_rate.unit: rad/s
+            field.motor1.imu.gyro_rate.invalid: -32768
           motors:
             direction: tx
-            type: 18
-            length: 4
+            type: 9
+            length: 6
+            period: 0.01
             fields:
-            - vel_l.direction
-            - vel_l.pwm
-            - vel_r.direction
-            - vel_r.pwm
-            field.vel_l.direction.offset: 0
-            field.vel_l.direction.type: uint8
-            field.vel_l.direction.scale: 1.0
-            field.vel_l.direction.unit: direction
-            field.vel_l.pwm.offset: 1
-            field.vel_l.pwm.type: uint8
-            field.vel_l.pwm.scale: 1.0
-            field.vel_l.pwm.unit: pwm
-            field.vel_r.direction.offset: 2
-            field.vel_r.direction.type: uint8
-            field.vel_r.direction.scale: 1.0
-            field.vel_r.direction.unit: direction
-            field.vel_r.pwm.offset: 3
-            field.vel_r.pwm.type: uint8
-            field.vel_r.pwm.scale: 1.0
-            field.vel_r.pwm.unit: pwm
+            - motor1.duty
+            - sequence
+            - servo
+            field.motor1.duty.offset: 2
+            field.motor1.duty.type: int16
+            field.motor1.duty.scale: 0.001
+            field.motor1.duty.unit: duty
+            field.sequence.offset: 4
+            field.sequence.type: uint8
+            field.sequence.scale: 1.0
+            field.sequence.unit: count
+            field.servo.offset: 5
+            field.servo.type: uint8
+            field.servo.scale: 0.00392156862745098
+            field.servo.unit: servo
           heartbeat:
             direction: tx
-            type: 0
+            type: 2
             length: 2
             period: 0.1
             fields:
@@ -470,6 +411,41 @@ can_supervisor:
             field.second.type: uint8
             field.second.scale: 1.0
             field.second.unit: count
+          heartbeat_reply:
+            direction: rx
+            type: 6
+            length: 8
+            fields:
+            - sum
+            - state
+            - protocol_version
+            - config_hash
+            - last_sequence
+            - overflows
+            field.sum.offset: 0
+            field.sum.type: uint16
+            field.sum.scale: 1.0
+            field.sum.unit: count
+            field.state.offset: 2
+            field.state.type: uint8
+            field.state.scale: 1.0
+            field.state.unit: bits
+            field.protocol_version.offset: 3
+            field.protocol_version.type: uint8
+            field.protocol_version.scale: 1.0
+            field.protocol_version.unit: count
+            field.config_hash.offset: 4
+            field.config_hash.type: uint16
+            field.config_hash.scale: 1.0
+            field.config_hash.unit: count
+            field.last_sequence.offset: 6
+            field.last_sequence.type: uint8
+            field.last_sequence.scale: 1.0
+            field.last_sequence.unit: count
+            field.overflows.offset: 7
+            field.overflows.type: uint8
+            field.overflows.scale: 1.0
+            field.overflows.unit: count
     rx_topic: can/{device}/rx
     tx_topic: can/{device}/tx
     health_topic: hw/{device}/health

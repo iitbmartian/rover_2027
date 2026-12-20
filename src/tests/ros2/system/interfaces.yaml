@@ -8,7 +8,7 @@ prefixes: [mobility/, safety/, cmd_vel]
 internal: [cmd_vel_raw, cmd_vel_smoothed, cmd_vel_out]  # inside Nav2 and twist_mux
 
 # what the adapter of each target may be called
-adapters: [wheel_boards]
+adapters: [wheel_joints, mock_adapter, gazebo_adapter, unity_adapter]
 teleops: [teleop_joy, teleop_rover, teleop_rover_gui]
 
 topics:
@@ -26,13 +26,10 @@ topics:
   mobility/controller_config: {type: std_msgs/msg/String, publishers: [wheel_controller]}
   mobility/controller_enable: {type: std_msgs/msg/Bool, publishers: [wheel_controller]}
   mobility/effort_cmd: {type: sensor_msgs/msg/JointState, publishers: [wheel_controller], required: [wheel_controller]}
-  mobility/wheel_feedback: {type: rover_msgs/msg/WheelFeedback, publishers: [adapters]}
   mobility/joint_states: {type: sensor_msgs/msg/JointState, publishers: [adapters]}
-  mobility/suspension_states: {type: sensor_msgs/msg/JointState, publishers: [gazebo_adapter]}
+  mobility/joint_health: {type: diagnostic_msgs/msg/DiagnosticArray, publishers: [adapters]}  # every cycle, for people and the dashboard only
   mobility/wheel_odom: {type: nav_msgs/msg/Odometry, publishers: [wheel_odometry]}
-  mobility/health: {type: diagnostic_msgs/msg/DiagnosticArray, publishers: [mobility_health]}  # started with health:=true
   mobility/diagnostics: {type: diagnostic_msgs/msg/DiagnosticArray, publishers: [swerve_kinematics, wheel_controller, adapters]}
-  joint_states: {type: sensor_msgs/msg/JointState, publishers: [model_joints], required: [model_joints]}
 
 services:
   mobility/set_steer_mode: {type: rover_msgs/srv/SetSteerMode}  # served by swerve_kinematics, called by the teleops
@@ -40,4 +37,4 @@ services:
 
 # topics every running drive stack has, whatever its target
 every_target: [cmd_vel_teleop, cmd_vel_nav, cmd_vel, safety/brake,
-               mobility/effort_cmd, mobility/wheel_feedback, mobility/joint_states, joint_states]
+               mobility/effort_cmd, mobility/joint_states, mobility/joint_health]

@@ -1,14 +1,12 @@
-"""The latest setpoints and feedback of the wheel loops, their age and the time step. No ROS.
+"""The latest setpoints and joint_states of the wheel loops, their age and the time step. No ROS.
 
 Times are rclpy Time objects passed in by the caller.
 """
 
 from dataclasses import dataclass
 
-from rover_drive_joints.joint_names import DRIVE_JOINTS, JOINTS, STEER_JOINTS
+from rover_drive_joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
 from rover_node_kit.safety.freshness import Freshness
-
-from rover_drive_control.loops.stale_feedback import StaleFeedback
 
 
 @dataclass(frozen=True)
@@ -37,7 +35,7 @@ class LoopInputs:
         self.limits = limits
         self.setpoints, self.setpoint_rates, self.setpoint_time = {}, {}, None
         self.position, self.velocity = {}, {}
-        self.feedback_time = {}  # joint -> when it last had a usable value
+        self.feedback_time = None  # when the newest joint_states came
         self.stamp = None  # of the last feedback message, when it had one
         self.hold = {}  # the setpoints held while braking
         self._last_step = None  # s
@@ -49,25 +47,24 @@ class LoopInputs:
         self.setpoint_rates = {j: velocity[j] for j in STEER_JOINTS if j in velocity}
         self.setpoints, self.setpoint_time = setpoints, now
 
-    def take_feedback(self, position, velocity, present, stamp, now):
-        """Measured values by joint; `present` lists the joints that count as fresh."""
-        self.position.update(position)
-        self.velocity.update(velocity)
-        for joint in present:
-            self.feedback_time[joint] = now
-            if joint not in velocity:
-                self.velocity.pop(joint, None)  # the loop then works the rate out itself
+    def take_feedback(self, position, velocity, stamp, now):
+        """The newest joint_states message: its finite values by joint, which replace the last
+        message's, so a joint that is not in it is missing now."""
+        self.position, self.velocity = dict(position), dict(velocity)
+        self.feedback_time = now
         self.stamp = stamp if (stamp.sec or stamp.nanosec) else None
 
-    def stale(self, now):
-        """The joints with feedback older than the timeout, and their ages, as StaleFeedback."""
-        timeout = self.limits.feedback_timeout
-        ages = {}
-        for joint in JOINTS:
-            then = self.feedback_time.get(joint)
-            if not Freshness.fresh(now, then, timeout):
-                ages[joint] = max(0.0, Freshness.age(now, then))
-        return StaleFeedback(ages)
+    def feedback_fresh(self, now):
+        """True when joint_states came within the feedback timeout."""
+        return Freshness.fresh(now, self.feedback_time, self.limits.feedback_timeout)
+
+    def missing_speeds(self):
+        """The drive joints without a speed in the newest message, in joint order."""
+        return tuple(j for j in DRIVE_JOINTS if j not in self.velocity)
+
+    def at_rest(self, rest_speed):
+        """True when the drive setpoints ask for no more than rest_speed (rad/s), or none came."""
+        return all(abs(self.setpoints.get(j, 0.0)) <= rest_speed for j in DRIVE_JOINTS)
 
     def setpoints_fresh(self, now):
         """True within the setpoint timeout."""

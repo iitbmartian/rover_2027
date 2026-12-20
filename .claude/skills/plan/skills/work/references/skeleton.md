@@ -33,8 +33,8 @@ Write `node name (package)`, then one line per interface: `sub`, `pub`, `srv`, `
 
 - Name: `placeholder -> exact name`, set in `config/names.yaml`
   ([names](../../../../ros2/skills/nodes/references/names.md))
-- New message: `msg rover_msgs/Name`, with its field names. Messages are append only, so a breaking change shows
-  as a new message name and an old to new map.
+- New or changed message: `msg rover_msgs/Name`, with its field names. A changed message lists the fields it gains
+  and loses, and every user that moves with it.
 
 ## Config
 

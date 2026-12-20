@@ -81,7 +81,8 @@ def every_bus(side):
             found = merged({}, values)
             continue
         found["devices"] = found["devices"] + values["devices"]
-        found["classes"] = found["classes"] + values["classes"]
+        # a class that has boards on both buses is one class
+        found["classes"] = list(dict.fromkeys([*found["classes"], *values["classes"]]))
         found["device"] = {**found["device"], **values["device"]}
         found["class"] = {**found["class"], **values["class"]}
     return found

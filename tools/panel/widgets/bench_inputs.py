@@ -12,7 +12,7 @@ class NumberInput(Input):
     the screen and the app, so X, R, T and the others work with the cursor in it.
 
     Example:
-        NumberInput("0.20", id="f-drive")
+        NumberInput("0.20", id="f-first")
     """
 
     def __init__(self, value, **kwargs):
@@ -31,7 +31,7 @@ class Field(Horizontal):
     """A label and its number box on one line.
 
     Example:
-        Field("drive", "0.20", "f-drive")
+        Field("M1 duty", "0.20", "f-first")
     """
 
     DEFAULT_CSS = """

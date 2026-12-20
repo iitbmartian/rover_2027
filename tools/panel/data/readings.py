@@ -8,7 +8,6 @@ from .series import Series
 from .snapshot import BatteryView, BusView, CommandView, Trace, WheelView
 
 WHEELS = ("fl", "fr", "bl", "br")
-DRIVE_VALID, STEER_VALID = 2, 1  # flags of WheelModuleState
 
 
 @dataclass(frozen=True)
@@ -51,31 +50,42 @@ class Readings:
         0.3
     """
 
-    def __init__(self, clock, wheel_radius=0.15, times=None):
+    def __init__(self, clock, wheel_radius=0.15, times=None, battery=None):
+        """battery: a BatteryJudge; without one no voltage is low."""
+        self._judge = battery
         self._clock, self._radius = clock, wheel_radius
         self._times = times or ReadingTimes()
         self._lock = threading.Lock()
         self._wheels = {w: WheelBook(w, self._times) for w in WHEELS}
         self._volts = Series(self._times.battery_span, self._times.battery_gap)
         self._amps = Series(self._times.battery_span, self._times.battery_gap)
-        self._charge = None  # (percent, time)
+        self._heard = None  # when the battery was last read
         self._buses = {}  # name -> (connected, state, time)
         self._command = (0.0, 0.0, 0.0)
         self._mode = ""
         self.changes = 0  # grows with every reading
+        self._heard_at = None  # when the rover itself last said something
 
-    def battery(self, volts, amps, charge):
-        """charge: 0 to 1."""
+    def silence(self):
+        """Seconds since the last message of the rover, None before the first. Commands count
+        not: this laptop may have sent them."""
+        return None if self._heard_at is None else self._clock() - self._heard_at
+
+    def battery(self, volts, amps):
         now = self._clock()
         with self._lock:
+            if not math.isfinite(volts):  # the box has no reading: the old voltage ages
+                self._heard_at = now
+                return
             self._volts.add(now, volts)
             self._amps.add(now, amps)
-            self._charge = (charge, now)
+            self._heard = self._heard_at = now
             self.changes += 1
 
     def wheel(self, name, angle, speed, valid):
         now = self._clock()
         with self._lock:
+            self._heard_at = now
             book = self._wheels.get(name)
             if book is None:
                 return
@@ -109,23 +119,25 @@ class Readings:
 
     def bus(self, name, connected, state):
         with self._lock:
-            self._buses[name] = (connected, state, self._clock())
+            self._heard_at = self._clock()
+            self._buses[name] = (connected, state, self._heard_at)
             self.changes += 1
 
     # -- what the snapshot takes ---------------------------------------------------------------
     def battery_view(self) -> BatteryView:
         now = self._clock()
         with self._lock:
-            if self._charge is None or now - self._charge[1] > self._times.battery_stale:
+            if self._heard is None or now - self._heard > self._times.battery_stale:
                 return BatteryView(
                     volts_trace=self._trace(self._volts, now),
                     amps_trace=self._trace(self._amps, now),
                 )
+            volts = self._volts.last() or 0.0
             return BatteryView(
                 True,
-                self._volts.last() or 0.0,
+                volts,
                 self._amps.last() or 0.0,
-                self._charge[0] * 100.0,
+                self._judge.judge(volts) if self._judge else "ok",
                 self._trace(self._volts, now),
                 self._trace(self._amps, now),
             )

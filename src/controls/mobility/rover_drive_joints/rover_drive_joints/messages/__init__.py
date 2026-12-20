@@ -1,1 +1,1 @@
-"""Wheel feedback and JointState messages."""
+"""JointState messages."""

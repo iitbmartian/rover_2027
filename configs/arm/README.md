@@ -20,7 +20,7 @@ installs them and finds them through `ConfigFiles`; the nodes of
 The teleop sends only intent: `arm/jog` (`rover_msgs/ArmJog`, one value from -1 to 1 per axis) and a request on
 `arm/set_mode`. In joint mode `arm_joint_control` multiplies each axis by `top_<axis>` and `arm_speed_scale`, ramps
 it, mixes the wrist and link base axes into motors, and publishes the six motors on `arm/motor_command`.
-`arm_boards` signs and maps them with `boards.yaml` and sends each board its command on `hw/<board>/command`. In ik mode the arm holds still; the IK mapping comes later.
+`arm_boards` signs and maps them with `boards.yaml` and sends each board its command on `hw/<board>/controls_command`, an input of the board node's command mux. In ik mode the arm holds still; the IK mapping comes later.
 
 ## Not confirmed yet
 

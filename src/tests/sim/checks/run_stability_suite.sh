@@ -4,11 +4,17 @@
 #   ros2 run rover_tests run_stability_suite.sh            # flat, ledge, bars
 #   ros2 run rover_tests run_stability_suite.sh flat.sdf   # just one world
 #
+# The simulator, the brake and the drive stack come from sim_stack.launch.py (STACK): the copy
+# installed beside this script, or the one in the source tree under sim/bringup/rover_bringup.
+#
 # Needs this workspace (and nothing else providing rover_gazebo) sourced. Results land in
 # $OUT_DIR (default /tmp/rover_stability), one JSON + sim log per world. Exits non-zero
 # if any world's suite failed.
 
 OUT_DIR=${OUT_DIR:-/tmp/rover_stability}
+HERE=$(cd "$(dirname "$0")" && pwd)
+STACK=${STACK:-$HERE/sim_stack.launch.py}
+[ -f "$STACK" ] || STACK=$HERE/../bringup/rover_bringup/sim_stack.launch.py
 WORLDS=("$@")
 [ ${#WORLDS[@]} -eq 0 ] && WORLDS=(flat.sdf ledge.sdf bars.sdf)
 mkdir -p "$OUT_DIR"
@@ -36,7 +42,7 @@ for world in "${WORLDS[@]}"; do
   # Own process group, so shutdown can take every node with it: killing only the
   # launch process orphans its nodes, and an orphaned gazebo keeps
   # publishing torque into the next world's sim.
-  setsid ros2 launch rover_bringup sim.launch.py gui:=false teleop_gui:=false world:="$world" >"$log" 2>&1 &
+  setsid ros2 launch "$STACK" world:="$world" >"$log" 2>&1 &
   launch_pid=$!
 
   # Wait until the effort controllers the drive stack uses are active.

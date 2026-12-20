@@ -52,11 +52,16 @@ class RosTopics:
         elif not on and self._process is not None:
             process, self._process = self._process, None
             process.stdin.close()  # the probe ends with its input
-            try:
-                process.wait(1.0)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
+            threading.Thread(target=self._end, args=(process,)).start()
+
+    @staticmethod
+    def _end(process):
+        """In a thread of its own: the screen does not wait for it, the end of the panel does."""
+        try:
+            process.wait(1.0)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
 
     @property
     def running(self) -> bool:

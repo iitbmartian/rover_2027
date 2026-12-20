@@ -1,4 +1,4 @@
-"""Fake neighbours of arm_boards: the operator's jog, the arm mode and the brake, and the four arm
+"""Fake neighbours of arm_boards: the operator's jog, the arm mode and the brake, and the five arm
 board topics (hw/<board>/command read, hw/<board>/health and hw/<board>/state played).
 
 Example:
@@ -15,21 +15,28 @@ from rover_msgs.msg import (
     ArmJog,
     ArmStatus,
     BoardHeartbeat,
-    OdriveAxisCommand,
-    OdriveAxisState,
+    OdriveBoardCommand,
+    OdriveBoardState,
     Stm32BoardCommand,
+    Stm32ServoBoardCommand,
 )
 from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import Probe
 from std_msgs.msg import Bool, String
 
-PAIRS = ("wrist", "base")  # STM32 boards: duties
+PAIRS = ("wrist", "base")  # STM32 boards with two motors: duties
+SERVO_BOARDS = ("gripper",)  # STM32 board with one motor and a servo: a duty and a servo position
 ODRIVES = ("shoulder", "elbow")  # ODrive boards: axis velocity
-BOARDS = (*PAIRS, *ODRIVES)
+BOARDS = (*PAIRS, *SERVO_BOARDS, *ODRIVES)
+COMMANDS = {
+    **dict.fromkeys(PAIRS, Stm32BoardCommand),
+    **dict.fromkeys(SERVO_BOARDS, Stm32ServoBoardCommand),
+    **dict.fromkeys(ODRIVES, OdriveBoardCommand),
+}
 
 
 class ArmBoardsRig:
-    """One probe that plays the operator, the arm mode, the brake and the four boards' reports."""
+    """One probe that plays the operator, the arm mode, the brake and the five boards' reports."""
 
     def __init__(self):
         self.probe = Probe("arm_boards_rig")
@@ -37,8 +44,7 @@ class ArmBoardsRig:
         self.status = {"shoulder": "ready", "elbow": "ready"}  # ready, idle or none
         self.healthy = dict.fromkeys(BOARDS, True)
         for board in BOARDS:
-            kind = Stm32BoardCommand if board in PAIRS else OdriveAxisCommand
-            self.probe.listen(f"hw/{board}/command", kind, 5000)
+            self.probe.listen(f"hw/{board}/command", COMMANDS[board], 5000)
         self.probe.listen("arm/state", ArmStatus, LATCHED)
         self.jogs = self.probe.create_publisher(ArmJog, "arm/jog", 10)
         self.modes = self.probe.create_publisher(String, "arm/mode", LATCHED)
@@ -49,7 +55,7 @@ class ArmBoardsRig:
             for b in BOARDS
         }
         self.states = {
-            b: self.probe.create_publisher(OdriveAxisState, f"hw/{b}/state", 10) for b in ODRIVES
+            b: self.probe.create_publisher(OdriveBoardState, f"hw/{b}/state", 10) for b in ODRIVES
         }
         self.probe.create_timer(0.05, self._jog)
         self.probe.create_timer(0.1, self._report)
@@ -67,15 +73,13 @@ class ArmBoardsRig:
         for board, says in self.status.items():
             if says != "none":
                 ready = says == "ready"
-                state = OdriveAxisState(
+                state = OdriveBoardState(
                     board=board,
-                    frame="heartbeat",
                     axis_error=0,
                     axis_state=8 if ready else 1,
                     procedure_result=0,
                 )
                 state.header.stamp = now
-                state.status_stamp = now
                 self.states[board].publish(state)
 
     def mode(self, name):
@@ -92,7 +96,7 @@ class ArmBoardsRig:
         """The commands of a board that carry a motion: every STM32 command, and the ODrive ones
         with a velocity."""
         found = self.commands(board)
-        if board in PAIRS:
+        if board not in ODRIVES:
             return found
         return [m for m in found if not math.isnan(m.input_velocity)]
 

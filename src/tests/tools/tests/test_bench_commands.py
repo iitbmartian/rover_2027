@@ -8,8 +8,8 @@ import pytest
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "tools" / "pi"))
-from bench.bench_commands import AxisSpeed, RunSchedule, SetpointBook, SetpointLimits
-from bench.board_forms import ArmSigns, BoardForms
+from bench.bench_commands import RunSchedule, SetpointBook, SetpointLimits
+from bench.board_forms import BoardForms
 
 pytestmark = pytest.mark.unit
 
@@ -19,112 +19,78 @@ FORMS = BoardForms.load(CONFIGS)
 
 @pytest.fixture
 def runs():
-    return RunSchedule(FORMS, zero_frames=3)
+    return RunSchedule(FORMS)
 
 
-def test_a_run_sends_its_values_until_its_time_is_up_then_zeros(runs):
-    runs.start("br", {"drive": 0.3}, seconds=2.0, now=10.0)
-    assert runs.tick(11.0) == {"br": {"drive": 0.3, "steer": 0.0}}
-    for now in (12.5, 12.6, 12.7):
-        assert runs.tick(now) == {"br": {"drive": 0.0, "steer": 0.0}}
-    assert runs.tick(12.8) == {}  # the zero tail is over: the topic is left alone
+def sent(runs, now):
+    return {board: run.values for board, run in runs.tick(now).items()}
+
+
+def test_a_run_gives_its_values_until_its_time_is_up(runs):
+    runs.start("br", {"M2": 0.3}, seconds=2.0, now=10.0)
+    assert sent(runs, 11.0) == {"br": {"M1": 0.0, "M2": 0.3}}
+    assert sent(runs, 12.0) == {} and not runs.running("br")
 
 
 def test_boards_of_any_class_run_on_their_own(runs):
-    runs.start("fl", {"drive": -0.2, "steer": 0.1}, seconds=1.0, now=0.0)
-    runs.start("wrist", {"motor2": 0.2}, seconds=2.0, now=0.0)
-    runs.start("elbow", {"speed": -0.5}, seconds=2.0, now=0.0)
-    assert runs.tick(0.5) == {
-        "fl": {"drive": -0.2, "steer": 0.1},
-        "wrist": {"motor1": 0.0, "motor2": 0.2},
-        "elbow": {"speed": -0.5},
+    runs.start("fl", {"M2": -0.2, "M1": 0.1}, seconds=1.0, now=0.0)
+    runs.start("wrist", {"M2": 0.2}, seconds=2.0, now=0.0)
+    runs.start("elbow", {"Speed": -0.5}, seconds=2.0, now=0.0)
+    assert sent(runs, 0.5) == {
+        "fl": {"M1": 0.1, "M2": -0.2},
+        "wrist": {"M1": 0.0, "M2": 0.2},
+        "elbow": {"Speed": -0.5},
     }
-    assert runs.tick(1.5)["fl"] == {"drive": 0.0, "steer": 0.0}
-    assert runs.running("wrist") and not runs.running("fl")
+    assert set(sent(runs, 1.5)) == {"wrist", "elbow"}
 
 
-def test_stop_and_stop_all_send_zeros_at_once(runs):
-    for board in ("fl", "br", "base"):
-        runs.start(board, {FORMS[board].boxes[0].name: 0.1}, seconds=1.0, now=0.0)
+def test_a_stop_ends_one_board(runs):
+    for board in ("fl", "br"):
+        runs.start(board, {"M1": 0.1}, seconds=1.0, now=0.0)
     runs.stop("br")
-    assert runs.tick(0.1)["br"] == {"drive": 0.0, "steer": 0.0} and runs.running("fl")
-    runs.stop_all()
-    assert all(v == 0.0 for values in runs.tick(0.1).values() for v in values.values())
-    assert runs.boards == ()
+    assert set(sent(runs, 0.1)) == {"fl"}
 
 
 @pytest.mark.parametrize(
     ("board", "values", "seconds", "reason"),
     [
-        ("br", {"drive": 0.5}, 1.0, "drive is at most 0.4"),
-        ("br", {"steer": -0.41}, 1.0, "steer is at most 0.4"),
-        ("br", {"drive": 0.0, "steer": 0.0}, 1.0, "every value is 0"),
-        ("br", {"drive": 0.2}, 0.0, "above 0"),
-        ("br", {"drive": 0.2}, 601.0, "600 s"),
-        ("br", {"drive": 0.2, "steer": 0.1}, 6.0, "steer lasts at most 5 s"),
-        ("br", {"drive": math.nan}, 1.0, "not a number"),
-        ("br", {"drive": 0.2}, math.nan, "not a number"),
+        ("br", {"M2": 1.01}, 1.0, "M2 is at most 1 duty"),
+        ("br", {"M1": -0.41}, 1.0, "M1 is at most 0.4"),
+        ("br", {"M2": 0.0, "M1": 0.0}, 1.0, "every value is 0"),
+        ("br", {"M2": 0.2}, 0.0, "above 0"),
+        ("br", {"M2": 0.2}, 601.0, "600 s"),
+        ("br", {"M2": 0.2, "M1": 0.1}, 6.0, "M1 lasts at most 5 s"),
+        ("br", {"M2": math.nan}, 1.0, "not a number"),
+        ("br", {"M2": 0.2}, math.nan, "not a number"),
         ("br", {"speed": 0.2}, 1.0, "br has no speed"),
-        ("wrist", {"motor1": 0.21}, 1.0, "motor1 is at most 0.2"),
-        ("base", {"motor2": 0.1}, 2.1, "at most 2 s"),
-        ("shoulder", {"speed": 0.6}, 1.0, "speed is at most 0.5 turn/s"),
-        ("elbow", {"speed": 0.2}, 3.0, "at most 2 s"),
+        ("wrist", {"M1": 0.21}, 1.0, "M1 is at most 0.2"),
+        ("base", {"M1": 0.1}, 2.1, "at most 2 s"),
+        ("shoulder", {"Speed": 0.6}, 1.0, "Speed is at most 0.5 turn/s"),
+        ("elbow", {"Speed": 0.2}, 3.0, "at most 2 s"),
     ],
 )
 def test_a_run_beyond_the_limits_is_refused_with_the_reason(runs, board, values, seconds, reason):
     with pytest.raises(ValueError, match=reason):
         runs.start(board, values, seconds=seconds, now=0.0)
-    assert runs.tick(0.0) == {}
+    assert sent(runs, 0.0) == {}
 
 
-def test_a_long_drive_only_run_is_allowed(runs):
-    runs.start("br", {"drive": 0.4, "steer": 0.0}, seconds=300.0, now=0.0)
-    assert runs.tick(299.0) == {"br": {"drive": 0.4, "steer": 0.0}}
+def test_a_long_drive_only_run_at_full_duty_is_allowed(runs):
+    runs.start("br", {"M2": 1.0, "M1": 0.0}, seconds=300.0, now=0.0)
+    assert sent(runs, 299.0) == {"br": {"M1": 0.0, "M2": 1.0}}
+
+
+def test_the_boxes_are_the_values_the_bench_node_takes():
+    bench = yaml.safe_load((CONFIGS / "bench/boards.yaml").read_text(encoding="utf-8"))
+    for board, form in bench["boards"].items():
+        assert [b.field for b in FORMS[board].boxes] == bench["forms"][form]["boxes"]
+    assert [b.name for b in FORMS["fl"].boxes] == ["M1", "M2"]  # steering, drive
 
 
 def test_every_board_of_the_can_config_has_a_form():
     can = yaml.safe_load((CONFIGS / "can/boards.yaml").read_text(encoding="utf-8"))
     assert set(FORMS) == set(can["boards"])
     assert all(box.default <= box.max for form in FORMS.values() for box in form.boxes)
-
-
-def test_max_duty_of_the_command_line_is_for_the_wheels_only():
-    forms = BoardForms.load(CONFIGS, max_wheel_duty=0.9)
-    assert {b.max for b in forms["fl"].boxes} == {0.9}
-    assert {b.max for b in forms["wrist"].boxes} == {0.2}
-
-
-def test_the_arm_signs_are_those_of_the_arm_controls():
-    values = yaml.safe_load((CONFIGS / "arm/boards.yaml").read_text(encoding="utf-8"))
-    values = values["arm_boards"]["ros__parameters"]
-    values["motors"]["wrist_r"]["sign"] = -1.0
-    values["axes"]["elbow"]["invert"] = True
-    signs = ArmSigns(values)
-    assert signs.of("wrist", "motor2") == -1.0 and signs.of("wrist", "motor1") == 1.0
-    assert signs.of("elbow") == -1.0 and signs.of("shoulder") == 1.0
-
-
-NUMBERS = ArmSigns.load(CONFIGS).odrive
-
-
-def test_an_axis_is_started_at_zero_speed_and_turns_only_in_closed_loop():
-    axis = AxisSpeed(NUMBERS, direction=-1.0)
-    first = axis.command(0.2, axis_state=1, now=0.0)
-    assert first == {
-        "requested_state": 8, "control_mode": 2, "input_mode": 1, "input_velocity": 0.0,
-    }  # fmt: skip
-    assert axis.command(0.2, axis_state=1, now=0.1) is None  # it has been asked
-    assert axis.command(0.2, axis_state=1, now=0.6) == first  # and is asked again
-    running = axis.command(0.2, axis_state=8, now=0.7)
-    assert running == {"input_velocity": -0.2, "control_mode": 2, "input_mode": 1}
-    assert axis.command(0.2, axis_state=8, now=0.72) == {"input_velocity": -0.2}
-
-
-def test_a_stop_holds_a_running_axis_and_never_starts_an_idle_one():
-    axis = AxisSpeed(NUMBERS, direction=1.0)
-    assert axis.command(0.0, axis_state=1, now=0.0) is None
-    assert axis.command(0.0, axis_state=None, now=0.0) is None
-    assert axis.command(0.0, axis_state=8, now=0.0)["input_velocity"] == 0.0
 
 
 SET = SetpointLimits(steer_limit=math.radians(90), max_wheel_speed=4.0)

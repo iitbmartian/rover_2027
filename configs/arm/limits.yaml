@@ -13,6 +13,8 @@
     top_elbow: 0.1              # rad/s at the joint
     top_wrist_pitch: 1.0        # of full PWM, each wrist motor
     top_wrist_roll: 1.0         # of full PWM, each wrist motor
+    top_gripper: 1.0            # of full PWM, the gripper motor
+    top_gripper_servo: 0.25     # of the servo's range per s
     # wrist: roll turns both motors the same way and pitch turns them opposite ways; true swaps the
     # two, to be set from the bench check of the arm
     pitch_same_way: false

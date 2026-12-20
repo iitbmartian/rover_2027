@@ -16,9 +16,10 @@ pytestmark = pytest.mark.unit
 GEO = GeometryLoader.load(GeometryLoader.default_path())
 
 
-def test_wrap_and_step_take_the_short_way():
+def test_wrap_takes_the_short_way_and_step_goes_straight_to_the_target():
     assert Angles.wrap(3 * math.pi) == pytest.approx(-math.pi)
-    assert Angles.step(3.0, -3.0, 0.1) == pytest.approx(3.1)
+    # a steering joint has stops, so a step is by the plain difference, never round the back
+    assert Angles.step(3.0, -3.0, 0.1) == pytest.approx(2.9)
 
 
 def test_ramp_stops_at_the_target():

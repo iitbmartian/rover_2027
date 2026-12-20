@@ -1,6 +1,6 @@
 """Body motion commands to a steering angle and a wheel speed for each wheel.
 
-Run with `ros2 launch rover_drive_control mobility_nodes.launch.py`; values are in
+Run with `ros2 launch rover_bringup mobility.launch.py`; values are in
 configs/mobility/nodes/steering.yaml. The velocity command always means body motion. In
 explicit mode the shared steering angle is moved by the steering rate command.
 
@@ -53,8 +53,8 @@ class SwerveKinematicsNode(Node):
 
     def __init__(self, **node_kwargs):
         super().__init__("swerve_kinematics", **node_kwargs)
-        read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
-        for name in (*NUMBERS, "feedback_msg"):
+        read = RequiredSettings(self, PackageFiles.source("swerve_kinematics")).read
+        for name in NUMBERS:
             read(name)
         NodeParameters.guard(self, NUMBERS, positive=TIMERS)
         self._read = read
@@ -174,7 +174,7 @@ class SwerveKinematicsNode(Node):
         if self.session.set_brake(engaged, self.get_clock().now()):
             self.get_logger().info("brake released, waiting for a new command")
 
-    def on_feedback(self, pos, _vel, _present, _stamp):
+    def on_feedback(self, pos, _vel, _stamp):
         """Seed the steering setpoints once from the measured angles."""
         if not self.seeded and all(j in pos for j in STEER_JOINTS):
             self.session.seed([pos[j] for j in STEER_JOINTS])

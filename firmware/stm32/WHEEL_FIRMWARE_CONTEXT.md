@@ -20,7 +20,7 @@ Read this first. It is dense on purpose. Paths are relative to `Desktop/STM32` u
   - Recalibrated 2026-12-13 (zero, R_MAG, R_GYRO only; mag_zero_offset FR 811, FL 3466, BR 2148, BL 989 AS5600 counts, STEER_ZERO = wrap_pi(counts * 2 pi / 4096)). Same values in every F401 and F411 project and in rover_2027 `configs/boards/<wheel>.yaml` (local clone, branch `config`).
 
   - All four share: Q_THETA 424.97, Q_OMEGA 4249.72, R_QUAD 1.0.
-- **Hardware and project settings:** **STM32F401CCU6** on all four boards (confirmed by the user). The projects were switched from CEU6: linker `STM32F401CCUX_*.ld` (64K RAM / 256K flash, `_estack` 0x20010000); `.cproject` MCU STM32F401CCUx and define `STM32F401xC`; `.ioc` CPN STM32F401CCU6 / Name STM32F401C(B-C)Ux; `.mxproject`; `board_config.h` `CHIP_STM32F401CCU`. `stm32f401xc.h` was added from `~/STM32Cube/Repository/STM32Cube_FW_F4_V1.28.3` (the same CMSIS version as the project). The startup file stays `startup_stm32f401ceux.s` (same vector table). The CPU runs at 72 MHz from the internal oscillator. CubeIDE managed build, MCP2515 over SPI2 (prescaler /16, crystal 8 MHz), CAN at 500 kbit/s.
+- **Hardware and project settings:** **STM32F401CCU6** on all four boards (confirmed by the user). The projects were switched from CEU6: linker `STM32F401CCUX_*.ld` (64K RAM / 256K flash, `_estack` 0x20010000); `.cproject` MCU STM32F401CCUx and define `STM32F401xC`; `.ioc` CPN STM32F401CCU6 / Name STM32F401C(B-C)Ux; `.mxproject`; `board_config.h` `CHIP_STM32F401CCU`. `stm32f401xc.h` was added from `~/STM32Cube/Repository/STM32Cube_FW_F4_V1.28.3` (the same CMSIS version as the project). The startup file stays `startup_stm32f401ceux.s` (same vector table). The CPU runs at 72 MHz from the internal oscillator. CubeIDE managed build, MCP2515 over SPI2 (prescaler /16, crystal 8 MHz). CAN at 500 kbit/s. Since 2026-12-20 `BITRATE` and `CRYSTAL_HZ` in `board_config.h` select CNF1-3 in `CANSPI.c`, on all 14 rover projects (wheels, LB, wrist, gripper). Allowed: 500000, 250000, 150000 (148148 real; can0 load 83-101 %), 125000.
 - **Sources, each authoritative for its own part only:**
   - **ROS2 repo** `Desktop/rover_2027` (branch `config`, uncommitted): the CAN contract, in `configs/can/classes/wheel.yaml`.
   - **F411 wheel projects** (`Blackpill_Wheel_Node_1` = FR, `_FL`, `_BR`, `_BL`): since 2026-12-13 they carry the F401 code. `Core/` was copied from the matching `_F401` project; only these stay F411-specific: the startup file and linker scripts, the CMSIS headers, `board_config.h` `CHIP_STM32F411CEU`, and `main.c` `PWR_REGULATOR_VOLTAGE_SCALE1`. Each `.ioc` got `I2C1.ClockSpeed=50000` and SPI2 /16. Same pins and 72 MHz clock as the F401. All four build with 0 warnings and 0 errors (after CubeIDE regenerates the Debug makefiles to add `steer_filter.c`). Copy F401 changes over in the same way. The old F411 EKF/ZERO_CAL/TUNE_EKF/accel code is gone.
@@ -176,10 +176,11 @@ Read this first. It is dense on purpose. Paths are relative to `Desktop/STM32` u
 - **Host test** (msys64 gcc, from the project root):
   `gcc -std=c11 -Wall -Wextra -Werror -ICore/Inc steer_filter_host_test.c Core/Src/steer_filter.c -lm`
   - Result: all passed.
+- **Python:** `C:\Users\Saikiran Guruprasad\AppData\Local\Programs\Python\Python312\python.exe`. The `python` command is a WindowsApps stub, so use this path.
 - The source files use CRLF line endings (e.g. `main.h`). Keep them CRLF when editing with scripts.
 
 ## 11. Open items
-- **BL calibrated 2026-12-11** from `wheel_calib_BL.txt`. Zero 3292 counts, R_MAG 12.56, R_GYRO 0.96. Only R_MAG and R_GYRO are taken from the file; Q and R_QUAD stay as the previous BL code had them (user, 2026-12-11: the file's 0 Q / R_QUAD are intentional).
+- **BL calibrated 2026-12-11** from `wheel_calib_BL.txt` (arrived via WhatsApp: `AppData/Local/Packages/5319275A.WhatsAppDesktop_*/LocalState/sessions/*/transfers/2026-50/`). Zero 3292 counts, R_MAG 12.56, R_GYRO 0.96. Only R_MAG and R_GYRO are taken from the file; Q and R_QUAD stay as the previous BL code had them (user, 2026-12-11: the file's 0 Q / R_QUAD are intentional).
 - **Q/R_QUAD mismatch:** firmware `board_config.h` has Q_THETA 424.97, Q_OMEGA 4249.72, R_QUAD 1.0; the ROS board YAMLs have 1.0, 50, 0.5. Resolve before generating headers from ROS.
 - **wheel_flash/** (2026-12-11): hex files of all four projects, built in `%LOCALAPPDATA%\Temp\wheel_flash_build`. The `Debug/` makefiles are now current (CCU6, steer_filter listed), so the sed/subdir.mk steps in §10 are no longer needed.
 - **Generate the real `board_config.h`** from ROS (that gives the real CONFIG_HASH) once the board YAMLs are complete.
@@ -234,6 +235,8 @@ Read this first. It is dense on purpose. Paths are relative to `Desktop/STM32` u
 
 - **2026-12-19, supersedes the frames above (both wrist projects):** two motor sensor frames, DLC 8, every 10 ms, same layout as the wheels: **type 12 = left** (motor 1, ROS `wrist_l`, TIM3, `adc_buf[0]`, TXB0), **type 13 = right** (motor 2, `wrist_r`, TIM2, `adc_buf[1]`, TXB1). data0 board time only (no switches), current `adc >> 4`, magnet 0xFFFF, rate -32768. `CANSPI.*` is now the wheels' two-mailbox version. Feedback type 2 and the RPM code are gone; PWM frame and heartbeat unchanged. ROS class `wrist` does not know these frames yet. To check on the bench: encoder/motor pairing (on the wheels CH3 turned out to go with TIM2, not TIM3).
 
+- **2026-12-19, issue rover_2027#187, supersedes the command and heartbeat above (both wrist projects):** see §17.
+
 ## 14. Link base (LB) nodes (`Blackpill_LB_Node_F401`, F411 `Blackpill_LB_Node`), 2026-12-15
 - **Source:** `Downloads/Blackpill_LB_Node.zip` (edited by the team 2026-12-14, on the old code). Its only real change was in `main.c`: **one motor** (TIM5 CH3 + DIR1 PA4, TIM3 encoder) with **two end stops on that motor** (PB2 blocks dir 0, PB10 blocks dir 1). CH4/PA5 and TIM2 are no longer used (still configured in the .ioc, never started). The zip's `.project` is an empty stub and was not taken.
 - **Integrated, along with everything the wrist got (§13):** app layer in `lb_peripherals.c/.h` (same in both projects); CANSPI/MCP2515 copied from the wrist (= the wheels' driver); IWDG; `motors_hard_off()` in the fault handlers and Error_Handler; `CAN_FlushRx()` after boot; RX drain where only the newest PWM frame is applied (PWM DLC >= 2, heartbeat >= 2); PA8 high before CAN init; SPI2 pins MEDIUM; SPI_debug LED recovery blink. The old `CAN_FAIL` loop counter is gone (CMD_TTL 200 ms covers it).
@@ -244,6 +247,8 @@ Read this first. It is dense on purpose. Paths are relative to `Desktop/STM32` u
 - **Open (ROS not changed, user's call):** `configs/can/classes/base.yaml` still describes 2 motors: feedback length 6 (quad_1, quad_2, current), 4-byte motors, a 1-byte heartbeat_reply and a 0.01 s feedback period. Nothing is bench-tested yet; `DEBOUNCE_TIME` 20 ms is a placeholder.
 
 - **2026-12-19, supersedes the frames above (both LB projects):** one motor sensor frame, **type 12, DLC 8, every 10 ms**, same layout as the wheels: data0 board time 6 bits + bit 6 PB2 + bit 7 PB10, data1 `adc_buf[0] >> 4`, data2-3 TIM3 count, data4-5 0xFFFF, data6-7 -32768. Feedback type 2, limit type 10 and the commented-out RPM code are gone. Heartbeat, PWM frame and node 5 unchanged. ROS class `base` does not know this frame yet (user: do not touch ROS).
+
+- **2026-12-19, issue rover_2027#187, supersedes the command and heartbeat above (both LB projects; type 13 is now sent too):** see §17.
 
 ## 15. BL fault hunting build (2026-12-17), BL F401 ONLY
 - **Symptom (user):** only BL's CAN fluctuates, only when its drive motor spins. PCB, STM32, drivers and molex were swapped; swapping the drive/steering channels did not move the fault off the drive motor. All 5 CAN nodes (4 wheels + Pi) have the 120 ohm termination on (= 24 ohm total; should be about 60).
@@ -262,3 +267,14 @@ Read this first. It is dense on purpose. Paths are relative to `Desktop/STM32` u
 - Fixed on the way: duty was scaled to 0-999 although TIM5 counts to 255 (full power from byte 66 up); PA8 was never set high; F411 SPI2 /4 -> /16.
 - F401 linker scripts cut to 64K RAM / 256K flash (was 96K/512K, CEU6), which fits a CCU6 and a CEU6. The .ioc/.cproject still say CEU6; chip not confirmed by the user.
 - F411 `Debug/` makefiles list I2C HAL files the project doesn't have: CubeIDE regenerates them. Builds in scratch copies: 0 warnings. Not bench-tested.
+
+- **2026-12-19, issue rover_2027#187, supersedes the command and heartbeat above (both gripper projects):** see §17.
+
+## 17. One command and heartbeat on every board (rover_2027#187), stage 1, 2026-12-19
+- LB, wrist and gripper (F401 and F411) now take the wheels' frames: command **type 9**, heartbeat **2 in / 6 out** (8 bytes, protocol 3, hash, state bits, last seq), sensor check **3** (answers four zeros). Types 18, 0 and 1 are gone. Frame tables: `CAN_MESSAGES.md` §3. Wheel firmware unchanged.
+- **Motor order: bytes 0-1 = motor 2, bytes 2-3 = motor 1**, as on the wheels. LB and gripper motor = motor 1. Duty > 0 = DIR high = old direction 1.
+- Gripper command is 6 bytes, servo in byte 5. Sequence 0 stops the motor and ignores the servo byte (servo holds).
+- New `Core/Inc/board_config.h` in all 6 projects (node id, types, timeouts). **`CONFIG_HASH` 0 is a placeholder**: ROS has no hash for these boards yet and refuses 0.
+- LB also sends type 13 (spare TIM2 and PB1), since one ROS class expects both frames; it now has the two-mailbox `CANSPI.*` of the wheels.
+- **Do not flash before stage 2 (ROS, `CAN_MESSAGES.md` §4)**: ROS still sends types 18 and 0. Stage 2 changes the wheels' hashes too, so all 7 boards are flashed together.
+- Checked: all 6 build with 0 warnings (F411 gripper needs its stale I2C entries removed from the makefiles, CubeIDE does this); host tests of the real `*_peripherals.c` with a stubbed HAL pass. Not bench-tested.

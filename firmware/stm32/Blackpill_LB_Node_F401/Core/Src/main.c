@@ -63,9 +63,9 @@ static volatile uint32_t counter = 0;
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_DMA_Init(void);
-static void MX_ADC1_Init(void);
 static void MX_SPI2_Init(void);
 static void MX_TIM2_Init(void);
+static void MX_ADC1_Init(void);
 static void MX_TIM3_Init(void);
 static void MX_TIM5_Init(void);
 static void MX_TIM1_Init(void);
@@ -106,9 +106,9 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_DMA_Init();
-  MX_ADC1_Init();
   MX_SPI2_Init();
   MX_TIM2_Init();
+  MX_ADC1_Init();
   MX_TIM3_Init();
   MX_TIM5_Init();
   MX_TIM1_Init();
@@ -118,12 +118,13 @@ int main(void)
 
   HAL_TIM_Base_Start(&htim1); // 1 MHz free-running counter used by delay_us()
 
-  // one motor: TIM5 CH3 + DIR1 (PA4). CH4 / DIR2 and the TIM2 encoder are not used on the LB.
+  // one motor: TIM5 CH3 + DIR1 (PA4). CH4 / DIR2 are not used on the LB.
   HAL_GPIO_WritePin(DIR1_GPIO_Port, DIR1_Pin, GPIO_PIN_RESET);
   __HAL_TIM_SET_COMPARE(&htim5, MOTOR_PWM_CH, 0);
   HAL_TIM_PWM_Start(&htim5, MOTOR_PWM_CH);
 
   HAL_TIM_Encoder_Start(&htim3, TIM_CHANNEL_ALL);
+  HAL_TIM_Encoder_Start(&htim2, TIM_CHANNEL_ALL); // spare input, only reported in sensor frame type 13
 
   HAL_GPIO_WritePin(GPIOA, GPIO_PIN_8, GPIO_PIN_SET); // PA8 powers / enables the MCP2515 (as on the wheel boards)
 
@@ -138,7 +139,7 @@ int main(void)
   last_cmd_tick = HAL_GetTick();
 
   // frames that arrived during the ~2 s of boot delays are stale: drop them, the motor stays 0
-  // until the first PWM frame received from here on
+  // until the first motor command received from here on
   CAN_FlushRx();
 
   // watchdog last: the boot delays above (~2 s) would trip it. Fed once per loop pass.
@@ -160,7 +161,7 @@ int main(void)
 
     // MCP2515 health: one SPI read every CAN_HEALTH_PERIOD_MS. A reset / wrong mode / bus-off /
     // dead SPI / un-ACKed TX -> fast re-init (~1-2 ms). The motor keeps its last command: the
-    // CMD_TTL_MS check below still stops it if no new PWM frame arrives. While the chip
+    // CMD_TTL_MS check below still stops it if no new motor command arrives. While the chip
     // doesn't answer at all (or the boot-time init failed), retry every CAN_RECOVER_RETRY_MS.
     {
       uint32_t now = HAL_GetTick();
@@ -179,7 +180,8 @@ int main(void)
     }
 
     if (HAL_GetTick() - last_cmd_tick >= CMD_TTL_MS){
-      motor_stop(); // no PWM command -> stop the motor
+      motor_stop(); // no motor command -> stop the motor
+      motors_timed_out = true; // reported in the heartbeat reply
     }
 
     if (HAL_GetTick() - last_can_tx_tick >= CAN_TX_PERIOD_MS){
@@ -202,7 +204,7 @@ int main(void)
     }
 
     CAN_ProcessRx();
-    CANSPI_TxService(); // heartbeat replies -> TXB1 / TXB2
+    CANSPI_TxService(); // heartbeat replies -> TXB2
 
     counter++;
     delay_us(100);
@@ -519,7 +521,7 @@ static void MX_TIM5_Init(void)
 
   /* USER CODE END TIM5_Init 1 */
   htim5.Instance = TIM5;
-  htim5.Init.Prescaler = 575;
+  htim5.Init.Prescaler = 14;
   htim5.Init.CounterMode = TIM_COUNTERMODE_UP;
   htim5.Init.Period = 255;
   htim5.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;

@@ -3,8 +3,9 @@
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.containers import Vertical
-from textual.widgets import Static
 from textual_plotext import PlotextPlot
+
+from .still import StillText
 
 
 class TracePlot(PlotextPlot):
@@ -18,7 +19,13 @@ class TracePlot(PlotextPlot):
     TracePlot { height: 1fr; min-height: 3; }
     """
 
+    _empty = None  # the size of the empty graph that shows, None while it has a line
+
     def draw(self, lines, seconds, labels=True):
+        empty = None if any(trace.values for trace, *_ in lines) else self.size
+        if empty is not None and empty == self._empty:
+            return  # nothing to draw, and that is what it shows
+        self._empty = empty
         plt = self.plt
         plt.clear_figure()
         plt.xlim(-seconds, 0)
@@ -67,14 +74,14 @@ class BatteryPlots(Vertical):
 
     def compose(self) -> ComposeResult:
         for name, *_ in self.LINES:
-            yield Static(id=f"battery-{name}-key")
+            yield StillText(id=f"battery-{name}-key")
             yield TracePlot(id=f"battery-{name}-plot")
 
     def update_from(self, battery, redraw):
         for name, colour, unit, form in self.LINES:
             trace = getattr(battery, f"{name}_trace")
             now = getattr(battery, name) if battery.known else None
-            self.query_one(f"#battery-{name}-key", Static).update(
+            self.query_one(f"#battery-{name}-key", StillText).update(
                 self.key(trace, colour, unit, form, now)
             )
             if redraw:

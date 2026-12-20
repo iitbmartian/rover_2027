@@ -1,59 +1,24 @@
-"""The frames of one class of configs/can/boards.yaml as the FrameLayouts the wheel firmware reads.
+"""The frames of one class of configs/can/boards.yaml as FrameLayouts.
 
-boards.yaml names a frame field by the message field it fills (motor2.velocity). The wheel firmware
-still uses its own names (drive_velocity), and a field with a `sign` or a `full` is the pair
-direction and pwm, or a scale, in its layouts. The table below maps one to the other.
+A field keeps the name of the message field it fills or reads (motor2.encoder). One with a `sign` is
+the pair direction and pwm in its layout, and one with a `full` has the scale 1 / full.
 """
 
 from rover_configs.model import FieldLayout, FrameLayout
-
-# class -> frame -> message field -> the name the firmware gives it
-LEGACY_NAMES = {
-    "wheel": {
-        "sensors": {
-            "motor2.current": "drive_current",
-            "motor1.current": "steer_current",
-            "motor2.velocity": "drive_velocity",
-            "motor1.angle": "steer_angle",
-        },
-        "limit": {"motor1.limit1": "left", "motor1.limit2": "right"},
-        "motors": {"motor2.duty": "drive", "motor1.duty": "steer"},
-    },
-    "wrist": {
-        "feedback": {
-            "motor1.angle": "quad_1",
-            "motor2.angle": "quad_2",
-            "motor1.current": "acs_1",
-            "motor2.current": "acs_2",
-        },
-        "motors": {"motor1.duty": "vel_l", "motor2.duty": "vel_r"},
-    },
-    "base": {
-        "feedback": {
-            "motor1.angle": "quad_1",
-            "motor2.angle": "quad_2",
-            "motor1.current": "current",
-        },
-        "limit": {"motor1.limit1": "left", "motor2.limit2": "right"},
-        "motors": {"motor1.duty": "velocity", "motor2.duty": "velocity_2"},
-    },
-}
 
 
 class ClassFrames:
     """The FrameLayouts of one class, read from its merged layer (a Section of the loader).
 
     Args:
-        name: the class name.
         section: the Section of the class with the defaults merged in.
 
     Example:
-        >>> ClassFrames("wheel", section).frames()  # doctest: +SKIP
-        (FrameLayout(name='sensors', ...), ...)
+        >>> ClassFrames(section).frames()  # doctest: +SKIP
+        (FrameLayout(name='motor1_sensors', ...), ...)
     """
 
-    def __init__(self, name, section):
-        self._name = name
+    def __init__(self, section):
         self._section = section
         self._heartbeat = section.section("heartbeat") if "heartbeat" in section.mapping else None
 
@@ -67,7 +32,6 @@ class ClassFrames:
 
     def _frame(self, frame, name):
         fields = frame.section("fields")
-        names = LEGACY_NAMES.get(self._name, {}).get(name, {})
         safe = frame.value("safe", list, None)
         period = frame.value("period", float, None)
         timeout = frame.value("timeout", float, None)
@@ -82,9 +46,7 @@ class ClassFrames:
             type=frame.value("type", int),
             length=frame.value("length", int),
             fields=tuple(
-                layout
-                for key in fields
-                for layout in self._field(fields.section(key), names.get(key, key))
+                layout for key in fields for layout in self._field(fields.section(key), key)
             ),
             kind=frame.value("kind", str, None),
             safe=None if safe is None else tuple(safe),
@@ -111,4 +73,5 @@ class ClassFrames:
             scale=field.value("scale", float, 1.0) if scale is None else scale,
             unit=unit,
             invalid=field.value("invalid", int, None),
+            mask=field.value("mask", int, None),
         )

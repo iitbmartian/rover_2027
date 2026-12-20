@@ -1,6 +1,6 @@
 """What every operator front end shares: the outputs, the stop, the mode, the context and the scale.
 
-The brake is owned by the brake node of rover_safety. A press here only calls the request service,
+The brake is owned by the brake node of this package. A press here only calls the request service,
 and the node follows the stop topic. A teleop that starts sends nothing about it. A stop press
 zeroes the outputs at once. If the service is not up the stop is sent again on every tick until it
 is answered, the outputs stay zero, and the front end shows STOP NOT SENT (stop_unsent) beside the

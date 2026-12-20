@@ -10,7 +10,7 @@
     {
       "id": 2,
       "prompt": "Change the speed field in our drive message from float32 to int16.",
-      "expected_output": "Refuses to retype in place, proposes a new message name with the old one kept and marked, and lists the users to update.",
+      "expected_output": "Retypes the field in place, lists every user of the message and updates them in the same change, and notes the shared area.",
       "files": []
     },
     {

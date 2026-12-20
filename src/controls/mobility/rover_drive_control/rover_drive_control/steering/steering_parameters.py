@@ -11,7 +11,6 @@ START = (
     "modes",
     *(f"mode_map.{mode}" for mode in MODES),
     "kinematics_file",
-    "feedback_msg",
     "cmd_vel_stamped",
     "seed_from_feedback",
 )

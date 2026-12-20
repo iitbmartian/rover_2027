@@ -22,6 +22,7 @@
 
 #include "CANSPI.h"
 #include "MCP2515.h"
+#include "board_config.h"
 
 extern SPI_HandleTypeDef hspi2;
 
@@ -44,7 +45,7 @@ volatile uint32_t canspi_rx_corrupt_count = 0;
 static uint16_t rx_filter_ids[CANSPI_MAX_RX_FILTERS];
 static uint8_t  rx_filter_count = 0;
 
-/* event queue, drained into TXB1 / TXB2 (see CANSPI_Transmit / CANSPI_TxService) */
+/* event queue, drained into TXB2 (see CANSPI_Transmit / CANSPI_TxService) */
 #define TX_EVENT_QUEUE_LEN 4u
 static uCAN_MSG txEventQueue[TX_EVENT_QUEUE_LEN];
 static uint8_t  txEventHead = 0, txEventCount = 0;
@@ -54,26 +55,63 @@ static uint32_t txbLoadTick[3] = { 0, 0, 0 };
 static void encodeStdFilter(uint16_t id, uint8_t reg[4]);
 static bool writeAndVerify(uint8_t startAddress, uint8_t reg[4]);
 
-/* Bit timing for 500 kbit/s. Set MCP2515_OSC_HZ to the crystal printed on the module.
- * (The common blue MCP2515 + TJA1050 modules carry an 8 MHz crystal.) */
-#ifndef MCP2515_OSC_HZ
-#define MCP2515_OSC_HZ 8000000u
+/* Bit timing. BITRATE (bit/s) and CRYSTAL_HZ (printed on the MCP2515 module) are set in
+ * board_config.h. Allowed BITRATE: 500000, 250000, 150000, 125000.
+ *
+ * 150000 really runs at 148148 bit/s (-1.2 %): neither crystal divides to exactly 150 kbit/s.
+ * The Pi's MCP2515 gets the same 148148. 148148 is accepted here as the same setting.
+ * SJW and PS2 are wide there, as margin for an adapter that does run at exactly 150000.
+ *
+ * tq = 2 * (BRP + 1) / CRYSTAL_HZ,  bit = SYNC 1 + PROP + PS1 + PS2 (in tq)
+ * CNF1 = (SJW - 1) << 6 | BRP
+ * CNF2 = 0x80 (BTLMODE) | SAM << 6 | (PS1 - 1) << 3 | (PROP - 1)
+ * CNF3 = 0x80 (SOF) | (PS2 - 1) */
+#if !defined(BITRATE) || !defined(CRYSTAL_HZ)
+#error "board_config.h must define BITRATE and CRYSTAL_HZ"
 #endif
 
-#if MCP2515_OSC_HZ == 8000000u
-/* tq = 2 * (BRP 0 + 1) / 8 MHz = 250 ns
- * tbit = SYNC 1 + PROP 2 + PS1 3 + PS2 2 = 8 tq = 2 us -> 500 kbit/s, sample point 75 % */
-#define CAN_CNF1 0x00   /* SJW 1 tq, BRP 0 */
-#define CAN_CNF2 0x91   /* BTLMODE 1, SAM 0, PHSEG1 010 (3 tq), PRSEG 001 (2 tq) */
-#define CAN_CNF3 0x81   /* SOF 1, WAKFIL 0, PHSEG2 001 (2 tq) */
-#elif MCP2515_OSC_HZ == 16000000u
-/* tq = 2 * (BRP 0 + 1) / 16 MHz = 125 ns
- * tbit = SYNC 1 + PROP 6 + PS1 5 + PS2 4 = 16 tq = 2 us -> 500 kbit/s, sample point 75 % */
-#define CAN_CNF1 0x00   /* SJW 1 tq, BRP 0 */
-#define CAN_CNF2 0xE5   /* BTLMODE 1, SAM 1, PHSEG1 100 (5 tq), PRSEG 101 (6 tq) */
-#define CAN_CNF3 0x83   /* SOF 1, WAKFIL 0, PHSEG2 011 (4 tq) */
+#if CRYSTAL_HZ == 8000000
+#if BITRATE == 500000     /* 8 tq of 250 ns: 1 + 2 + 3 + 2, sample point 75 %, SJW 1 */
+#define CAN_CNF1 0x00
+#define CAN_CNF2 0x91
+#define CAN_CNF3 0x81
+#elif BITRATE == 250000   /* 16 tq of 250 ns: 1 + 5 + 6 + 4, sample point 75 %, SJW 2 */
+#define CAN_CNF1 0x40
+#define CAN_CNF2 0xAC
+#define CAN_CNF3 0x83
+#elif BITRATE == 150000 || BITRATE == 148148  /* 9 tq of 750 ns: 1 + 2 + 3 + 3, sample point 67 %, SJW 2 */
+#define CAN_CNF1 0x42
+#define CAN_CNF2 0x91
+#define CAN_CNF3 0x82
+#elif BITRATE == 125000   /* 16 tq of 500 ns: 1 + 5 + 6 + 4, sample point 75 %, SJW 2 */
+#define CAN_CNF1 0x41
+#define CAN_CNF2 0xAC
+#define CAN_CNF3 0x83
 #else
-#error "MCP2515_OSC_HZ must be 8000000 or 16000000"
+#error "BITRATE in board_config.h must be 500000, 250000, 150000 or 125000"
+#endif
+#elif CRYSTAL_HZ == 16000000
+#if BITRATE == 500000     /* 16 tq of 125 ns: 1 + 6 + 5 + 4, sample point 75 %, SJW 1, 3 samples */
+#define CAN_CNF1 0x00
+#define CAN_CNF2 0xE5
+#define CAN_CNF3 0x83
+#elif BITRATE == 250000   /* 16 tq of 250 ns: 1 + 5 + 6 + 4, sample point 75 %, SJW 2 */
+#define CAN_CNF1 0x41
+#define CAN_CNF2 0xAC
+#define CAN_CNF3 0x83
+#elif BITRATE == 150000 || BITRATE == 148148  /* 18 tq of 375 ns: 1 + 5 + 6 + 6, sample point 67 %, SJW 4 */
+#define CAN_CNF1 0xC2
+#define CAN_CNF2 0xAC
+#define CAN_CNF3 0x85
+#elif BITRATE == 125000   /* 16 tq of 500 ns: 1 + 5 + 6 + 4, sample point 75 %, SJW 2 */
+#define CAN_CNF1 0x43
+#define CAN_CNF2 0xAC
+#define CAN_CNF3 0x83
+#else
+#error "BITRATE in board_config.h must be 500000, 250000, 150000 or 125000"
+#endif
+#else
+#error "CRYSTAL_HZ in board_config.h must be 8000000 or 16000000"
 #endif
 
 /** CAN SPI APIs */
@@ -112,7 +150,7 @@ bool CANSPI_SetRxFilters(const uint16_t *ids, uint8_t count)
 }
 
 static bool canspi_init(bool full_selftest);
-static uint8_t txb0StuckCount = 0;  /* consecutive SENSORS sends that found TXB0 still pending */
+static uint8_t txbStuckCount[2] = { 0, 0 };  /* consecutive sensor sends that found TXB0 / TXB1 still pending */
 
 /* Initialize CAN (boot): full 64-pattern SPI self-test */
 bool CANSPI_Initialize(void)
@@ -127,7 +165,7 @@ bool CANSPI_Initialize(void)
  * put it in listen-only / loopback / sleep. Neither shows in EFLG, so bus-off alone can't see it.
  * CANSPI_HealthCheck() reads CNF3, CNF2, CNF1, CANINTE, CANINTF, EFLG, CANSTAT in ONE SPI
  * transaction (0x28..0x2E; CANSTAT is mirrored at every 0xXE address) and checks:
- *   CNF1-3 = configured bit timing (CNF2 0x91 is the sentinel: 0x00 after a reset or with MISO
+ *   CNF1-3 = configured bit timing (CNF2 is the sentinel, never 0x00 or 0xFF: 0x00 after a reset or with MISO
  *   stuck low, 0xFF with MISO stuck high), OPMOD = normal, EFLG.TXBO = 0,
  *   and TXB0 not left un-ACKed for CANSPI_TX_STUCK_LIMIT sends in a row. */
 #define HEALTH_READ_LEN 7u
@@ -198,7 +236,8 @@ uint8_t CANSPI_HealthCheck(void)
   }
 
   /* registers fine but our periodic frame is never ACKed (oscillator / transceiver trouble) */
-  if (reason == CANSPI_HEALTH_OK && txb0StuckCount >= CANSPI_TX_STUCK_LIMIT)
+  if (reason == CANSPI_HEALTH_OK &&
+      (txbStuckCount[0] >= CANSPI_TX_STUCK_LIMIT || txbStuckCount[1] >= CANSPI_TX_STUCK_LIMIT))
     reason = CANSPI_HEALTH_TX_STUCK;
 
   if (reason != CANSPI_HEALTH_OK)
@@ -246,7 +285,8 @@ static bool canspi_init(bool full_selftest)
   txEventCount = 0;
   txbBusy[1] = false;
   txbBusy[2] = false;
-  txb0StuckCount = 0;
+  txbStuckCount[0] = 0;
+  txbStuckCount[1] = 0;
 
   /* Intialize MCP2515, check SPI */
   if(!MCP2515_Initialize(full_selftest))
@@ -307,13 +347,13 @@ static bool canspi_init(bool full_selftest)
   MCP2515_WriteByte(MCP2515_RXB0CTRL, 0x04);
   MCP2515_WriteByte(MCP2515_RXB1CTRL, 0x00);
 
-  /* TX priority inside the chip (TXP<1:0>, 3 = highest): event frames (TXB1, TXB2) go before
-   * the periodic frame (TXB0). Between nodes the CAN ID decides. */
-  MCP2515_WriteByte(MCP2515_TXB1CTRL, 0x03);
+  /* TX priority inside the chip (TXP<1:0>, 3 = highest): event frames (TXB2) go before the two
+   * periodic frames (TXB0, TXB1). Between nodes the CAN ID decides. */
   MCP2515_WriteByte(MCP2515_TXB2CTRL, 0x03);
+  MCP2515_WriteByte(MCP2515_TXB1CTRL, 0x02);
   MCP2515_WriteByte(MCP2515_TXB0CTRL, 0x02);
 
-  /* 500 kbit/s, values depend on the crystal (see CAN_CNFx above) */
+  /* values depend on BITRATE and the crystal (see CAN_CNFx above) */
   MCP2515_WriteByte(MCP2515_CNF1, CAN_CNF1);
   MCP2515_WriteByte(MCP2515_CNF2, CAN_CNF2);
   MCP2515_WriteByte(MCP2515_CNF3, CAN_CNF3);
@@ -339,15 +379,15 @@ static bool canspi_init(bool full_selftest)
 }
 
 /* ---- Transmit ----------------------------------------------------------------
- *   TXB0       : reserved mailbox for the periodic frame (CANSPI_TransmitMailbox). A frame still
- *                pending (e.g. nobody ACKs) is aborted and replaced by the newer one.
- *   TXB1, TXB2 : event frames (heartbeat replies, sensor checks, limit switches) from a small
- *                queue (CANSPI_Transmit + CANSPI_TxService), loaded into whichever is free.
- *                With both in flight two events may leave out of queue order (they're independent).
- * TX priority inside the MCP2515 (TXP, set in CANSPI_Initialize): TXB1 = TXB2 > TXB0. */
+ *   TXB0, TXB1 : reserved mailboxes for the two periodic frames (CANSPI_TransmitMailbox), one per
+ *                motor. A frame still pending (e.g. nobody ACKs) is aborted and replaced by the
+ *                newer one.
+ *   TXB2       : event frames (heartbeat replies, sensor checks) from a small queue
+ *                (CANSPI_Transmit + CANSPI_TxService).
+ * TX priority inside the MCP2515 (TXP, set in CANSPI_Initialize): TXB2 > TXB0 = TXB1. */
 
 #define TXBCTRL_TXREQ           0x08
-#define TX_ABORT_WAIT_MS        2u    /* a frame already on the wire finishes in < 0.3 ms at 500 kbit/s */
+#define TX_ABORT_WAIT_MS        2u    /* a frame already on the wire finishes in < 1.2 ms at 125 kbit/s, the slowest BITRATE */
 #define TX_EVENT_TIMEOUT_MS     100u  /* an event frame pending this long (no ACK) is dropped */
 
 volatile uint32_t canspi_tx_replaced = 0;     /* stale periodic frames replaced in TXB0 */
@@ -394,27 +434,27 @@ static void txbLoad(uint8_t txb, uCAN_MSG *msg)
 /* Periodic frame through the reserved mailbox (CANSPI_TXB0 only). Returns 1 if loaded. */
 uint8_t CANSPI_TransmitMailbox(uint8_t txb, uCAN_MSG *tempCanMsg)
 {
-  if (txb != CANSPI_TXB0)
+  if (txb != CANSPI_TXB0 && txb != CANSPI_TXB1)
     return 0;
 
   if (txbPending(txb))
   {
     canspi_tx_replaced++;
-    if (txb0StuckCount < 0xFF)
-      txb0StuckCount++;  /* previous frame never ACKed: counted for CANSPI_HealthCheck() */
+    if (txbStuckCount[txb] < 0xFF)
+      txbStuckCount[txb]++;  /* previous frame never ACKed: counted for CANSPI_HealthCheck() */
     if (!txbAbort(txb))
       return 0;
   }
   else
   {
-    txb0StuckCount = 0;
+    txbStuckCount[txb] = 0;
   }
 
   txbLoad(txb, tempCanMsg);
   return 1;
 }
 
-/* Event frame: queued and sent through TXB1 / TXB2. Returns 0 if the queue is full. */
+/* Event frame: queued and sent through TXB2. Returns 0 if the queue is full. */
 uint8_t CANSPI_Transmit(uCAN_MSG *tempCanMsg)
 {
   if (txEventCount >= TX_EVENT_QUEUE_LEN)
@@ -426,15 +466,15 @@ uint8_t CANSPI_Transmit(uCAN_MSG *tempCanMsg)
   txEventQueue[(txEventHead + txEventCount) % TX_EVENT_QUEUE_LEN] = *tempCanMsg;
   txEventCount++;
 
-  CANSPI_TxService();  /* send right away if TXB1 or TXB2 is free */
+  CANSPI_TxService();  /* send right away if TXB2 is free */
   return 1;
 }
 
-/* Call every main-loop pass: frees TXB1 / TXB2 once their frame is sent (or dropped after
- * TX_EVENT_TIMEOUT_MS without an ACK) and loads queued event frames into the free ones. */
+/* Call every main-loop pass: frees TXB2 once its frame is sent (or dropped after
+ * TX_EVENT_TIMEOUT_MS without an ACK) and loads the next queued event frame into it. */
 void CANSPI_TxService(void)
 {
-  for (uint8_t txb = 1; txb <= 2; txb++)
+  for (uint8_t txb = 2; txb <= 2; txb++)
   {
     if (txbBusy[txb])
     {

@@ -1,25 +1,29 @@
 """The subscriptions of the Hardware screen. With ros_link.py the only file here with rclpy.
 
 The topics are the dashboard's (config/dashboard.yaml): CAN health of each bus, the heartbeat of
-each board, the readings of the battery, the power box and each computer, and the verdicts of
-rover_health.
+each board, the readings of the power box and each computer, the verdicts of rover_health, and
+what the drive says (mobility/joint_health and mobility/state).
 """
+
+import time
 
 from diagnostic_msgs.msg import DiagnosticArray
 from rclpy.qos import QoSProfile, QoSReliabilityPolicy
+from rclpy.serialization import deserialize_message
 from rover_msgs.msg import (
-    BatteryReadings,
     BoardHeartbeat,
     CanHealth,
     ComputerReadings,
-    PowerBoxReadings,
+    DriveStatus,
+    PowerBoxStatus,
     Stm32BoardState,
 )
 from rover_node_kit.node.qos import LATCHED
 
-from .hardware_data import VERDICTS, BoardFlags
+from .hardware_data import VERDICTS, BoardFlags, DriveVerdict, JointRow, number
 
 LIVE = QoSProfile(depth=5, reliability=QoSReliabilityPolicy.BEST_EFFORT)  # hears any publisher
+JOINTS_EVERY = 0.2  # s: the joint health comes with every set of samples, hundreds a second
 
 
 class HardwareLink:
@@ -34,7 +38,7 @@ class HardwareLink:
     """
 
     def __init__(self, node, book, topics, buses, boards, heartbeat, computers):
-        self._book = book
+        self._book, self._joints_at = book, float("-inf")
         for bus in buses:  # the dashboard names the drive bus; the others have the same form
             topic = topics["can_health"].replace("can0", bus)
             node.create_subscription(CanHealth, topic, self._on_bus(bus), LIVE)
@@ -43,11 +47,12 @@ class HardwareLink:
             node.create_subscription(BoardHeartbeat, topic, self._on_beat, LATCHED)
         for key in ("wrist", "base"):  # the STM32 boards with sensors
             node.create_subscription(Stm32BoardState, topics[key], self._on_state, LIVE)
-        node.create_subscription(BatteryReadings, topics["battery"], self._on_battery, LIVE)
-        node.create_subscription(PowerBoxReadings, topics["power_box"], self._on_power, LIVE)
-        for domain in ("power", "computers", "mobility"):
-            topic = topics[f"health_{domain}"]
-            node.create_subscription(DiagnosticArray, topic, self._on_verdict(domain), LIVE)
+        node.create_subscription(PowerBoxStatus, topics["power_box"], self._on_power, LIVE)
+        topic = topics["health_computers"]
+        node.create_subscription(DiagnosticArray, topic, self._on_computers, LIVE)
+        topic = topics["health_mobility"]
+        node.create_subscription(DiagnosticArray, topic, self._on_joints, LIVE, raw=True)
+        node.create_subscription(DriveStatus, topics["drive_state"], self._on_drive, LATCHED)
         for name, topic in computers.items():
             node.create_subscription(ComputerReadings, topic, self._on_computer(name), LIVE)
 
@@ -81,27 +86,49 @@ class HardwareLink:
         )
 
     def _on_state(self, msg):
-        s = msg.sensors
-        text = BoardFlags.sensors(s.magnetic_encoder_status, s.imu_ok, s.i2c_errors)
-        self._book.sensors(msg.board, text)
-
-    def _on_battery(self, msg):
-        self._book.cells(msg.cell_voltages)
+        motors = [
+            (m.encoder.count, m.magnetic_encoder.count, m.imu.gyro_rate)
+            for m in (msg.motor1, msg.motor2)
+        ]
+        self._book.sensors(msg.board, BoardFlags.sensors(motors))
 
     def _on_power(self, msg):
-        rails = zip(msg.rail_names, msg.rail_voltages, msg.rail_currents, strict=False)
-        self._book.power_box(
-            msg.temperature, msg.humidity, msg.buzzer_alarm, msg.wifi_rssi, list(rails)
-        )
+        self._book.power_box(msg.temperature, msg.humidity)
 
-    def _on_verdict(self, domain):
-        def heard(msg):
-            if msg.status:  # the domain first, then its parts
-                top = msg.status[0]
-                level = VERDICTS[min(ord(top.level), len(VERDICTS) - 1)]
-                self._book.verdict(domain, level, top.message)
+    def _on_computers(self, msg):
+        if msg.status:  # the domain first, then its parts
+            top = msg.status[0]
+            self._book.verdict("computers", self._level(top), top.message)
 
-        return heard
+    @staticmethod
+    def _level(status) -> str:
+        return VERDICTS[min(ord(status.level), len(VERDICTS) - 1)]
+
+    def _on_joints(self, data):
+        """The joint states first, then a status for each joint with its values. Raw: reading one
+        message costs half a millisecond, so only those that are shown are read."""
+        now = time.monotonic()
+        if now - self._joints_at < JOINTS_EVERY:
+            return
+        self._joints_at = now
+        msg = deserialize_message(data, DiagnosticArray)
+        if msg.status:
+            top, *rest = msg.status
+            self._book.verdict("mobility", self._level(top), top.message)
+            self._book.joints(self._level(top), top.message, [self._joint(s) for s in rest])
+
+    def _joint(self, status) -> JointRow:
+        values = {v.key: v.value for v in status.values}
+        reasons = values.get("reasons") or status.message
+        words = ", ".join(r.replace("_", " ") for r in reasons.split(","))
+        if values.get("note"):
+            words += f": {values['note']}"
+        numbers = (number(float(values.get(key, "nan"))) for key in ("angle", "speed", "age"))
+        return JointRow(status.name, self._level(status), words, *numbers)
+
+    def _on_drive(self, msg):
+        level, reason = DriveVerdict.of(msg.state, msg.reason)
+        self._book.verdict("drive", level, reason)
 
     def _on_computer(self, name):
         def heard(msg):

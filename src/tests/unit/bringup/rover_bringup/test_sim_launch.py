@@ -1,5 +1,5 @@
-"""The simulator launch starts the drive stack, and the two launch files do not include each other
-for ever. Read from the launch descriptions, nothing is started."""
+"""sim.launch.py starts one simulator and the rover's joints in it. Read from the launch
+description, nothing is started."""
 
 import importlib.util
 from pathlib import Path
@@ -7,110 +7,106 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
-from launch.actions import DeclareLaunchArgument, GroupAction, LogInfo, OpaqueFunction
-from rover_motor_model.motor_model import MotorModel
-from rover_motor_model.motor_settings import DRIVE_MOTOR
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from rover_gazebo.launching.gazebo_model import GazeboModel
 
 pytestmark = pytest.mark.unit
 
-LAUNCH = Path(get_package_share_directory("rover_bringup")) / "launch"
+PATH = Path(get_package_share_directory("rover_bringup")) / "launch" / "sim.launch.py"
+spec = importlib.util.spec_from_file_location("sim_launch", PATH)
+sim = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sim)
 
 
-def load(name):
-    spec = importlib.util.spec_from_file_location(name, LAUNCH / f"{name}.launch.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def started(monkeypatch, **given):
+    """{launch file: arguments} of the includes that sim.launch.py starts with these arguments."""
+    seen = {}
 
+    class Recorded(sim.Include):
+        def action(self):
+            seen[self.launch_file] = dict(self.arguments)
+            return super().action()
 
-def recorded_includes(monkeypatch, module):
-    seen = []
-
-    def record(source, launch_arguments=()):
-        seen.append(dict(launch_arguments))
-        return LogInfo(msg="include")
-
-    monkeypatch.setattr(module, "IncludeLaunchDescription", record)
+    monkeypatch.setattr(sim, "Include", Recorded)
+    entities = sim.generate_launch_description().entities
+    context = LaunchContext()
+    for entity in entities:
+        if isinstance(entity, DeclareLaunchArgument):
+            entity.execute(context)
+    context.launch_configurations.update(given)
+    for entity in entities:
+        if isinstance(entity, OpaqueFunction):
+            entity.execute(context)
     return seen
 
 
-def test_the_simulator_starts_the_gazebo_stack_and_no_second_simulator(monkeypatch):
-    sim = load("sim")
-    seen = recorded_includes(monkeypatch, sim)
-    entities = sim.generate_launch_description().entities
-    declared = {a.name: a for a in entities if isinstance(a, DeclareLaunchArgument)}
-    assert "drive_stack" in declared
-    stack = [a for a in seen if a.get("domain") == "gazebo"]
-    assert len(stack) == 1
-    assert (stack[0]["include_sim"], stack[0]["input"], stack[0]["use_sim_time"]) == (
-        "false",
-        "none",
+def test_gazebo_is_the_default_and_starts_its_launch_file_then_the_joints(monkeypatch):
+    seen = started(monkeypatch)
+    assert list(seen) == ["gazebo.launch.py", "joints.launch.py"]
+    assert seen["gazebo.launch.py"] == {
+        "world": "empty_world.sdf",
+        "physics_engine": "",
+        "gui": "true",
+        "x": "0.0",
+        "y": "0.0",
+        "z": "0.02",
+        "yaw": "0.0",
+    }
+
+
+def test_the_joints_of_gazebo_get_the_model_and_the_simulators_joint_states(monkeypatch):
+    seen = started(monkeypatch, gz_version="fortress", mass_scale="2.0", mesh_collision="true")
+    joints = seen["joints.launch.py"]
+    assert joints["domain"] == "gazebo"
+    assert joints["model_joint_states"] == "gz/joint_states"
+    assert joints["model_arguments"] == GazeboModel.read().arguments("fortress", "2.0", "true")
+    assert joints["model_arguments"].startswith(
+        "sim:=fortress mass_scale:=2.0 mesh_collision:=true"
+    )
+
+
+def test_every_argument_that_could_leak_into_the_joints_is_given(monkeypatch):
+    seen = started(monkeypatch, names="renamed.yaml")
+    joints = seen["joints.launch.py"]
+    assert (joints["params"], joints["names"], joints["use_sim_time"]) == (
+        "",
+        "renamed.yaml",
+        "auto",
+    )
+    assert {"unity_control", "lockstep", "link"} <= set(joints)
+
+
+def test_unity_starts_the_endpoint_and_the_joints_with_its_control_arguments(monkeypatch):
+    seen = started(
+        monkeypatch, sim="unity", unity_control="effort", lockstep="true", link="rover", port="1"
+    )
+    assert list(seen) == ["endpoint.launch.py", "joints.launch.py"]
+    assert seen["endpoint.launch.py"] == {"ros_ip": "127.0.0.1", "port": "1"}
+    joints = seen["joints.launch.py"]
+    assert joints["domain"] == "unity"
+    assert (joints["unity_control"], joints["lockstep"], joints["link"]) == (
+        "effort",
         "true",
+        "rover",
     )
+    assert (joints["model_arguments"], joints["model_joint_states"]) == ("", "")
 
 
-def test_the_terminal_and_the_window_teleop_are_not_started_together(monkeypatch):
-    sim = load("sim")
-    recorded_includes(monkeypatch, sim)
+def test_the_drive_stack_and_the_brake_are_not_started_here():
+    names = {a.name for a in sim.generate_launch_description().entities
+             if isinstance(a, DeclareLaunchArgument)}  # fmt: skip
+    assert not names & {"drive_stack", "teleop", "teleop_gui", "publish_odom"}
+    assert {"sim", "gz_version", "unity_control", "lockstep", "link"} <= names
+
+
+def test_no_argument_leaks_into_an_included_launch_file():
+    """gz_version is a name here and a number in ros_gz_sim: leaked, Gazebo does not start."""
     context = LaunchContext()
-    entities = sim.generate_launch_description().entities
-    for action in entities:
-        if isinstance(action, DeclareLaunchArgument):
-            context.launch_configurations[action.name] = "".join(
-                part.text for part in action.default_value or []
-            )
-    start = next(a for a in entities if isinstance(a, OpaqueFunction))
-    context.launch_configurations.update(teleop="true", teleop_gui="true")
-    with pytest.raises(RuntimeError, match="teleop:=true and teleop_gui:=true"):
-        start.execute(context)
-    context.launch_configurations.update(teleop="true", teleop_gui="auto")
-    assert start.execute(context)  # the terminal teleop alone is fine
-    context.launch_configurations.update(teleop="false", teleop_gui="auto")
-    assert start.execute(context)  # and so is the window, which is what auto means
-
-
-def test_the_stack_includes_a_simulator_without_a_second_stack_or_teleop(monkeypatch):
-    mobility = load("mobility")
-    seen = recorded_includes(monkeypatch, mobility)
-    context = LaunchContext()
-    for name, default, _choices, _text in mobility.ARGUMENTS:
-        context.launch_configurations[name] = default
-    context.launch_configurations.update(domain="gazebo", include_sim="true", input="keyboard")
-    mobility.setup(context)
-    simulators = [given for given in seen if "drive_stack" in given]
-    assert len(simulators) == 1
-    assert (simulators[0]["drive_stack"], simulators[0]["teleop"], simulators[0]["teleop_gui"]) == (
-        "false",
-        "false",
-        "false",
-    )
-
-
-def test_the_drive_stack_group_can_read_what_its_include_needs():
-    sim = load("sim")
-    entities = sim.generate_launch_description().entities
-    (group,) = (a for a in entities if isinstance(a, GroupAction))
-    context = LaunchContext()
-    context.launch_configurations.update(drive_stack="true", names="renamed.yaml")
-    # the group does not forward, so run what it does before its include
+    context.launch_configurations["gz_version"] = "harmonic"
+    group = sim.Include("rover_gazebo", "gazebo.launch.py", {"world": "w"}).action()
     for action in group.execute(context):
-        if type(action).__name__ == "IncludeLaunchDescription":
+        if isinstance(action, IncludeLaunchDescription):
             break
-        action.visit(context)
-    assert context.launch_configurations["names"] == "renamed.yaml"
-
-
-def test_the_model_gets_the_back_emf_of_the_motors_in_the_settings_file(tmp_path):
-    settings = tmp_path / "gazebo.yaml"
-    settings.write_text(
-        "gazebo_adapter:\n  ros__parameters:\n"
-        "    drive_motor: {gear_ratio: 50.0, resistance: 0.5}\n"
-    )
-    sim = load("sim")
-    # N^2 kt ke / R, with the default motors where the file says nothing
-    values = [float(a.split(":=")[1]) for a in sim.back_emf(settings)]
-    assert values == pytest.approx([0.325703, 27.251033])
-    motor = DRIVE_MOTOR
-    assert MotorModel.torque(motor, 0.0, 1.0) == pytest.approx(-MotorModel.back_emf_damping(motor))
-    settings.write_text("gazebo_adapter:\n  ros__parameters:\n    back_emf_in_physics: false\n")
-    assert [float(a.split(":=")[1]) for a in sim.back_emf(settings)] == [0.0, 0.0]
+        action.execute(context)
+    assert isinstance(action, IncludeLaunchDescription)
+    assert "gz_version" not in context.launch_configurations

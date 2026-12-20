@@ -1,10 +1,9 @@
-"""The drive adapter of the wheel boards, both halves in one node.
+"""The drive adapter of a simulator or the mock, both halves in one node.
 
-    mobility/effort_cmd (u in -1 to 1)  --duty-->  the wheel boards
-    the wheel boards' states  --feedback-->  mobility/wheel_feedback and mobility/joint_states
+    mobility/effort_cmd (u in -1 to 1)  --duty-->  the simulated wheels
+    the simulated wheels  --feedback-->  mobility/joint_states and mobility/joint_health
 
-wheel_boards (rover_drive_control) is the one node of it, on every target. The simulators stand in
-for the boards behind it, with emulation.WheelBoardEmulator.
+wheel_joints (rover_joints) is the same two halves for the real wheel boards.
 """
 
 from rover_drive_joints.joint_names import JOINTS
@@ -20,7 +19,7 @@ class AdapterNode(EffortIntake, FeedbackNode):
     """Both halves in one node. A joint takes joints.<joint>.cmd_sign (default 1) and
     joints.<joint>.deadband; any other key under joints is refused.
 
-    Subclasses command their boards and fill the feedback state, then call publish_feedback (see
+    Subclasses command their wheels and fill the feedback state, then call publish_feedback (see
     FeedbackNode).
 
     Example:
@@ -44,3 +43,10 @@ class AdapterNode(EffortIntake, FeedbackNode):
                         "here, the joint mapping belongs to the simulator's adapter"
                     )
         self.cmd_sign = self.init_effort(joints, dict.fromkeys(JOINTS, 1.0))
+
+    def duties(self):
+        """The duty of each of the eight joints, -1 to 1 in the sense of the joint: the effort
+        shaped by the deadband and max_duty and turned by cmd_sign, zero when the controller went
+        quiet."""
+        u = self.current_effort()
+        return {j: self.cmd_sign[j] * self.duty(j, u[j]) for j in JOINTS}

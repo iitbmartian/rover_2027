@@ -102,7 +102,7 @@ class FakeTopics:
     """
 
     SAMPLE = (
-        ("/battery", "rover_msgs/msg/BatteryReadings", 10.0),
+        ("/health/power_box", "rover_msgs/msg/PowerBoxStatus", 1.0),
         ("/cmd_vel", "geometry_msgs/msg/TwistStamped", 20.0),
         ("/mobility/wheel_setpoints", "sensor_msgs/msg/JointState", 20.0),
         ("/can0/health", "rover_msgs/msg/CanHealth", 2.0),
@@ -144,7 +144,12 @@ class FakeTopics:
                     "angular": {"x": 0.0, "y": 0.0, "z": 0.1},
                 },
             },
-            "/battery": {"voltage": 24.6, "current": 6.0, "soc": 80.0},
+            "/health/power_box": {
+                "battery_voltage": 24.6,
+                "current": 6.0,
+                "temperature": 31.0,
+                "humidity": 45.0,
+            },
             "/safety/brake": {"data": True},
         }
         return TopicWords.yaml(samples.get(name, {"data": f"sample of {name}"}))

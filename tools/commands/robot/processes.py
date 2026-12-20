@@ -9,7 +9,8 @@ from app.header import Header
 from app.output import make_output
 from stack.computers import Computers, ComputersError
 from stack.graph import Graph
-from stack.processes import Processes, ProcessesError
+from stack.leftovers import Leftovers
+from stack.processes import SIMULATORS, Processes, ProcessesError
 from stack.remote import Remote
 from stack.runner import Runner, RunnerParts
 from stack.session import Session
@@ -17,8 +18,6 @@ from stack.state import Programs, StateFolder
 
 from ..base import Command
 from .up import UpCommand
-
-SIMULATORS = ("gazebo", "unity")
 
 
 class ProcessSession:
@@ -38,7 +37,9 @@ class ProcessSession:
         settings = context.settings.processes
         try:
             processes = Processes.load(context.repo / settings.processes)
-            computers = Computers.load(context.repo / settings.computers)
+            computers = Computers.load(
+                context.repo / settings.computers, Path(settings.addresses).expanduser()
+            )
         except (ProcessesError, ComputersError) as error:
             self.error = str(error)
             return
@@ -65,6 +66,7 @@ class ProcessSession:
             domain,
             sim,
             fields,
+            leftovers=Leftovers(context.repo),
         )
         runner = Runner(parts)
         self.session = Session(
@@ -105,15 +107,38 @@ class ProcessArguments:
         parser.add_argument("--plain", action="store_true", help="plain lines, for scripts")
 
     @staticmethod
-    def split(words):
-        """(process names, {process: launch arguments}) of words like boards wheels=fr. Those
-        named get each argument; under "*" it replaces the same argument of every other launch,
-        as gui=false does for the simulator that a process needs."""
-        names = [w for w in words if "=" not in w]
-        given = [f"{k}:={v}" for k, v in (w.split("=", 1) for w in words if "=" in w)]
+    def between_computers(parser, *names):
+        """Options that the leading computer gives to the others with --here; no help for them."""
+        for name in names:
+            if name in ("--clear", "--started"):
+                parser.add_argument(name, action="store_true", help=argparse.SUPPRESS)
+            else:
+                parser.add_argument(name, help=argparse.SUPPRESS)
+
+    @staticmethod
+    def listed(text) -> list:
+        return [word for word in (text or "").split(",") if word]
+
+    @staticmethod
+    def take_on(words) -> tuple:
+        """(the other words, the computers) of words like nav on:laptop."""
+        on = [w for w in words if w.lower().startswith("on:") and "=" not in w]
+        return [w for w in words if w not in on], [w[3:].lower() for w in on]
+
+    @staticmethod
+    def split(words, members, only=None):
+        """(process names, {process: launch arguments}) of words like boards wheels=fr.
+        members(names) puts the processes of a system in its place. Those named get each
+        argument; under "*" it replaces the same argument of every other launch,
+        as gui=false does for the simulator that a process needs. only: "a,b", the processes a
+        person named when the words come from another computer."""
+        names = members([w for w in words if "=" not in w])
+        pairs = [w.split("=", 1) for w in words if "=" in w]
+        given = [f"{k.removesuffix(':')}:={v}" for k, v in pairs]  # name:=value is the same
         if not given:
             return names, {}
-        return names, {**{name: tuple(given) for name in names}, "*": tuple(given)}
+        named = names if only is None else ProcessArguments.listed(only)
+        return names, {**{name: tuple(given) for name in named}, "*": tuple(given)}
 
 
 class UpProcesses:
@@ -124,27 +149,43 @@ class UpProcesses:
         """True when the words name processes: the first is not an option and holds no @."""
         return bool(words) and not words[0].startswith("-") and "@" not in words[0]
 
+    @staticmethod
+    def add_plan(parser):
+        parser.add_argument(
+            "--plan", action="store_true", help="show the order and the computers, start nothing"
+        )
+
     def __init__(self, context):
         self._context = context
 
     def run(self, words) -> int:
         parser = argparse.ArgumentParser(prog="rover up", description=UpCommand.__doc__)
         parser.add_argument("processes", nargs="*", help="processes, and name=value for the launch")
+        UpProcesses.add_plan(parser)
         ProcessArguments.add(parser)
+        ProcessArguments.between_computers(parser, "--needed", "--for")
         args = parser.parse_intermixed_args(words)  # name=value may follow an option
-        names, extra = ProcessArguments.split(args.processes)
         built = ProcessSession(self._context, args.sim, args.computer, args.plain)
         if built.session is None:
             return built.fail()
-        return built.session.up(names, extra, args.here)
+        words, on = ProcessArguments.take_on(args.processes)
+        members = built.processes.members
+        names, extra = ProcessArguments.split(words, members, getattr(args, "for"))
+        if len(on) > 1 or (on and args.here):
+            parser.error("give on:<computer> once, and leave out --here")
+        on = "".join(on)
+        if args.plan:
+            return built.session.plan(names, on)
+        needed = ProcessArguments.listed(args.needed)
+        return built.session.up(names, extra, args.here, needed, on)
 
 
 class DownCommand(Command):
-    """Stops the processes named, and only those. No name: every process."""
+    """Stops the processes named, and the ones that only ran for them. No name: every process."""
 
     name = "down"
     group = "Robot"
-    usage = "down [process ...] [--sim gazebo|unity] [--here]"
+    usage = "down [process ...] [--alone] [--sim gazebo|unity|mock] [--here]"
     description = "stop processes; the processes above keep running and report it"
     summary = "stop processes; none named: every process"
     see_also = ("up", "restart", "status")
@@ -152,13 +193,17 @@ class DownCommand(Command):
 
     def arguments(self, parser):
         parser.add_argument("processes", nargs="*", help="none: every process")
+        parser.add_argument("--alone", action="store_true", help="leave what only ran for them")
         ProcessArguments.add(parser)
+        ProcessArguments.between_computers(parser, "--gone", "--clear")
 
     def run(self, args) -> int:
         built = ProcessSession(self._context, args.sim, args.computer, args.plain)
         if built.session is None:
             return built.fail()
-        return built.session.down(args.processes, args.here)
+        gone = None if args.gone is None else ProcessArguments.listed(args.gone)
+        names = built.processes.members(args.processes)
+        return built.session.down(names, args.here, args.alone, gone, args.clear)
 
 
 class RestartCommand(Command):
@@ -166,7 +211,7 @@ class RestartCommand(Command):
 
     name = "restart"
     group = "Robot"
-    usage = "restart <process ...> [--sim gazebo|unity] [--here]"
+    usage = "restart <process ...> [--sim gazebo|unity|mock] [--here]"
     description = "stop and start processes again"
     see_also = ("up", "down", "status")
     form_examples = {usage: ("rover restart drive",)}
@@ -179,7 +224,7 @@ class RestartCommand(Command):
         built = ProcessSession(self._context, args.sim, args.computer, args.plain)
         if built.session is None:
             return built.fail()
-        return built.session.restart(args.processes, args.here)
+        return built.session.restart(built.processes.members(args.processes), args.here)
 
 
 class StatusCommand(Command):
@@ -187,7 +232,7 @@ class StatusCommand(Command):
 
     name = "status"
     group = "Robot"
-    usage = "status [-v] [--watch] [--sim gazebo|unity]"
+    usage = "status [-v] [--watch] [--sim gazebo|unity|mock]"
     description = "the processes of the rover and their state; -v lists the nodes"
     summary = "the processes and their state"
     see_also = ("up", "down", "logs")
@@ -197,11 +242,14 @@ class StatusCommand(Command):
         parser.add_argument("-v", "--verbose", action="store_true", help="list the nodes")
         parser.add_argument("--watch", action="store_true", help="look again every few seconds")
         ProcessArguments.add(parser)
+        ProcessArguments.between_computers(parser, "--started")
 
     def run(self, args) -> int:
         built = ProcessSession(self._context, args.sim, args.computer, args.plain)
         if built.session is None:
             return built.fail()
+        if args.started:
+            return built.session.started()
         watch = args.watch and not self._context.shell.dry_run
         try:
             with built.out.watching(watch):
@@ -239,19 +287,28 @@ class LogsCommand(Command):
 
     def _show(self, built, args) -> int:
         session, out = built.session, built.out
+        members = built.processes.members([args.process])
+        if len(members) > 1:
+            out.error(f"{args.process} is {' and '.join(members)}", fix=f"rover logs {members[0]}")
+            return 1
+        (process,) = members
         try:
-            built.processes.get(args.process)
+            built.processes.get(process)
         except ProcessesError as error:
             out.error(str(error))
             return 1
-        code = session.logs_elsewhere(args.process, args.follow, args.here)
+        try:
+            code = session.logs_elsewhere(process, args.follow, args.here)
+        except ComputersError as error:
+            out.error(str(error))
+            return 1
         if code is not None:
             return code
-        log = session.log_file(args.process)
+        log = session.log_file(process)
         if not log.exists() and not self._context.shell.dry_run:
             out.error(
-                f"no log of {args.process} on this computer",
-                fix=f"rover up {args.process}, or look on the computer that runs it",
+                f"no log of {process} on this computer",
+                fix=f"rover up {process}, or look on the computer that runs it",
             )
             return 1
         words = ["tail", "-n", "40", *(["-f"] if args.follow else []), str(log)]

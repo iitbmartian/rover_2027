@@ -123,17 +123,36 @@ def test_a_layer_that_is_missing_is_refused(content):
 def test_the_shipped_file_has_no_unknown_key():
     content = yaml.safe_load((CONFIGS / "can" / "boards.yaml").read_text(encoding="utf-8"))
     layers = BoardLayers(content)
-    assert layers.classes == ("base", "odrive", "wheel", "wrist")
-    assert layers.boards == ("fr", "fl", "br", "bl", "wrist", "shoulder", "elbow", "base")
+    assert layers.classes == ("odrive", "stm32", "stm32_servo")
+    assert layers.boards == (
+        "fr",
+        "fl",
+        "br",
+        "bl",
+        "wrist",
+        "shoulder",
+        "elbow",
+        "base",
+        "gripper",
+    )
     assert layers.board("fr")["topics"]["command"] == "hw/fr/command"
     assert layers.board("elbow")["node"]["tx_depth"] == 4
+
+
+def test_the_gripper_has_one_motor_and_the_servo_in_the_shipped_file():
+    frames = BoardLayers(
+        yaml.safe_load((CONFIGS / "can" / "boards.yaml").read_text(encoding="utf-8"))
+    ).board("gripper")["frames"]
+    assert "motor2_sensors" not in frames and "motor1_sensors" in frames
+    assert tuple(frames["motors"]["fields"]) == ("motor1.duty", "sequence", "servo")
+    assert frames["motors"]["length"] == 6
 
 
 def test_the_loader_gives_each_board_its_merged_spec():
     config = ConfigLoader(CONFIGS).load()
     spec = {s.name: s for s in config.specs}
     assert [s.name for s in config.specs] == [n.name for n in config.nodes]
-    assert (spec["fr"].class_name, spec["fr"].messages) == ("wheel", "stm32")
+    assert (spec["fr"].class_name, spec["fr"].messages) == ("stm32", "stm32")
     assert spec["shoulder"].messages == "odrive"
     assert spec["fl"].layers["frames"]["motors"]["fields"]["motor2.duty"]["full"] == 1000
 
@@ -146,3 +165,33 @@ def test_every_board_has_the_tx_depth_of_its_layers():
     assert {n.name: n.tx_depth for n in config.nodes} == {
         n.name: layers.board(n.name)["node"]["tx_depth"] for n in config.nodes
     }
+
+
+def test_a_class_removes_a_frame_and_a_field_of_its_base_with_null(content):
+    content["classes"]["odrive"]["frames"]["status"] = {"direction": "rx", "type": 2, "length": 1}
+    content["classes"]["odrive"]["frames"]["heartbeat"]["fields"]["spare"] = {
+        "offset": 5,
+        "type": "uint8",
+        "unit": "state",
+    }
+    content["classes"]["small"] = {
+        "extends": "odrive",
+        "frames": {"status": None, "heartbeat": {"fields": {"spare": None}}},
+    }
+    content["boards"]["gripper"] = {"class": "small", "node_id": 10, "bus": "can1"}
+    layers = BoardLayers(content)
+    frames = layers.board("gripper")["frames"]
+    assert tuple(frames) == ("heartbeat",)
+    assert tuple(frames["heartbeat"]["fields"]) == ("axis_state",)
+    assert "status" in layers.board("elbow")["frames"]  # the base class keeps it
+
+
+@pytest.mark.parametrize(
+    "over",
+    [{"frames": {"nothing": None}}, {"frames": {"heartbeat": {"fields": {"nothing": None}}}}],
+)
+def test_null_for_a_name_the_base_lacks_is_refused(content, over):
+    content["classes"]["small"] = {"extends": "odrive", **over}
+    content["boards"]["gripper"] = {"class": "small", "node_id": 10, "bus": "can1"}
+    with pytest.raises(ConfigError, match=r"nothing is null, but no earlier layer has it"):
+        BoardLayers(content)

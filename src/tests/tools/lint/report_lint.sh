@@ -38,6 +38,8 @@ cpp_dirs() {
   while read -r name; do
     [[ -z $name || $name == \#* ]] || skip+=(":!firmware/stm32/$name")
   done < firmware/stm32/imported.txt
+  # Core/ and Drivers/ of a board project are CubeMX's layout and the vendor's code, in their style
+  skip+=(':!firmware/stm32/*/Core/*' ':!firmware/stm32/*/Drivers/*')
   git ls-files '*.cpp' '*.hpp' '*.h' ':!src/simulation/gz_ros2_control' "${skip[@]}"
 }
 

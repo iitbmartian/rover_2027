@@ -11,6 +11,8 @@
     keys_base: ["i", "k"]
     keys_shoulder: ["r", "f"]
     keys_elbow: ["t", "g"]
+    keys_gripper: ["z", "v"]
+    keys_gripper_servo: ["b", "n"]
 
 teleop_rover:
   ros__parameters:

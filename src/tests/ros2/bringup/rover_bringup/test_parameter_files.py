@@ -10,16 +10,15 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from rover_configs import ConfigFiles
-from rover_drive_control.boards.wheel_boards_node import WheelBoardsNode
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
-from rover_drive_control.model.model_joints_node import ModelJointsNode
 from rover_drive_control.odometry.wheel_odometry_node import WheelOdometryNode
 from rover_drive_control.settings import PackageFiles
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
 from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
 from rover_fakes.mock.mock_adapter_node import MockAdapterNode
 from rover_gazebo.drive.gazebo_drive_node import GazeboDriveNode
-from rover_safety.brake.brake_node import BrakeNode
+from rover_joints.wheels.wheel_joints_node import WheelJointsNode
+from rover_teleop.brake.brake_node import BrakeNode
 from rover_teleop.keyboard.keyboard_node import KeyboardNode
 from rover_teleop.launching.teleop_files import TeleopFiles
 from rover_teleop.mapping.joy_mapper_node import JoyMapperNode
@@ -41,13 +40,16 @@ def config(package, name):
 STEERING = ConfigFiles().path("mobility/nodes/steering.yaml")
 LOOPS = ConfigFiles().path("mobility/nodes/loops.yaml")
 ODOMETRY = ConfigFiles().path("mobility/nodes/odometry.yaml")
-MODEL = config("rover_drive_control", "model.yaml")
 MOCK = config("rover_fakes", "mock_drive.yaml")
 GAZEBO = config("rover_gazebo", "gazebo_drive.yaml")
 UNITY = config("rover_unity", "unity_drive.yaml")
 LIMITS = ConfigFiles().path("mobility/limits.yaml")
-REAL_DRIVE = ConfigFiles().path("mobility/targets/real_drive.yaml")
-BRAKE = config("rover_safety", "brake.yaml")
+REAL_DRIVE = ConfigFiles().path("mobility/parameters/hardware.yaml")
+WHEELS = ConfigFiles().path("joints/mobility/wheels.yaml")
+SENSORS = ConfigFiles().path("joints/mobility/calibration/sensors.yaml")
+FILTER = ConfigFiles().path("joints/mobility/calibration/filter.yaml")
+JOINT_FILES = [WHEELS, SENSORS, FILTER]
+BRAKE = config("rover_teleop", "brake.yaml")
 TELEOP = {
     KeyboardNode: TeleopFiles("keyboard").list(),
     JoyMapperNode: TeleopFiles("xbox").list(),
@@ -67,7 +69,6 @@ CASES = [
     (SwerveKinematicsNode, [STEERING], None),
     (WheelControllerNode, [LOOPS], None),
     (WheelOdometryNode, [ODOMETRY], None),
-    (ModelJointsNode, [MODEL], None),
     (BrakeNode, [BRAKE], None),
     (MockAdapterNode, [MOCK], None),
     (GazeboDriveNode, [GAZEBO], None),
@@ -80,7 +81,6 @@ DRIVE = {
     SwerveKinematicsNode: "swerve_kinematics",
     WheelControllerNode: "wheel_controller",
     WheelOdometryNode: "wheel_odometry",
-    ModelJointsNode: "model_joints",
 }
 # these start only with their file
 ADAPTERS = {
@@ -112,14 +112,10 @@ def test_every_parameter_is_in_a_file(ros, make, files, same_as_code):
         node.destroy_node()
 
 
-WHEEL_BOARDS_FILES = [REAL_DRIVE, MOCK, GAZEBO, UNITY]
-
-
-@pytest.mark.parametrize("file", WHEEL_BOARDS_FILES, ids=[f.stem for f in WHEEL_BOARDS_FILES])
-def test_every_parameter_of_wheel_boards_is_in_the_file_of_every_target(ros, file):
-    node = WheelBoardsNode(parameter_overrides=file_overrides("wheel_boards", file))
+def test_every_parameter_of_wheel_joints_is_in_the_files_of_the_joints_folder(ros):
+    node = WheelJointsNode(parameter_overrides=file_overrides("wheel_joints", *JOINT_FILES))
     try:
-        missing = missing_parameters(node, merged("wheel_boards", [file]), EXEMPT)
+        missing = missing_parameters(node, merged("wheel_joints", JOINT_FILES), EXEMPT)
         # joints.<joint>.* are optional per joint overrides
         assert [n for n in missing if not n.startswith("joints.")] == []
     finally:
@@ -134,18 +130,17 @@ def test_the_code_defaults_equal_the_shared_limits():
 
 # the adapters start only from their files: node, its name, its files, a value it must be given
 NEEDED = [
-    (MockAdapterNode, "mock_adapter", [MOCK], "command_timeout"),
-    (MockAdapterNode, "mock_adapter", [MOCK], "health_period"),
+    (MockAdapterNode, "mock_adapter", [MOCK], "effort_timeout"),
+    (MockAdapterNode, "mock_adapter", [MOCK], "source_timeout"),
     (GazeboDriveNode, "gazebo_adapter", [GAZEBO], "update_rate"),
     (GazeboDriveNode, "gazebo_adapter", [GAZEBO], "feedback_topic"),
-    (UnityDriveNode, "unity_adapter", [UNITY], "command_timeout"),
+    (GazeboDriveNode, "gazebo_adapter", [GAZEBO], "max_duty"),
+    (UnityDriveNode, "unity_adapter", [UNITY], "deadband"),
     (BrakeNode, "brake", [BRAKE], "holdoff"),
-    (WheelBoardsNode, "wheel_boards", [REAL_DRIVE], "min_send_interval"),
-    (WheelBoardsNode, "wheel_boards", [REAL_DRIVE], "source_timeout"),
-    (WheelBoardsNode, "wheel_boards", [REAL_DRIVE], "feedback_source"),
-    (WheelBoardsNode, "wheel_boards", [GAZEBO], "deadband"),
-    (WheelBoardsNode, "wheel_boards", [UNITY], "max_duty"),
-    (WheelBoardsNode, "wheel_boards", [MOCK], "effort_timeout"),
+    (WheelJointsNode, "wheel_joints", JOINT_FILES, "min_send_interval"),
+    (WheelJointsNode, "wheel_joints", JOINT_FILES, "source_timeout"),
+    (WheelJointsNode, "wheel_joints", JOINT_FILES, "drive_speed_new_weight"),
+    (WheelJointsNode, "wheel_joints", JOINT_FILES, "effort_timeout"),
 ]
 
 

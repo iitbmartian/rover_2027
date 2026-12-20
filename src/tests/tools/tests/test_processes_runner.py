@@ -27,8 +27,17 @@ def test_a_process_starts_with_its_launch_file_and_waits_for_its_nodes(rig):
 def test_the_loops_start_only_the_wheel_nodes_of_the_drive_stack(rig):
     rig.runner.up(["can", "boards", "loops"])
     words = rig.world.started[-1]
-    assert words[2:5] == ["rover_bringup", "mobility.launch.py", "domain:=real"]
-    assert "drive_nodes:=wheel_controller,mobility_health" in words
+    assert words[2:4] == ["rover_bringup", "mobility.launch.py"]
+    assert not any(w.startswith(("domain:=", "parameters:=")) for w in words)  # the default
+    assert "drive_nodes:=wheel_controller" in words
+
+
+def test_the_brake_starts_before_the_controls_and_the_joystick_brings_no_second_one(rig):
+    rig.runner.up(["brake", "loops", "drive", "teleop"])
+    brake, controls, joystick = rig.world.started
+    assert brake[2:5] == ["rover_teleop", "teleop.launch.py", "input:=none"]
+    assert controls[3] == "mobility.launch.py"
+    assert "input:=joy" in joystick and "brake:=false" in joystick
 
 
 def test_a_process_that_runs_is_skipped_and_nothing_starts(rig):
@@ -50,9 +59,9 @@ def test_only_the_missing_boards_start_when_some_run(rig):
     rig.world.nodes += ["fr_board", "fl_board"]
     assert rig.runner.up(["boards"]) == 0
     words = rig.world.started[-1]
-    assert "boards:=br,bl,wrist,shoulder,elbow,base" in words
+    assert "boards:=br,bl,wrist,shoulder,elbow,base,gripper" in words
     assert sorted(set(rig.world.nodes)) == sorted(rig.processes.get("boards").nodes)
-    assert len(rig.world.nodes) == 8
+    assert len(rig.world.nodes) == 9
 
 
 def test_a_process_partly_up_without_a_way_to_start_the_rest_is_refused(rig):
@@ -65,8 +74,7 @@ def test_a_process_partly_up_without_a_way_to_start_the_rest_is_refused(rig):
 
 
 def test_a_launch_that_would_start_a_running_node_again_is_refused(rig):
-    rig.world.nodes += ["wheel_controller", "mobility_health", "wheel_boards", "twist_mux"]
-    rig.world.nodes += ["brake", "robot_state_publisher", "model_joints"]
+    rig.world.nodes += ["wheel_controller", "twist_mux"]
     assert rig.runner.up(["drive"]) == 1
     assert rig.world.started == []
     assert "also starts" in rig.out.errors[0][0]
@@ -76,8 +84,7 @@ def test_loops_and_drive_in_one_command_share_one_launch(rig):
     assert rig.runner.up(["loops", "drive"]) == 0
     assert len(rig.world.started) == 1
     assert (
-        "drive_nodes:=wheel_controller,mobility_health,swerve_kinematics,wheel_odometry"
-        in (rig.world.started[0])
+        "drive_nodes:=wheel_controller,swerve_kinematics,wheel_odometry" in (rig.world.started[0])
     )
     assert rig.states() == {"loops": DONE, "drive": DONE}
     assert len(rig.world.nodes) == len(set(rig.world.nodes))
@@ -196,3 +203,61 @@ def test_a_dry_run_prints_the_launch_and_starts_nothing(tmp_path):
     assert rig.world.started == [] and not rig.state.root.exists()
     assert rig.runner.down(["boards"]) == 0
     assert "stop boards" in rig.shell.shown[-1] and rig.world.signals == []
+
+
+def up_for_drive(rig):
+    below = ["can", "boards", "loops"]
+    assert rig.runner.up([*below, "drive"], needed=below) == 0
+
+
+def test_what_only_ran_for_a_process_stops_after_it(rig):
+    up_for_drive(rig)
+    assert rig.runner.down(["drive"]) == 0  # loops shares its launch and nobody asked for it
+    assert rig.runner.down_unneeded(["can", "boards", "loops"], ["drive"]) == 0
+    assert rig.world.nodes == []
+
+
+def test_a_process_asked_for_later_stays(rig):
+    up_for_drive(rig)
+    rig.runner.up(["boards"])  # already up: from now on a person wants it
+    rig.runner.down(["drive"])
+    rig.runner.down_unneeded(["can", "boards", "loops"], ["drive"])
+    assert "fr_board" in rig.world.nodes and "can_supervisor" in rig.world.nodes
+    assert "wheel_controller" not in rig.world.nodes
+
+
+def test_what_another_running_process_needs_stays(rig):
+    up_for_drive(rig)
+    rig.runner.up(["arm"])
+    rig.runner.down(["drive"])
+    rig.runner.down_unneeded(["can", "boards", "loops"], ["drive"])
+    assert "fr_board" in rig.world.nodes and "can_supervisor" in rig.world.nodes
+
+
+def test_other_arguments_for_a_running_process_are_refused_with_the_reason(rig):
+    rig.runner.up(["can"], {"can": ("rate:=5",)})
+    assert rig.runner.up(["can"], {"can": ("rate:=5",)}) == 0
+    assert rig.runner.up(["can"], {"can": ("rate:=9",)}) == 1
+    title, lines, fix, _ = rig.out.errors[0]
+    assert "already runs without rate:=9" in title and "rate:=5" in lines[0]
+    assert "rover down can" in fix and len(rig.world.started) == 1
+
+
+def test_a_pid_of_before_a_reboot_is_not_believed(rig):
+    from stack.state import Pids
+
+    rig.runner.up(["can"])
+    assert Pids(rig.state, rig.world).alive("can")
+    assert not Pids(rig.state, rig.world, boot=lambda: "another").alive("can")
+
+
+def test_clear_forgets_programs_that_ended(rig):
+    class Nothing:
+        def end(self, wait):
+            return []
+
+    rig.runner.up(["can"])
+    rig.parts.leftovers = Nothing()
+    rig.world.pids.clear()
+    rig.runner.clear()
+    assert not rig.state.pid_file("can").exists()

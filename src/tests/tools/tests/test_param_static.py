@@ -16,8 +16,6 @@ REPO = TOOLS.parents[2]
 DRIVE = {
     "swerve_kinematics",
     "wheel_controller",
-    "mobility_health",
-    "model_joints",
     "brake",
     "twist_mux",
 }
@@ -44,12 +42,23 @@ def test_a_value_names_its_file_and_the_clock_is_launch_set(dumps):
     assert any(o.endswith("loops.yaml") for o in node["origins"].values())
 
 
-def test_odometry_runs_on_the_real_rover_not_on_gazebo(dumps):
+def test_odometry_runs_on_every_target_and_gazebo_leaves_the_transform_to_the_estimator(dumps):
     assert "/wheel_odometry" in dumps.dump("real")["nodes"]
-    assert "/wheel_odometry" not in dumps.dump("gazebo")["nodes"]
+    gazebo = dumps.dump("gazebo")["nodes"]["/wheel_odometry"]["parameters"]
+    assert gazebo["publish_tf"] is False
 
 
 def test_the_command_writes_one_json_per_target(tmp_path):
     assert param_dump.main(["static", "--out", str(tmp_path), "--targets", "mock,real"]) == 0
     assert sorted(p.name for p in tmp_path.glob("*.json")) == ["mock.json", "real.json"]
     assert param_dump.main(["compare", str(tmp_path), str(tmp_path)]) == 0
+
+
+def test_the_stand_ins_give_the_real_launch_modules_back():
+    import launch.actions
+    from dump_stubs import LaunchStubs, PackageMap
+
+    real = sys.modules["launch.actions"]
+    with LaunchStubs(PackageMap(TOOLS.parents[2])):
+        assert sys.modules["launch.actions"] is not real
+    assert sys.modules["launch.actions"] is real is launch.actions

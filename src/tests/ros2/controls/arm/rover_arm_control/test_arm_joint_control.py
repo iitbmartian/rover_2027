@@ -1,5 +1,8 @@
-"""arm_joint_control turns arm/jog into the six arm motors on arm/motor_command in joint mode, and
-holds the arm still on a brake, a silent jog and in any other mode."""
+"""arm_joint_control turns arm/jog into the seven arm motors and the gripper servo on
+arm/motor_command in joint mode, and holds the arm still on a brake, a silent jog and in any other
+mode."""
+
+import math
 
 import pytest
 from rover_msgs.msg import ArmJog
@@ -12,7 +15,7 @@ from test_arm_mode import build
 pytestmark = pytest.mark.ros
 
 TOPICS = {"arm/motor_command": JointState}
-MOTORS = ["wrist_l", "wrist_r", "base_1", "base_2", "shoulder", "elbow"]
+MOTORS = ["wrist_l", "wrist_r", "base_1", "base_2", "shoulder", "elbow", "gripper", "gripper_servo"]
 
 
 class Operator:
@@ -87,7 +90,9 @@ def test_a_jog_reaches_the_motors_scaled_mixed_and_unsigned(ros):
         wait_for(lambda: wrist_is(operator, 0.3, 0.3), 10, "the wrist command")
         state = operator.last("arm/motor_command")
         assert list(state.name) == MOTORS
-        assert list(state.velocity) == pytest.approx([0.3, 0.3, 0.3, 0.3, 0.03, -0.03])
+        assert list(state.velocity) == pytest.approx(
+            [0.3, 0.3, 0.3, 0.3, 0.03, -0.03, 0.0, math.nan], nan_ok=True
+        )
         assert state.header.stamp.sec > 0
 
 

@@ -22,4 +22,6 @@ AXES = (
     ArmAxis("elbow", "top_elbow"),
     ArmAxis("wrist_pitch", "top_wrist_pitch"),
     ArmAxis("wrist_roll", "top_wrist_roll"),
+    ArmAxis("gripper", "top_gripper"),
+    ArmAxis("gripper_servo", "top_gripper_servo"),  # how fast the servo moves
 )

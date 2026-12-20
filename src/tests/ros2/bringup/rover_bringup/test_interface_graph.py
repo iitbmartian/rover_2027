@@ -26,16 +26,18 @@ NAMES = InterfaceList.load(TESTS / "ros2" / "system" / "interfaces.yaml")
 TARGETS = {
     "mock": Launch("rover_fakes", "mock.launch.py", {}),
     "bench": Launch("rover_fakes", "bench.launch.py", {}),
+    # the joints and controls of Unity, and the brake, which a person starts with the teleop
     "unity": Launch(
-        "rover_bringup",
-        "mobility.launch.py",
-        {"domain": "unity", "unity_control": "effort", "start_endpoint": "false"},
+        "rover_fakes",
+        "unity.launch.py",
+        {"unity_control": "effort"},
+        (Launch("rover_teleop", "teleop.launch.py", {"input": "none"}),),
     ),
 }
 
 
 def expectations(launch, target):
-    nodes = tuple(Node(n, False) for n in ("twist_mux", "model_joints", "wheel_odometry"))
+    nodes = tuple(Node(n, False) for n in ("twist_mux", "wheel_odometry"))
     return Expectations(
         launch=launch,
         packages=[],

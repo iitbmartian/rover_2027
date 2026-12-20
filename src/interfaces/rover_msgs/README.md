@@ -5,12 +5,11 @@ from the repo, so a change here reaches everyone.
 
 | Message | Purpose |
 |---|---|
-| `WheelFeedback`, `WheelModuleState` | Wheel angles, speeds, validity and health from a drive adapter |
 | `WheelNoiseMode` | Test control: makes a wheel relay publish Gaussian noise instead of the measurement |
 | `DriveStatus` | What the drive is doing and why: state, brake, steering mode and the wheels with old feedback, for `mobility/state` |
-| `Stm32BoardState`, `Stm32MotorState`, `Stm32BoardSensors` | One STM32 board's report on `hw/<board>/state`: two motors (angle, velocity, current, two limit switches) and the board-level magnetic encoder, IMU and I2C status. Blank: NaN for floats, -1 for integers |
-| `Stm32BoardCommand`, `Stm32MotorCommand` | What one STM32 board is to do on `hw/<board>/command`: a duty (-1 to 1) per motor and a check request |
-| `OdriveAxisState`, `OdriveAxisCommand` | One ODrive axis's heartbeat and encoder estimates on `hw/<board>/state`, and its CANSimple command on `hw/<board>/command` |
+| `Stm32BoardState`, `Stm32ServoBoardState`, `Stm32MotorState` | One STM32 board's report on `hw/<board>/state`: two motors for the class `stm32` (wheels, wrist, link base), one for `stm32_servo` (the gripper). A motor has the current in amps, two limit switches and the raw sensor frame (encoder count, magnet angle, gyro rate, board time). Blank: NaN for floats, -1 for integers |
+| `Stm32BoardCommand`, `Stm32ServoBoardCommand`, `Stm32MotorCommand` | What one STM32 board is to do on `hw/<board>/command`: a duty (-1 to 1) per motor, and for the gripper one motor and the servo position |
+| `OdriveBoardState`, `OdriveBoardCommand` | One ODrive axis's heartbeat on `hw/<board>/state`, and its CANSimple command on `hw/<board>/command` |
 | `BoardHeartbeat` | One board's heartbeat and readiness on `hw/<board>/health`, from its node in `rover_can_boards` |
 | `ArmStatus` | What the arm controls do and why, for `arm/state` |
 | `SteerModes`, `SteerModeRoles` | The steering modes the drive offers and what each asks of the operator, for `mobility/steer_modes` |
@@ -19,8 +18,7 @@ from the repo, so a change here reaches everyone.
 | `CanFrame` | One CAN frame, received from or to be sent on the bus by `rover_can_bus` |
 | `CanHealth`, `BoardHealth`, `CanTypeStats` | Health and traffic of the CAN bus and its boards, from `can_manager` |
 | `CanBusStats`, `CanBoardStats` | Counts and timings of one bus and of each of its boards, on `can/<bus>/bus_stats`, from the driver |
-| `BatteryReadings` | One sample of the Daly BMS in physical units: pack voltage, current, charge, cells and temperatures, for `health/battery` |
-| `PowerBoxReadings` | One sample of the power box: rail voltages and currents, temperature, humidity, buzzer state and link quality, for `health/power_box` |
+| `PowerBoxStatus` | One sample of the power box: the current, the battery voltage, the temperature and the humidity, for `health/power_box` |
 | `ComputerReadings` | One sample of a computer: temperatures, throttle and under-voltage flags, frequency, load, memory, disk and supply voltages, for `health/computers/<name>` |
 | `LinkProbe`, `LinkStats` | Probes of the radio link and its round trip, loss and level, from `rover_comms` |
 
@@ -34,6 +32,7 @@ from the repo, so a change here reaches everyone.
 
 | Action | Purpose |
 |---|---|
+| `BenchRun` | Runs one board by hand for a time with raw values, served by the `bench` node of `rover_bench` as `bench/run`; a cancel stops it |
 | `JogCameraServo` | Turns a camera's pan or tilt by an angle in rad, served by `camera_servo` of `rover_cameras` as `cameras/jog_servo` |
 
 The brake service `safety/brake_request` uses `std_srvs/srv/SetBool`, so it has no file here.
@@ -42,9 +41,9 @@ The brake service `safety/brake_request` uses `std_srvs/srv/SetBool`, so it has 
 
 - One definition per file, CamelCase names, snake_case fields, units and signs in comments.
 - State and telemetry messages carry a header.
-- Append fields at the end. A breaking change is a new message name.
+- A change to a message, a field added, removed, renamed or retyped, moves every user of it in the same change.
 - From Python, pass floats to float fields.
-- New files are found by a glob, so adding or removing a message needs no CMake change. A removed message leaves no deprecated copy.
+- New files are found by a glob, so adding or removing a message needs no CMake change. Delete a message that nothing uses.
 
 ## Test
 
@@ -54,4 +53,4 @@ rover test rover_msgs
 ```
 
 Suites: `src/tests/unit/interfaces/rover_msgs` (messages and the steer mode service) and
-`src/tests/ros2/interfaces/rover_msgs`. The rule `message_check` compares the files with `origin/main`.
+`src/tests/ros2/interfaces/rover_msgs`.

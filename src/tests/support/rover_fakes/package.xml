@@ -19,9 +19,11 @@
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>rover_can_bus</exec_depend>
   <exec_depend>rover_can_boards</exec_depend>
+  <exec_depend>rover_joints</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>rover_bringup</exec_depend>
+  <exec_depend>rover_description</exec_depend>
   <export>
     <build_type>ament_python</build_type>
   </export>

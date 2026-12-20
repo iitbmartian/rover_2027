@@ -5,7 +5,7 @@ and the sign and the swap are the two things left here."""
 import math
 
 import pytest
-from rover_arm_control.boards.board_outputs import BoardOutputs, MotorSlot
+from rover_arm_control.boards.board_outputs import BoardOutputs, MotorSlot, ServoSlot
 
 pytestmark = pytest.mark.unit
 
@@ -95,3 +95,13 @@ def test_a_map_that_would_send_two_motors_to_one_board_motor_is_refused():
 def test_a_motor_or_a_sign_that_is_not_one_of_the_two_is_refused(slot, message):
     with pytest.raises(ValueError, match=message):
         BoardOutputs({"wrist_l": slot})
+
+
+def test_a_board_has_a_servo_only_when_one_sits_on_it():
+    slots = {
+        "gripper": MotorSlot("gripper", "motor1", 1.0),
+        "base_1": MotorSlot("base", "motor1", 1.0),
+    }
+    outputs = BoardOutputs(slots, {"gripper_servo": ServoSlot("gripper")})
+    assert outputs.has_servo("gripper")
+    assert not outputs.has_servo("base")

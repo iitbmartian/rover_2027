@@ -4,10 +4,9 @@ import pytest
 from rover_msgs.msg import (
     ArmStatus,
     BoardHeartbeat,
-    OdriveAxisCommand,
-    OdriveAxisState,
+    OdriveBoardCommand,
+    OdriveBoardState,
     Stm32BoardCommand,
-    Stm32BoardSensors,
     Stm32BoardState,
     Stm32MotorCommand,
     Stm32MotorState,
@@ -30,29 +29,22 @@ TIME = "builtin_interfaces/Time"
 def test_stm32_motor_state():
     assert all_fields(Stm32MotorState) == [
         ("stamp", TIME),
-        *((n, "double") for n in ("angle", "angle_range", "velocity", "current")),
+        ("current", "double"),
         ("limit1", "int8"),
         ("limit2", "int8"),
-    ]
-
-
-def test_stm32_board_sensors():
-    assert all_fields(Stm32BoardSensors) == [
-        ("stamp", TIME),
-        ("magnetic_encoder_status", "int32"),
-        ("imu_status", "int32"),
-        ("imu_ok", "int8"),
-        ("i2c_errors", "int64"),
+        ("board_time", "double"),
+        ("board_time_range", "double"),
+        ("encoder", "rover_msgs/Stm32Encoder"),
+        ("magnetic_encoder", "rover_msgs/Stm32MagneticEncoder"),
+        ("imu", "rover_msgs/Stm32Imu"),
     ]
 
 
 def test_stm32_board_state():
     assert fields(Stm32BoardState) == [
         ("board", "string"),
-        ("frame", "string"),
         ("motor1", "rover_msgs/Stm32MotorState"),
         ("motor2", "rover_msgs/Stm32MotorState"),
-        ("sensors", "rover_msgs/Stm32BoardSensors"),
     ]
 
 
@@ -61,32 +53,23 @@ def test_stm32_board_command():
     assert fields(Stm32BoardCommand) == [
         ("motor1", "rover_msgs/Stm32MotorCommand"),
         ("motor2", "rover_msgs/Stm32MotorCommand"),
-        ("request_check", "boolean"),
     ]
 
 
 def test_odrive_axis_state():
-    assert fields(OdriveAxisState) == [
+    assert fields(OdriveBoardState) == [
         ("board", "string"),
-        ("frame", "string"),
-        ("status_stamp", TIME),
         ("axis_error", "int64"),
         ("axis_state", "int32"),
         ("procedure_result", "int32"),
-        ("estimates_stamp", TIME),
-        ("position_estimate", "double"),
-        ("velocity_estimate", "double"),
     ]
 
 
 def test_odrive_axis_command():
-    assert fields(OdriveAxisCommand) == [
-        ("estop", "boolean"),
+    assert fields(OdriveBoardCommand) == [
         ("requested_state", "int32"),
         ("control_mode", "int32"),
         ("input_mode", "int32"),
-        ("input_position", "double"),
-        ("velocity_feedforward", "double"),
         ("input_velocity", "double"),
     ]
 

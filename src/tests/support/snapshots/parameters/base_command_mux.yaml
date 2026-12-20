@@ -1,0 +1,13 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+base_command_mux:
+  ros__parameters:
+    board: base
+    controls_topic: hw/base/controls_command
+    bench_topic: hw/base/bench_command
+    source_topic: hw/base/command_source
+    command_topic: hw/base/command
+    command_depth: 1
+    safety_brake_topic: safety/brake
+    bench_hold: 0.5
+    check_period: 0.05
+    restart_delay: 0.5

@@ -2,14 +2,13 @@
 #ifndef WHEEL_BOARD_CONFIG_H
 #define WHEEL_BOARD_CONFIG_H
 
-#define BOARD_PLACEHOLDER 1     /* not in the generated header */
-
 #define BOARD_NAME "bl"
-#define CONFIG_HASH (0x49e1)
+/* from `ros2 run rover_configs config_hashes`; configs/can/boards.yaml holds what it covers */
+#define CONFIG_HASH (0xa7f9)
 #define PROTOCOL_VERSION (3)
 #define NODE_ID (4)
 #define ID_SHIFT (5)
-#define BITRATE (500000)
+#define BITRATE (500000)        /* CAN bit/s: 500000, 250000, 150000 (really 148148) or 125000. Same on every board and the Pi */
 #define COMMAND_TIMEOUT_MS (200)
 #define BOARD_PERIOD_MS (10)
 #define RESTARTED_HOLD_MS (1000)
@@ -37,9 +36,8 @@
 #define RATE_INVALID (-32768)
 
 #define STATE_BIT_RESTARTED (0)
-#define STATE_BIT_LIMIT_LEFT (1)
-#define STATE_BIT_LIMIT_RIGHT (2)
-#define STATE_BIT_STEER_CUT (3)
+#define STATE_BIT_LIMIT1 (1)
+#define STATE_BIT_LIMIT2 (2)
 #define STATE_BIT_MAGNET_LOST (4)
 #define STATE_BIT_MOTORS_TIMED_OUT (5)
 

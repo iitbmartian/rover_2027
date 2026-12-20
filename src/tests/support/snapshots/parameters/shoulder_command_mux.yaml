@@ -1,0 +1,13 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+shoulder_command_mux:
+  ros__parameters:
+    board: shoulder
+    controls_topic: hw/shoulder/controls_command
+    bench_topic: hw/shoulder/bench_command
+    source_topic: hw/shoulder/command_source
+    command_topic: hw/shoulder/command
+    command_depth: 1
+    safety_brake_topic: safety/brake
+    bench_hold: 0.5
+    check_period: 0.05
+    restart_delay: 0.5

@@ -1,9 +1,11 @@
-"""The Unity adapter matches its contract entries (by: unity), and reads all its settings."""
+"""The Unity adapter matches its contract entries (by: unity), and reads all its settings, and the
+controller reads those of the Unity parameters files."""
 
 from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_share_directory
+from rover_configs import ConfigFiles
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.settings import PackageFiles
 from rover_node_kit.node.parameters import OVERRIDABLE
@@ -23,6 +25,8 @@ SIDES = ("subscribes", "publishes")
 
 SHARE = Path(get_package_share_directory("rover_unity"))
 SETTINGS = SHARE / "config" / "unity_drive.yaml"
+# the controls' values of Unity: setpoint mode, and the two modes with the loops here
+PARAMETERS = ["unity", "unity_effort", "unity_lockstep"]
 
 
 def test_the_adapter_matches_the_contract(ros):
@@ -49,10 +53,12 @@ def test_every_key_of_the_adapter_settings_is_declared(ros, monkeypatch):
         node.destroy_node()
 
 
-def test_the_controller_reads_every_setting_of_the_wheel_controller_block(ros):
+@pytest.mark.parametrize("name", PARAMETERS)
+def test_the_controller_reads_every_setting_of_the_wheel_controller_block(ros, name):
     node = WheelControllerNode(cli_args=PackageFiles().cli_args("wheel_controller"))
     try:
-        params = yaml_parameters(SETTINGS, "wheel_controller")
+        path = ConfigFiles().path(f"mobility/parameters/{name}.yaml")
+        params = yaml_parameters(path, "wheel_controller")
         assert params
         gains = {k for k in params if k.startswith(("steer.", "drive."))}
         assert unknown_parameters(node, {k: v for k, v in params.items() if k not in gains}) == []

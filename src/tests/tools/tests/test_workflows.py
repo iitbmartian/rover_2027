@@ -121,3 +121,10 @@ def test_a_runner_that_skips_the_radio_bridge_tests_fails():
     # the step looks for the reason the test gives when it skips itself
     test = WORKFLOWS.parents[1] / "src/tests/ros2/hardware/comms/rover_comms/test_bridge_pair.py"
     assert 'reason="no zenoh-bridge-ros2dds"' in test.read_text(encoding="utf-8")
+
+
+def test_the_panel_tests_run_in_the_unit_stage_for_the_tools_and_the_configs():
+    step = next(s for s in jobs()["unit"]["steps"] if s.get("name") == "Test the terminal panel")
+    assert "rover setup --panel" in step["run"] and "src/tests/tools/panel" in step["run"]
+    assert "== 'all'" in step["if"] and "'rover_configs'" in step["if"]
+    assert "continue-on-error" not in step

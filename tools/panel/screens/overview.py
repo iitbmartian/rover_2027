@@ -1,4 +1,4 @@
-"""Overview (F1): processes, the four wheels, the command, the battery and the events."""
+"""Overview (F1): processes, the four wheels, the arm, the command, the battery and the events."""
 
 import time
 
@@ -8,16 +8,19 @@ from textual.binding import Binding
 from textual.containers import Grid, Horizontal
 from textual.widgets import DataTable, Static
 
+from ..data.arm_readings import BOARDS as ARM
 from ..data.driving import DriveKeys
 from ..data.hub import SETS
 from ..data.snapshot import UP
 from ..widgets.box import Box
 from ..widgets.graph import BatteryPlots, TracePlot
 from ..widgets.modals import Confirm
+from ..widgets.still import StillText
 from ..widgets.words import (
-    EVENT_STYLES,
+    ArmWords,
     BatteryWords,
     CommandWords,
+    EventWords,
     ProcessWords,
     WheelWords,
 )
@@ -53,7 +56,11 @@ class WheelBox(Box):
         yield Static(id=f"words-{self.wheel}")
         yield TracePlot(id=f"plot-{self.wheel}")
 
-    def update_from(self, wheel, graph):
+    def update_from(self, wheel, graph, trouble=""):
+        """trouble: why the wheel has no data, shown in the title while it has none."""
+        title = f"{self.wheel} {WHEEL_NAMES[self.wheel]}"
+        self.border_title = title if wheel.fresh or not trouble else f"{title}: {trouble}"
+        self.set_class(not wheel.fresh and bool(trouble), "-trouble")
         words = WheelWords.lines(wheel)
         if words.plain != self._words:
             self._words = words.plain
@@ -71,6 +78,45 @@ class WheelBox(Box):
             )
 
 
+class ArmBox(Box):
+    """One board of the arm: what it reports and the last 10 seconds. Two motors: the encoder of
+    each. One motor: its encoder and its current. An axis: the speed the arm controls ask for."""
+
+    KEYS = {
+        0: Text("asked speed", "cyan"),
+        1: Text.assemble(("encoder", "cyan"), " ", ("amps", "green")),
+        2: Text.assemble(("M1", "cyan"), " ", ("M2", "green"), " encoder"),
+    }
+
+    def __init__(self, name):
+        super().__init__(name, id=f"arm-{name}")
+        self.board = name
+        self._words = None
+
+    def compose(self) -> ComposeResult:
+        yield Static(id=f"arm-words-{self.board}")
+        yield TracePlot(id=f"arm-plot-{self.board}")
+
+    def update_from(self, arm, graph):
+        self.border_subtitle = self.KEYS[len(arm.motors)]
+        words = ArmWords.lines(arm, self.content_size.width)
+        if words != self._words:
+            self._words = words
+            self.query_one(f"#arm-words-{self.board}", Static).update(words)
+        if graph:
+            self.query_one(f"#arm-plot-{self.board}", TracePlot).draw(
+                self._traces(arm), SECONDS, labels=False
+            )
+
+    @staticmethod
+    def _traces(arm) -> list:
+        if not arm.motors:
+            return [(arm.asked_trace, "cyan", "left")]
+        first = arm.motors[0]
+        second = arm.motors[1].place_trace if len(arm.motors) > 1 else first.amps_trace
+        return [(first.place_trace, "cyan", "left"), (second, "green", "right")]
+
+
 class OverviewScreen(PanelScreen):
     """The first screen. Drive keys count only while a widget of this screen has the focus.
 
@@ -86,13 +132,18 @@ class OverviewScreen(PanelScreen):
     ]
     DEFAULT_CSS = """
     OverviewScreen { layout: vertical; }
-    #top { height: 3fr; }
-    #bottom { height: 2fr; }
+    #top { height: 12fr; }
+    #arm { height: 6fr; }
+    #arm Static, #wheels Static { text-wrap: nowrap; }
+    #arm TracePlot, #wheels TracePlot { min-height: 2; }
+    #battery-box TracePlot { min-height: 1; }
+    #bottom { height: 8fr; }
     #processes-box { width: 38; }
     #wheels { grid-size: 2 2; grid-gutter: 0; width: 1fr; height: 100%; }
     #command-box { width: 38; }
     #detail { height: 1; color: $text-muted; }
     #processes { height: 1fr; }
+    WheelBox.-trouble { border-title-color: $error; }
     DataTable { background: transparent; overflow-x: hidden; }
     #events { height: 1fr; text-wrap: nowrap; text-overflow: ellipsis; }
     """
@@ -109,17 +160,20 @@ class OverviewScreen(PanelScreen):
         with Horizontal(id="top"):
             with Box("Processes", id="processes-box"):
                 yield DataTable(id="processes", cursor_type="row", zebra_stripes=False)
-                yield Static(id="detail")
+                yield StillText(id="detail")
             with Grid(id="wheels"):
                 for name in WHEEL_NAMES:
                     yield WheelBox(name)
+        with Horizontal(id="arm"):
+            for name in ARM:
+                yield ArmBox(name)
         with Horizontal(id="bottom"):
             with Box("Command", id="command-box"):
                 yield Static(id="command")
             with Box("Battery", id="battery-box"):
-                yield Static(id="charge")
+                yield StillText(id="charge")
                 yield BatteryPlots(id="battery-plot")
-            with Box("Events", id="events-box"):
+            with Box("Events (^L all)", id="events-box"):
                 yield Static(id="events")
 
     def on_mount(self):
@@ -137,7 +191,9 @@ class OverviewScreen(PanelScreen):
         self._processes_table(snap.processes)
         self._events(snap.events)
         for box, wheel in zip(self.query(WheelBox), snap.wheels, strict=False):
-            box.update_from(wheel, graphs)
+            box.update_from(wheel, graphs, snap.hardware.joints.trouble(box.wheel))
+        for box, arm in zip(self.query(ArmBox), snap.arm, strict=False):
+            box.update_from(arm, graphs)
         words = CommandWords.lines(snap.command)
         command = self.query_one("#command", Static)
         if words.plain != getattr(command, "seen", ""):
@@ -168,7 +224,8 @@ class OverviewScreen(PanelScreen):
                 table.move_cursor(row=min(row, len(processes) - 1))
         else:
             for index, process in enumerate(processes):
-                table.update_cell(str(index), "state", ProcessWords.state(process))
+                if process.state != self._processes[index].state:
+                    table.update_cell(str(index), "state", ProcessWords.state(process))
         self._processes = dict(enumerate(processes))
         row = table.cursor_row
         detail = ProcessWords.detail(processes[row]) if processes and row < len(processes) else ""
@@ -182,12 +239,7 @@ class OverviewScreen(PanelScreen):
         if shown == self._events_seen and room == self._room:
             return
         self._events_seen, self._room = shown, room
-        text = Text(no_wrap=True, overflow="ellipsis")
-        for number, event in enumerate(shown):
-            text.append("\n" if number else "")
-            text.append(event.when + " ", "dim")
-            text.append(event.text, EVENT_STYLES.get(event.kind, ""))
-        box.update(text)
+        box.update(EventWords.lines(shown))
 
     # -- keys ----------------------------------------------------------------------------------
     def on_key(self, event):

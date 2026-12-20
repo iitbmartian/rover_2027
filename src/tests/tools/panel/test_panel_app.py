@@ -45,7 +45,7 @@ def test_the_f_keys_switch_the_screens():
         await pilot.pause(0.05)
         assert isinstance(app.screen_now, RunScreen)
         assert app.query_one(ContentSwitcher).current == "screen-run"
-        for key, name in (("f3", "bench"), ("f4", "hardware"), ("f5", "params"), ("f6", "topics")):
+        for key, name in (("f4", "hardware"), ("f5", "params"), ("f6", "topics")):
             await pilot.press(key)
             await pilot.pause(0.05)
             assert app.query_one(ContentSwitcher).current == f"screen-{name}"
@@ -169,7 +169,7 @@ def test_enter_on_a_process_starts_or_stops_it():
         table = app.query_one("#processes", DataTable)
         table.move_cursor(row=4)  # teleop is down
         await pilot.press("enter")
-        assert hub.calls[-1] == ("up", "teleop")
+        assert hub.calls[-1] == ("up", "arm")
 
     run(check)
 
@@ -238,3 +238,31 @@ def test_the_overview_has_the_focus_at_the_start():
         assert app.focused is not None and app.focused.id == "processes"  # no hidden screen took it
 
     run(check)
+
+
+def test_v_turns_the_sounds_off_and_a_change_is_heard_behind_a_question():
+    heard = []
+
+    class Sounds:
+        on = True
+
+        def toggle(self):
+            self.on = not self.on
+            return self.on
+
+        def update(self, snapshot, bench):
+            heard.append((snapshot.brake, set(bench)))
+
+    async def go():
+        sounds = Sounds()
+        app = PanelApp(FakeHub(FakeClock()), clock=FakeClock(), sounds=lambda bell: sounds)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            await pilot.press("V")
+            assert sounds.on is False
+            await pilot.press("question_mark")
+            app.hub.request_brake(False)
+            await pilot.pause(0.3)
+            assert isinstance(app.screen, Help) and heard[-1] == (False, set())
+
+    asyncio.run(go())

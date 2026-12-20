@@ -220,7 +220,7 @@ bool i2c_sensors_ok(void){
 
 // is the switch on this side pressed? 0 = left (PB2), 1 = right (PB10)
 static uint8_t dir_blocked(uint8_t dir){
-	return HAL_GPIO_ReadPin(GPIOB, dir == 0 ? GPIO_PIN_2 : GPIO_PIN_10) == GPIO_PIN_SET;
+	return HAL_GPIO_ReadPin(GPIOB, dir == 0 ? GPIO_PIN_10 : GPIO_PIN_2) == GPIO_PIN_SET;
 }
 
 // stop both motors
@@ -260,8 +260,8 @@ static void motors_apply(int16_t drive, int16_t steer, uint8_t seq){
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin){
 	uint32_t now = HAL_GetTick();
 	uint8_t dir;
-	if (GPIO_Pin == GPIO_PIN_2) dir = 0;
-	else if (GPIO_Pin == GPIO_PIN_10) dir = 1;
+	if (GPIO_Pin == GPIO_PIN_10) dir = 0;
+	else if (GPIO_Pin == GPIO_PIN_2) dir = 1;
 	else return;
 	if (htim5.Instance == NULL || !dir_blocked(dir)) return;
 	if (now - last_edge[dir] < DEBOUNCE_TIME) return;
@@ -346,8 +346,8 @@ static void CAN_Heartbeat(uint16_t sum){
 
 	uint8_t state = 0;
 	if (now - first_reply_tick < RESTARTED_HOLD_MS) state |= 1u << STATE_BIT_RESTARTED;
-	if (dir_blocked(0)) state |= 1u << STATE_BIT_LIMIT_LEFT;
-	if (dir_blocked(1)) state |= 1u << STATE_BIT_LIMIT_RIGHT;
+	if (dir_blocked(0)) state |= 1u << STATE_BIT_LIMIT1;
+	if (dir_blocked(1)) state |= 1u << STATE_BIT_LIMIT2;
 	if (as_tick == 0 || now - as_tick > MAGNET_LOST_MS) state |= 1u << STATE_BIT_MAGNET_LOST;
 	if (motors_timed_out) state |= 1u << STATE_BIT_MOTORS_TIMED_OUT;
 

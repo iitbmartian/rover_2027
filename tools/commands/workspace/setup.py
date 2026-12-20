@@ -15,15 +15,21 @@ INSTALL_TRIES = 3
 class SetupCommand(Command):
     name = "setup"
     group = "Workspace"
-    usage = "setup [--ci]"
+    usage = "setup [--ci] [--panel]"
     description = "install what the repository needs (asks for sudo)"
     summary = "install what the repository needs"
     form_examples = {usage: ("rover setup",)}
 
     def arguments(self, parser):
         parser.add_argument("--ci", action="store_true", help="for the CI container: no git hooks")
+        parser.add_argument(
+            "--panel", action="store_true", help="only the Python environment of rover panel"
+        )
 
     def run(self, args) -> int:
+        if args.panel:
+            self._panel_environment()
+            return 0
         self._context.ros.require()
         self._system_packages(args.ci)
         if not args.ci:

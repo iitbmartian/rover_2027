@@ -10,6 +10,7 @@ from textual.widgets import Static
 
 from ..data.topics_data import TopicFilter, TopicWords
 from ..widgets.box import Box
+from ..widgets.still import StillText
 from ..widgets.topics_table import TopicFilterInput, TopicTable
 from .base import PanelScreen
 
@@ -50,9 +51,9 @@ class TopicsScreen(PanelScreen):
                 yield TopicTable(id="t-table")  # first: it takes the focus when the screen opens
                 yield TopicFilterInput(id="t-filter")
             with Box("Echo", id="t-echo"):
-                yield Static(id="t-head")
+                yield StillText(id="t-head")
                 with VerticalScroll(id="t-scroll"):
-                    yield Static(id="t-body")
+                    yield StillText(id="t-body")
 
     # -- the subscriptions: only while this screen shows ------------------------------------------
     def on_leave(self):

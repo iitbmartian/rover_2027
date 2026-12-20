@@ -3,7 +3,9 @@ import sys
 import time
 
 import pytest
+from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
+from rclpy.task import Future
 from rosgraph_msgs.msg import Clock
 from rover_test_utils import NodeProcess, Probe, assert_clean_exit, wait_for
 from rover_test_utils.clock import ClockPublisher
@@ -137,3 +139,33 @@ def test_removing_a_node_inside_a_callback_does_not_break_the_session(ros):
     probe_b.listen("after", String)
     with ros.running(probe_a, probe_b):
         assert probe_b.wait_for_messages("after", n=3, timeout=10)[0].data == "alive"
+
+
+class ForgetfulServer(Node):
+    """Never answers its first request, as when a request is lost while the service appears."""
+
+    def __init__(self):
+        super().__init__("forgetful_server")
+        self.requests = 0
+        # a group that lets the second request in while the first one is open
+        group = ReentrantCallbackGroup()
+        self.create_service(Trigger, "forgetful", self.answer, callback_group=group)
+
+    async def answer(self, request, response):
+        self.requests += 1
+        if self.requests == 1:
+            await Future()
+        response.success = True
+        return response
+
+
+@pytest.mark.ros
+def test_a_lost_question_is_asked_again_only_when_the_caller_wants_it(ros):
+    server, probe = ForgetfulServer(), Probe("asker")
+    with ros.running(server, probe):
+        with pytest.raises(AssertionError, match="the answer of forgetful"):
+            probe.call(Trigger, "forgetful", Trigger.Request(), timeout=1.0)
+        assert server.requests == 1
+        server.requests = 0
+        answer = probe.call(Trigger, "forgetful", Trigger.Request(), timeout=5.0, ask_again=0.3)
+        assert answer.success and server.requests == 2

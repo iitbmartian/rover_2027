@@ -13,7 +13,7 @@ part are in [boards](boards.md). Found by reading the firmware.
 | link base | retry a failed CAN start | a power cycle |
 | link base | pull resistors on the limit switch pins, if the wiring has none | switches may read at random |
 | all | check the MCP2515 crystal: the wheel code assumes 8 MHz, the other boards' bit timing 16 MHz | a wrong one gives a wrong bit rate |
-| all | check the direction pins and signs on a test stand | every direction is a setting (`cmd_sign` in the `wheel_boards` block, `motors` and `axes` of `configs/arm/boards.yaml`), none verified |
+| all | check the direction pins and signs on a test stand | every direction is a setting (`cmd_sign` in `configs/joints/mobility/wheels.yaml`, `motors` and `axes` of `configs/arm/boards.yaml`), none verified |
 
 ## What the firmware does with commands
 
@@ -27,7 +27,7 @@ a person runs on a bench with the wheel off the ground.
 |---|---|---|---|
 | F1 | On every receive, drains the CAN receive FIFO of the controller and its software buffer into one pass, applies the last `motors` frame of that pass once, and handles the other frame types in arrival order | `motors.motor2.duty`, `motors.motor1.duty`, `motors.sequence` (offset 4); `heartbeat_reply.overflows` (offset 7) | Hold the main loop, send `motors` frames with drive 1 to 20 (sequence 1 to 20), release it: the motor goes to drive 20, no step through the others, and `overflows` stays 0 |
 | F2 | Treats a `motors` frame as old when its `sequence` is not ahead of the last applied one (the counter runs 1 to 255 and wraps to 1; 0 is the safe frame), and drops it | `motors.sequence`, `heartbeat_reply.last_sequence` (offset 6) | Send sequence 10, then 9: the board keeps 10 and `last_sequence` reads 10. Send 255, then 1: 1 is ahead and is applied |
-| F3 | Treats the command as stale after N board cycles without a new sequence, with N = `motors.timeout` / `settings.board_period` (0.2 s / 0.02 s = 10), applies the safe frame (`motors.safe`, both PWM at 0) and sets the `motors_timed_out` bit | `motors.timeout`, `settings.board_period`, `heartbeat_reply.state` bit 5 (`status.bits.motors_timed_out`) | Stop sending: both motors reach PWM 0 within 10 cycles and the bit is set. The next fresh frame clears it |
+| F3 | Treats the command as stale after N board cycles without a new sequence, when no `motors` frame arrived for `COMMAND_TIMEOUT_MS` (200 ms, the `motors.timeout` of `configs/can/boards.yaml`), applies the safe frame (`motors.safe`, both PWM at 0) and sets the `motors_timed_out` bit | `motors.timeout`, `heartbeat_reply.state` bit 5 (`status.bits.motors_timed_out`) | Stop sending: both motors reach PWM 0 within 200 ms and the bit is set. The next fresh frame clears it |
 | F4 | Holds PWM 0 on both motors from reset until the first fresh `motors` frame arrives, and flushes the receive FIFO and the software buffer once the CAN controller is up, so nothing sent before the restart is read | `motors.sequence`, `heartbeat_reply.state` bits 0 (`restarted`) and 5, `heartbeat_reply.last_sequence` | Reset the board while commands stream: PWM stays 0 and `last_sequence` reads 0 until the first frame sent after the reset, whose sequence is then applied |
 | F5 | Reports what it did in every `heartbeat_reply`, so the software can see a restart and the last command used | `heartbeat_reply.state` bit 0 (`restarted`, held for `settings.restarted_hold` after the first reply), `last_sequence`, `config_hash` | After a reset the replies have `restarted` set and `last_sequence` 0 until the first command, and `restarted` clears `settings.restarted_hold` after the first reply |
 
@@ -41,20 +41,36 @@ Run with the wheels off the ground and the brake engaged, and release it only wh
 1. **Every wheel board answers.** `rover can status` shows every board healthy. Turn each wheel by hand: only its
    `hw/<board>/state` values change.
 2. **Every wheel is ready.** `ready` of each `hw/<board>/health` is true for all four wheels.
-3. **Angles are right.** The angles in `mobility/wheel_feedback` follow the real wheels in direction and settle within
+3. **Angles are right.** The angles in `mobility/joint_states` follow the real wheels in direction and settle within
    about 0.2 s.
-4. **No dropped samples.** `wheel_boards` does not warn about samples stamped far from the node clock.
+4. **No dropped samples.** `wheel_joints` does not warn about samples stamped far from the node clock.
 5. **A lost board stops its wheel alone.** With a small command driving, unplug one wheel board: `mobility/state` keeps
    `state` 1 and its `reason` names that wheel (`fl: no feedback for 0.4 s`), that wheel's duty goes to zero and the other
    three keep theirs. Plug the board back in and the wheel runs again by itself.
 
-Start the drive with `ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy` after checking that
+Start the drive as in [targets](../structure/targets.md) after checking that
 the channel is `can0` and not the virtual `vcan0`.
 
 ## Steering zero
 
-The wheel board measures and keeps the steering angle and its zero (`calibration.steer_zero` in
-`configs/can/boards.yaml`). ROS has no zero offset.
+The wheel board sends the magnet count as it reads it. ROS takes the zero off with
+`configs/joints/mobility/calibration/sensors.yaml`
+([how to measure it](../../src/hardware/joints/rover_joints/README.md#calibrate-a-wheel)), so calibrating a wheel needs no
+flashing.
+
+**Warning: only the limit switches stop the steering on the board.** The wheel firmware has no angle limit and ignores
+the `steer_end` frame (type 10) of `configs/can/boards.yaml`, so ROS does not send it.
+
+## Protocol 3
+
+The `wheel_board` project sends protocol 3 ([frames](boards.md#the-motor-sensor-frame)). ROS refuses a board of the
+other protocol (`ready` false, `protocol version 1`), so the four wheels and ROS are updated together. Build one image
+per wheel with `make BOARD=fr` (or `fl`, `br`, `bl`) in `firmware/stm32/wheel_board`.
+
+**Warning: new firmware can drive a motor unexpectedly.** The rover or a joint can move and cause injury or damage.
+Lift the wheels off the ground, unload other actuators and keep the power stop in reach.
+
+No wheel board has run this project yet. The current scales of the frame are placeholders for electronics to confirm.
 
 ## Known gaps
 
@@ -64,7 +80,7 @@ The wheel board measures and keeps the steering angle and its zero (`calibration
 
 ## Open questions
 
-Each has a guess in `configs/mobility/targets/real_drive.yaml` or the model, and is one setting to change.
+Each has a guess in `configs/mobility/parameters/hardware.yaml`, in `configs/joints/mobility/` or in the model, and is one setting to change.
 
 | # | Question | Guess now |
 |---|---|---|

@@ -42,8 +42,8 @@ def test_a_healthy_graph_has_no_problems():
 
 def test_the_adapter_of_a_target_fills_the_placeholders():
     topics = {t.key: t for t in stack("real").topics}
-    assert topics["effort"].subscribers == ("wheel_boards",)
-    assert topics["feedback"].publishers == ("wheel_boards",)
+    assert topics["effort"].subscribers == ("wheel_joints",)
+    assert topics["feedback"].publishers == ("wheel_joints",)
 
 
 def test_an_unknown_target_is_refused():
@@ -96,7 +96,7 @@ def test_a_latched_topic_published_volatile_is_reported():
 
 
 def test_rates_inside_slower_and_silent():
-    name = "/mobility/wheel_feedback"
+    name = "/mobility/joint_states"
     good = {t.name: [i / 150.0 for i in range(300)] for t in stack().rated}
     good["/mobility/state"] = [i / 10.0 for i in range(40)]
     good["/mobility/wheel_setpoints"] = [i / 100.0 for i in range(200)]
@@ -113,7 +113,7 @@ def test_an_open_rate_only_needs_data():
     topics = {t.key: t for t in stack("real").rated}
     assert topics["feedback"].hz is None
     arrived = {t.name: [0.0, 1.0] for t in stack("real").rated}
-    assert not any("wheel_feedback" in p for p in judge("real").rates(arrived))
+    assert not any("joint_states" in p for p in judge("real").rates(arrived))
 
 
 def test_one_tree_under_the_root_passes():

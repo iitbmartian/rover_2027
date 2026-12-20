@@ -21,6 +21,7 @@ setup(
     zip_safe=True,
     entry_points={
         "console_scripts": [
+            "brake = rover_teleop.brake.brake_node:main",
             "teleop_joy = rover_teleop.mapping.joy_mapper_node:main",
             "teleop_rover = rover_teleop.keyboard.terminal_teleop:main",
             "teleop_rover_gui = rover_teleop.keyboard.window_teleop:main",

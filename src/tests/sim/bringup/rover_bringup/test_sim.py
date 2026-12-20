@@ -16,7 +16,7 @@ from nav_msgs.msg import Odometry
 from rclpy.clock import Clock, ClockType
 from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
-from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_drive_joints.joint_names import DRIVE_JOINTS
 from rover_test_utils import NodeProcess, Probe, wait_for
 from rover_test_utils.brake import BrakeRelease
 from rover_test_utils.waiting import settle
@@ -26,13 +26,14 @@ pytestmark = pytest.mark.sim
 
 ACTIVE = {"steer_pid_controller", "wheel_pid_controller", "rocker_coupling_controller"}
 WHEEL_RADIUS = 0.14985  # m
+# the simulator, the brake and the drive stack, started as a person starts them
+STACK = Path(__file__).with_name("sim_stack.launch.py")
 
 
 def start_sim(world):
     # a Gazebo partition of its own, so another simulator on the machine is not touched
     env = {"GZ_PARTITION": f"rover_test_{os.getpid()}"}
-    command = ["ros2", "launch", "rover_bringup", "sim.launch.py", f"world:={world}"]
-    command += ["gui:=false", "teleop_gui:=false"]
+    command = ["ros2", "launch", str(STACK), f"world:={world}"]
     return NodeProcess(command, env=env)
 
 
@@ -92,8 +93,7 @@ def test_the_rover_spawns_and_drives_forward(probe):
     finally:
         sim.stop(signal.SIGINT, timeout=30)
     assert moved > 1.5, f"moved {moved:.2f} m"
-    for station in GeometryLoader.load(GeometryLoader.default_path()).stations:
-        joint = station.drive_joint
+    for joint in DRIVE_JOINTS:
         assert abs(velocity[joint]) == pytest.approx(0.5 / WHEEL_RADIUS, rel=0.1), joint
 
 
@@ -125,10 +125,7 @@ def test_the_wheels_stop_when_what_commands_them_is_killed(probe, victim):
         msg.twist.linear.x = 0.4
         pub.publish(msg)
 
-    joints = [
-        station.drive_joint
-        for station in GeometryLoader.load(GeometryLoader.default_path()).stations
-    ]
+    joints = list(DRIVE_JOINTS)
 
     def fastest():
         latest = probe.messages("gz/joint_states")[-1]

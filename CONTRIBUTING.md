@@ -5,7 +5,7 @@ Run `tools/rover setup` once. The [rover command](tools/README.md) lists the com
 ## Make a change
 
 1. Work on the branch of the group you change: `simulation`, `autonomy`, `controls`, `hardware`, `interfaces`, `config`,
-   `common`, `description`, `station` or `bringup`. Start it from an up to date `main`. Nothing goes straight to `main`.
+   `common`, `description` or `bringup`. Start it from an up to date `main`. Nothing goes straight to `main`.
 2. Keep the change inside one package where you can.
 3. `rover check` and `rover test <package>`.
 4. Commit with a gitmoji and the imperative: `✨ Add ...`, `🐛 Fix ...`, `✅ Add tests ...`, `♻️ Refactor ...`,
@@ -22,7 +22,7 @@ Changes to `src/interfaces/`, `src/description/`, `src/common/`, `src/config/`, 
 | add a package | `rover create <group> <name> --type python\|library\|cpp\|interface`, see [layout](docs/structure/layout.md) |
 | add a node | [nodes](docs/structure/nodes.md): logic in a plain module, a thin `*_node.py`, an entry in `contract.yaml` |
 | add or change a parameter | [parameters](docs/structure/parameters.md) |
-| add a message | in `src/interfaces/rover_msgs`, append only: a breaking change is a new message name |
+| add a message | in `src/interfaces/rover_msgs`. A change to a message moves every user of it in the same change; a message that nothing uses is deleted |
 | add a test | in `src/tests/<layer>/<group>/<package>/`, see [Tests](#tests) |
 | bring in existing code | [porting](docs/porting/README.md): analysis, an approved plan, then the code |
 

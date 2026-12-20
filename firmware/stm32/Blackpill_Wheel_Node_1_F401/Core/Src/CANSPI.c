@@ -22,6 +22,7 @@
 
 #include "CANSPI.h"
 #include "MCP2515.h"
+#include "board_config.h"
 
 extern SPI_HandleTypeDef hspi2;
 
@@ -54,26 +55,63 @@ static uint32_t txbLoadTick[3] = { 0, 0, 0 };
 static void encodeStdFilter(uint16_t id, uint8_t reg[4]);
 static bool writeAndVerify(uint8_t startAddress, uint8_t reg[4]);
 
-/* Bit timing for 500 kbit/s. Set MCP2515_OSC_HZ to the crystal printed on the module.
- * (The common blue MCP2515 + TJA1050 modules carry an 8 MHz crystal.) */
-#ifndef MCP2515_OSC_HZ
-#define MCP2515_OSC_HZ 8000000u
+/* Bit timing. BITRATE (bit/s) and CRYSTAL_HZ (printed on the MCP2515 module) are set in
+ * board_config.h. Allowed BITRATE: 500000, 250000, 150000, 125000.
+ *
+ * 150000 really runs at 148148 bit/s (-1.2 %): neither crystal divides to exactly 150 kbit/s.
+ * The Pi's MCP2515 gets the same 148148. 148148 is accepted here as the same setting.
+ * SJW and PS2 are wide there, as margin for an adapter that does run at exactly 150000.
+ *
+ * tq = 2 * (BRP + 1) / CRYSTAL_HZ,  bit = SYNC 1 + PROP + PS1 + PS2 (in tq)
+ * CNF1 = (SJW - 1) << 6 | BRP
+ * CNF2 = 0x80 (BTLMODE) | SAM << 6 | (PS1 - 1) << 3 | (PROP - 1)
+ * CNF3 = 0x80 (SOF) | (PS2 - 1) */
+#if !defined(BITRATE) || !defined(CRYSTAL_HZ)
+#error "board_config.h must define BITRATE and CRYSTAL_HZ"
 #endif
 
-#if MCP2515_OSC_HZ == 8000000u
-/* tq = 2 * (BRP 0 + 1) / 8 MHz = 250 ns
- * tbit = SYNC 1 + PROP 2 + PS1 3 + PS2 2 = 8 tq = 2 us -> 500 kbit/s, sample point 75 % */
-#define CAN_CNF1 0x00   /* SJW 1 tq, BRP 0 */
-#define CAN_CNF2 0x91   /* BTLMODE 1, SAM 0, PHSEG1 010 (3 tq), PRSEG 001 (2 tq) */
-#define CAN_CNF3 0x81   /* SOF 1, WAKFIL 0, PHSEG2 001 (2 tq) */
-#elif MCP2515_OSC_HZ == 16000000u
-/* tq = 2 * (BRP 0 + 1) / 16 MHz = 125 ns
- * tbit = SYNC 1 + PROP 6 + PS1 5 + PS2 4 = 16 tq = 2 us -> 500 kbit/s, sample point 75 % */
-#define CAN_CNF1 0x00   /* SJW 1 tq, BRP 0 */
-#define CAN_CNF2 0xE5   /* BTLMODE 1, SAM 1, PHSEG1 100 (5 tq), PRSEG 101 (6 tq) */
-#define CAN_CNF3 0x83   /* SOF 1, WAKFIL 0, PHSEG2 011 (4 tq) */
+#if CRYSTAL_HZ == 8000000
+#if BITRATE == 500000     /* 8 tq of 250 ns: 1 + 2 + 3 + 2, sample point 75 %, SJW 1 */
+#define CAN_CNF1 0x00
+#define CAN_CNF2 0x91
+#define CAN_CNF3 0x81
+#elif BITRATE == 250000   /* 16 tq of 250 ns: 1 + 5 + 6 + 4, sample point 75 %, SJW 2 */
+#define CAN_CNF1 0x40
+#define CAN_CNF2 0xAC
+#define CAN_CNF3 0x83
+#elif BITRATE == 150000 || BITRATE == 148148  /* 9 tq of 750 ns: 1 + 2 + 3 + 3, sample point 67 %, SJW 2 */
+#define CAN_CNF1 0x42
+#define CAN_CNF2 0x91
+#define CAN_CNF3 0x82
+#elif BITRATE == 125000   /* 16 tq of 500 ns: 1 + 5 + 6 + 4, sample point 75 %, SJW 2 */
+#define CAN_CNF1 0x41
+#define CAN_CNF2 0xAC
+#define CAN_CNF3 0x83
 #else
-#error "MCP2515_OSC_HZ must be 8000000 or 16000000"
+#error "BITRATE in board_config.h must be 500000, 250000, 150000 or 125000"
+#endif
+#elif CRYSTAL_HZ == 16000000
+#if BITRATE == 500000     /* 16 tq of 125 ns: 1 + 6 + 5 + 4, sample point 75 %, SJW 1, 3 samples */
+#define CAN_CNF1 0x00
+#define CAN_CNF2 0xE5
+#define CAN_CNF3 0x83
+#elif BITRATE == 250000   /* 16 tq of 250 ns: 1 + 5 + 6 + 4, sample point 75 %, SJW 2 */
+#define CAN_CNF1 0x41
+#define CAN_CNF2 0xAC
+#define CAN_CNF3 0x83
+#elif BITRATE == 150000 || BITRATE == 148148  /* 18 tq of 375 ns: 1 + 5 + 6 + 6, sample point 67 %, SJW 4 */
+#define CAN_CNF1 0xC2
+#define CAN_CNF2 0xAC
+#define CAN_CNF3 0x85
+#elif BITRATE == 125000   /* 16 tq of 500 ns: 1 + 5 + 6 + 4, sample point 75 %, SJW 2 */
+#define CAN_CNF1 0x43
+#define CAN_CNF2 0xAC
+#define CAN_CNF3 0x83
+#else
+#error "BITRATE in board_config.h must be 500000, 250000, 150000 or 125000"
+#endif
+#else
+#error "CRYSTAL_HZ in board_config.h must be 8000000 or 16000000"
 #endif
 
 /** CAN SPI APIs */
@@ -127,7 +165,7 @@ bool CANSPI_Initialize(void)
  * put it in listen-only / loopback / sleep. Neither shows in EFLG, so bus-off alone can't see it.
  * CANSPI_HealthCheck() reads CNF3, CNF2, CNF1, CANINTE, CANINTF, EFLG, CANSTAT in ONE SPI
  * transaction (0x28..0x2E; CANSTAT is mirrored at every 0xXE address) and checks:
- *   CNF1-3 = configured bit timing (CNF2 0x91 is the sentinel: 0x00 after a reset or with MISO
+ *   CNF1-3 = configured bit timing (CNF2 is the sentinel, never 0x00 or 0xFF: 0x00 after a reset or with MISO
  *   stuck low, 0xFF with MISO stuck high), OPMOD = normal, EFLG.TXBO = 0,
  *   and TXB0 not left un-ACKed for CANSPI_TX_STUCK_LIMIT sends in a row. */
 #define HEALTH_READ_LEN 7u
@@ -315,7 +353,7 @@ static bool canspi_init(bool full_selftest)
   MCP2515_WriteByte(MCP2515_TXB1CTRL, 0x02);
   MCP2515_WriteByte(MCP2515_TXB0CTRL, 0x02);
 
-  /* 500 kbit/s, values depend on the crystal (see CAN_CNFx above) */
+  /* values depend on BITRATE and the crystal (see CAN_CNFx above) */
   MCP2515_WriteByte(MCP2515_CNF1, CAN_CNF1);
   MCP2515_WriteByte(MCP2515_CNF2, CAN_CNF2);
   MCP2515_WriteByte(MCP2515_CNF3, CAN_CNF3);
@@ -349,7 +387,7 @@ static bool canspi_init(bool full_selftest)
  * TX priority inside the MCP2515 (TXP, set in CANSPI_Initialize): TXB2 > TXB0 = TXB1. */
 
 #define TXBCTRL_TXREQ           0x08
-#define TX_ABORT_WAIT_MS        2u    /* a frame already on the wire finishes in < 0.3 ms at 500 kbit/s */
+#define TX_ABORT_WAIT_MS        2u    /* a frame already on the wire finishes in < 1.2 ms at 125 kbit/s, the slowest BITRATE */
 #define TX_EVENT_TIMEOUT_MS     100u  /* an event frame pending this long (no ACK) is dropped */
 
 volatile uint32_t canspi_tx_replaced = 0;     /* stale periodic frames replaced in TXB0 */

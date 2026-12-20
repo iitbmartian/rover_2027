@@ -1,12 +1,35 @@
 # The computers of the rover and the processes each runs. `rover up nav` on the laptop starts every
 # needed process on its computer over SSH, bottom first. --sim puts every process on the laptop and
-# ignores this file. Addresses and users are placeholders until the computers are set up.
+# ignores this file.
+#
+# The Pi runs everything but the joystick. To give the Jetson or the NUC a share, move the names of the
+# processes to its line. A process on no line (camera: the ZED 2i needs the Jetson) runs nowhere.
+#
+# provides is what is connected to a computer: can, gpu, zed, joystick. A process whose `uses` in
+# processes.yaml is not there is refused. Moving the joystick to the Pi means adding it to the Pi's list.
+#
+# number is the last number of an address. The rest stays out of git: each person has the network, the
+# user names and the folders in ~/.config/rover/computers.yaml, written by `rover connect --setup`:
+#   this: laptop                        # which computer this one is
+#   network: <first three numbers>
+#   computers:
+#     pi: {user: <user>, checkout: <folder of the repository there>}
+# An `address:` there is used instead of the number, for example on another network.
 computers:
-  pi:     {address: <pi-address>,     user: <user>, processes: [can, boards, health]}
-  jetson: {address: <jetson-address>, user: <user>, processes: [camera, health]}   # the ZED 2i only
-  nuc:    {address: <nuc-address>,    user: <user>, processes: [loops, drive, arm, localization, nav, health]}
-  laptop: {processes: [teleop]}   # this computer
+  pi:     {number: 101, provides: [can], processes: [can, boards, joints, bench, brake, loops, drive, arm, localization, nav, health]}
+  jetson: {provides: [gpu, zed], processes: []}   # no number yet
+  nuc:    {number: 103, provides: [], processes: []}
+  laptop: {provides: [joystick], processes: [teleop]}
+network:
+  bands:  # first and last number. A computer has one of rover_computers or base_computers
+    rover_computers: [101, 110]
+    sensors: [111, 120]
+    esp32: [121, 140]   # and ESP32 cameras
+    base_computers: [151, 160]
+    luckfox: [201, 210]
+  gear: {rover_router: 1, base_router: 2, base_radio: 20, rover_radio: 21}   # `rover connect` says whether they answer
+primary: nuc      # laptops send their code to it, the copies of sync.yaml take theirs from it
 domain: 10        # ROS domain of the rover
 sim_domain: 42    # ROS domain of a simulator, never the rover's
 sim_computer: pi  # on a simulator the laptop stands for this computer: the health monitor is named after it
-checkout: ~/rover_2027_main   # the checkout on every computer; `rover` is tools/rover in it
+checkout: ~/rover_2027   # the checkout on every computer without its own; `rover` is tools/rover in it

@@ -137,7 +137,7 @@ torque coupling on the rockers themselves:
   them away, taking with them six bodies whose 0.000268 kg mass and 1.7e-9 inertia would
   otherwise sit in the solver next to a 63.9 kg chassis
 - the connector bars and the differential bar are fixed too, so they no longer move on
-  screen with the free rocker; the linkage's motion has to be read off `/joint_states`
+  screen with the free rocker; the linkage's motion has to be read off `/gz/joint_states`
   instead
 
 ## Collision geometry

@@ -7,7 +7,7 @@ using Unity.Robotics.ROSTCPConnector;
 using UnityEngine;
 
 /// <summary>
-/// Lets the ROS mobility stack (domain:=unity) drive this rover, without
+/// Lets the ROS mobility stack (mobility.launch.py parameters:=unity) drive this rover, without
 /// changing anything when that stack is not running.
 ///
 /// Put it next to RoverDriveController on the rover prefab root. It does two things:
@@ -112,11 +112,11 @@ public class MobilityBridge : MonoBehaviour
     public float driveMaxTorque = 300f;     // N m, joint side
 
     [Header("Setpoint mode: the same shaping and timeout as rover_drive_adapter_kit; unity.yaml names")]
-    [Tooltip("wheel_boards deadband (unity_drive.yaml): effort needed to overcome static friction.")]
+    [Tooltip("unity_adapter deadband (unity_drive.yaml): effort needed to overcome static friction.")]
     public float deadband = 0f;
-    [Tooltip("wheel_boards max_duty: the duty an effort of 1 gives.")]
+    [Tooltip("unity_adapter max_duty: the duty an effort of 1 gives.")]
     public float max_duty = 1f;
-    [Tooltip("wheel_boards effort_timeout, s: setpoints older than this give no effort.")]
+    [Tooltip("unity_adapter effort_timeout, s: setpoints older than this give no effort.")]
     public float effort_timeout = 0.25f;
     [Tooltip("unity_adapter start_effort: an effort from this size turns the duty on.")]
     public float start_effort = 0.001f;
@@ -379,10 +379,10 @@ public class MobilityBridge : MonoBehaviour
             else if (keyboardOnly) Debug.Log($"[MobilityBridge] connected, but keyboard only is on ({keyboardOnlyKey}).");
             else if (!sawCommand)
                 Debug.Log("[MobilityBridge] connected, but no commands yet: " +
-                          "is the ROS mobility stack running (domain:=unity)?");
+                          "is the ROS mobility stack running (parameters:=unity)?");
             else if (rosControl == RosControl.Auto && ctl == null && effortTime < 0f)
                 Debug.Log($"[MobilityBridge] setpoints arriving but no gains on {configTopic} yet " +
-                          "(wheel_controller remote:=true is set by the launch for unity_control:=setpoint).");
+                          "(wheel_controller remote: true is in configs/mobility/parameters/unity.yaml).");
         }
     }
 
@@ -673,7 +673,7 @@ public class MobilityBridge : MonoBehaviour
             wasRunning = false;
             return;
         }
-        // like effort_timeout of wheel_boards: setpoints gone quiet give no effort
+        // like effort_timeout of unity_adapter: setpoints gone quiet give no effort
         bool fresh = Mobility.DutyShape.Fresh(now - setpointTime, effort_timeout);
         if (!wasRunning) { ctl.Reset(); wasRunning = true; }   // fresh integrators, like wheel_controller
 

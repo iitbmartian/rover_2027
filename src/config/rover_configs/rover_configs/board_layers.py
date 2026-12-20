@@ -1,14 +1,19 @@
 """The three layers of configs/can/boards.yaml merged into one board: defaults, class, board.
 
-A later layer wins key by key: mappings merge, a value or a list replaces. A key that the schema
-does not know is refused, and so is a board key that no earlier layer defines (a board changes what
-its class has, it adds no frame). {board} and {bus} in a text value become the board's name and bus.
+A class may start from another one with `extends` and then holds only what differs. A later layer
+wins key by key: mappings merge, a value or a list replaces. A frame or a field given as null
+removes the one it inherits, so a class can leave out what its base has; null for a name the base
+lacks is
+refused. A key that the schema does not know is refused, and so is a board key that no earlier layer
+defines (a board changes what its class has, it adds no frame).
+{board} and {bus} in a text value become the board's name and bus.
 """
 
 from rover_configs.config_error import ConfigError
 
 FILE = "can/boards.yaml"
 LAYERS = ("defaults", "classes", "boards")
+REMOVABLE = ("frames", "fields")  # the mappings whose names a later layer may remove
 
 
 class Each:
@@ -24,6 +29,7 @@ FIELD = {
     "scale": None,
     "full": None,
     "invalid": None,
+    "mask": None,
     "unit": None,
     "sign": {"offset": None},
     "range": None,
@@ -64,34 +70,19 @@ NODE = {
     )
 }
 CLASS = {
+    "extends": None,
     "messages": None,
     "heartbeat": {k: None for k in ("request", "reply", "period", "timeout", "value_max")},
     "ready": Each({k: None for k in ("field", "equals", "status", "clear", "reason")}),
     "status": {"field": None, "bits": None},
     "frames": Each(FRAME),
-    "settings": {
-        k: None
-        for k in (
-            "board_period",
-            "restarted_hold",
-            "watchdog_timeout",
-            "motors_raw_max",
-            "drive_counts_per_motor_rev",
-            "gear_ratio_key",
-        )
-    },
+    "settings": {"restarted_hold": None},
     "node": NODE,
     "topics": TOPICS,
 }
-CALIBRATION = {
-    "invert": {k: None for k in ("drive_motor", "steer_motor", "drive_encoder", "steer_sensor")},
-    "steer_zero": None,
-    "current": {k: None for k in ("drive_offset", "drive_scale", "steer_offset", "steer_scale")},
-    "limit": {"swap": None, "normally_closed": None},
-}
 # the keys only a board gives; every other key of a board changes one of its class
-BOARD_ONLY = ("class", "node_id", "bus", "chip", "crystal_hz", "calibration")
-BOARD = {**CLASS, **dict.fromkeys(BOARD_ONLY), "calibration": CALIBRATION}
+BOARD_ONLY = ("class", "node_id", "bus", "chip", "crystal_hz")
+BOARD = {**{k: v for k, v in CLASS.items() if k != "extends"}, **dict.fromkeys(BOARD_ONLY)}
 SCHEMA = {
     "defaults": {"topics": TOPICS, "node": NODE},
     "classes": Each(CLASS),
@@ -119,6 +110,8 @@ class BoardLayers:
                 raise ConfigError(f"{FILE}: {layer} is missing or is no mapping")
         self._content = content
         self._check(content, SCHEMA, "")
+        for name in content["classes"]:
+            self._check_class(name)
         for name, board in content["boards"].items():
             self._check_board(name, board)
 
@@ -138,10 +131,14 @@ class BoardLayers:
         return tuple(self._content["boards"])
 
     def can_class(self, name):
-        """The class `name` over the defaults; ConfigError for a class the file lacks."""
+        """The class `name` over the one it extends, over the defaults; ConfigError for a class the
+        file lacks."""
         if name not in self._content["classes"]:
             raise ConfigError(f"{FILE}: class {name} is not in classes")
-        return self._merge(self._content["defaults"], self._content["classes"][name])
+        own = dict(self._content["classes"][name])
+        first = own.pop("extends", None)
+        base = self._content["defaults"] if first is None else self.can_class(first)
+        return self._merge(base, own, f"classes.{name}")
 
     def board(self, name):
         """Defaults, class and board merged, {board} and {bus} filled in; ConfigError for a board
@@ -149,12 +146,23 @@ class BoardLayers:
         if name not in self._content["boards"]:
             raise ConfigError(f"{FILE}: board {name} is not in boards")
         board = self._content["boards"][name]
-        merged = self._merge(self.can_class(board.get("class")), board)
+        merged = self._merge(self.can_class(board.get("class")), board, f"boards.{name}")
         return self._filled(merged, {"{board}": name, "{bus}": str(board.get("bus"))})
 
     def class_of(self, name):
         """The class name of a board."""
         return self._content["boards"][name]["class"]
+
+    def _check_class(self, name):
+        """ConfigError for an `extends` that names no class, or one that extends another itself."""
+        first = self._content["classes"][name].get("extends")
+        if first is None:
+            return
+        where = f"{FILE}: classes.{name}.extends {first}"
+        if first not in self._content["classes"]:
+            raise ConfigError(f"{where} is not in classes")
+        if "extends" in self._content["classes"][first]:
+            raise ConfigError(f"{where} extends a class itself: one step only")
 
     def _check_board(self, name, board):
         for key in ("class", "node_id", "bus"):
@@ -186,11 +194,16 @@ class BoardLayers:
                 self._check(value, sub, f"{where + '.' if where else ''}{key}")
 
     @classmethod
-    def _merge(cls, base, over):
+    def _merge(cls, base, over, where, removing=False):
+        """`over` on `base`; `removing`: inside frames and fields, where null removes a name."""
         found = dict(base)
         for key, value in over.items():
-            if isinstance(value, dict) and isinstance(found.get(key), dict):
-                found[key] = cls._merge(found[key], value)
+            if value is None and removing:
+                if key not in found:
+                    raise ConfigError(f"{FILE}: {where}.{key} is null, but no earlier layer has it")
+                del found[key]
+            elif isinstance(value, dict) and isinstance(found.get(key), dict):
+                found[key] = cls._merge(found[key], value, f"{where}.{key}", key in REMOVABLE)
             else:
                 found[key] = value
         return found

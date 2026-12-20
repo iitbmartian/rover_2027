@@ -17,7 +17,6 @@ Nav2 settings, behavior trees and launch file: path planning, control and recove
 rover build
 ros2 launch rover_nav2 navigation.launch.py sim:=true     # Nav2 only, beside a simulator and SLAM
 ros2 launch rover_nav2 navigation.launch.py               # loads nav2_params.yaml, see Real rover
-ros2 launch rover_bringup pipeline.launch.py              # simulator, estimation, SLAM and Nav2
 ```
 
 | Argument | Default | Does |
@@ -31,10 +30,41 @@ ros2 launch rover_bringup pipeline.launch.py              # simulator, estimatio
 | `namespace` | empty | not supported: anything but empty is refused |
 
 Nav2 activates once `map` to `odom` to base frame is on TF. It needs `map` from SLAM. Goals must lie inside the
-map built so far. `depth_cloud.yaml` is for `rtabmap_util/point_cloud_xyz`, which
-`rover_bringup` starts as node `depth_cloud` with `depth/image`, `depth/camera_info` and `cloud` remapped to
-`camera/depth_image`, `camera/camera_info` and `camera/depth_points`. Without it the local costmap has the
-lidar only.
+map built so far. `depth_cloud.yaml` is for `rtabmap_util/point_cloud_xyz`. Start it as node `depth_cloud` with
+`depth/image`, `depth/camera_info` and `cloud` remapped to `camera/depth_image`, `camera/camera_info` and
+`camera/depth_points`, as the [steps below](#autonomy-in-gazebo) do. Without it the local costmap has the lidar only.
+
+## Autonomy in Gazebo
+
+Each command in its own terminal, in this order. Start the next one when the one before it is up. Run from the
+repository root, so the relative file paths work.
+
+```bash
+ros2 launch rover_bringup sim.launch.py world:=empty_world.sdf
+ros2 launch rover_teleop teleop.launch.py input:=none params:=configs/mobility/parameters/gazebo.yaml
+ros2 launch rover_bringup mobility.launch.py parameters:=gazebo
+ros2 launch rover_ekf ekf.launch.py use_imu:=true use_gps:=false noisy_wheels:=false publish_tf:=true use_sim_time:=true
+ros2 launch rover_slam slam.launch.py odom_source:=ekf localization:=false delete_db_on_start:=true use_sim_time:=true
+ros2 run rtabmap_util point_cloud_xyz --ros-args -r __node:=depth_cloud   --params-file src/autonomy/rover_nav2/config/depth_cloud.yaml -p use_sim_time:=true   -r depth/image:=/camera/depth_image -r depth/camera_info:=/camera/camera_info -r cloud:=/camera/depth_points
+ros2 launch rover_nav2 navigation.launch.py sim:=true use_sim_time:=true cmd_vel_topic:=cmd_vel_nav limits_override:=configs/mobility/parameters/gazebo.yaml
+ros2 service call mobility/set_steer_mode rover_msgs/srv/SetSteerMode "{mode: ackermann}"
+```
+
+| Step | Why |
+|---|---|
+| teleop with `input:=none` | the brake node. Without it the drive counts the brake as released |
+| `mobility.launch.py` | the controls, with the wheel odometry that leaves `odom` to the filter |
+| `ekf.launch.py` | owns `odom` to `base_footprint` |
+| `slam.launch.py` | owns `map` to `odom` and publishes `map` |
+| `depth_cloud` | the near-field cloud on `camera/depth_points` for the local costmap. Gazebo's own cloud is stamped with a frame whose axes it does not use |
+| `navigation.launch.py` | starts after `map` and the transforms exist. `cmd_vel_nav` is an input of `twist_mux` |
+| `set_steer_mode` | Nav2 asks for body motion. In an explicit steering mode the same command sweeps the wheels instead |
+
+Start the filter, SLAM and the depth cloud about 8 s after the simulator, and navigation about 15 s after it, so that
+Gazebo has loaded the world. [sim_stack.launch.py](../../tests/sim/bringup/rover_bringup/sim_stack.launch.py) starts the
+same parts for the simulator tests, on those delays. The mapping erases the SLAM database at each start. Open RViz for the goals:
+`rviz2 -d src/autonomy/rover_nav2/rviz/nav2_sim.rviz --ros-args -p use_sim_time:=true`. `ros2 run rover_tests autonomy_check.py`
+drives to one goal.
 
 ## Interfaces
 
@@ -75,7 +105,7 @@ The launch file lists the nodes itself, because `nav2_bringup` depends on Gazebo
 - In simulation Nav2 reads the ground truth velocity on `odom`.
 - The collision monitor uses the lidar only, which cannot see obstacles lower than about 0.5 m at 0.6 to 0.9 m.
 - The acceleration limits are above what the drive delivers (about 0.8 m/s2).
-- Nav2 does not set the steering mode. `pipeline.launch.py` calls `mobility/set_steer_mode` with `ackermann` when navigation starts; a Nav2 started alone expects `ackermann`.
+- Nav2 does not set the steering mode. the last step of [autonomy in Gazebo](#autonomy-in-gazebo) calls `mobility/set_steer_mode` with `ackermann`; a Nav2 expects `ackermann` whoever starts it.
 - The rover can stall on the 8 cm bar of the `bars` world at crawl speed.
 
 ## Test

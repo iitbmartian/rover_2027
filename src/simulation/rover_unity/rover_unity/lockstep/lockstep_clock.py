@@ -59,7 +59,7 @@ class LockstepClock:
         emulator = LinkEmulator(
             LinkConfig.from_dict(link), STEER_JOINTS, DRIVE_JOINTS, tol=0.5 * physics_dt
         )
-        machine = Lockstep(emulator, node.command_timeout, physics_dt, max_step, reply_timeout)
+        machine = Lockstep(emulator, node.effort_timeout, physics_dt, max_step, reply_timeout)
         return cls(node, efforts, machine, emulator, step_topic)
 
     @staticmethod

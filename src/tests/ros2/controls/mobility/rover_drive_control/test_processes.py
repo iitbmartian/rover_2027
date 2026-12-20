@@ -10,7 +10,7 @@ from sensor_msgs.msg import JointState
 
 pytestmark = pytest.mark.ros
 
-SCRIPTS = ("swerve_kinematics", "wheel_controller", "wheel_odometry", "model_joints")
+SCRIPTS = ("swerve_kinematics", "wheel_controller", "wheel_odometry")
 
 
 def command(script, *extra):

@@ -1,0 +1,26 @@
+title: The drive chain of mobility
+description: >-
+  twist_mux gives cmd_vel to swerve_kinematics, which sends wheel setpoints to wheel_controller. The brake goes to
+  wheel_controller as well. wheel_controller sends mobility/effort_cmd to the adapter of the target, and the adapter
+  answers with mobility/joint_states. Only joint_states come back: wheel_controller, swerve_kinematics,
+  wheel_odometry and robot_state_publisher all read them.
+width: 860
+columns: [150, 430, 710]
+nodes:
+  cmd:     {kind: input, col: 1, row: 0, width: 200, text: cmd_vel, note: "from twist_mux"}
+  brake:   {kind: input, col: 2, row: 0, width: 200, text: safety/brake, note: "latched Bool"}
+  swerve:  {kind: step, col: 1, row: 1, width: 250, text: swerve_kinematics, note: "steering mode, wheel angles and speeds"}
+  loops:   {kind: step, col: 1, row: 2, width: 250, text: wheel_controller, note: "eight PID loops, mobility/state"}
+  adapter: {kind: check, col: 1, row: 3, width: 250, text: "adapter of the target", note: "wheel_joints, Gazebo, Unity or mock"}
+  js:      {kind: input, col: 1, row: 4, width: 250, text: mobility/joint_states, note: "fl_steer ... br_drive"}
+  odom:    {kind: step, col: 0, row: 5, width: 200, text: wheel_odometry, note: "mobility/wheel_odom"}
+  rsp:     {kind: step, col: 2, row: 5, width: 200, text: robot_state_publisher, note: "wheel frames of tf"}
+edges:
+  - {from: cmd, to: swerve}
+  - {from: swerve, to: loops, label: "mobility/wheel_setpoints"}
+  - {from: brake, to: loops, route: down-side}
+  - {from: loops, to: adapter, label: "mobility/effort_cmd"}
+  - {from: adapter, to: js}
+  - {from: js, to: odom, route: fan}
+  - {from: js, to: rsp, route: fan}
+  - {from: js, to: loops, route: lane-left, offset: 20}

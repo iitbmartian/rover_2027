@@ -410,6 +410,8 @@ manoeuvre, and it prints a line of JSON:
 
 ```bash
 ros2 launch rover_bringup sim.launch.py gui:=false &
+ros2 launch rover_teleop teleop.launch.py input:=none params:=configs/mobility/parameters/gazebo.yaml &
+ros2 launch rover_bringup mobility.launch.py parameters:=gazebo &
 ros2 run rover_tests measure_rover.py --test forward --duration 5 --settle 6
 ```
 

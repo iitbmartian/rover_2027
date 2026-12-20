@@ -24,10 +24,13 @@ ros2 launch rover_description description.launch.py                       # robo
 ros2 launch rover_description description.launch.py use_sim_time:=true    # on /clock
 ```
 
-Launch arguments: `use_sim_time` (`false`) and `names`, a YAML file `names: {name in the code: name to use}`.
+Launch arguments: `use_sim_time` (`false`), `model_arguments` (xacro arguments, empty for the model of the real rover), `joint_states` (the topic of the moving joints, empty for `mobility/joint_states`) and `names`, a YAML file `names: {name in the code: name to use}`.
 `robot_description` and the fixed frames of the model go out under `base_footprint`. The moving joints come from
-`joint_states`: `model_joints` of `rover_drive_control` or the simulator's controllers. Gazebo has its model spawned by
-`rover_bringup` `sim.launch.py`, which starts its own publisher.
+`mobility/joint_states`, which every target's adapter publishes: the eight wheel joints of the model are named
+`fl_steer`, `fl_drive` to `br_drive`, and their axes are turned so that a positive steering angle points the wheel left and a
+positive drive speed rolls the rover forward, so no node renames or flips anything. The four suspension joints are
+fixed here (`fixed_rockers:=true`), because only Gazebo measures them. In Gazebo `rover_bringup` `joints.launch.py domain:=gazebo` starts the publisher with the simulator's xacro arguments and
+its `gz/joint_states`, suspension included; `rover_gazebo` `gazebo.launch.py` spawns the model from that topic.
 
 `controllers_file` has no default. The launch file that starts a simulator passes the controller settings.
 Mesh paths are absolute `file://` URIs, because the model is spawned from a string and `package://` would not

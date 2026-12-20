@@ -10,20 +10,20 @@ power_box_bridge:
     ping_interval: 5.0          # s, between pings; a box that does not answer is dropped and retried
     ping_timeout: 10.0          # s, how long a ping may stay unanswered
     packet_prefix: "PB"         # text a line starts with
-    packet_version: 1           # a line of another version is refused
+    packet_version: 2           # a line of another version is refused (2: the line without the BMS fields)
     separator: ","              # between fields
     marker: "*"                 # before the two hex digits of the XOR checksum
-    maximum_length: 300         # bytes, a longer line is refused (a line is about 160)
-    cell_count: 6               # cells of the 6S Daly BMS (README of the BMS brief)
-    alarm_codes: [0, 1, 2]      # buzzer_alarm values: off, under voltage, BMS silent (PowerBoxReadings.msg)
+    maximum_length: 300         # bytes, a longer line is refused (a line is about 70)
+    alarm_codes: [0, 1]         # buzzer_alarm values: off, under voltage
     # one entry per field after the version, in the order on the wire; the three lists are as long as each other
-    field_names: [sequence, uptime, wifi_rssi, buzzer_alarm, bms_age, current_sensor_volts, battery_volts, box_temperature, box_humidity, pack_voltage, pack_current, soc, remaining_capacity, cycles, charge_mos, discharge_mos, bms_temperature_max, bms_temperature_min, cell_voltage_1, cell_voltage_2, cell_voltage_3, cell_voltage_4, cell_voltage_5, cell_voltage_6]
-    field_kinds: [int, int, int, int, float, float, float, float, float, float, float, float, float, int, int, int, float, float, float, float, float, float, float, float]
-    # the number on the wire times this; soc is sent in percent, the message holds 0 to 1
-    field_scales: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.01, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
-    rail_names: [battery, current_sensor]                       # order of the rail arrays of PowerBoxReadings
+    field_names: [sequence, uptime, wifi_rssi, buzzer_alarm, current_sensor_volts, battery_volts, box_temperature, box_humidity]
+    field_kinds: [int, int, int, int, float, float, float, float]
+    # the number on the wire times this
+    field_scales: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    rail_names: [battery, current_sensor]                       # the rails of the box; their values are kept for the log, not published
     rail_voltage_fields: [battery_volts, current_sensor_volts]  # packet field of the voltage of each rail
-    current_rail: current_sensor     # the rail that the current sensor measures
+    current_rail: current_sensor     # the rail that the current sensor measures; its current is published
+    battery_rail: battery            # the rail whose voltage is published as battery_voltage
     current_field: current_sensor_volts   # packet field that holds the sensor voltage
     zero_volts: 2.5             # V, sensor output at zero current (prompt of the owner)
     sensitivity: 0.033          # V/A, sensor sensitivity (prompt of the owner). PLACEHOLDER until the sensor datasheet is checked

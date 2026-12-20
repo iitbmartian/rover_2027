@@ -6,7 +6,6 @@ more_nodes:
   arm_boards: [configs/arm/boards.yaml]
   power_box_bridge: [configs/health/power_box.yaml, configs/health/nodes/power_box_bridge.yaml]
   computer_monitor: [configs/health/computers.yaml, configs/health/nodes/computer_monitor.yaml]
-  power_health: [configs/health/limits.yaml, configs/health/nodes/power_health.yaml]
   computer_health: [configs/health/limits.yaml, configs/health/nodes/computer_health.yaml]
 
 # Nodes of no launch that take the values of another: the keys of the dashboard drive as the keyboard window does.

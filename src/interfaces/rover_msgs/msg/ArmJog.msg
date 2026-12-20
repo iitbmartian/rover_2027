@@ -10,3 +10,5 @@ float32 elbow          # -1 to 1
 float32 wrist_pitch    # -1 to 1, mixed into the two wrist motors
 float32 wrist_roll     # -1 to 1, mixed into the two wrist motors
 bool brake             # true: the operator let go or the input is lost, ramp down with the stop ramp
+float32 gripper        # -1 to 1, the gripper's motor
+float32 gripper_servo  # -1 to 1, how fast the gripper's servo moves; 0: it holds

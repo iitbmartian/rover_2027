@@ -26,20 +26,28 @@ class Runner:
     def __init__(self, parts):
         """parts: a RunnerParts with the collaborators, so tests can give fakes."""
         self._p = parts
-        self._pids = Pids(parts.state, parts.programs)
+        self._pids = Pids(parts.state, parts.programs, simulator=parts.simulator)
 
     @property
     def pids(self) -> Pids:
         return self._pids
 
+    def started(self, names) -> list:
+        """Those of the processes that rover started here and that still run. One on a simulator
+        counts only for a command with that --sim."""
+        found = {name: self._pids.read(name) for name in names if self._pids.same_target(name)}
+        return [name for name in names if found.get(name) and self._runs(found[name][0])]
+
     # ---- up
 
-    def up(self, names, extra=None) -> int:
-        """Start the processes named, in the order given, each only where nodes are missing."""
+    def up(self, names, extra=None, needed=()) -> int:
+        """Start the processes named, in the order given, each only where nodes are missing.
+
+        needed: those of them that only run because another one needs them."""
         p = self._p
         try:
             with self._locked():
-                return self._up(names, extra or {})
+                return self._up(names, extra or {}, set(needed))
         except LockHeld as error:
             p.out.error(str(error), fix="wait for it to finish, then run the command again")
             return 1
@@ -49,13 +57,13 @@ class Runner:
             return nullcontext()
         return RunLock(self._p.state.lock_file)
 
-    def _up(self, names, extra) -> int:
+    def _up(self, names, extra, needed) -> int:
         p = self._p
         snapshot = p.graph.snapshot()
         states = Classifier(p.processes, p.simulator).all(snapshot)
         try:
             self._check_packages(names)
-            plan = Planner(p.processes, p.simulator, self._pids.alive).plan(
+            plan = Planner(p.processes, p.simulator, self._pids.alive, self._pids.words).plan(
                 names, states, snapshot, extra
             )
         except PlanError as error:
@@ -65,7 +73,7 @@ class Runner:
             p.out.line(f"warning: {duplicate} runs more than once on the graph")
         with p.out.progress(names) as progress:
             for step in plan.steps:
-                if not self._step(step, progress):
+                if not self._step(step, progress, needed):
                     return 1
         return 0
 
@@ -82,16 +90,18 @@ class Runner:
                         f"install {launch.requires} on this computer",
                     )
 
-    def _step(self, step, progress) -> bool:
+    def _step(self, step, progress, needed) -> bool:
         if isinstance(step, Skip):
+            if step.process not in needed and not self._p.shell.dry_run:
+                self._pids.ask(step.process)
             progress.set(step.process, SKIPPED, step.note)
             return True
         if isinstance(step, Merged):
             progress.set(step.process, DONE, f"started with {step.into}")
             return True
-        return self._start(step, progress)
+        return self._start(step, progress, needed)
 
-    def _start(self, step: Launching, progress) -> bool:
+    def _start(self, step: Launching, progress, needed) -> bool:
         p = self._p
         first = step.processes[0]
         command = ["ros2", "launch", *step.words(p.fields)]
@@ -109,7 +119,7 @@ class Runner:
             p.ros.words(command), log, {"ROS_DOMAIN_ID": str(p.domain)}, p.shell.repo
         )
         for process in step.processes:
-            self._pids.write(process, pid, log)
+            self._pids.write(process, pid, log, command[4:], process not in needed)
         problem = self._wait(step.owned, pid)
         if problem:
             for process in step.processes:
@@ -162,8 +172,9 @@ class Runner:
 
     # ---- down
 
-    def down(self, names) -> int:
-        """Stop the processes named, top first, and no other."""
+    def down(self, names, alone=False) -> int:
+        """Stop the processes named, top first. One that shares their launch ends with them when
+        nothing needs it; alone: it is never ended."""
         p = self._p
         ordered = p.processes.stop_order(names)
         states = Classifier(p.processes, p.simulator).all(p.graph.snapshot())
@@ -172,11 +183,66 @@ class Runner:
             for process in ordered:
                 if process in together:
                     progress.set(process, DONE, f"stopped with {together[process]}")
-                elif not self._stop(process, set(names), states, progress, together):
+                elif not self._stop(process, set(names), states, progress, together, alone):
                     code = 1
         return code
 
-    def _stop(self, process, named, states, progress, together) -> bool:
+    def down_unneeded(self, names, gone) -> int:
+        """Stop those of the processes that nobody asked for and that no running one needs.
+
+        gone: the processes that just stopped; the graph may still show them."""
+        p = self._p
+        code, gone = 0, set(gone)
+        self._wait_off_graph(gone)
+        with p.out.progress([]) as progress:
+            for process in p.processes.stop_order(names):
+                if process in gone or not self._pids.alive(process):
+                    continue
+                states = Classifier(p.processes, p.simulator).all(p.graph.snapshot())
+                if self._kept(process, gone, states):
+                    continue
+                together = {}
+                if self._stop(process, {process} | gone, states, progress, together, False):
+                    gone |= {process, *together}
+                else:
+                    code = 1
+        return code
+
+    def _wait_off_graph(self, gone):
+        """A process that shared their launch ended too: give the graph time to show it."""
+        p = self._p
+        deadline = p.clock() + p.processes.timing.stop_wait
+        while p.clock() < deadline:
+            states = Classifier(p.processes, p.simulator).all(p.graph.snapshot())
+            if p.shell.dry_run or not any(states[n].running for n in gone if n in states):
+                return
+            p.sleep(p.processes.timing.poll)
+
+    def _kept(self, process, gone, states) -> bool:
+        """A person asked for it, or a running process outside `gone` needs it."""
+        p = self._p
+        above = [n for n in p.processes.names if process in p.processes.needs_of(n, p.simulator)]
+        return self._pids.asked(process) or any(states[n].running for n in above if n not in gone)
+
+    def clear(self) -> int:
+        """End the nodes whose launch is gone, and forget the processes that ended."""
+        p = self._p
+        if p.shell.dry_run or p.leftovers is None:
+            return 0
+        ended = p.leftovers.end(p.processes.timing.stop_wait)
+        if ended:
+            p.out.line(f"stopped nodes whose launch was gone: {', '.join(ended)}")
+        for process in p.processes.names:
+            found = self._pids.read(process)
+            if not found or not self._runs(found[0]):
+                self._pids.forget(process)
+        return 0
+
+    def _runs(self, pid) -> bool:
+        """The launch, or a node it left behind."""
+        return self._p.programs.alive(pid) or self._p.programs.group_alive(pid)
+
+    def _stop(self, process, named, states, progress, together, alone) -> bool:
         p = self._p
         found = self._pids.read(process)
         if p.shell.dry_run:
@@ -184,9 +250,11 @@ class Runner:
             self._show(progress, process, text)
             progress.set(process, DONE, "dry run")
             return True
-        if not found or not p.programs.alive(found[0]):
+        if not found or not self._runs(found[0]):
             return self._not_ours(process, states, progress)
         others = [o for o in self._pids.sharing(process) if o not in named]
+        if not alone:
+            others = [o for o in others if self._kept(o, named | set(others), states)]
         if others:
             progress.set(process, FAILED, f"shares its launch with {', '.join(others)}")
             p.out.error(
@@ -235,7 +303,7 @@ class Runner:
     def _gone(self, pid, wait) -> bool:
         p = self._p
         deadline = p.clock() + wait
-        while p.programs.alive(pid):
+        while self._runs(pid):
             if p.clock() >= deadline:
                 return False
             p.sleep(0.2)
@@ -263,7 +331,9 @@ class RunnerParts:
         fields=None,
         clock=time.monotonic,
         sleep=time.sleep,
+        leftovers=None,
     ):
+        self.leftovers = leftovers  # Leftovers of this checkout; None: never looked for
         self.fields = fields or {}
         if self.fields.get("computer"):  # {computer} in a node name is this computer
             processes = processes.placed(lambda _: (self.fields["computer"],))

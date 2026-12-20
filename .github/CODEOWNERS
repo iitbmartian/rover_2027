@@ -9,22 +9,23 @@
 /src/**/rover_slam/             @sohanchelekar276
 
 # hardware
-/src/**/rover_can_bus/              @ramsinghal08 @RitvikNainawatee1
+/src/**/rover_can_bus/          @ramsinghal08 @RitvikNainawatee1
+/src/**/rover_joints/           @ApratimAnand336 @emphiasarmlorn
 /src/**/rover_health/           @PranavMintri
 /src/**/rover_joy/              @ramsinghal08
-/src/**/rover_cameras/          @ramsinghal08
+/src/**/cameras/                @bhavyakataria
 /src/**/rover_comms/            @ramsinghal08
 
 # controls
 /src/**/rover_drive_control/    @ApratimAnand336 @emphiasarmlorn
-/src/**/rover_drive_adapter_kit/    @ApratimAnand336 @emphiasarmlorn
+/src/**/rover_drive_adapter_kit/  @ApratimAnand336 @emphiasarmlorn
 /src/**/rover_drive_joints/     @ApratimAnand336 @emphiasarmlorn
 /src/**/rover_motor_model/      @ApratimAnand336 @emphiasarmlorn
 /src/**/rover_drive_kinematics/ @ApratimAnand336 @emphiasarmlorn
-/src/**/rover_arm_control/     @ApratimAnand336
-/src/**/rover_arm_kinematics/  @ApratimAnand336
-/src/**/rover_safety/           @ApratimAnand336 @emphiasarmlorn
+/src/**/rover_arm_control/      @ApratimAnand336
+/src/**/rover_arm_kinematics/   @ApratimAnand336
 /src/**/rover_teleop/           @ramsinghal08
+/src/**/rover_teleop/rover_teleop/brake/    @ApratimAnand336 @emphiasarmlorn
 
 # shared: interfaces, description, config, common, bringup
 /src/**/rover_msgs/             @ramsinghal08 @madhav48
@@ -40,7 +41,7 @@
 
 # microcontroller code
 /firmware/                      @Saikiran-Guruprasad
-/firmware/esp32/power_box/       @PranavMintri
+/firmware/esp32/power_box/      @PranavMintri
 
 # CI: workflows, test tools, shared test code and its documentation
 /.github/                       @ramsinghal08 @madhav48
@@ -55,7 +56,7 @@
 /docs/ci/                       @ramsinghal08 @madhav48
 
 # the Claude skills and the instructions of the repository
-/.claude/                      @ramsinghal08 @madhav48
+/.claude/                       @ramsinghal08 @madhav48
 /CLAUDE.md                      @ramsinghal08 @madhav48
 
 # the rover command

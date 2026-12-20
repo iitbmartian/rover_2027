@@ -41,12 +41,12 @@ rocker_coupling_controller:
 # The adapter's command arrays are index aligned with these lists (command_order).
 steer_pid_controller:
   ros__parameters:
-    joints: [FLE_joint, FRE_joint, BLE_joint, BRE_joint]
+    joints: [fl_steer, fr_steer, bl_steer, br_steer]
     interface_name: effort
     command_timeout: 0.5       # s of simulated time without a command before the torque is zero
 
 wheel_pid_controller:
   ros__parameters:
-    joints: [FLD_joint, FRD_joint, BLD_joint, BRD_joint]
+    joints: [fl_drive, fr_drive, bl_drive, br_drive]
     interface_name: effort
     command_timeout: 0.5       # s of simulated time without a command before the torque is zero

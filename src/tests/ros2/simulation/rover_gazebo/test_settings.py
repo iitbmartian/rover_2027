@@ -1,16 +1,14 @@
-"""The wheel_controller block of the Gazebo settings file (config/gazebo_drive.yaml)."""
-
-from pathlib import Path
+"""The wheel_controller block of configs/mobility/parameters/gazebo.yaml."""
 
 import pytest
-from ament_index_python.packages import get_package_share_directory
+from rover_configs import ConfigFiles
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.settings import PackageFiles
 from rover_test_utils import unknown_parameters, yaml_parameters
 
 pytestmark = pytest.mark.ros
 
-SETTINGS = Path(get_package_share_directory("rover_gazebo")) / "config/gazebo_drive.yaml"
+SETTINGS = ConfigFiles().path("mobility/parameters/gazebo.yaml")
 
 
 def test_the_controller_reads_every_setting_of_the_wheel_controller_block(ros):

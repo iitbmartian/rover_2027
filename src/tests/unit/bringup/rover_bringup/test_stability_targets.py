@@ -5,14 +5,11 @@ import math
 import pytest
 from rover_drive_joints.joint_names import JOINTS
 from rover_drive_joints.messages.joint_state_msg import JointStateMsg
-from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_drive_kinematics.swerve.swerve_limits import MODES
 from rover_tests.stability_test import SUITES, joint_targets
 from sensor_msgs.msg import JointState
 
 pytestmark = pytest.mark.unit
-
-STATIONS = GeometryLoader.load(GeometryLoader.default_path()).stations
 
 
 def setpoints(angles, speeds):
@@ -22,15 +19,15 @@ def setpoints(angles, speeds):
     )
 
 
-def test_setpoints_get_each_joints_sign():
-    steer, wheel = joint_targets(setpoints([0.1, 0.2, 0.3, 0.4], [1.0, 2.0, 3.0, 4.0]), STATIONS)
-    # every steering joint turns right when positive, the back right wheel joint is mirrored
-    assert steer == pytest.approx([-0.1, -0.2, -0.3, -0.4])
-    assert wheel == pytest.approx([1.0, 2.0, 3.0, -4.0])
+def test_setpoints_go_to_the_joints_without_a_sign():
+    steer, wheel = joint_targets(setpoints([0.1, 0.2, 0.3, 0.4], [1.0, 2.0, 3.0, 4.0]))
+    # the model's axes are turned so that the setpoints of the drive stack apply as they are
+    assert steer == pytest.approx([0.1, 0.2, 0.3, 0.4])
+    assert wheel == pytest.approx([1.0, 2.0, 3.0, 4.0])
 
 
 def test_setpoints_missing_a_wheel_are_not_used():
-    assert joint_targets(setpoints([0.1, math.nan, 0.3, 0.4], [1.0] * 4), STATIONS) is None
+    assert joint_targets(setpoints([0.1, math.nan, 0.3, 0.4], [1.0] * 4)) is None
 
 
 def test_every_scenario_uses_a_mode_of_the_drive_stack():
