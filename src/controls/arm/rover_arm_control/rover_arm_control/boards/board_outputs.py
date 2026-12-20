@@ -80,6 +80,10 @@ class BoardOutputs:
             duty[slot.motor] = slot.sign * value + 0.0
         return duty["motor1"], duty["motor2"]
 
+    def has_servo(self, board):
+        """True when a servo sits on the board."""
+        return any(servo.board == board for servo in self._servos.values())
+
     def servo(self, board, values):
         """Where the servo of the board goes, 0 to 1, or None to leave it alone."""
         for name, slot in self._servos.items():

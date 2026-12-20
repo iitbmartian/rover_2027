@@ -121,6 +121,7 @@ class ArmBoardsNode(Node):
         self._was_ready = {}  # board -> readiness at the last look
         self._states = {}  # ODrive board -> newest OdriveBoardState
         self._warned = set()  # ODrive boards named in the unheard warning
+        self._refused = {}  # board with a servo -> why its motor is refused now
         self._said = {}  # warning text -> time it was last logged
         self.mode = ""
         self.brake = False
@@ -303,7 +304,7 @@ class ArmBoardsNode(Node):
         parts = self._make_parts()
         self._destroy(self._made)
         self._install(parts)
-        self._health, self._was_ready, self._states = {}, {}, {}
+        self._health, self._was_ready, self._states, self._refused = {}, {}, {}, {}
         self._warned = set()
         self._started = self._now()
 
@@ -388,9 +389,25 @@ class ArmBoardsNode(Node):
             if not self._health_ready(board, self._now()):
                 self._warn(f"{board}: command dropped, the board is not ready")
                 return
+            duties = self._without_servo_refused(board, duties, servo)
         else:
             return
         self._publish_duties(board, duties, servo)
+
+    def _without_servo_refused(self, board, duties, servo):
+        """The duties, or a stop when the board has a servo, a motor is to move and no servo
+        position came with it: the board is not told a position nobody chose. The reason is
+        logged and shown in arm/state until a command without it follows."""
+        if servo is not None or not self._outputs.has_servo(board) or not any(duties):
+            if self._refused.pop(board, None) is not None:
+                self._publish_status()
+            return duties
+        reason = "motor refused, the operator has not set the servo position yet"
+        self._warn(f"{board}: {reason}")
+        if board not in self._refused:
+            self._refused[board] = reason
+            self._publish_status()
+        return (0.0, 0.0)
 
     def _publish_duties(self, board, duties, servo=None):
         """The duties of one board; a servo without a position holds."""
@@ -494,6 +511,7 @@ class ArmBoardsNode(Node):
                 ready.append(board)
             else:
                 waiting.append(f"{board}: {self._axis_reason(axis, board)}")
+        waiting += [f"{board}: {reason}" for board, reason in self._refused.items()]
         msg = ArmStatus(mode=self.mode, brake=self.brake, ready_boards=ready, waiting=waiting)
         msg.header.stamp = self.get_clock().now().to_msg()
         self._status_pub.publish(msg)

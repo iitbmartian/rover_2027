@@ -238,3 +238,20 @@ def test_a_board_that_loses_its_health_needs_a_zero_before_it_moves_again(arm):
     on_the_bus(arm, {"base": "014d 014d"})
     assert sorted(arm.state().ready_boards) == sorted(BOARDS)
     assert set(ODRIVES) <= set(arm.state().ready_boards)
+
+
+@pytest.mark.limit(90)
+def test_the_gripper_motor_waits_for_the_operator_to_set_the_servo(arm):
+    unlock(arm)
+    arm.jog = {"gripper": 1.0}
+    settle(1.0)
+    sent = arm.commands("gripper")
+    assert sent and all(m.motor1.duty == 0.0 for m in sent)  # refused: stops, no 0.5 start value
+    assert all(m.servo < 0.0 for m in sent)
+    assert any(w.startswith("gripper: motor refused") for w in arm.state().waiting)
+    arm.jog = {"gripper_servo": 1.0}  # the operator sets the servo
+    wait_for(lambda: arm.last("gripper").servo > 0.5, 10.0, "the servo position")
+    arm.jog = {"gripper": 1.0}
+    wait_for(lambda: arm.last("gripper").motor1.duty > 0.1, 10.0, "the gripper motor")
+    assert arm.last("gripper").servo > 0.5  # the position goes with the motor
+    assert not any(w.startswith("gripper:") for w in arm.state().waiting)

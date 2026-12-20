@@ -97,6 +97,7 @@ The safe state is every velocity at zero.
 | an ODrive axis that has not reported closed loop | gets the start sequence (closed loop, velocity mode) every `timing.start_retry_period`; its velocity commands are refused until it is ready |
 | an ODrive axis that is ready | gets its control mode ahead of a velocity when the mode changed, was lost, or `timing.mode_resend_period` has passed |
 | a velocity above `axes.<axis>.max_velocity`, a value that is not a number | refused for that axis only |
+| a gripper motor value while the operator has not moved the gripper servo since `arm_joint_control` started | the board gets a stop and no servo position, the reason is logged and `arm/state` lists it in `waiting`; the start value 0.5 is never sent alone |
 
 ## Debugging
 
