@@ -43,7 +43,6 @@ class WheelConfig:
     numbers: dict  # 1 or 2, as on the board
     cmd_sign: dict
     read_sign: dict
-    read_scale: dict
     track: object  # the WheelTrackSettings of the wheel
     values: dict  # every parameter of the files, by dotted name
     runs: RunSettings
@@ -78,7 +77,6 @@ class WheelConfig:
             numbers={m: int(name.removeprefix("motor")) for m, name in numbers.items()},
             cmd_sign={m: board.cmd_sign[f"{wheel}_{m}"] for m in MOTORS},
             read_sign={m: board.read_sign[f"{wheel}_{m}"] for m in MOTORS},
-            read_scale={m: board.read_scale[f"{wheel}_{m}"] for m in MOTORS},
             track=track,
             values=values,
             runs=RunSettings.read(files.path(RUNS_FILE)),

@@ -113,13 +113,6 @@ def test_the_signs_of_both_motors_come_from_a_short_run_of_each(config, tmp_path
     assert found.drive == {"quad_sign": int(read["drive"])}
 
 
-def test_counts_per_turn_follow_the_turns_marked(config, tmp_path):
-    samples = [Sample(t=i, encoder=(100 + 1000 * i) % 65536) for i in range(25)]
-    found = WheelFits(config, Samples(marked={2: samples}), tmp_path).fit("turns", "drive", 4.0)
-    expected = 24000 / 4.0 * config.read_scale["drive"]
-    assert found.drive["counts_per_turn"] == pytest.approx(expected, rel=1e-3)
-
-
 def test_an_unknown_step_is_refused(config, tmp_path):
     with pytest.raises(FitError, match="not one of"):
         WheelFits(config, Samples(), tmp_path).fit("polish")

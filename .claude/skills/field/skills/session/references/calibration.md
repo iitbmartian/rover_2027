@@ -10,8 +10,9 @@ The wheel sensors of the real rover are in `configs/joints/mobility/calibration/
 ([steps](../../../../../../src/hardware/joints/rover_joints/README.md#calibrate-a-wheel)):
 
 - `rover calibrate sensors [--wheel fl|fr|bl|br]`: the steering zero first (nothing else is offered before it), then
-  the signs, the steering sweep (magnet harmonics, play, coupling and gyro), and the drive counts per turn, turned by
-  hand. The signs and the sweep run the motor through the Bench with the wheel lifted. Each step shows the old and new
+  the signs and the steering sweep (magnet harmonics, play, coupling and gyro). Every step runs the motor through the
+  Bench with the wheel lifted: the turn buttons of the zero step bring the wheel to straight ahead. The drive counts per
+  turn come from the wheel firmware, 28 x 377.22 in `wheels.yaml`. Each step shows the old and new
   value, and `sensors.yaml` is written only on Save.
 - `rover calibrate filter [--wheel ...]`: a rest recording gives the noise of the encoder, the magnet and the rate; a
   moving recording gives the process noise by replaying the filter with the encoder left out, so the encoder can judge
