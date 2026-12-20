@@ -7,9 +7,9 @@ PROGRAMS = {"sensors": "calibrate_sensors", "filter": "calibrate_filter"}
 
 class CalibrateCommand(Command):
     """Opens a window of rover_joints on this computer, which talks to the rover over ROS. The
-    sensor window measures the zero, the signs, the steering sweep and the drive counts per turn of
-    one wheel; the filter window, run after it, fits the noise of the steering filter from a rest
-    and a moving recording. Motors turn only through the Bench, in runs of 2 s that are renewed;
+    sensor window measures the zero, the signs and the steering sweep of one wheel; the filter
+    window, run after it, fits the noise of the steering filter from a rest and a moving recording.
+    Motors turn only through the Bench, in runs of 2 s that are renewed;
     closing the window stops them. The values go to configs/joints/mobility/calibration/ and to the
     running wheel_joints. The wheels must be off the ground. Needs a screen.
 

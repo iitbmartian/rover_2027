@@ -71,13 +71,19 @@ class ZeroRun(_Block):
 
 
 @dataclass(frozen=True)
-class DriveRun(_Block):
-    """Step drive counts per turn: turned by hand."""
+class TurnRun(_Block):
+    """The turn buttons of step zero: the motor brings the steering to straight ahead."""
 
-    turns: int
+    duty: float
+    small_seconds: float
+    large_seconds: float
 
     def __post_init__(self):
-        _number("drive.turns", self.turns, whole=True)
+        _number("turn.duty", self.duty)
+        if self.duty > 1.0:
+            raise ValueError(f"turn.duty {self.duty} is above 1")
+        _number("turn.small_seconds", self.small_seconds)
+        _number("turn.large_seconds", self.large_seconds)
 
 
 @dataclass(frozen=True)
@@ -113,7 +119,7 @@ class RunSettings:
     signs: SignRun
     sweep: SweepRun
     zero: ZeroRun
-    drive: DriveRun
+    turn: TurnRun
     filter: FilterRun
 
     def __post_init__(self):
@@ -133,7 +139,7 @@ class RunSettings:
             "signs": SignRun,
             "sweep": SweepRun,
             "zero": ZeroRun,
-            "drive": DriveRun,
+            "turn": TurnRun,
             "filter": FilterRun,
         }
         try:

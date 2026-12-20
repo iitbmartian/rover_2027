@@ -1,4 +1,4 @@
-"""CalibrationFit: the signs, zero and counts per turn that the recorded samples were made with."""
+"""CalibrationFit: the signs and the zero that the recorded samples were made with."""
 
 import pytest
 from rover_joints.calibration.fits.calibration_fit import CalibrationFit, FitError
@@ -26,11 +26,6 @@ def test_the_signs_are_those_of_the_sensors(magnet_sign, quad_sign):
     assert backwards.signs(command=-1) == (magnet_sign, quad_sign)
 
 
-def test_counts_per_turn_over_more_than_one_wrap():
-    fit = CalibrationFit(turning(counts_per_turn=10562, turns=10.0, steps=1000))
-    assert fit.counts_per_turn(10.0) == pytest.approx(10562, abs=1)
-
-
 def test_the_zero_is_the_signed_reading_at_the_marked_pose():
     still = [Sample(t=i, magnet=4095 if i % 2 else 1) for i in range(20)]
     assert CalibrationFit(still).zero(1) == 0
@@ -43,7 +38,7 @@ def test_the_offset_between_the_sensors():
 
 
 @pytest.mark.parametrize(
-    "call", [lambda f: f.signs(1), lambda f: f.counts_per_turn(1.0), lambda f: f.zero(1)]
+    "call", [lambda f: f.signs(1), lambda f: f.zero(1)]
 )
 def test_too_few_values_or_too_little_motion_is_refused(call):
     with pytest.raises(FitError):

@@ -17,7 +17,7 @@ class Wheel:
 
     def __init__(self, refuse="", fits=None):
         self.config = SimpleNamespace(wheel="fl")
-        self.calls, self._refuse = [], refuse
+        self.calls, self.seconds, self._refuse = [], [], refuse
         self._fits = fits or {}
 
     def mark(self, *motors):
@@ -25,13 +25,14 @@ class Wheel:
 
     def run(self, motor, duty, seconds, until_end=False):
         self.calls.append(("run", motor, duty, until_end))
+        self.seconds.append(seconds)
         return (False, self._refuse) if self._refuse else (True, "the time is over")
 
     def stop(self):
         self.calls.append(("stop",))
 
-    def fit(self, step, motor="steer", turns=0.0):
-        self.calls.append(("fit", step, motor, turns))
+    def fit(self, step):
+        self.calls.append(("fit", step))
         found = self._fits[step]
         if isinstance(found, Exception):
             raise found
@@ -46,7 +47,6 @@ FOUND = {
         {"harmonic_a1": 12.5, "backlash": 0.4, "gyro_sign": 1, "gyro_scale": 1.2},
         {"coupling": 5200.5},
     ),
-    "turns": FitResult("turns", drive={"counts_per_turn": 10500.0}),
 }
 
 

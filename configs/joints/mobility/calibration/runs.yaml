@@ -17,8 +17,10 @@ runs:
     still_counts: 60     # quadrature counts
   # step zero: the mean of the magnet over this long is the zero
   zero: {seconds: 1.0}
-  # step drive counts per turn: the wheel is turned by hand, nothing is driven
-  drive: {turns: 5}
+  # the turn buttons of step zero: the motor brings the steering to straight ahead, a small or a large
+  # turn at a press. Unverified on the rover: change the times when a press turns too far or not at all.
+  # duty is what the window starts with: its box "Turn duty" changes it until the window closes
+  turn: {duty: 0.2, small_seconds: 0.2, large_seconds: 1.0}   # duty 0 to 1
   # the filter window: the wheel stands still for a time, then the steering goes end to end and back
   # once at each speed. The Bench takes a duty, not a speed, so a speed is a share of `duty`.
   filter:

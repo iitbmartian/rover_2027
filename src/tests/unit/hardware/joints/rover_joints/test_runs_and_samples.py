@@ -119,7 +119,10 @@ def test_the_file_of_the_rover_gives_the_run_settings():
         ("sweep", {"pass_secs": 3.0}, "pass_secs"),
         ("signs", {"seconds": math.nan}, "seconds"),
         ("filter", {"speeds": []}, "speeds"),
-        ("drive", {"turns": 2.5}, "turns"),
+        ("turn", {"duty": 1.5}, "duty"),
+        ("turn", {"small_seconds": 0}, "small_seconds"),
+        ("turn", {"large_seconds": "long"}, "large_seconds"),
+        (None, {"drive": {"turns": 5}}, "drive"),
     ],
 )
 def test_a_wrong_run_setting_is_refused_with_the_file(tmp_path, block, changes, word):

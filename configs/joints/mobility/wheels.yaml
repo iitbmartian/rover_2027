@@ -37,15 +37,15 @@ wheel_joints:
 
     # The two joints of every wheel, the same on all four; a wheel that differs gets the key under
     # joints.<wheel>_<steer|drive> below. Counts per joint turn = encoder_counts_per_motor_turn *
-    # gear_ratio, unless calibration/sensors.yaml holds a measured counts_per_turn for the wheel
-    # (the sensor window writes it). All of it is live: wheel_joints takes a change at once.
+    # gear_ratio, unless calibration/sensors.yaml holds a counts_per_turn for the wheel, which a
+    # person writes there. All of it is live: wheel_joints takes a change at once.
     steer:
       board_motor: motor1      # its duty, quadrature count, magnet, rate sensor and limit switches
       # firmware/stm32/WHEEL_FIRMWARE_CONTEXT.md line 55: 16128 counts per steering turn =
-      # 28 x 19.2 x 30 (28 counts per motor turn, a 19.2:1 gearbox, a 1:30 worm). Unverified,
-      # measured by the sensor window.
+      # 28 x 19.2 x 30 (28 counts per motor turn, a 19.2:1 gearbox, a 1:30 worm). Unverified; the
+      # sweep of the sensor window is refused when the magnet disagrees with it by 25 %.
       encoder_counts_per_motor_turn: 28.0
-      gear_ratio: 576.0        # 19.2 x 30, WHEEL_FIRMWARE_CONTEXT.md line 55; unverified, measured by the sensor window
+      gear_ratio: 576.0        # 19.2 x 30, WHEEL_FIRMWARE_CONTEXT.md line 55
       magnet_counts_per_turn: 4096.0   # AS5600, 12 bit; the board reports the same as its range
     drive:
       board_motor: motor2      # its duty and its quadrature count
@@ -53,8 +53,8 @@ wheel_joints:
       # wheel projects): 28 counts per motor turn
       encoder_counts_per_motor_turn: 28.0
       # the same file, line 20: (1 + 46/17)^4 * 2 motor turns per wheel turn. 28 x 377.22 = 10562.16
-      # counts per wheel turn (WHEEL_FIRMWARE_CONTEXT.md line 54). Unverified, measured by the
-      # sensor window (turn the wheel 5 times by hand).
+      # counts per wheel turn (WHEEL_FIRMWARE_CONTEXT.md line 54). The sensor window does not
+      # measure it.
       gear_ratio: 377.22
 
     # The drive speed of a reading is its step from the one before, per time. It counts 1/20 per 10 ms, so one reading is no jerk. The speed loop and the

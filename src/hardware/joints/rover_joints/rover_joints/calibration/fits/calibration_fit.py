@@ -43,12 +43,6 @@ class CalibrationFit:
         way = 1 if command > 0 else -1
         return way if self._moved("encoder", COUNT_RANGE) > 0 else -way
 
-    def counts_per_turn(self, turns):
-        """Quadrature counts of one output turn, from a run over a known number of turns."""
-        if not turns > 0:
-            raise FitError("turns must be above 0")
-        return abs(self._moved("encoder", COUNT_RANGE)) / turns
-
     def zero(self, magnet_sign):
         """magnet_zero of the pose the samples were taken at, the circular mean of the readings."""
         angles = [

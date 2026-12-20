@@ -1,8 +1,10 @@
 """`rover calibrate sensors`: the window that measures the sensors of one wheel at a time."""
 
+from functools import partial
+
 from rover_joints.window.calibration_window import WHEELS, CalibrationWindow
 from rover_joints.window.qt import QtWidgets
-from rover_joints.window.session.steps import DONE, RUNNING
+from rover_joints.window.session.steps import DONE
 
 __all__ = ["WHEELS", "SensorWindow"]
 
@@ -16,30 +18,44 @@ class SensorWindow(CalibrationWindow):
     """
 
     TITLE = "Calibrate the wheel sensors"
+    TURNS = {  # button of step zero: its label, the way and the size of the turn
+        "back_large": ("<<  Turn -", -1, "large"),
+        "back_small": ("<  Turn -", -1, "small"),
+        "on_small": ("Turn +  >", 1, "small"),
+        "on_large": ("Turn +  >>", 1, "large"),
+    }
     BUTTONS = {
-        "zero": {"take": "Take"},
+        "zero": {**{name: label for name, (label, _, _) in TURNS.items()}, "take": "Take"},
         "signs": {"run": "Run"},
         "sweep": {"run": "Run"},
-        "turns": {"start": "Start", "done": "Done"},
     }
 
-    def __init__(self, *args, **kwargs):
-        self._turning = False  # the turns of the drive are being made by hand
-        super().__init__(*args, **kwargs)
+    def _build_steps(self, part):
+        super()._build_steps(part)
+        session = part.session
+        self._duty = QtWidgets.QDoubleSpinBox()
+        self._duty.setRange(0.01, 1.0)
+        self._duty.setSingleStep(0.05)
+        self._duty.setValue(session.turn_duty)
+        self._duty.valueChanged.connect(partial(setattr, session, "turn_duty"))
+        self._panels["zero"].add_row(
+            QtWidgets.QLabel("Turn duty (0.01 to 1):"),
+            self._duty,
+            QtWidgets.QLabel(session.turn_times()),
+        )
 
     def _actions(self, session):
-        self._turning = False
         return {
+            **{
+                ("zero", name): partial(session.turn, way, size)
+                for name, (_, way, size) in self.TURNS.items()
+            },
             ("zero", "take"): session.zero,
             ("signs", "run"): session.signs,
             ("sweep", "run"): session.sweep,
-            ("turns", "start"): session.start_turns,
-            ("turns", "done"): session.finish_turns,
         }
 
     def _allowed(self, key):
-        if key == "turns":
-            return ("done",) if self._turning else ("start",)
         if key in ("signs", "sweep") and not self._zeroed():
             return ()  # the zero comes first: see zero_status
         return super()._allowed(key)
@@ -56,17 +72,5 @@ class SensorWindow(CalibrationWindow):
         super()._refresh()
         self._zero_status.setText(self.part.session.zero_status())
 
-    def _starting(self, key, name):
-        if key == "turns":
-            self._turning = name == "start"
-        else:
-            self._panels[key].show_state(RUNNING, "")
-
-    def _ended(self, key, name, ok, line):
-        if key == "turns" and name == "start":
-            self._turning = ok
-        elif key == "turns":
-            self._turning = False
-
     def _shows_line(self, key, name):
-        return key == "turns" and name == "start"
+        return name in self.TURNS
