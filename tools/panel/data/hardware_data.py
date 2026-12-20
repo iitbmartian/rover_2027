@@ -149,16 +149,15 @@ class BoardFlags:
         return (*(str(f) for f in flags), *(("restarted",) if restarted == 1 else ()))
 
     @staticmethod
-    def sensors(encoder, imu_ok, i2c_errors) -> str:
-        """The check reply of an STM32 board: -1 means not reported."""
+    def sensors(motors) -> str:
+        """Which sensors give a value, as "enc 1 2  mag 1  imu 1". motors: for M1 and M2 (encoder
+        count, magnet count, gyro rate), NaN when the board sends none."""
         parts = []
-        if encoder >= 0:
-            parts.append("enc " + ("ok" if encoder & 0x20 else "✗"))
-        if imu_ok >= 0:
-            parts.append("imu " + ("ok" if imu_ok == 1 else "✗"))
-        if i2c_errors > 0:
-            parts.append(f"i2c {i2c_errors}")
-        return " ".join(parts)
+        for index, name in enumerate(("enc", "mag", "imu")):
+            heard = [str(n) for n, values in enumerate(motors, 1) if math.isfinite(values[index])]
+            if heard:
+                parts.append(f"{name} {' '.join(heard)}")
+        return "  ".join(parts)
 
 
 class DoctorLines:

@@ -149,6 +149,7 @@ class Up:
 class Processes:
     processes: str  # the processes, their launch files and nodes
     computers: str  # the computers and the processes each runs
+    addresses: str  # their addresses, a file of this person outside git, from the home folder
     state: str  # pid files, logs and the lock of the processes started here, from the home folder
 
 

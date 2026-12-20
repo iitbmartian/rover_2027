@@ -42,7 +42,7 @@ create:  # rover create <group> <name>
   # folders under src a new package can go into
   groups:
     [interfaces, description, common, config, controls, controls/mobility, hardware, hardware/can,
-     hardware/input, autonomy, simulation, station, bringup]
+     hardware/input, autonomy, simulation, bringup]
   # a new package gets these. Set license once the project has chosen one.
   license: TODO
   maintainer: TBD
@@ -130,12 +130,11 @@ params:
 up:
   script: tools/pi/rover_up.py  # runs on the laptop, reaches the Pi over SSH
   server:
-    dashboard: src/station/rover_dashboard/start.sh
+    dashboard: tools/rover_dashboard/start.sh
     page_port: 5173  # of the dashboard page
     api_port: 8766  # on 127.0.0.1 only: the buttons of the Launch screen
     domain: 10  # ROS domain of the rover
     sim_domain: 42  # of `rover up --sim`, never the rover's
-    pi_repo: rover_2027  # checkout on the Pi, from its home folder
     can_service: rover-can.service  # installed by tools/pi/install_can_service.sh
     poll: 2.0  # s between looks at what runs on the Pi
     files: 0.3  # s between looks at the YAML files, for live parameters
@@ -150,13 +149,14 @@ up:
 processes:  # rover up|down|restart|status|logs
   processes: configs/stack/processes.yaml
   computers: configs/stack/computers.yaml
+  addresses: ~/.config/rover/computers.yaml  # outside git: this repository is public
   state: ~/.rover  # processes/<process>.pid, logs/<process>.log and lock
 
 panel:  # rover panel, and rover alone on a terminal
   venv: ~/.rover/venv  # made by rover setup, with the system packages visible (rclpy, rich)
   packages: [textual==8.2.8, textual-plotext==1.0.1, plotext==5.3.2]
   theme: flexoki  # black and high contrast; t cycles the others
-  dashboard: src/station/rover_dashboard/config/dashboard.yaml  # topic names, modes and speed scale
+  dashboard: tools/rover_dashboard/config/dashboard.yaml  # topic names, modes and speed scale
   sets:  # the processes that Full set and Bench start, each with the processes it needs
     full: [drive, arm, teleop, bench]
     bench: [bench]

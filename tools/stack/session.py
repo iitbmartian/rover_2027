@@ -8,6 +8,8 @@ from .computers import ComputersError
 from .graph import Classifier
 from .processes import ProcessesError
 
+SIM = "sim"  # the process that is the simulator
+
 
 class Session:
     """The processes asked for, on this computer and on the others.
@@ -43,6 +45,9 @@ class Session:
                 return self._finish(self._runner.up(names, extra), names, "up", began)
             order = self._processes.start_order(names, self._simulator)
             steps = self._computers.steps(order, self._this_name(), self._simulator)
+            for step in steps:  # all of them can be reached, before the first one starts
+                if step.computer != self._this:
+                    self._computers.reach(step.computer)
         except (ProcessesError, ComputersError) as error:
             self._out.error(str(error))
             return 1
@@ -67,7 +72,7 @@ class Session:
 
     def down(self, names, here=False) -> int:
         """Stop the processes named only. No names: every process."""
-        names = list(names) or list(self._processes.names)
+        names = list(names) or self._every()
         try:
             if here:
                 self._processes.check_names(names)
@@ -80,8 +85,18 @@ class Session:
             return 1
         began, failed = time.monotonic(), 0
         for step in steps:
-            failed = self._on(step, "down", None) or failed  # the others still stop
+            try:
+                code = self._on(step, "down", None)
+            except ComputersError as error:
+                self._out.error(f"{', '.join(step.processes)}: {error}")
+                code = 1
+            failed = code or failed  # the others still stop
         return self._finish(failed, names, "down", began)
+
+    def _every(self) -> list:
+        """Every process that a computer of the rover runs; on a simulator all of them."""
+        names = self._processes.names
+        return [n for n in names if self._simulator or self._computers.runs(n)]
 
     def restart(self, names, here=False) -> int:
         """Stop the processes named, then start them again."""
@@ -123,7 +138,7 @@ class Session:
         snapshot = self._graph.snapshot()
         states = Classifier(self._processes, self._simulator).all(snapshot)
         # on a simulator the processes it stands in for are hidden; on the rover the simulator is
-        hidden = set(self._processes.stand_ins()) if self._simulator else {"sim"}
+        hidden = set(self._processes.stand_ins()) if self._simulator else {SIM}
         rows = []
         for name, depth in self._processes.tree():
             if name in hidden:

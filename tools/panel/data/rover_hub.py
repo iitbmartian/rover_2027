@@ -104,7 +104,7 @@ class RoverHub(Hub):
             self.events.add(self._problem, WARN)
             return
         target = rover_up.SIMULATORS[self._simulator] if self._simulator else rover_up.REAL_SETTINGS
-        self._ros = RosSide(self._repo, None, self._repo / target, lambda: self._joystick_on)
+        self._ros = RosSide(self._repo / target, lambda: self._joystick_on)
         RosLink(self._ros.node, self._readings, self._topics, self._buses)
         self._link_hardware()  # hardware screen
         self._domain = str(domain)
@@ -358,7 +358,6 @@ class RoverHub(Hub):
         return self._desk
 
     def _param_page(self):
-        import rover_up
         from up.restarter import Restarter
 
         from params.file_values import FileValues
@@ -366,7 +365,7 @@ class RoverHub(Hub):
         from params.live_params import LiveParams
         from params.param_page import ParamPage
 
-        link = self._pi_link(rover_up)
+        link = self._pi_link()
         target = self._simulator or "real"
         keep = link.store if link else None
         live = LiveParams(
@@ -385,16 +384,17 @@ class RoverHub(Hub):
         )
         return ParamPage(self._repo, live, live.files, self._ros.params, restart, can)
 
-    def _pi_link(self, rover_up):
-        """What restarts nodes: the simulator's programs here, or the Pi that `rover up` used
-        last. None when no Pi is known yet."""
+    def _pi_link(self):
+        """What restarts nodes: the simulator's programs here, or the Pi of the own file. None
+        when its address is unknown."""
         if self._simulator:
             from up.sim_side import SimRig
 
             return SimRig
-        if not rover_up.MEMORY.is_file():
-            return None
         from up.pi_link import LinkError, PiLink
+
+        from connect.profiles import Profiles
+        from stack.network import ComputersError
 
         values = {
             **yaml.safe_load((self._repo / "tools" / "config.yaml").read_text("utf-8"))["up"][
@@ -403,15 +403,19 @@ class RoverHub(Hub):
             "domain": self._domain or 10,
         }
         try:
-            return PiLink(rover_up.MEMORY.read_text("utf-8").strip(), values)
-        except LinkError:
+            profiles = Profiles.of(self._repo)
+            profiles.take_over()
+            computers = profiles.computers()
+            values["pi_repo"] = computers.checkout_on("pi")
+            return PiLink(computers.reach("pi").target, values)
+        except (ComputersError, LinkError, OSError):
             return None
 
     def _no_pi_end(self, nodes):
         raise ValueError(self._no_pi())
 
     def _no_pi(self):
-        return "no Pi is known here: start `rover up <user>@<pi>` once, or restart by hand"
+        return "no Pi is known here: run `rover connect --setup pi` once, or restart by hand"
 
     def params_view(self) -> ParamsView:
         try:

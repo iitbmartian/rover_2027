@@ -1,9 +1,23 @@
 # Running the rover on the Raspberry Pi
 
-How to set up the Pi, check the four wheel boards, drive, test one wheel and record.
+How to set up the Pi, check the boards, drive, test one board and record, by hand.
 
-**From the laptop, in one command:** [`rover up`](../../src/station/rover_dashboard/README.md#the-whole-rover-from-the-laptop)
-does sections 2, 5 and 7 from the dashboard. The rest of this page is the same work by hand.
+**From the laptop, in one command:** [`rover up`](../rover_dashboard/README.md#the-whole-rover-from-the-laptop) does
+sections 2, 5 and 7 from the dashboard.
+
+| Step | When |
+|---|---|
+| [Safety first](#safety-first) | before every first test |
+| [1. One-time setup](#1-one-time-setup) | a new Pi |
+| [2. After every reboot](#2-after-every-reboot) | CAN is down |
+| [3. Flash the boards](#3-flash-the-boards) | the firmware or `configs/` changed |
+| [4. Check the boards](#4-check-the-boards) | before power goes to the motors |
+| [5. Run the stack](#5-run-the-stack) | every run |
+| [6. Drive](#6-drive) | every run |
+| [7. Test one board](#7-test-one-board) | a new or repaired board |
+| [8. Record and stop](#8-record-and-stop) | every run |
+| [Troubleshooting](#troubleshooting) | something is wrong |
+| [Where things are](#where-things-are) | changing these scripts |
 
 ## Safety first
 
@@ -28,36 +42,26 @@ does sections 2, 5 and 7 from the dashboard. The rest of this page is the same w
 
 ## 1. One-time setup
 
-Copy the checkout from your computer to the Pi (add `-n` to preview):
+From your laptop, copy the checkout to the Pi:
 
 ```bash
-rsync -avc --exclude=/build --exclude=/install --exclude=/log --exclude=/test-results --exclude=/bags \
-  --exclude=/.git --exclude=__pycache__ --exclude=/firmware ./ <user>@<pi-address>:~/rover_2027/
+rover connect --setup pi                # the address, the user and the folder ~/rover_2027
+rover sync pi --no-build                # copies the checkout
+rover connect pi                        # a shell on the Pi, in that folder
 ```
-
-In zsh write `"${HOST}:path"`, not `$HOST:path`: zsh reads `:r` after a variable as a modifier.
 
 On the Pi:
 
 ```bash
-cd ~/rover_2027
 tools/rover setup                       # once, needs internet and sudo
 source ~/.bashrc                        # puts rover on the PATH in this terminal
 rover build                             # new terminals then source install/setup.bash
-cp tools/pi/{rover.sh,record_bag.py} ~/
 echo 'export ROS_DOMAIN_ID=10' >> ~/.bashrc
 ```
 
-Later, from your computer, copy only what changed and build only the packages that need it:
-
-```bash
-PI=<user>@<pi-address> tools/pi/sync.py       # -n shows what it would do, --all builds everything
-```
-
-It always builds with `--symlink-install` and without the tests (`-DBUILD_TESTING=OFF`). An edit to an existing
-Python, YAML or launch file needs no build, only a restart of the node. A new or deleted file, C++, CMake or package
-files rebuild that package; messages and C++ headers also rebuild the packages that depend on them. Put this in the
-Pi's `~/.colcon/defaults.yaml` so a plain `colcon build` there does the same:
+Later `rover sync pi` copies what changed and builds only the packages that need it:
+[what sync does](../connect/README.md#what-sync-does). So that a plain `colcon build` on the Pi does the same, put this in its
+`~/.colcon/defaults.yaml`:
 
 ```yaml
 build:
@@ -109,8 +113,8 @@ Then move each wheel by hand and watch `/hw/<w>/state` (section 5):
 ## 5. Run the stack
 
 `rover stack` starts CAN, the board nodes and mobility for all four wheels. The brake starts
-released, and only a person engages it: **the sticks move the rover as soon as the stack is up.** Start the stack on the Pi and the joystick on the
-operator computer (the same domain on both, `export ROS_DOMAIN_ID=10`):
+released, and only a person engages it: **the sticks move the rover as soon as the stack is up.** Start the stack on the
+Pi and the joystick on the operator computer, with `export ROS_DOMAIN_ID=10` on both:
 
 ```bash
 rover stack start input=none     # on the Pi; input=joy when the gamepad is on the Pi (the default)
@@ -120,8 +124,8 @@ rover stack joy                  # on the operator computer: the F310 with the s
 rover stack status               # also: watch, log, record [name], unrecord, stop
 ```
 
-`rover stack` runs `bash tools/pi/rover.sh <action>` of this checkout, which does the same without the CLI and also has
-`brake` (engages it) and `restart-can`.
+`rover stack` runs `tools/pi/rover.sh` of this checkout, which also has `brake` (engages it) and `restart-can`. To start
+parts of it from the laptop: [stack](../stack/README.md).
 
 Or one terminal each:
 
@@ -218,7 +222,7 @@ df -h ~                                                       # a bag grows abou
 
 Close the bag with Ctrl+C (or `pkill -INT -f record_bag.py`) before powering off. If power was lost, rebuild its
 index on a computer with `ros2 bag reindex <folder> sqlite3`. Bags and logs are in `~/rover_data`. Stop the stack
-with `bash ~/rover_2027/tools/pi/rover.sh stop`.
+with `rover stack stop`.
 
 ## Troubleshooting
 
@@ -232,6 +236,22 @@ with `bash ~/rover_2027/tools/pi/rover.sh stop`.
 | steering angle unknown or wrong | AS5600 magnet or wiring; steering zero; `mobility/joint_health` says `magnet_missing`, `sensors_disagree` or `not_calibrated` |
 | `mobility/state` says `no_joint_states` | a steering joint is not usable: `mobility/joint_health` names it and its reason |
 | a run of `rover bench` is `refused` | the result names the reason: brake, no mux listening, a value out of range ([rover_bench](../../src/hardware/rover_bench/README.md#troubleshooting)) |
-| a launch ignores Ctrl+C when started in the background | `bash ~/rover_2027/tools/pi/rover.sh stop` |
+| a launch ignores Ctrl+C when started in the background | `rover stack stop` |
 | Pi over 80 C or under-voltage | add cooling, use a 5 V 5 A supply |
 | Pi unreachable over SSH | `hostname -I` on the Pi; put both on the same network |
+
+## Where things are
+
+| For | Open | Runs on |
+|---|---|---|
+| starting, stopping and recording the stack | `rover.sh` | Pi |
+| CAN at every boot | `install_can_service.sh` | Pi, once |
+| recording a bag | `record_bag.py` | Pi |
+| the server of the dashboard | `rover_up.py`, `up/` | laptop |
+| copying the checkout: `rover sync` | `sync.py` | laptop |
+
+## Tests
+
+```bash
+python3 -m pytest src/tests/tools/tests/test_up_*.py
+```

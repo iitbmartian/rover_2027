@@ -49,7 +49,6 @@ some of these launch files, and a person starts the others beside them. A planne
 | `gz_ros2_control` | simulation | none, a plugin | [README](../../src/simulation/gz_ros2_control/README.md) |
 | `rover_unity` | simulation | `adapter.launch.py`, `endpoint.launch.py` | [README](../../src/simulation/rover_unity/README.md) |
 | `rover_motor_model` | simulation | none, a library | [README](../../src/simulation/rover_motor_model/README.md) |
-| `rover_dashboard` | station | planned | [README](../../src/station/rover_dashboard/README.md) |
 | `rover_bringup` | bringup | `hardware.launch.py` (buses and board nodes), `joints.launch.py` (the model and the joints of one target), `mobility.launch.py` (the controls), `health.launch.py`, `sim.launch.py` (a simulator and its joints) | [README](../../src/bringup/rover_bringup/README.md) |
 | `rover_fakes` | tests/support | `mock.launch.py`, `bench.launch.py`, `fakes.launch.py` | [README](../../src/tests/support/rover_fakes/README.md) |
 | `rover_test_utils` | tests/support | none, a library | [README](../../src/tests/support/rover_test_utils/README.md) |

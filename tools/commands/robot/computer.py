@@ -1,0 +1,137 @@
+"""rover run, copy and sync: one command, files, and this checkout on a rover computer."""
+
+import re
+import shlex
+import sys
+
+from app.output import make_output
+from connect.profiles import Profiles
+from connect.ssh_command import SshCommand
+from stack.network import ComputersError
+
+from ..base import Command
+
+FAR = re.compile(r"([a-z][a-z0-9_]*):(.*)", re.DOTALL)  # pi:bags/today
+
+
+class ComputerCommand(Command):
+    """Base of the commands that act on one computer: they say what is wrong the same way."""
+
+    group = "Robot"
+
+    def run(self, args) -> int:
+        try:
+            profiles = Profiles.of(self._context.repo)
+            return self.act(args, profiles.computers())
+        except ComputersError as error:
+            make_output().error(str(error))
+            return 1
+
+    def act(self, args, computers) -> int:
+        raise NotImplementedError
+
+    def _do(self, command) -> int:
+        return self._context.shell.run(command, check=False)
+
+
+class RunCommand(ComputerCommand):
+    """Runs one command on a computer, in its folder of the repository.
+
+    Several words arrive there as typed; one quoted text is read by the shell of that computer.
+
+    Example: rover run pi -- git status; rover run pi -- 'ls ~/bags | tail'
+    """
+
+    name = "run"
+    usage = "run <computer> -- <command ...>"
+    description = "run one command on a rover computer, in its folder of the repository"
+    summary = "one command on a rover computer"
+    passthrough = True
+    see_also = ("connect", "copy")
+
+    def documented(self, parser):
+        parser.add_argument("computer")
+        parser.add_argument("command", nargs="+", help="after --, as you would type it there")
+
+    def act(self, args, computers) -> int:
+        name, *words = args.words or [""]
+        words = words[1:] if words[:1] == ["--"] else words
+        if not name or name.startswith("-") or not words:
+            raise ComputersError("say where and what: rover run pi -- <command>")
+        computer = computers.reach(name)
+        script = words[0] if len(words) == 1 else shlex.join(words)
+        far = f"cd {SshCommand.folder(computers.checkout_on(name))} && {script}"
+        ssh = SshCommand(computer.target, ask=True)
+        # a terminal only for a person: in a pipe it would change the line endings
+        person = sys.stdin.isatty() and sys.stdout.isatty()
+        return self._do(ssh.terminal(far) if person else ssh.run(far))
+
+
+class CopyCommand(ComputerCommand):
+    """Copies files or folders to or from a computer, and goes on where a broken copy stopped.
+
+    A path there starts at the home folder. A file of the same name is replaced, as scp does.
+
+    Example: rover copy pi:bags/today ./bags/; rover copy notes.txt pi:
+    """
+
+    name = "copy"
+    usage = "copy <from> <to>"
+    description = "copy files to or from a rover computer: pi:<path> is a path there"
+    summary = "files to or from a rover computer"
+    see_also = ("run", "sync")
+
+    def arguments(self, parser):
+        parser.add_argument("source", metavar="from", help="a path here, or pi:<path>")
+        parser.add_argument("target", metavar="to", help="a path here, or pi:<path>")
+
+    def act(self, args, computers) -> int:
+        ends = [self._end(text, computers) for text in (args.source, args.target)]
+        far = [end for end, computer in ends if computer]
+        if len(far) != 1:
+            raise ComputersError("one end is there and one is here: rover copy pi:<from> <to>")
+        computer = next(computer for _, computer in ends if computer)
+        options = ["-a", "-h", "--partial-dir=.rover-partial", "--info=progress2"]
+        shell = SshCommand(computer.target, ask=True).shell
+        return self._do(["rsync", *options, "-e", shell, "--", *(end for end, _ in ends)])
+
+    @staticmethod
+    def _end(text, computers) -> tuple:
+        """(the path as rsync takes it, the computer or None for a path here)."""
+        found = FAR.fullmatch(text)
+        if not found:
+            return text, None
+        computer = computers.reach(found.group(1))
+        return f"{computer.target}:{found.group(2)}", computer
+
+
+class SyncCommand(ComputerCommand):
+    """Copies this checkout to a computer and builds there only what changed.
+
+    It lists what would change first and asks, and refuses while rover programs run from that
+    folder. The folder is the one of `rover connect --setup`.
+
+    Example: rover sync -n; rover sync pi
+    """
+
+    name = "sync"
+    usage = "sync [computer] [-n] [--all] [--no-build] [--yes] [--force]"
+    description = "copy this checkout to a rover computer and build there what changed"
+    summary = "this checkout to a rover computer"
+    see_also = ("connect", "run")
+
+    def arguments(self, parser):
+        parser.add_argument("computer", nargs="?", default="pi")
+        parser.add_argument("-n", "--preview", action="store_true", help="only list the changes")
+        parser.add_argument("--all", action="store_true", help="build every package")
+        parser.add_argument("--no-build", action="store_true", help="copy only")
+        parser.add_argument("--yes", action="store_true", help="do not ask")
+        parser.add_argument("--force", action="store_true", help="also while the rover runs there")
+
+    def act(self, args, computers) -> int:
+        computers.reach(args.computer)
+        given = {"-n": args.preview, "--all": args.all, "--no-build": args.no_build}
+        given |= {"--yes": args.yes, "--force": args.force}
+        options = [option for option, wanted in given.items() if wanted]
+        script = self._context.repo / "tools" / "pi" / "sync.py"
+        return self._do([self._context.python, script, "--computer", args.computer, *options])

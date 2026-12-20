@@ -24,6 +24,7 @@ pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[4]
 VALUES = yaml.safe_load((REPO / "tools" / "config.yaml").read_text())["up"]["server"]
+VALUES["pi_repo"] = "~/rover"
 PARTS = tuple(VALUES["parts"])
 PAGE = "http://localhost:5173"
 

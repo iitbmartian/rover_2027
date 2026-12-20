@@ -8,6 +8,8 @@ from commands.quality.test import TestCommand
 from commands.robot.bench import BenchCommand
 from commands.robot.calibrate import CalibrateCommand
 from commands.robot.can import CanCommand
+from commands.robot.computer import CopyCommand, RunCommand, SyncCommand
+from commands.robot.connect import ConnectCommand
 from commands.robot.panel import PanelCommand
 from commands.robot.params import ParamsCommand
 from commands.robot.processes import DownCommand, LogsCommand, RestartCommand, StatusCommand
@@ -30,6 +32,10 @@ COMMANDS = (
     CheckCommand,
     TestCommand,
     SimCommand,
+    ConnectCommand,
+    RunCommand,
+    CopyCommand,
+    SyncCommand,
     CanCommand,
     StackCommand,
     BenchCommand,

@@ -81,9 +81,11 @@ class HardwareLink:
         )
 
     def _on_state(self, msg):
-        s = msg.sensors
-        text = BoardFlags.sensors(s.magnetic_encoder_status, s.imu_ok, s.i2c_errors)
-        self._book.sensors(msg.board, text)
+        motors = [
+            (m.encoder.count, m.magnetic_encoder.count, m.imu.gyro_rate)
+            for m in (msg.motor1, msg.motor2)
+        ]
+        self._book.sensors(msg.board, BoardFlags.sensors(motors))
 
     def _on_power(self, msg):
         self._book.power_box(msg.temperature, msg.humidity)

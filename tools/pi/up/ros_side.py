@@ -4,7 +4,6 @@ import threading
 import time
 
 import rclpy
-from rclpy.executors import SingleThreadedExecutor
 from rclpy.signals import SignalHandlerOptions
 from rover_node_kit.node.qos import LATCHED, STATE_SUB
 from std_msgs.msg import Bool
@@ -13,24 +12,24 @@ from std_srvs.srv import SetBool
 from params.param_client import ParamClient
 from up.drive_session import DriveSession, DriveTimes
 from up.nav_side import NavSide
+from up.spinner import Spinner
 
 BRAKE, BRAKE_REQUEST = "safety/brake", "safety/brake_request"
 ANSWER_WAIT = 3.0  # s for the brake node to answer
-SPINS = 3  # callbacks per round
 
 
 class RosSide:
     """Owns the ROS thread.
 
     Example:
-        ros = RosSide(repo, None, settings, lambda: False)
+        ros = RosSide(settings, lambda: False)
         ros.request_brake(True)  # "brake engaged"
     """
 
     def __init__(self, settings, joystick):
         """settings: the target's drive settings file. joystick(): True while it drives."""
         rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
-        self._executor = SingleThreadedExecutor()
+        self._executor = Spinner()
         self._node = rclpy.create_node("rover_up")
         self._brake = None
         for qos in (STATE_SUB, LATCHED):  # latched or live, as BrakeFollower
@@ -100,8 +99,7 @@ class RosSide:
         next_look = 0.0
         while self._going:
             with self.lock:
-                for _ in range(SPINS):
-                    self._executor.spin_once(timeout_sec=0.0)
+                self._executor.round()
                 now = time.monotonic()
                 if now >= next_look:
                     next_look = now + 0.5
@@ -113,5 +111,6 @@ class RosSide:
         self._going = False
         self._thread.join(2.0)
         self.drive.shut()
+        self._executor.close()
         self._node.destroy_node()
         rclpy.try_shutdown()

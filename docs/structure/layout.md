@@ -12,7 +12,6 @@
 | `controls` | turns a wanted motion into actuator commands: mobility, arm, bio | does it close a loop on an actuator? |
 | `autonomy` | estimation, mapping, planning, perception | would it still make sense on another robot's drivers? |
 | `simulation` | robot model, worlds, simulator bridges and plugins | is it useless without the simulator? |
-| `station` | base station applications: `rover_dashboard` | does it run beside the operator? |
 | `bringup` | launch files and per-machine settings that connect groups | does it start things from two groups? |
 | `tests` | all tests and test tools | |
 
@@ -31,7 +30,7 @@ src/
                 arm/ (rover_arm_control  rover_arm_kinematics)
   hardware/     can/ (rover_can_bus  rover_can_boards)
                 joints/ (rover_joints)  rover_bench  input/ (rover_joy)  cameras/  comms/
-  autonomy/  simulation/  station/  bringup/  tests/
+  autonomy/  simulation/  bringup/  tests/
 configs/        CAN classes, node ids and board calibration (YAML), read by rover_configs and the firmware build
 ```
 
