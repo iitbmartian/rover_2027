@@ -95,6 +95,20 @@ export class Launcher {
     return this.call<T>("POST", path, body);
   }
 
+  /** What the sounds need to know: what runs, the last failed job, and whether a person stops something. */
+  heard(): { processes: [string, boolean][]; failure: string; stopping: boolean; stopped: boolean } {
+    const { state } = this;
+    if (!state) return { processes: [], failure: "", stopping: false, stopped: false };
+    const { job, parts, reachable } = state;
+    const processes = reachable ? Object.entries(parts) : [];
+    return {
+      processes,
+      failure: !job.running && job.ok === false ? [job.name, ...job.lines].join("\n") : "",
+      stopping: job.running && job.name !== "record",
+      stopped: processes.length > 0 && !processes.some(([, up]) => up),
+    };
+  }
+
   /** Reads /api/state; a call that is still going is not repeated. */
   async refresh(): Promise<void> {
     if (!this.key || this.busy) return;

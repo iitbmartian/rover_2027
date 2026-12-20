@@ -35,6 +35,7 @@ sys.path.insert(1, str(Path(__file__).resolve().parents[1]))  # tools/, for para
 from up.api import ApiServer, Routes
 from up.controller import Controller
 from up.jobs import JobRunner
+from up.page_sounds import PageSounds
 from up.pi_link import LinkError, PiLink, PiState
 from up.programs import Program
 from up.restarter import Restarter
@@ -102,11 +103,13 @@ class Services:
         refresh,
         sim="",
         page=None,
+        domain=0,
     ):
         self._link, self._joystick, self._jobs = link, joystick, jobs
         self._controller, self._ros = controller, ros
         self._sim = sim  # gazebo or unity in the place of the Pi, "" for the real rover
         self._page = page
+        self._domain, self._page_sounds = domain, PageSounds()
         self._live = live  # LiveParams, None without ROS
         self._periods = periods
         self._refresh = refresh  # restarts the bridge of the page
@@ -185,6 +188,10 @@ class Services:
     def act_on_can(self, verb, board):
         name = f"{verb} {board or 'the CAN buses'}"
         self._jobs.start(name, self._controller.can(verb, board))
+
+    def page_plays(self, bench):
+        """The page plays the sounds here: the panel of this laptop stays quiet."""
+        self._page_sounds.say(self._domain, bench)
 
     def brake(self, engage):
         return self._ros.request_brake(engage)
@@ -418,6 +425,7 @@ class UpApp:
             refresh,
             sim=args.sim or "",
             page=self._param_page(link, ros, live, joystick, refresh),
+            domain=args.domain,
         )
         origins = (f"http://{page}", f"http://127.0.0.1:{values['page_port']}")
         ended = threading.Event()

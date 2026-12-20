@@ -14,7 +14,7 @@ import { Navigation } from "./data/navigation";
 import { Store } from "./data/store";
 import { BOARD_STATES, type Bool, type LinkStats, type Text } from "./data/types";
 import { CHOICES, PANELS, SCREENS } from "./panels";
-import { batteryWords } from "./panels/health";
+import { batteryWords, heardHealth } from "./panels/health";
 import { mainCamera } from "./panels/camera";
 import { canBoards } from "./panels/systems";
 import { type Action, Bindings, keyName, normalise } from "./ui/bindings";
@@ -22,6 +22,7 @@ import { controls } from "./ui/controls";
 import { button, el, text } from "./ui/dom";
 import { modeSwitch } from "./ui/mode";
 import { openWindow } from "./ui/popout";
+import { soundSwitch } from "./ui/sounds";
 import { Countdown } from "./ui/timer";
 import { workspace } from "./ui/workspace";
 import "./panels/arm.css";
@@ -182,6 +183,16 @@ function setEditing(on: boolean) {
   for (const { view } of screens) view.setEditing(on);
 }
 
+// a popped out window stays silent: the window it came from plays
+const sounds = soundSwitch(launcher, () => false, () => ({
+  silence: store.silence(),
+  brake: store.get<Bool>(t.brake)?.data,
+  boards: canBoards(store).filter((b) => !b.stale && b.state !== 0).map((b): [string, boolean] => [b.name, b.state === 3]),
+  ...heardHealth(store),
+  ...launcher.heard(),
+  bench: [], // no Bench screen yet
+}));
+
 const topbar = el("div", { class: "topbar" },
   brake,
   mode.root,
@@ -189,7 +200,7 @@ const topbar = el("div", { class: "topbar" },
   editButton,
   ...(single ? [] : [addTopic]),
   ...(single ? [] : [newWindow]),
-  el("div", { class: "stats" }, ...(mock ? [el("span", { class: "warn" }, "Mock data")] : []), battery.root, latency.root, loss.root, link.root), timer);
+  el("div", { class: "stats" }, ...(mock ? [el("span", { class: "warn" }, "Mock data")] : []), battery.root, latency.root, loss.root, link.root), ...(single ? [] : [sounds]), timer);
 const help = controls(bindings, () => release());
 const main = el("main", {}, ...screens.map(({ view }) => view.root), banner, editTools, ...help.nodes);
 document.querySelector("#app")!.append(topbar, main);

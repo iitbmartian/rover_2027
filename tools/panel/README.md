@@ -22,11 +22,27 @@ Capital and small letters do the same everywhere.
 | F1 to F6 | change the screen |
 | R | start or stop a recording |
 | T | next colours |
+| V | sounds on or off; the choice lasts |
 | ? | help |
 | Q | leave the panel; the rover keeps running |
 
 The top bar always shows the brake, battery, CAN buses, processes and the health verdict: green, yellow, red, or grey when
 none is heard. The verdict is only shown. **Only a person engages the brake.**
+
+## Sounds
+
+A sound says what changed. Nothing brakes or stops because of one.
+
+| When | Sound |
+|---|---|
+| link to the rover lost | low double beep every 5 s until it is back |
+| battery low | two beeps once a minute |
+| board lost, health red, a process failed or ended by itself | low tone |
+| link or board back, process up | short high tone |
+| brake on, brake off | low click, high click |
+
+The tones, the repeats and the volume are in [sounds.yaml](../../configs/stack/sounds.yaml), for the dashboard too. With the
+dashboard open on the same laptop, only the dashboard plays. Over SSH the panel rings the terminal's bell.
 
 ## The screens
 
