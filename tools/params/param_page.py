@@ -4,6 +4,7 @@ things a person can do with a changed one: apply, save, apply and restart. No RO
 import importlib
 import math
 import threading
+import time
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
@@ -19,6 +20,9 @@ KINDS = {"live": LIVE, "restart": REBUILD}  # of a ParameterTable -> here; any o
 WORST = (LIVE, REBUILD, PROGRAM, CAN)
 CONFIG = Path(__file__).with_name("page.yaml")
 BY_LAUNCH = "set by the launch"
+MORE = "More files"  # the branch of the files that no rule of page.yaml places
+PATIENCE = 1.0  # s that a view waits for the nodes; a later one shows what came after it
+NEXT_START = "counts from the next start of what reads it"
 
 
 @dataclass
@@ -38,7 +42,7 @@ class Row:
     kind: str = LIVE
     comment: str = ""
     running: object = None  # on the rover, None while no node of it runs
-    path: tuple = ()  # of keys, for a file that is no parameter file
+    path: tuple = ()  # of keys, for a file that is read as it is and not through a node
     known: bool = False  # a node with a table uses it
 
 
@@ -99,11 +103,13 @@ class ParamPage:
         self._tables = Tables(config["tables"])
         self._lock = threading.RLock()
         self._kept, self._stamp = None, None  # the rows, and the files they are from
+        self._asking, self._told = {}, {}  # node -> the thread that reads it, its last answer
 
     # -- the tree --------------------------------------------------------------------------------
     def view(self):
         """{"problem", "waiting", "rows"}: every row with its value on the rover. waiting: which
-        saved file the rover does not have yet; each view tries again."""
+        saved file the rover does not have yet; each view tries again. A slow network holds back
+        the values on the rover alone: the files are shown at once."""
         with self._lock:
             try:
                 rows = self.rows()
@@ -121,9 +127,14 @@ class ParamPage:
             self._kept, self._stamp = self._read_rows(), stamp
         return {key: replace(row, running=None) for key, row in self._kept.items()}
 
+    def _paths(self):
+        """Every YAML file of the places that a save is noticed in."""
+        return sorted(
+            {p for place in PLACES for d in self._repo.glob(place) for p in d.rglob("*.yaml")}
+        )
+
     def _stamp_of_files(self):
-        paths = [p for place in PLACES for d in self._repo.glob(place) for p in d.rglob("*.yaml")]
-        return tuple((str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in sorted(paths))
+        return tuple((str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in self._paths())
 
     def _read_rows(self):
         values, texts, rows = self._files.read(), {}, {}
@@ -164,6 +175,24 @@ class ParamPage:
                 rows[row_id] = Row(
                     row_id, place, name, value, file, ["CAN system"], CAN, comment, path=path
                 )
+        rows.update(self._more_rows({row.file for row in rows.values()}, text))
+        return rows
+
+    def _more_rows(self, shown, text):
+        """The values of the files that are not shown yet. Nothing here knows who reads them."""
+        rows = {}
+        for found in self._paths():
+            file = found.relative_to(self._repo).as_posix()
+            if file in shown or file.startswith("src/tests/"):
+                continue
+            levels = [p for p in Path(file).with_suffix("").parts if p not in ("configs", "config")]
+            place = " / ".join([MORE, *(levels[2:] if levels[0] == "src" else levels)])
+            for path, value, comment in YamlEdit.leaves(text(file)):
+                name = ".".join(key for key in path if key != "ros__parameters")
+                row_id = f"{file}||{name}"
+                rows[row_id] = Row(
+                    row_id, place, name, value, file, kind=PROGRAM, comment=comment, path=path
+                )
         return rows
 
     def _place(self, node, file):
@@ -190,10 +219,21 @@ class ParamPage:
                 for node in row.nodes:
                     wanted.setdefault(node, []).append(row)
         for node, mine in wanted.items():
-            running = self._nodes.read(node, [row.name for row in mine]) or {}
+            if node not in self._asking or not self._asking[node].is_alive():
+                given = (node, [row.name for row in mine])
+                self._asking[node] = threading.Thread(target=self._ask, args=given, daemon=True)
+                self._asking[node].start()
+        until = time.monotonic() + PATIENCE
+        for node in wanted:
+            self._asking[node].join(max(0.0, until - time.monotonic()))
+        for node, mine in wanted.items():
+            running = self._told.get(node, {})
             for row in mine:
                 if row.running is None and row.name in running:
                     row.running = running[row.name]
+
+    def _ask(self, node, names):
+        self._told[node] = self._nodes.read(node, names) or {}
 
     @staticmethod
     def _plain(value):
@@ -242,7 +282,10 @@ class ParamPage:
             if programs and not problem:
                 problem = self._restart(programs)
             result = REFUSED if problem else APPLIED
-            done = [self._result(row, result, problem) for row, _ in wanted]
+            done = [
+                self._result(row, result, problem or ("" if row.nodes else NEXT_START))
+                for row, _ in wanted
+            ]
             return [self._copied(row, r) for (row, _), r in zip(wanted, done, strict=True)]
 
     def _copied(self, row, result):

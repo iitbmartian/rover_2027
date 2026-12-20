@@ -37,7 +37,8 @@ class YamlEdit:
 
     @classmethod
     def leaves(cls, text):
-        """[(path, value, comment)] of every value of any YAML file; path is a tuple of keys."""
+        """[(path, value, comment)] of every value of any YAML file; path is a tuple of keys. A
+        file that is a list has the number of the entry, from 1, as the first key."""
         root = cls._compose(text)
         return [
             (
@@ -50,6 +51,9 @@ class YamlEdit:
 
     @classmethod
     def _leaves(cls, node, path):
+        if not path and isinstance(node, yaml.SequenceNode):
+            for number, entry in enumerate(node.value, start=1):
+                yield from cls._leaves(entry, (str(number),))
         for key, value in node.value if isinstance(node, yaml.MappingNode) else ():
             if isinstance(value, yaml.MappingNode) and value.value:
                 yield from cls._leaves(value, (*path, key.value))

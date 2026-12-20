@@ -1,6 +1,7 @@
 """The Parameters page: what is in the tree, and what apply, save and restart do. No ROS."""
 
 import sys
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -11,8 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "tools"))
 from rover_node_kit.node.live_changes import LIVE as TAKES
 from rover_node_kit.node.live_changes import Checks, ParameterTable
 
-from params.file_values import FilesError, FileValue
-from params.file_watch import FileWatch
+from params.file_values import FilesError, FileValue, FileValues
+from params.file_watch import PLACES, FileWatch
 from params.live_params import ABSENT, APPLIED, NOT_COPIED, REFUSED, RESTART, Answer, LiveParams
 from params.param_page import CAN, CONFIG, LIVE, PROGRAM, ParamPage
 
@@ -226,6 +227,64 @@ def test_a_wrong_type_or_value_changes_nothing(rig, values):
     with pytest.raises(ValueError):
         rig.page.restart(rig.change(**values))
     assert rig.ended == [] and rig.text("loops") == LOOPS and rig.text("boards") == BOARDS
+
+
+@pytest.fixture
+def more(rig, tmp_path):
+    """A file that no node of the page is known to read."""
+    (tmp_path / "configs/joy").mkdir()
+    file = tmp_path / "configs/joy/pad.yaml"
+    file.write_text("joy_node:\n  ros__parameters:\n    rate: 20.0  # Hz\nowner: nobody\n")
+    return SimpleNamespace(rig=rig, file=file, id="configs/joy/pad.yaml||joy_node.rate")
+
+
+def test_a_file_that_no_rule_names_is_on_the_page_too(more):
+    row = more.rig.page.rows()[more.id]
+    assert (row.place, row.name) == ("More files / joy / pad", "joy_node.rate")
+    assert (row.value, row.comment, row.kind, row.nodes) == (20.0, "Hz", PROGRAM, [])
+    assert "configs/joy/pad.yaml||owner" in more.rig.page.rows()
+
+
+def test_a_value_of_such_a_file_is_saved_and_counts_from_the_next_start(more):
+    done = more.rig.page.restart([{"id": more.id, "value": 50.0}])
+    assert "rate: 50.0  # Hz" in more.file.read_text()
+    assert more.rig.pi.files["configs/joy/pad.yaml"] == more.file.read_text()
+    assert more.rig.ended == []
+    assert done[0]["result"] == APPLIED and "next start" in done[0]["reason"]
+
+
+def test_a_file_that_is_a_list_shows_its_entries_by_number(more):
+    more.file.write_text("- topic: a\n- topic: b\n")
+    more.rig.page.restart([{"id": "configs/joy/pad.yaml||2.topic", "value": "c"}])
+    assert more.file.read_text() == "- topic: a\n- topic: c\n"
+
+
+def test_a_slow_rover_holds_back_its_own_values_alone(rig, monkeypatch):
+    monkeypatch.setattr("params.param_page.PATIENCE", 0.05)
+    answer, read = threading.Event(), rig.nodes.read
+    rig.nodes.read = lambda node, names: answer.wait(5.0) and read(node, names)
+
+    def running():
+        return {r["name"]: r["running"] for r in rig.page.view()["rows"]}["steer.kp"]
+
+    assert running() is None
+    answer.set()
+    monkeypatch.setattr("params.param_page.PATIENCE", 5.0)
+    assert running() == 2.5
+
+
+def test_every_parameter_file_is_on_the_page():
+    page = ParamPage(REPO, None, FileValues(REPO, "real"), None, None, None)
+    rows = page.rows().values()
+    shown = {row.file for row in rows}
+    files = {
+        path.relative_to(REPO).as_posix()
+        for place in PLACES
+        for folder in REPO.glob(place)
+        for path in folder.rglob("*.yaml")
+        if "src/tests" not in path.as_posix()
+    }
+    assert files - shown == set()
 
 
 def test_every_table_of_the_page_exists_and_knows_its_node():

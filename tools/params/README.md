@@ -51,7 +51,9 @@ A refused value is shown with its reason and the old one stays. Saving keeps the
 | the page of the panel and the dashboard | `param_page.py`, with its places in `page.yaml` |
 | changing one value in a YAML file | `yaml_edit.py` |
 
-A node outside the drive stack needs its files listed in `nodes.yaml`, and its place in `page.yaml`.
+A node outside the drive stack needs its files listed in `nodes.yaml`, and its place in `page.yaml`. Every other YAML
+file of `configs/` and of the packages is under "More files": a change is saved and counts from the next start of
+what reads it, and the page restarts nothing for it.
 
 ## Tests
 
