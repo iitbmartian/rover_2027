@@ -1,0 +1,18 @@
+# Runs one board by hand for a time, raw: the values go into its command as typed. Served by the
+# bench node of rover_bench as bench/run. The Bench sends hw/<board>/bench_command at its tick rate,
+# then zeros, then goes quiet so the board's command mux hands it back to the controls. A cancel
+# stops the run the same way. The brake is above the Bench: engaged, it ends a run and refuses a new one.
+# There is no limit on duty or time. Refused, with the reason: a duty outside -1 to 1, a servo outside
+# 0 to 1, a value the board has no motor for, seconds that are not a number above 0, every value 0.
+string board              # a board of configs/bench/boards.yaml: fr, wrist, shoulder, ...
+float64 motor1_duty       # STM32 motor driver 1: -1 to 1, sign: direction, size: PWM; NaN: not sent
+float64 motor2_duty       # STM32 board, motor driver 2, as motor1_duty; NaN: not sent
+float64 input_velocity    # ODrive axis: turn/s of the motor; NaN: not sent
+float64 seconds           # s the run lasts, above 0
+float64 servo -1.0        # board with a servo: its position, 0 to 1; below 0: not sent
+---
+string outcome            # finished (time up), stopped (cancel, stop_all, brake, newer run) or refused
+string reason             # why it stopped or was refused, empty when finished
+---
+float64 remaining         # s left of the run
+string source             # hw/<board>/command_source: brake, bench, controls or none; empty: not heard

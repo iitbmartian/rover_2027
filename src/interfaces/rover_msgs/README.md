@@ -29,7 +29,11 @@ from the repo, so a change here reaches everyone.
 | `SetSteerMode` | Changes the steering mode, served by `swerve_kinematics` as `mobility/set_steer_mode` |
 | `SetArmMode` | Changes the arm mode, served by `arm_mode` of `rover_arm_control` as `arm/set_mode` |
 
-There are no actions yet. The brake service `safety/brake_request` uses `std_srvs/srv/SetBool`, so it has no file here.
+| Action | Purpose |
+|---|---|
+| `BenchRun` | Runs one board by hand for a time with raw values, served by the `bench` node of `rover_bench` as `bench/run`; a cancel stops it |
+
+The brake service `safety/brake_request` uses `std_srvs/srv/SetBool`, so it has no file here.
 
 ## Rules
 
