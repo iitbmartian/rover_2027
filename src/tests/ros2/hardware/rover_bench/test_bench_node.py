@@ -41,6 +41,12 @@ class BenchSide(Probe):
         )
         self.feedback = []
 
+    def destroy_node(self):
+        """The action client too: it keeps the node alive, and ROS then takes the node of the next
+        test, which has the same name, out of the graph in its place."""
+        self.run.destroy()
+        super().destroy_node()
+
     def _heard(self, message):
         self.rx[f"hw/{BOARD}/bench_command"].append((0.0, message))
         if self.follows:
@@ -332,6 +338,7 @@ def test_a_new_name_ends_the_runs_and_serves_the_new_action(ros, tmp_path):
         answer = BenchSide.result(handle)
         assert (answer.result.outcome, answer.result.reason) == ("stopped", "the bench restarted")
         zeros_then_quiet(side, 0)
+        side.run.destroy()
         side.run = ActionClient(side, BenchRun, "bench/other_run")
         side.wait_for_bench()
         assert BenchSide.result(side.send(motor1=0.1)).result.outcome == "finished"

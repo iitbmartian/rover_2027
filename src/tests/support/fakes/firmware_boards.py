@@ -69,10 +69,11 @@ class FirmwareBoards(Boards):
                 self._put(node, frame_type, reply)
 
     def limit(self, left, right):
-        """The limit switches of the link base change: its motor 1 reports them in every frame."""
+        """The limit switches of the link base change: its motor 1 reports them in every frame.
+        limit1 (left) is the end of a negative duty, limit2 (right) of a positive one."""
         board = self.boards[BASE]
         end = board.limit_angle + 0.005
-        board.steer.pos = end if left else -end if right else 0.0
+        board.steer.pos = -end if left else end if right else 0.0
         board.steer.vel = 0.0
 
     def _run(self):
