@@ -125,11 +125,20 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
 
             wait_for(healthy, 20.0, "every fake board healthy")
 
-            def command(action):
+            def answer(action):
                 assert control.wait_for_service(timeout_sec=10.0)
                 future = control.call_async(CanControl.Request(action=action, boards=["wrist"]))
                 wait_for(future.done, 10.0, action)
-                assert future.result().success, future.result().message
+                return future.result()
+
+            def command(action):
+                # the manager may hear the boards before it has found the driver's gate service
+                def reached():
+                    found = answer(action)
+                    return None if "set_boards is not available" in found.message else found
+
+                found = wait_for(reached, 20.0, f"the manager to find set_boards for {action}", 0.2)
+                assert found.success, found.message
 
             command("stop")  # through the moved gate service of the driver
             command("start")
