@@ -81,7 +81,8 @@ Every value of the YAML files in one tree: its meaning, the value on the rover a
 | one or more marked restart | off | off | on |
 
 - **Apply** changes the running rover and leaves the files.
-- **Save** also writes the files and copies them to the Pi.
+- **Save** also writes the files here and on the Pi, and says so. A file the Pi did not take is tried again every 10 s
+  while the dashboard is open. Other values that someone changed on the Pi stay.
 - **Apply and restart** writes the files and restarts the programs that read the values at their start, after a question
   that names them. Stop the rover first: nothing engages the brake. A change under CAN restarts the whole CAN system, and
   a wheel board is refused after a change of its values until it is flashed.

@@ -68,7 +68,6 @@ class TopBarText:
         text.append_text(cls.battery(snap))
         text.append("  CAN ", "dim")
         text.append_text(cls.buses(snap))
-        text.append_text(cls.health(snap.hardware.health))
         text.append("  ")
         text.append_text(cls.processes(snap))
         text.append("  ")
@@ -104,13 +103,6 @@ class TopBarText:
             text.append(bus.name[-1:] if bus.name.startswith("can") else bus.name, "dim")
             text.append(" ")
         return text if snap.buses else Text("-", "grey50")
-
-    @staticmethod
-    def health(health) -> Text:
-        """A heart in the colour of rover_health's verdict, grey while none is heard."""
-        known = health.level and not health.stale
-        colours = {"ok": "green", "warn": "yellow", "error": "bold red"}
-        return Text("♥", colours.get(health.level, "grey50") if known else "grey50")
 
     @staticmethod
     def processes(snap) -> Text:
@@ -179,6 +171,54 @@ class WheelWords:
         if known and value is not None:
             return form.format(value)
         return "—".rjust(len(form.format(0.0)))
+
+
+class ArmWords:
+    """The two lines of the box of an arm board. What does not fit its width is left out."""
+
+    GREY = "grey50"
+
+    @classmethod
+    def lines(cls, arm, width) -> Text:
+        if not arm.motors:
+            return cls._axis(arm)
+        rows = [cls._motor(m, arm.fresh, width) for m in arm.motors]
+        if len(rows) == 1:
+            rows.append(cls._switches(arm.motors[0], arm.fresh))
+        return Text("\n").join(rows)
+
+    @classmethod
+    def _axis(cls, arm) -> Text:
+        good = arm.axis == "closed loop"
+        style = "bold green" if good else "bold red" if "error" in arm.axis else "yellow"
+        text = Text()
+        text.append(arm.axis or "not heard", style if arm.axis else cls.GREY)
+        text.append("\n→ ", "dim")
+        if arm.asked is None:
+            return text.append("at rest", cls.GREY)
+        return text.append(f"{arm.asked:+.2f} rad/s", "cyan")
+
+    @classmethod
+    def _motor(cls, motor, fresh, width) -> Text:
+        text = Text()
+        text.append(f"{motor.name} ", "dim")
+        place = "—" if motor.place is None else f"{motor.place:.0f}"
+        amps = "—" if motor.amps is None else f"{motor.amps:.1f}A"
+        text.append(f"{place:>6}", "bold cyan" if fresh else cls.GREY)
+        text.append(f" {amps:>5}", "bold green" if fresh else cls.GREY)
+        if motor.pressed and width >= len(text.plain) + 5:
+            text.append(f" END{motor.pressed[0]}", "bold red")
+        elif motor.asked is not None and width >= len(text.plain) + 8:
+            text.append(f" → {motor.asked:+.2f}", "white")
+        return text
+
+    @classmethod
+    def _switches(cls, motor, fresh) -> Text:
+        if not fresh:
+            return Text("not heard", cls.GREY)
+        if motor.pressed:
+            return Text("end switch " + " ".join(map(str, motor.pressed)), "bold red")
+        return Text("ends free", "dim")
 
 
 class CommandWords:

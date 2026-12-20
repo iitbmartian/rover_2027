@@ -28,6 +28,7 @@ from panel.widgets.hardware_words import (
     PowerWords,
 )
 from panel.widgets.modals import Confirm
+from panel.widgets.words import TopBarText
 
 pytestmark = pytest.mark.unit
 
@@ -339,6 +340,33 @@ def test_screen_fits_without_scrollbars(size):
         assert len(screen.query(BatteryPlots)) == 1
 
     run(check, size=size)
+
+
+@pytest.mark.parametrize("size", [(100, 30), (140, 40)])
+def test_overview_shows_every_arm_board_with_its_values_and_graph(size):
+    async def check(app, pilot, hub):
+        await pilot.press("f1")
+        await pilot.pause(0.3)
+        said = {
+            name: str(app.query_one(f"#arm-words-{name}").render())
+            for name in ("shoulder", "elbow", "base", "wrist", "gripper")
+        }
+        assert "closed loop" in said["shoulder"] and "rad/s" in said["shoulder"]
+        assert "at rest" in said["elbow"] and "ends free" in said["base"]
+        assert "M1" in said["wrist"] and "M2" in said["wrist"]
+        assert "not heard" in said["gripper"]
+        for name in ("arm-plot-wrist", "plot-fl", "battery-amps-plot", "command"):
+            part = app.query_one(f"#{name}")
+            assert part.size.height >= 1 and app.screen.region.contains_region(part.region)
+
+    run(check, size=size)
+
+
+def test_the_top_bar_has_no_heart():
+    async def check(app, pilot, hub):
+        assert "♥" not in TopBarText.line(hub.snapshot()).plain
+
+    run(check)
 
 
 def test_overview_has_a_colour_key_for_wheels_and_two_battery_graphs():
