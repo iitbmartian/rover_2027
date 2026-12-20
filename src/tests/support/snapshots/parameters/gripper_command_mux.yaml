@@ -1,0 +1,13 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+gripper_command_mux:
+  ros__parameters:
+    board: gripper
+    controls_topic: hw/gripper/controls_command
+    bench_topic: hw/gripper/bench_command
+    source_topic: hw/gripper/command_source
+    command_topic: hw/gripper/command
+    command_depth: 1
+    safety_brake_topic: safety/brake
+    bench_hold: 0.5
+    check_period: 0.05
+    restart_delay: 0.5

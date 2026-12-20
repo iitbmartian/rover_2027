@@ -81,7 +81,7 @@ def test_the_sources_of_the_repository_hold_no_clash():
 def test_the_rule_reads_the_nodes_of_the_repository():
     classes = node_member_check.node_classes(node_member_check.parse(node_member_check.REPO))
     names = {c.name for _, c in classes}
-    assert {"Probe", "OperatorNode", "KeyboardNode", "MobilityHealthNode"} <= names
+    assert {"Probe", "OperatorNode", "KeyboardNode", "WheelControllerNode"} <= names
 
 
 @pytest.mark.parametrize(

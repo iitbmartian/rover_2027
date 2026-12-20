@@ -1,5 +1,5 @@
-"""teleop.launch.py starts the one input chosen, with the files of its device, and for the joystick
-includes the launch file of rover_joy."""
+"""teleop.launch.py starts the brake and the one input chosen, with the files of its device, and for
+the joystick includes the launch file of rover_joy."""
 
 import importlib.util
 from pathlib import Path
@@ -61,13 +61,13 @@ def files(node):
     return [Path(p).name for p in node["parameters"] if isinstance(p, str)]
 
 
-def test_input_offers_the_three_inputs_and_starts_with_the_keyboard():
+def test_input_offers_the_three_inputs_and_none_and_starts_with_the_keyboard():
     argument = next(
         e
         for e in load().generate_launch_description().entities
         if isinstance(e, DeclareLaunchArgument) and e.name == "input"
     )
-    assert argument.choices == ["keyboard", "keyboard_terminal", "joy"]
+    assert argument.choices == ["keyboard", "keyboard_terminal", "joy", "none"]
     assert argument.default_value[0].text == "keyboard"
 
 
@@ -79,8 +79,25 @@ def test_input_offers_the_three_inputs_and_starts_with_the_keyboard():
         ("joy", "teleop_joy"),
     ],
 )
-def test_each_input_starts_one_teleop_node_and_nothing_else(monkeypatch, kind, name):
-    assert list(started(monkeypatch, input=kind)) == [name]
+def test_each_input_starts_the_brake_then_one_teleop_node_and_nothing_else(monkeypatch, kind, name):
+    assert list(started(monkeypatch, input=kind)) == ["brake", name]
+
+
+def test_without_an_input_the_brake_runs_alone(monkeypatch):
+    nodes, included = run(monkeypatch, input="none")
+    assert list(nodes) == ["brake"] and included == []
+
+
+def test_the_brake_is_left_out_where_another_computer_runs_it(monkeypatch):
+    assert list(started(monkeypatch, input="joy", brake="false")) == ["teleop_joy"]
+
+
+def test_the_brake_comes_back_when_it_dies_with_the_limits_then_its_file(monkeypatch):
+    node = started(monkeypatch, input="none", params="/a/one.yaml, /a/two.yaml")["brake"]
+    assert (node["package"], node["executable"]) == ("rover_teleop", "brake")
+    assert node["respawn"] is True
+    assert files(node) == ["limits.yaml", "brake.yaml", "one.yaml", "two.yaml"]
+    assert node["parameters"][-1] == {"use_sim_time": False}
 
 
 def test_the_keyboard_includes_no_joystick_launch_file(monkeypatch):
@@ -144,3 +161,11 @@ def test_a_renamed_topic_reaches_the_node(monkeypatch, tmp_path):
     names.write_text("names: {cmd_vel_teleop: cmd_vel_operator}\n", encoding="utf-8")
     node = started(monkeypatch, input="keyboard", names=str(names))["teleop_rover_gui"]
     assert ("cmd_vel_teleop", "cmd_vel_operator") in node["remappings"]
+
+
+def test_a_renamed_brake_reaches_the_brake_and_the_input(monkeypatch, tmp_path):
+    names = tmp_path / "names.yaml"
+    names.write_text("names: {safety/brake: rover/brake}\n", encoding="utf-8")
+    nodes = started(monkeypatch, input="keyboard", names=str(names))
+    for node in nodes.values():
+        assert ("safety/brake", "rover/brake") in node["remappings"]

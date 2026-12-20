@@ -1,0 +1,35 @@
+# The current sensor of each motor of the STM32 boards. The boards send the raw ADC reading; their board nodes
+# turn it into amps with the values here and publish motor1.current and motor2.current of hw/<board>/state.
+# To change a sensor, change its name under `motors`, build and restart the board nodes. No board is flashed:
+# nothing here is part of a board's config hash.
+#
+#   sensor volts = zero_volts + amps * volts_per_amp        the sensor (profiles)
+#   pin volts    = sensor volts * gain + offset_volts       the op-amp between the sensor and the STM32 (amplifier)
+#   reading      = pin volts / volts * steps                the ADC (adc)
+#
+# PLACEHOLDER: the team has not given the op-amp's formula yet. 0.66 brings a 5 V sensor to the 3.3 V of the pin.
+# The amps are only as good as these values, so do not rely on them before they are checked on the bench.
+
+adc:
+  volts: 3.3                    # V at the top of the range
+  steps: 256                    # the firmware sends the top 8 of the 12 ADC bits
+
+amplifier:
+  gain: 0.66                    # below 0: the op-amp inverts
+  offset_volts: 0.0             # V added after the gain
+
+profiles:                       # ACS712 at 5 V, typical values; to be checked against the datasheet of the part fitted
+  5A: {volts_per_amp: 0.185, zero_volts: 2.5}
+  20A: {volts_per_amp: 0.100, zero_volts: 2.5}
+  30A: {volts_per_amp: 0.066, zero_volts: 2.5}
+
+# Board: motor: profile. A motor that is not listed has no sensor and its current is published as unknown (NaN).
+# With the output measured at 0 A: motor1: {profile: 20A, zero_volts: 2.47}
+motors:
+  fr: {motor1: 20A, motor2: 20A}        # steering, drive
+  fl: {motor1: 20A, motor2: 20A}
+  br: {motor1: 20A, motor2: 20A}
+  bl: {motor1: 20A, motor2: 20A}
+  wrist: {motor1: 20A, motor2: 20A}     # wrist_l, wrist_r
+  base: {motor1: 20A}
+  gripper: {motor1: 20A}

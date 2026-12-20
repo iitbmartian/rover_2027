@@ -23,7 +23,8 @@ types and meanings are examples, and the real ones are in the class:
 | `report` | 10 | `0x02A` | from board | a one-off report |
 
 Data is little endian: `value = raw * scale`, each field at its `offset` with its `type`, and `invalid` marks an
-unknown raw value. Decoding by hand: [debugging](debugging.md#decode-a-frame).
+unknown raw value. A `mask` picks the bits of the raw value that count and shifts them down to bit 0, so fields with
+masks that share no bit can share a byte; `invalid` is compared after the mask. Decoding by hand: [debugging](debugging.md#decode-a-frame).
 
 ## What the code does with an id
 
@@ -60,7 +61,7 @@ a safe frame. The classes that exist are the keys of `classes` in `configs/can/b
 `rover_configs` builds the parameters at build time: the driver gets, per class, the tx frames with `type`, `kind`,
 `length`, `safe`, `at_start` and `cancels`; the manager gets the rx and tx names and `message.<name>.type` and
 `.length`; the supervisor gets the full layouts for decoding and the heartbeat names of each class. A board node gets
-the rules of its own board ([rover_can_boards](../../src/hardware/can_bus/rover_can_boards/README.md)).
+the rules of its own board ([rover_can_boards](../../src/hardware/can/rover_can_boards/README.md)).
 Each node validates what it receives and stops with the parameter name when a value does not fit, for example an
 unknown `kind` or a length above 8.
 

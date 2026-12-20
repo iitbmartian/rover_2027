@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass, field
 
 HOST = re.compile(r"[A-Za-z0-9_][\w.-]*(@[A-Za-z0-9][\w.:-]*)?")  # never an option of ssh
-DRIVING = ("hardware", "mobility")  # the parts that make the whole stack
+DRIVING = ("hardware", "teleop", "mobility")  # the parts that make the whole stack
 NODE = re.compile(r"[a-z][a-z0-9_]{0,60}")
 SSH_FAILED = 255  # exit code of ssh itself
 
@@ -31,7 +31,7 @@ class PiState:
     can: dict = field(default_factory=dict)  # interface: up, down or missing
     parts: dict = field(default_factory=dict)  # part of rover.sh: its launch runs
     loops: bool = False  # mobility runs for the bench: wheel loops alone
-    own_joystick: bool = False  # mobility was started with a gamepad on the Pi
+    own_joystick: bool = False  # the teleop was started with a gamepad on the Pi
     recording: bool = False
     clock_behind: float = 0.0  # s the Pi's clock is behind this laptop's
 
@@ -69,9 +69,9 @@ class PiLink:
     def _probe_script(self):
         values = self._values
         # [r]os2: pgrep must not find the shell that runs this script
-        checks = {f"part {p}": f"[r]os2 launch {e} " for p, e in values["parts"].items()}
+        checks = {f"part {p}": f"[r]os2 launch {e}( |$)" for p, e in values["parts"].items()}
         checks["loops"] = "[r]os2 launch rover_bringup mobility.launch.py .*drive_nodes:="
-        checks["own_joystick"] = "[r]os2 launch rover_bringup mobility.launch.py .*input:=joy"
+        checks["own_joystick"] = "[r]os2 launch rover_teleop teleop.launch.py .*input:=joy"
         checks["recording"] = "[r]ecord_bag.py"
         lines = [
             f"if [ ! -e /sys/class/net/{bus} ]; then echo 'can {bus}=missing'; "

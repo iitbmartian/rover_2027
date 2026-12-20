@@ -1,6 +1,6 @@
 """Find a tuned YAML file of configs/ by its path below that folder.
 
-The mobility and safety files are ROS parameter files, so this class only says where one is.
+The mobility files are ROS parameter files, so this class only says where one is.
 It imports only the loader's constants, so node code and `rover_node_kit` may use it.
 """
 

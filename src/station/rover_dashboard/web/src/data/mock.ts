@@ -2,8 +2,7 @@
 // Scenario from the URL: ?scenario=link_lost or board_lost, the default is a healthy rover.
 import { config, limits } from "../config";
 import type { DataSource } from "./source";
-import type { BoardHealth, CameraAim, CameraAimRequest, CanHealth, Joy, ServiceReply, Twist, WheelFeedback } from "./types";
-import { DRIVE_VALID, STEER_VALID } from "./types";
+import type { BoardHealth, CameraAim, CameraAimRequest, CanHealth, Joy, ServiceReply, Twist, JointState } from "./types";
 
 export type Scenario = "normal" | "link_lost" | "board_lost";
 const COMMAND_TIMEOUT = 0.5; // s, as in rover_mobility
@@ -111,16 +110,17 @@ export class MockSource implements DataSource {
     this.emit(t.brake, { data: this.brake });
     this.emit(t.steer_mode, { data: this.mode });
     this.emit(t.wheel_odom, { pose: { ...this.pose }, twist: { linear: { x: vx, y: vy }, angular: { z: wz } } });
-    const feedback: WheelFeedback = {
-      modules: (["fl", "fr", "bl", "br"] as const).map((wheel) => ({
-        wheel,
-        steer_position: this.mode === "crab" ? Math.atan2(vy, vx || 1e-9) : 0,
-        drive_velocity: speed / WHEEL_RADIUS,
-        drive_current: 0.4 + speed * 1.8,
-        flags: lost(wheel) ? 0 : STEER_VALID | DRIVE_VALID,
-      })),
-    };
-    this.emit(t.wheel_feedback, feedback);
+    // as the real rover: nothing at all when a steering joint is missing, a drive joint left out
+    const wheels = (["fl", "fr", "bl", "br"] as const).filter((wheel) => !lost(wheel));
+    const steer = this.mode === "crab" ? Math.atan2(vy, vx || 1e-9) : 0;
+    if (wheels.length === 4) {
+      const joints: JointState = {
+        name: [...wheels.map((w) => `${w}_steer`), ...wheels.map((w) => `${w}_drive`)],
+        position: [...wheels.map(() => steer), ...wheels.map(() => 0)],
+        velocity: [...wheels.map(() => 0), ...wheels.map(() => speed / WHEEL_RADIUS)],
+      };
+      this.emit(t.joint_states, joints);
+    }
 
     const boards: BoardHealth[] = BOARDS.map(([name, node_id]) => {
       const state = this.stopped.has(name) ? 4 : lost(name) ? 3 : 1;
@@ -142,13 +142,16 @@ export class MockSource implements DataSource {
     this.emit(t.can_health, health);
 
     for (const [topic, board, ready] of [[t.shoulder, "shoulder", true], [t.elbow, "elbow", false]] as const) {
-      this.emit(topic, { board, axis_error: 0, axis_state: ready ? 8 : 1, position_estimate: 1.2, velocity_estimate: 0 });
+      this.emit(topic, { board, axis_error: 0, axis_state: ready ? 8 : 1 });
     }
     this.emit(t.arm_state, { mode: "joint", brake: this.brake, ready_boards: ["wrist", "base", "shoulder"], waiting: ["elbow: axis state 1"] });
     this.emit(t.arm_command, { name: ["shoulder", "elbow", "wrist_l", "wrist_r", "base_1", "base_2"], position: [], velocity: [0.03, 0, 0.2, -0.2, 0, 0] });
-    const motor = (angle: number, current: number) => ({ angle, velocity: NaN, current, limit1: 0, limit2: -1 });
-    this.emit(t.wrist, { board: "wrist", motor1: motor(10432, 212), motor2: motor(9981, 208) });
-    this.emit(t.base, { board: "base", motor1: motor(5120, 190), motor2: motor(NaN, NaN) });
+    const motor = (count: number, current: number) => ({
+      current, limit1: 0, limit2: -1, board_time: 0, board_time_range: 64,
+      encoder: { count, range: 65536 }, magnetic_encoder: { count: NaN, range: 4096 }, imu: { gyro_rate: NaN },
+    });
+    this.emit(t.wrist, { board: "wrist", motor1: motor(10432, 1.2), motor2: motor(9981, 0.8) });
+    this.emit(t.base, { board: "base", motor1: motor(5120, 2.1), motor2: motor(NaN, NaN) });
 
     this.emit(t.power_box, { current: 6.2 + speed * 8, battery_voltage: 23.7, temperature: 34.5, humidity: 48 });
     this.emit(t.computer_pi, {
@@ -157,6 +160,7 @@ export class MockSource implements DataSource {
     });
     const status = (name: string, level: number, message: string) => ({ name, level, message, values: [] });
     this.emit(t.health_computers, { status: [status("health/computers", 1, "pi: an under-voltage happened since boot")] });
-    this.emit(t.health_mobility, { status: [status("mobility/health", 0, "ok")] });
+    this.emit(t.health_mobility, { status: [status("joint_states", 0, "ok")] });
+    this.emit(t.drive_state, { state: this.brake ? 3 : 1, brake: this.brake, steer_mode: this.mode, reason: this.brake ? "brake engaged, wheels held still" : "" });
   }
 }

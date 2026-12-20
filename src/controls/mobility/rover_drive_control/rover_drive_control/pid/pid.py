@@ -3,7 +3,7 @@
 Output is an effort u in [-out_limit, out_limit]: PWM duty on the real rover, turned into torque by
 a motor model in a simulator.
 
-    u = kv*sp + ks*sign(sp) + kr*d(sp)/dt + kp*e + I - kd*d(measurement)/dt (low passed)
+    u = kv*sp + kr*d(sp)/dt + kp*e + I - kd*d(measurement)/dt (low passed)
 
 The integrator only grows while that does not push a saturated output further, and is clamped to
 i_limit. With a setpoint near zero it is clamped to hold_i_limit instead, so a parked wheel brakes
@@ -67,7 +67,7 @@ class Pid:
         if not math.isfinite(setpoint_rate):
             setpoint_rate = 0.0
         sign = 0.0 if abs(setpoint) < g.zero_setpoint_eps else math.copysign(1.0, setpoint)
-        ff = g.kv * setpoint + g.ks * sign + g.kr * setpoint_rate
+        ff = g.kv * setpoint + g.kr * setpoint_rate
         p = g.kp * error
 
         limit = g.i_limit
@@ -86,6 +86,14 @@ class Pid:
             step = g.slew_rate * dt
             u = Numbers.clamp(u, self.output - step, self.output + step)
         return self._keep(u)
+
+    def feed_forward(self, setpoint):
+        """The effort of the setpoint alone, for a loop without a measurement. The integrator
+        and the derivative start again from nothing when the measurement returns."""
+        self.reset()
+        if not math.isfinite(setpoint):
+            return 0.0
+        return self._keep(Numbers.clamp(self.g.kv * setpoint, -self.g.out_limit, self.g.out_limit))
 
     def _keep(self, u):
         """u as the new output, unless finite but absurd inputs overflowed: then reset."""

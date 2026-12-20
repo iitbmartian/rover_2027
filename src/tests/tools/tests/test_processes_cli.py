@@ -55,7 +55,7 @@ def test_up_with_a_process_starts_processes_not_the_dashboard(dry):
     assert commands(lines) == [
         "ros2 launch rover_can_bus can.launch.py",
         "ros2 launch rover_can_boards boards.launch.py boards:=fr,fl,br,bl,wrist,shoulder,"
-        "elbow,base",
+        "elbow,base,gripper",
     ]
 
 
@@ -63,15 +63,17 @@ def test_up_from_the_laptop_goes_to_each_computer_over_ssh(dry):
     code, lines = dry("up", "nav", "--computer", "laptop")
     ssh = commands(lines)
     assert code == 0 and len(ssh) == 2
-    assert ssh[0].endswith("cd ~/rover_2027_main && tools/rover up --here --plain can boards")
+    assert ssh[0].endswith("cd ~/rover_2027 && tools/rover up --here --plain can boards joints")
     assert "<pi-address>" in ssh[0] and "<nuc-address>" in ssh[1]
-    assert ssh[1].endswith("tools/rover up --here --plain loops drive localization nav")
+    assert ssh[1].endswith("tools/rover up --here --plain brake loops drive localization nav")
 
 
 def test_a_simulator_starts_every_process_here_and_ignores_the_computers(dry):
     code, lines = dry("up", "drive", "--sim", "gazebo", "--computer", "pi")
     assert code == 0
-    assert [c.split()[3] for c in commands(lines)] == ["sim.launch.py", "mobility.launch.py"]
+    files = [c.split()[3] for c in commands(lines)]
+    assert files == ["teleop.launch.py", "sim.launch.py", "mobility.launch.py"]
+    assert "input:=none" in commands(lines)[0]  # the brake alone
     assert not any(c.startswith("ssh") for c in commands(lines))
 
 
@@ -126,7 +128,8 @@ def test_status_lists_every_process_with_its_computer(dry):
     code, lines = dry("status", "--plain", "--computer", "laptop")
     text = "\n".join(lines)
     assert code == 0 and text.startswith("Rover  laptop  domain 10")
-    for name in ("can", "boards", "loops", "drive", "teleop", "nav", "camera", "health"):
+    names = "can boards joints brake loops drive teleop nav camera health"
+    for name in names.split():
         assert name in text
     assert "sim " not in text  # the simulator is no process of the rover
     assert "jetson" in text and "wheel_controller" not in text
@@ -161,3 +164,29 @@ def test_a_launch_argument_after_an_option_replaces_it_in_the_simulator_too(dry)
     assert code == 0 and "gui:=false" in text and "gui:=true" not in text
     sim = next(line for line in lines if "sim.launch.py" in line)
     assert sim.count(" gui:=") == 1  # teleop_gui is another argument
+
+
+def test_a_simulator_starts_its_launch_with_its_own_parameters(dry):
+    for simulator in ("gazebo", "unity"):
+        code, lines = dry("up", "drive", "--sim", simulator, "--computer", "laptop", "--plain")
+        brake, sim, mobility = commands(lines)
+        assert code == 0
+        assert f"configs/mobility/parameters/{simulator}.yaml" in brake
+        assert f"sim.launch.py sim:={simulator}" in sim
+        assert f"mobility.launch.py parameters:={simulator} " in mobility
+        assert "domain:=" not in "\n".join(commands(lines))
+
+
+def test_unity_has_no_world_or_window_and_gazebo_has_both(dry):
+    sim = {}
+    for simulator in ("gazebo", "unity"):
+        lines = dry("up", "drive", "--sim", simulator, "--computer", "laptop", "--plain")[1]
+        sim[simulator] = next(line for line in lines if "sim.launch.py" in line)
+    assert "world:=flat.sdf" in sim["gazebo"] and "gui:=true" in sim["gazebo"]
+    assert "world:=" not in sim["unity"] and "gui:=" not in sim["unity"]
+
+
+def test_the_wheel_joints_and_the_description_are_one_launch_on_the_rover(dry):
+    code, lines = dry("up", "joints", "--here", "--computer", "pi")
+    assert code == 0
+    assert commands(lines) == ["ros2 launch rover_bringup joints.launch.py domain:=hardware"]

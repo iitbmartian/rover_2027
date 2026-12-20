@@ -18,7 +18,7 @@
 <text x="150" y="212.6" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">arm_mode</text>
 <text x="150" y="232.7" font-size="12" fill="#475569" text-anchor="middle">arm/mode, arm/modes</text>
 <polygon points="605,174 815,174 825,184 825,249 815,259 605,259 595,249 595,184" fill="#e9e3fa" stroke="#7c3aed" stroke-width="2"/>
-<text x="710" y="202.1" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">rover_safety:</text>
+<text x="710" y="202.1" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">rover_teleop:</text>
 <text x="710" y="223.1" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">brake</text>
 <text x="710" y="243.2" font-size="12" fill="#475569" text-anchor="middle">safety/brake</text>
 <polygon points="430,349 506.8,386.8 430,424.6 353.2,386.8" fill="#f4eade" stroke="#d97706" stroke-width="2"/>

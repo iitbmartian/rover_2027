@@ -23,10 +23,19 @@ to `~/.bashrc` for tab completion. On Windows the command runs in Docker: see [t
 ## Simulation
 
 ```bash
-rover sim                          # Gazebo, flat world, with a keyboard window
+rover sim                          # Gazebo, flat world: the simulator and the rover's joints
 rover sim marsyard.sdf             # other worlds: bars, ledge, empty_world
-rover sim marsyard.sdf --autonomy  # adds EKF, SLAM and Nav2, with RViz to send goals
 ```
+
+The simulator starts no brake and no controls. Start them in two more terminals, then the keyboard window opens:
+
+```bash
+ros2 launch rover_teleop teleop.launch.py params:=configs/mobility/parameters/gazebo.yaml
+ros2 launch rover_bringup mobility.launch.py parameters:=gazebo
+```
+
+The EKF, SLAM and Nav2 start by hand too: [autonomy in Gazebo](src/autonomy/rover_nav2/README.md#autonomy-in-gazebo).
+All the launch files, for the rover, Gazebo and Unity: [rover_bringup](src/bringup/rover_bringup/README.md#launch-files).
 
 In the keyboard window: `W` `S` drive, `A` `D` steer, `1` to `4` steering mode, `Space` stop, `X` brake. A gamepad:
 `ros2 launch rover_teleop teleop.launch.py input:=joy`. Every key and button:
@@ -45,7 +54,7 @@ PI=<user>@<pi-address> tools/pi/sync.py   # laptop: copy your changes to the Pi 
 On the Pi, after every boot:
 
 ```bash
-cd ~/rover_2027_main           # rover build put install/setup.bash in ~/.bashrc
+cd ~/rover_2027                # rover build put install/setup.bash in ~/.bashrc
 sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh   # brings up can0, 500 kbit/s
 rover stack start input=none   # CAN, boards and drive stack; the brake starts released
 rover can doctor               # PASS, WARN or FAIL for every bus and board, with the fix
@@ -65,7 +74,7 @@ rover stack joy                # the Logitech F310: Start releases and engages t
 | Right stick, LT and RT, D-pad, X B Y A | arm joints |
 
 Stop with `rover stack stop`. Record with `rover stack record <name>`; the bags stay on the Pi.
-One board on the bench, without the drive stack: `rover stack start boards` and `tools/pi/bench_gui.py`
+One board on the bench, without the drive stack: `rover stack start boards` and `rover bench`
 ([section 7](tools/pi/README.md#7-test-one-board)).
 
 ## Development
@@ -82,7 +91,7 @@ A new package: `rover create <group> <name>`, which also makes its test folders.
 | Task | Command |
 |---|---|
 | list topics, nodes, the graph | `rover topics`, `rover nodes`, `rover graph` |
-| see the drive's health | `rover ros2 topic echo /mobility/health` |
+| see the drive's state | `rover ros2 topic echo /mobility/state` |
 | see the CAN buses | `rover can status`, `rover can doctor` |
 | stop the rover from a terminal | `rover ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}"` |
 | record, replay | `rover bag record [topic ...]`, `rover bag play <bag>` |
@@ -100,7 +109,7 @@ Everything else: `rover help`.
 | laptop and Pi do not see each other's topics | the same `ROS_DOMAIN_ID` on both, and the same network |
 | `can0` is down or `ERROR-PASSIVE` | run `setup_can.sh` again; `ERROR-PASSIVE` means no board answers: check power and wiring |
 | `rover can doctor` says a board is not ready | its firmware `CONFIG_HASH` differs from `configs/`: reflash it ([tools/pi](tools/pi/README.md#3-flash-the-boards)) |
-| a wheel steers away from its target | a wheel direction is reversed: `cmd_sign` of the wheel in [real_drive.yaml](configs/mobility/targets/real_drive.yaml) |
+| a wheel steers away from its target | a wheel direction is reversed: `cmd_sign` and `read_sign` of the wheel in [wheels.yaml](configs/joints/mobility/wheels.yaml) |
 
 ## Repository layout
 

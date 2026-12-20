@@ -18,8 +18,8 @@ class Launch:
     """One ros2 launch file of a process.
 
     Example:
-        Launch("rover_bringup", "mobility.launch.py", ("domain:=real",), ("wheel_controller",),
-               argument="drive_nodes")
+        Launch("rover_bringup", "mobility.launch.py", ("parameters:=gazebo",),
+               ("wheel_controller",), argument="drive_nodes")
     """
 
     package: str

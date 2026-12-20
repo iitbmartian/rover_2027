@@ -1,32 +1,28 @@
 """Fake boards on vcan0 that behave as the board firmware does: what they answer, when they send,
 and their quirks. Frame bytes are built the way the firmware builds them."""
 
-import struct
 import threading
 import time
 
 from can_boards import SHIFT, Boards, can_id  # the raw socket of the driver's tests
-from configs_values import CONFIG, kind, node_id
+from configs_values import CONFIG, node_id
 from rover_fakes.wheels.wheel_board import FakeWheelBoard
 
-WHEELS = tuple(node_id(w) for w in ("fr", "fl", "br", "bl"))
-WRIST, BASE = node_id("wrist"), node_id("base")
-PERIODS = {  # s between readings
-    board: CONFIG.can_class(name).frame(frame).period
-    for board, name, frame in (
-        ("wheel", "wheel", "sensors"),
-        ("wrist", "wrist", "feedback"),
-        ("base", "base", "feedback"),
-    )
+# every STM32 board runs the same firmware, so all of them answer and send alike
+STM32 = ("fr", "fl", "br", "bl", "wrist", "base", "gripper")
+WHEELS = tuple(node_id(w) for w in STM32[:4])
+STM32_NODES = tuple(node_id(name) for name in STM32)
+WRIST, BASE, GRIPPER = node_id("wrist"), node_id("base"), node_id("gripper")
+PERIODS = {  # s between the readings of every board
+    "stm32": CONFIG.can_class("stm32").frame("motor1_sensors").period,
 }
 
 
 def release_brake(probe, period=0.5):
     """Publish safety/brake as released on a timer, as the brake node does at 2 Hz.
 
-    The arm boards need no publisher to move (a silent brake engages nothing); this one makes the
-    released state explicit for the tests that send them commands. The wheel node does not obey
-    the brake as shipped (obey_brake false in wheels.yaml).
+    The command muxes are the ones that read the brake; this one makes the released state explicit
+    for the tests that send commands.
 
     Example:
         >>> release_brake(probe)  # doctest: +SKIP
@@ -39,7 +35,7 @@ def release_brake(probe, period=0.5):
 
 class FirmwareBoards(Boards):
     def __init__(self):
-        self.wheels = {node_id(w): FakeWheelBoard(w) for w in ("fr", "fl", "br", "bl")}
+        self.boards = {node_id(name): FakeWheelBoard(name) for name in STM32}
         self.silent = set()  # nodes that are off
         self._done = threading.Event()
         super().__init__()
@@ -58,8 +54,8 @@ class FirmwareBoards(Boards):
 
     def power_on(self, node):
         """The board starts again: motors at zero, no command known, as after a reset."""
-        if node in self.wheels:
-            self.wheels[node].reboot()
+        if node in self.boards:
+            self.boards[node].reboot()
         self.silent.discard(node)
 
     def _put(self, node, kind, data):
@@ -68,34 +64,20 @@ class FirmwareBoards(Boards):
 
     def _answer(self, ident, data):
         node, got = ident >> SHIFT, ident & (1 << SHIFT) - 1
-        total = (data[0] + data[1]) if len(data) >= 2 else 0
-        if node in WHEELS:
-            if node in self.silent:
-                return  # off: it hears nothing
-            for frame_type, reply in self.wheels[node].receive(got, data, time.monotonic()):
+        if node in self.boards and node not in self.silent:  # off: it hears nothing
+            for frame_type, reply in self.boards[node].receive(got, data, time.monotonic()):
                 self._put(node, frame_type, reply)
-        elif node == WRIST and got == kind("wrist", "heartbeat"):
-            self._put(node, kind("wrist", "heartbeat_reply"), struct.pack("<H", total))
-        elif node == BASE and got == kind("base", "heartbeat"):
-            self._put(node, kind("base", "heartbeat_reply"), bytes([total & 0xFF]))  # a uint8 sum
-
-    def _readings(self, board):
-        if board == "wheel":
-            for node, wheel in self.wheels.items():
-                self._put(node, *wheel.sensors())
-        elif board == "wrist":
-            self._put(
-                WRIST, kind("wrist", "feedback"), struct.pack("<HHHH", 0x1234, 0xFFFF, 4095, 513)
-            )
-        else:
-            self._put(BASE, kind("base", "feedback"), struct.pack("<HHH", 0xBEEF, 4999, 2748))
 
     def limit(self, left, right):
-        """The base reports a limit switch change."""
-        self._put(BASE, kind("base", "limit"), bytes([left, right]))
+        """The limit switches of the link base change: its motor 1 reports them in every frame.
+        limit1 (left) is the end of a negative duty, limit2 (right) of a positive one."""
+        board = self.boards[BASE]
+        end = board.limit_angle + 0.005
+        board.steer.pos = -end if left else end if right else 0.0
+        board.steer.vel = 0.0
 
     def _run(self):
-        due = dict.fromkeys(PERIODS, 0.0)
+        due = 0.0
         last = time.monotonic()
         while not self._done.wait(0.002):
             rows = self.rows[self._seen :]
@@ -103,11 +85,16 @@ class FirmwareBoards(Boards):
             for _, ident, data in rows:
                 self._answer(ident, data)
             now = time.monotonic()
-            for node, wheel in self.wheels.items():
-                for frame in wheel.step(min(now - last, 0.02), now):
-                    self._put(node, *frame)
+            for board in self.boards.values():
+                board.step(min(now - last, 0.02), now)
             last = now
-            for board, period in PERIODS.items():
-                if now >= due[board]:
-                    due[board] = now + period
-                    self._readings(board)
+            if now >= due:
+                due = now + PERIODS["stm32"]
+                self._readings("stm32")
+
+    def _readings(self, board_class):
+        """Both sensor frames of every board of a class, now."""
+        now = time.monotonic()
+        for node, board in self.boards.items():
+            for frame in board.sensors(now):
+                self._put(node, *frame)

@@ -25,7 +25,7 @@ Bags, logs and video stay outside git.
 |---|---|
 | checks before every rover test, steering zero, open hardware questions | [board firmware](../hardware/board-firmware.md#before-every-rover-test) |
 | arm motor map and signs, gear ratios, arm zero offsets and limits | [boards.yaml](../../configs/arm/boards.yaml), `axes` of the same file for the ODrives |
-| steering offsets, wheel signs | [real_drive.yaml](../../configs/mobility/targets/real_drive.yaml) |
+| steering zeros, wheel signs | [sensors.yaml](../../configs/joints/mobility/calibration/sensors.yaml) (`magnet_zero`, `magnet_sign`, `quad_sign`) and [wheels.yaml](../../configs/joints/mobility/wheels.yaml) (`cmd_sign`, `read_sign`) |
 | drive motor constants | [rover_motors.yaml](../../src/description/rover_description/config/rover_motors.yaml) |
-| software brake and its reach | [rover_drive_control](../../src/controls/mobility/rover_drive_control/README.md#brake) |
+| software brake and its reach | [rover_teleop](../../src/controls/teleop/rover_teleop/README.md#the-brake) |
 | launch files | [rover_bringup](../../src/bringup/rover_bringup/README.md) |

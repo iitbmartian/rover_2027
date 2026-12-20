@@ -55,25 +55,49 @@ class FieldLayout:
             return 0, (1 << bits) - 1
         return -(1 << (bits - 1)), (1 << (bits - 1)) - 1
 
+    @property
+    def shift(self):
+        """Bits a masked value sits above bit 0 of the raw value: the mask's lowest set bit."""
+        return 0 if not self.mask else (self.mask & -self.mask).bit_length() - 1
+
     def write(self, data, value):
-        """Put `value` into `data`; None writes the marker. ValueError if it does not fit."""
+        """Put `value` into `data`; None writes the marker. ValueError if it does not fit.
+
+        A masked field changes only the bits of its mask and keeps the others of its bytes.
+        """
         if value is None and self.invalid is None:
             raise ValueError(f"{self.name} has no marker for an unknown value")
         raw = self.invalid if value is None else value / self.scale
         if self.type != "float32":
             raw = round(raw)
+        if self.mask is not None:
+            self._write_masked(data, raw)
+            return
         try:
             struct.pack_into(FORMATS[self.type], data, self.offset, raw)
         except struct.error as error:
             raise ValueError(f"{self.name}: {value} does not fit {self.type}") from error
 
+    def _write_masked(self, data, counted):
+        """OR the counted value, shifted up into the mask, over the bits of the mask in `data`."""
+        if not 0 <= counted <= self.mask >> self.shift:
+            raise ValueError(f"{self.name}: {counted} does not fit the mask {self.mask:#x}")
+        unsigned = "<" + FORMATS[self.type][1].upper()
+        whole = struct.unpack_from(unsigned, data, self.offset)[0]
+        whole = (whole & ~self.mask) | (counted << self.shift)
+        struct.pack_into(unsigned, data, self.offset, whole)
+
     def read(self, data):
-        """The value in `data`, or None for the unknown marker."""
+        """The value in `data`, or None for the unknown marker.
+
+        A masked field counts only the bits of its mask, shifted down to bit 0; the marker is
+        compared with that count.
+        """
         raw = struct.unpack_from(FORMATS[self.type], data, self.offset)[0]
+        if self.mask is not None:
+            raw = (raw & self.mask) >> self.shift
         if raw == self.invalid:
             return None
-        if self.mask is not None:
-            raw &= self.mask
         return raw * self.scale
 
 
@@ -173,20 +197,12 @@ class Node:
 
 
 @dataclass(frozen=True)
-class Board:
-    """One board's calibration, as the loader reads it; read only."""
-
-    name: str
-    values: MappingProxyType
-
-
-@dataclass(frozen=True)
 class BoardSpec:
     """One board of can/boards.yaml with its three layers merged: defaults, class and board."""
 
     name: str
     class_name: str
-    messages: str  # stm32 or odrive: the message pair of the board's node
+    messages: str  # stm32, stm32_servo or odrive: the message pair of the board's node
     layers: MappingProxyType  # the merged values, {board} and {bus} filled in
 
 
@@ -198,12 +214,15 @@ class RoverConfig:
     buses: tuple  # of Bus
     nodes: tuple  # of Node, in file order
     classes: tuple  # of CanClass
-    boards: tuple  # of Board
     mcp2515_timing: tuple  # of (crystal_hz, (cnf1, cnf2, cnf3))
     unconfirmed: tuple  # of (file, dotted key)
     specs: tuple = ()  # of BoardSpec, in file order
     # defaults.topics of boards.yaml: rx, tx, health, ...
     topics: MappingProxyType = dataclasses.field(default_factory=lambda: MappingProxyType({}))
+    # {(board, motor1 or motor2): CurrentSensor} of can/current_sensors.yaml
+    current_sensors: MappingProxyType = dataclasses.field(
+        default_factory=lambda: MappingProxyType({})
+    )
 
     def bus(self, name):
         """The Bus of that name; KeyError if there is none."""
@@ -212,6 +231,10 @@ class RoverConfig:
     def node(self, name):
         """The Node of that name; KeyError if there is none."""
         return {n.name: n for n in self.nodes}[name]
+
+    def current_sensor(self, board, motor):
+        """The CurrentSensor of a motor, None for one without a sensor."""
+        return self.current_sensors.get((board, motor))
 
     def topic(self, board, key):
         """The topic `key` (rx, tx, health, ...) of a board: the pattern of boards.yaml with the
@@ -233,10 +256,6 @@ class RoverConfig:
     def can_class(self, name):
         """The CanClass of that name; KeyError if there is none."""
         return {c.name: c for c in self.classes}[name]
-
-    def board(self, name):
-        """The Board of that name; KeyError if there is none."""
-        return {b.name: b for b in self.boards}[name]
 
     def frame(self, node, frame):
         """The FrameLayout `frame` of a node's class."""

@@ -23,18 +23,26 @@ isolate_domain()
 
 @pytest.mark.rostest
 def generate_test_description():
-    path = get_package_share_directory("rover_bringup") + "/launch/mobility.launch.py"
+    # joints.launch.py domain:=unity and mobility.launch.py with unity_lockstep.yaml
+    path = get_package_share_directory("rover_fakes") + "/launch/unity.launch.py"
     stack = launch.actions.IncludeLaunchDescription(
         PythonLaunchDescriptionSource(path),
         launch_arguments={
-            "domain": "unity",
             "unity_control": "effort",
-            "start_endpoint": "false",
             "lockstep": "true",
             "link": "rover",
         }.items(),
     )
-    return launch.LaunchDescription([stack, launch_testing.actions.ReadyToTest()])
+    path = get_package_share_directory("rover_teleop") + "/launch/teleop.launch.py"
+    brake = launch.actions.GroupAction(
+        [
+            launch.actions.IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(path), launch_arguments={"input": "none"}.items()
+            )
+        ],
+        forwarding=False,
+    )
+    return launch.LaunchDescription([brake, stack, launch_testing.actions.ReadyToTest()])
 
 
 class TestLockstep(unittest.TestCase):

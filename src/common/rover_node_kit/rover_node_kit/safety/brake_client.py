@@ -1,4 +1,4 @@
-"""Ask the brake node of rover_safety to stop or release, and report the answer."""
+"""Ask the brake node of rover_teleop to stop or release, and report the answer."""
 
 from rclpy.clock import Clock, ClockType
 from std_srvs.srv import SetBool

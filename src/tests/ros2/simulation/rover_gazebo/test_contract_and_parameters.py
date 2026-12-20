@@ -14,7 +14,7 @@ SHARE = Path(get_package_share_directory("rover_gazebo"))
 
 def test_the_nodes_match_the_contract(ros):
     watcher = Probe("contract_watcher")
-    nodes = [GtOdomTfNode()]  # the board emulator is in rover_drive_adapter_kit
+    nodes = [GtOdomTfNode()]  # the simulator adapter base is in rover_drive_adapter_kit
     names = [n.get_name() for n in nodes]
     with ros.running(watcher, *nodes):
         contract = load_contract(SHARE / "contract.yaml")

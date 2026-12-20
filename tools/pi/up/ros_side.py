@@ -1,11 +1,9 @@
-"""The ROS half of rover_up.py: the brake at all times, and the bench while its screen is open."""
+"""The ROS half of rover_up.py: the brake, the drive keys, the goals and the parameters."""
 
 import threading
 import time
 
 import rclpy
-from bench.bench_link import BRAKE, BRAKE_REQUEST
-from bench.bench_parts import BenchParts
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.signals import SignalHandlerOptions
 from rover_node_kit.node.qos import LATCHED, STATE_SUB
@@ -16,8 +14,9 @@ from params.param_client import ParamClient
 from up.drive_session import DriveSession, DriveTimes
 from up.nav_side import NavSide
 
+BRAKE, BRAKE_REQUEST = "safety/brake", "safety/brake_request"
 ANSWER_WAIT = 3.0  # s for the brake node to answer
-SPINS = 10  # callbacks per round while the bench is open: about 800 messages a second come in
+SPINS = 3  # callbacks per round
 
 
 class RosSide:
@@ -28,9 +27,8 @@ class RosSide:
         ros.request_brake(True)  # "brake engaged"
     """
 
-    def __init__(self, repo, max_duty, settings, joystick):
-        """max_duty: of a wheel on the Bench, None for the one in configs/bench. settings: the
-        target's drive settings file. joystick(): True while it drives."""
+    def __init__(self, settings, joystick):
+        """settings: the target's drive settings file. joystick(): True while it drives."""
         rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
         self._executor = SingleThreadedExecutor()
         self._node = rclpy.create_node("rover_up")
@@ -40,18 +38,11 @@ class RosSide:
         self._client = self._node.create_client(SetBool, BRAKE_REQUEST)
         self._executor.add_node(self._node)
 
-        parts = BenchParts(repo / "configs", max_duty)
-
-        def make():
-            node = parts.node()
-            self._executor.add_node(node)
-            return node
+        self.lock = threading.RLock()  # the callbacks of every node run in the one thread below
 
         def drop(node):
             self._executor.remove_node(node)
             node.destroy_node()
-
-        self.bench = parts.session(make, drop)
 
         def make_teleop():
             from rover_teleop.keyboard.keyboard_node import KeyboardNode
@@ -62,12 +53,11 @@ class RosSide:
             self._executor.add_node(node)
             return node
 
-        # the lock is shared: the callbacks of every node run in the one thread below
         self.drive = DriveSession(
-            make_teleop, drop, joystick, DriveTimes(), time.monotonic, self.bench.lock
+            make_teleop, drop, joystick, DriveTimes(), time.monotonic, self.lock
         )
-        self.nav = NavSide(self._node, self.bench.lock)
-        self.params = ParamClient(self._node, self.bench.lock)
+        self.nav = NavSide(self._node, self.lock)
+        self.params = ParamClient(self._node, self.lock)
         self._going = True
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
@@ -75,7 +65,7 @@ class RosSide:
     @property
     def node(self):
         """The rclpy node, for readers that add subscriptions: their callbacks run in this
-        thread, under bench.lock."""
+        thread, under lock."""
         return self._node
 
     def _on_brake(self, msg):
@@ -90,15 +80,13 @@ class RosSide:
         """A latched value outlives its node: without one the brake is unknown, not engaged."""
         if self._node.count_publishers(BRAKE) == 0:
             self._brake = None
-            if self.bench.open:
-                self.bench.forget_brake()
 
     def request_brake(self, engage):
         """Ask the brake node and wait for its words; ValueError when it does not do it."""
         if not self._client.service_is_ready():
             raise ValueError("the brake node is not running")
         answered = threading.Event()
-        with self.bench.lock:
+        with self.lock:
             future = self._client.call_async(SetBool.Request(data=engage))
         future.add_done_callback(lambda _: answered.set())
         if not answered.wait(ANSWER_WAIT):
@@ -111,14 +99,13 @@ class RosSide:
     def _loop(self):
         next_look = 0.0
         while self._going:
-            with self.bench.lock:
-                for _ in range(SPINS if self.bench.open else 3):
+            with self.lock:
+                for _ in range(SPINS):
                     self._executor.spin_once(timeout_sec=0.0)
                 now = time.monotonic()
                 if now >= next_look:
                     next_look = now + 0.5
                     self._forget_dead_brake()
-                self.bench.tick(now)
                 self.drive.tick(now)
             time.sleep(0.005)
 
@@ -126,6 +113,5 @@ class RosSide:
         self._going = False
         self._thread.join(2.0)
         self.drive.shut()
-        self.bench.shut()
         self._node.destroy_node()
         rclpy.try_shutdown()

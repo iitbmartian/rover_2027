@@ -58,7 +58,7 @@ Never call a service synchronously inside a callback.
 - Board data has the board in its name: `can/<board>/rx` and `tx` for raw frames, `hw/<board>/<what>`
   (`state`, `command`, `health`) for what its board node decodes, is sent or reports (`hw/fr/state`, `hw/fr/command`,
   `hw/elbow/state`). A board node is named `<board>_board`. The names are `defaults.topics` of `configs/can/boards.yaml`,
-  their only home. `wheel_boards` and `arm_boards` are the control nodes that talk to `hw/`; `mobility/` and the
+  their only home. `wheel_joints` and `arm_boards` are the nodes that talk to `hw/`; `mobility/` and the
   nodes above them never see it.
 - Every instance of a role follows one pattern, the first one included. Nodes are `<role>_<instance>`
   (`can_bus_can0`, `can_manager_can1`), topics `<area>/<instance>/<thing>` (`can/can0/health`), and a node's services

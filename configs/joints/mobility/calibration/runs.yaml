@@ -1,0 +1,27 @@
+# How the calibration windows (`rover calibrate sensors`, `rover calibrate filter`) turn a motor. Every
+# run is asked of the Bench, so the boxes of configs/bench/boards.yaml limit the duty. Read at every
+# run: a change needs no build and no restart. What the runs measure is written to sensors.yaml and
+# filter.yaml beside this file.
+runs:
+  hold: 2.0              # s of one request to the Bench, asked for again at half of it: a window that dies
+                         # or loses the network stops the motor within it; at most max_seconds of the box
+  record_folder: ~/rover_data/calibration   # every recording, on the computer that calibrates, to fit again later
+  # step signs: the wheel is turned a little each way
+  signs: {duty: 0.1, seconds: 2.0}
+  # step sweep: the steering turned from end to end and back with the drive motor still
+  sweep:
+    duty: 0.4            # 0 to 1
+    passes: 3            # one end to the other and back counts as one; the last is not used for the fit
+    pass_seconds: 30.0   # s, the longest one way. The end of the travel ends it earlier
+    still_seconds: 1.0   # s: a steering that turned less than still_counts in it is at its end
+    still_counts: 60     # quadrature counts
+  # step zero: the mean of the magnet over this long is the zero
+  zero: {seconds: 1.0}
+  # step drive counts per turn: the wheel is turned by hand, nothing is driven
+  drive: {turns: 5}
+  # the filter window: the wheel stands still for a time, then the steering goes end to end and back
+  # once at each speed. The Bench takes a duty, not a speed, so a speed is a share of `duty`.
+  filter:
+    rest_seconds: 10.0
+    speeds: [0.5, 0.75, 1.0]   # share of `duty` of each back and forth, 1.0 the fastest
+    duty: 0.4                  # 0 to 1: the duty of the fastest, which has to turn the steering

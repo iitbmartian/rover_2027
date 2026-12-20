@@ -7,7 +7,7 @@ import pytest
 from rclpy.parameter import Parameter
 from rover_arm_control.boards import arm_boards_node
 from rover_arm_control.boards.command_lock import Verdict
-from rover_msgs.msg import BoardHeartbeat, OdriveAxisState
+from rover_msgs.msg import BoardHeartbeat, OdriveBoardState
 from test_arm_boards_chain import arm_boards
 
 pytestmark = pytest.mark.ros
@@ -41,20 +41,22 @@ def answer(node, board, verdict):
 
 
 def test_a_message_with_no_stamp_has_no_age(node):
-    assert node._age(OdriveAxisState().status_stamp) is None
+    assert node._age(OdriveBoardState().header.stamp) is None
 
 
-def test_an_axis_state_with_no_status_stamp_is_not_judged(node, monkeypatch):
+def test_an_axis_state_with_no_stamp_is_not_judged(node, monkeypatch):
     judged = []
     monkeypatch.setattr(node, "_report", lambda *args: judged.append(args))
-    node.on_axis_state("shoulder", OdriveAxisState())
+    node.on_axis_state("shoulder", OdriveBoardState())
     assert judged == []
 
 
 def test_the_stop_at_exit_sends_the_duty_boards_zero(node, sent):
     node.stop()
-    for board in node._outputs.boards:
+    for board in ("wrist", "base"):
         assert [(m.motor1.duty, m.motor2.duty) for m in sent[board]] == [(0.0, 0.0)]
+    assert [m.motor1.duty for m in sent["gripper"]] == [0.0]
+    assert [m.servo for m in sent["gripper"]] == [-1.0]  # the servo holds
 
 
 def test_a_duty_outside_the_range_is_not_sent(node, sent, warnings):
@@ -113,3 +115,35 @@ def test_main_stops_the_boards_on_exit(monkeypatch):
     arm_boards_node.main()
     cls = arm_boards_node.ArmBoardsNode
     assert calls == [(cls, {"on_exit": cls.stop})]
+
+
+def ready_gripper(node, monkeypatch):
+    answer(node, "gripper", Verdict.SEND)
+    monkeypatch.setattr(node, "_health_ready", lambda board, now: True)
+
+
+def test_a_gripper_motor_without_a_servo_position_gets_a_stop_and_a_reason(
+    node, sent, warnings, monkeypatch
+):
+    ready_gripper(node, monkeypatch)
+    node._send_pair("gripper", {"gripper": 0.5}, 0.0)
+    assert [(m.motor1.duty, m.servo) for m in sent["gripper"]] == [(0.0, -1.0)]
+    assert warnings == ["gripper: motor refused, the operator has not set the servo position yet"]
+    assert node._refused == {"gripper": warnings[0].removeprefix("gripper: ")}
+
+
+def test_a_gripper_motor_with_a_servo_position_goes_out_and_clears_the_refusal(
+    node, sent, warnings, monkeypatch
+):
+    ready_gripper(node, monkeypatch)
+    node._send_pair("gripper", {"gripper": 0.5}, 0.0)
+    node._send_pair("gripper", {"gripper": 0.5, "gripper_servo": 0.25}, 0.0)
+    assert [(m.motor1.duty, m.servo) for m in sent["gripper"]][-1] == (0.5, 0.25)
+    assert node._refused == {}
+
+
+def test_a_servo_move_alone_is_not_refused(node, sent, warnings, monkeypatch):
+    ready_gripper(node, monkeypatch)
+    node._send_pair("gripper", {"gripper_servo": 0.25}, 0.0)
+    assert [(m.motor1.duty, m.servo) for m in sent["gripper"]] == [(0.0, 0.25)]
+    assert warnings == []

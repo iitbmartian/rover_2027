@@ -13,7 +13,6 @@ from commands.base import Context
 from commands.robot.processes import ProcessSession
 from shell.ros import RosShell
 
-from .bench_data import BenchView
 from .events import EventLog
 from .hardware_data import HardwareBook  # hardware screen
 from .hardware_tool import CanTool  # hardware screen
@@ -121,11 +120,11 @@ class RoverHub(Hub):
 
     @staticmethod
     def _config_hashes() -> dict:
-        """The hash each wheel board should report; {} where rover_configs is not built."""
+        """The hash each board should report; {} where rover_configs is not built."""
         try:
-            from rover_configs.wheel_boards.parameter_composer import ParameterComposer
+            from rover_configs.config_hash import ConfigHashes
 
-            return dict(ParameterComposer.installed().config_hashes())
+            return dict(ConfigHashes.installed().all())
         except Exception:  # not built, or files missing: the screen shows no hash verdict
             return {}
 
@@ -289,7 +288,6 @@ class RoverHub(Hub):
         self._job("can doctor", work)
 
     def run_set(self, name):
-        self.bench_leave()  # a set takes the wheels over: the bench goes first, as in Controller
         if name == "stop":
             self._processes_action("stop all", "down", [])
         else:
@@ -350,36 +348,6 @@ class RoverHub(Hub):
         except ValueError as error:
             self.events.add(str(error), WARN)
 
-    # -- BENCH: the bench of rover_up, BenchSession through RosSide.bench ----------------------
-    def _bench(self):
-        """The BenchSession, or ValueError with why there is none: real rover only, and ROS."""
-        if self._simulator:
-            from up.sim_side import REAL_ONLY
-
-            raise ValueError(REAL_ONLY)
-        if self._ros is None:
-            raise ValueError(self._problem or "no ROS")
-        return self._ros.bench
-
-    def bench_poll(self, mode) -> BenchView:
-        try:
-            return BenchView.from_poll(mode, self._bench().poll(mode))
-        except ValueError as error:
-            return BenchView.closed(str(error), mode)
-
-    def bench_run(self, board, values, seconds):
-        self._bench().run(board, values, seconds)
-
-    def bench_stop(self, board=None):
-        bench = self._bench()
-        bench.stop_all() if board is None else bench.stop(board)
-
-    def bench_leave(self):
-        """Stop every board and drop the node. Nothing to do without a bench."""
-        if self._ros is not None and not self._simulator:
-            self._ros.bench.shut()
-
-    # -- end of BENCH ---------------------------------------------------------------------------
     # -- PARAMS: ParamPage of rover_up, with its own Restarter ----------------------------------
     def _page(self):
         """The ParamsDesk, made at the first use; ValueError with why there is none."""

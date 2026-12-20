@@ -5,8 +5,8 @@ Measured over the last `window` seconds of every segment:
     driving   per joint |mean error| below drive_rel_tol * |target| + drive_abs_tol
     parked or steering in place: the body stays still, and a parked wheel does not shake
 
-Needs a running drive stack with publish_odom:=true. It releases the brake once, then drives.
-Exits with 1 if a segment fails.
+Needs a running drive stack (mobility.launch.py, with its wheel odometry). It releases the brake
+once, then drives. Exits with 1 if a segment fails.
 
     ros2 run rover_tests scripted_drive.py
     ros2 run rover_tests scripted_drive.py --ros-args -p sequence:=hold

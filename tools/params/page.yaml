@@ -5,10 +5,8 @@ places:
   - {file: configs/mobility/limits.yaml, place: Drive / Limits}
   - {node: swerve_kinematics, place: Drive / Steering}
   - {node: wheel_controller, place: Drive / Wheel loops}
-  - {node: wheel_boards, place: Drive / Wheel output}
+  - {node: wheel_joints, place: Wheel joints}
   - {node: wheel_odometry, place: Drive / Odometry}
-  - {node: mobility_health, place: Drive / Health}
-  - {node: model_joints, place: Drive / Model}
   - {node: twist_mux, place: Drive / Who drives}
   - {node: brake, place: Drive / Brake}
   - {file: configs/arm/limits.yaml, place: Arm / Limits}
@@ -33,8 +31,7 @@ places:
 tables:
   wheel_controller: rover_drive_control.loops.loop_parameters:LoopParameterTable
   swerve_kinematics: rover_drive_control.steering.steering_parameters:SteeringParameterTable
-  wheel_boards: rover_drive_control.boards.wheel_parameters:WheelParameterTable
-  mobility_health: rover_drive_control.health.health_parameters:HealthParameterTable
+  wheel_joints: rover_joints.wheels.parameters.wheel_parameters:WheelParameterTable
   arm_joint_control: rover_arm_control.joint.joint_parameters:JointParameterTable
   arm_boards: rover_arm_control.boards.arm_parameters:ArmParameterTable
   teleop_joy: rover_teleop.mapping.joy_parameters:JoyParameterTable

@@ -1,0 +1,149 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+gripper_board:
+  ros__parameters:
+    board: gripper
+    node_id: 10
+    rx_topic: can/gripper/rx
+    tx_topic: can/gripper/tx
+    health_topic: hw/gripper/health
+    diagnostics_topic: diagnostics
+    rx_depth: 1000
+    tx_depth: 4
+    diagnostics_rate: 2.0
+    health_period: 0.5
+    restart_delay: 0.5
+    state_topic: hw/gripper/state
+    command_topic: hw/gripper/command
+    state_depth: 10
+    command_depth: 1
+    accept_commands: true
+    dump_service: gripper_board/dump
+    trace.direction: none
+    trace.throttle: 0.5
+    event_log_size: 50
+    heartbeat.reply: heartbeat_reply
+    heartbeat.timeout: 0.2
+    heartbeat.request: heartbeat
+    heartbeat.period: 0.1
+    heartbeat.value_max: 255
+    rx.heartbeat_reply.type: 6
+    rx.heartbeat_reply.length: 8
+    rx.heartbeat_reply.fields:
+    - sum
+    - state
+    - protocol_version
+    - config_hash
+    - last_sequence
+    - overflows
+    rx.heartbeat_reply.field.sum.offset: 0
+    rx.heartbeat_reply.field.sum.type: uint16
+    rx.heartbeat_reply.field.state.offset: 2
+    rx.heartbeat_reply.field.state.type: uint8
+    rx.heartbeat_reply.field.protocol_version.offset: 3
+    rx.heartbeat_reply.field.protocol_version.type: uint8
+    rx.heartbeat_reply.field.config_hash.offset: 4
+    rx.heartbeat_reply.field.config_hash.type: uint16
+    rx.heartbeat_reply.field.last_sequence.offset: 6
+    rx.heartbeat_reply.field.last_sequence.type: uint8
+    rx.heartbeat_reply.field.overflows.offset: 7
+    rx.heartbeat_reply.field.overflows.type: uint8
+    tx.heartbeat.type: 2
+    tx.heartbeat.length: 2
+    tx.heartbeat.field.first.offset: 0
+    tx.heartbeat.field.first.type: uint8
+    tx.heartbeat.field.second.offset: 1
+    tx.heartbeat.field.second.type: uint8
+    rx_frames:
+    - motor1_sensors
+    rx.motor1_sensors.type: 12
+    rx.motor1_sensors.length: 8
+    rx.motor1_sensors.fields:
+    - motor1.board_time
+    - motor1.limit1
+    - motor1.limit2
+    - motor1.current
+    - motor1.encoder
+    - motor1.magnetic_encoder
+    - motor1.imu.gyro_rate
+    rx.motor1_sensors.period: 0.01
+    rx.motor1_sensors.field.motor1.board_time.offset: 0
+    rx.motor1_sensors.field.motor1.board_time.type: uint8
+    rx.motor1_sensors.field.motor1.board_time.mask: 63
+    rx.motor1_sensors.field.motor1.board_time.unit: count
+    rx.motor1_sensors.field.motor1.board_time.range: 64
+    rx.motor1_sensors.field.motor1.limit1.offset: 0
+    rx.motor1_sensors.field.motor1.limit1.type: uint8
+    rx.motor1_sensors.field.motor1.limit1.mask: 64
+    rx.motor1_sensors.field.motor1.limit1.unit: pressed
+    rx.motor1_sensors.field.motor1.limit2.offset: 0
+    rx.motor1_sensors.field.motor1.limit2.type: uint8
+    rx.motor1_sensors.field.motor1.limit2.mask: 128
+    rx.motor1_sensors.field.motor1.limit2.unit: pressed
+    rx.motor1_sensors.field.motor1.current.offset: 1
+    rx.motor1_sensors.field.motor1.current.type: uint8
+    rx.motor1_sensors.field.motor1.current.zero: 128.0
+    rx.motor1_sensors.field.motor1.current.scale: 0.1953125
+    rx.motor1_sensors.field.motor1.current.unit: A
+    rx.motor1_sensors.field.motor1.encoder.offset: 2
+    rx.motor1_sensors.field.motor1.encoder.type: uint16
+    rx.motor1_sensors.field.motor1.encoder.unit: count
+    rx.motor1_sensors.field.motor1.encoder.range: 65536
+    rx.motor1_sensors.field.motor1.magnetic_encoder.offset: 4
+    rx.motor1_sensors.field.motor1.magnetic_encoder.type: uint16
+    rx.motor1_sensors.field.motor1.magnetic_encoder.invalid: 65535
+    rx.motor1_sensors.field.motor1.magnetic_encoder.unit: count
+    rx.motor1_sensors.field.motor1.magnetic_encoder.range: 4096
+    rx.motor1_sensors.field.motor1.imu.gyro_rate.offset: 6
+    rx.motor1_sensors.field.motor1.imu.gyro_rate.type: int16
+    rx.motor1_sensors.field.motor1.imu.gyro_rate.scale: 0.00109083
+    rx.motor1_sensors.field.motor1.imu.gyro_rate.invalid: -32768
+    rx.motor1_sensors.field.motor1.imu.gyro_rate.unit: rad/s
+    tx_frames:
+    - motors
+    tx.motors.type: 9
+    tx.motors.length: 6
+    tx.motors.fields:
+    - motor1.duty
+    - sequence
+    - servo
+    tx.motors.safe:
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    tx.motors.field.motor1.duty.offset: 2
+    tx.motors.field.motor1.duty.type: int16
+    tx.motors.field.motor1.duty.full: 1000.0
+    tx.motors.field.motor1.duty.unit: duty
+    tx.motors.field.sequence.offset: 4
+    tx.motors.field.sequence.type: uint8
+    tx.motors.field.sequence.counter:
+    - 1
+    - 255
+    tx.motors.field.sequence.unit: count
+    tx.motors.field.servo.offset: 5
+    tx.motors.field.servo.type: uint8
+    tx.motors.field.servo.full: 255.0
+    tx.motors.field.servo.unit: servo
+    status.field: heartbeat_reply.state
+    status.names:
+    - restarted
+    - limit1
+    - limit2
+    - ''
+    - magnet_lost
+    - motors_timed_out
+    ready.conditions:
+    - protocol
+    - configuration
+    - fresh_start
+    ready.protocol.field: heartbeat_reply.protocol_version
+    ready.protocol.reason: protocol version {value}
+    ready.protocol.equals: 3
+    ready.configuration.field: heartbeat_reply.config_hash
+    ready.configuration.reason: flashed with another configuration
+    ready.fresh_start.status: restarted
+    ready.fresh_start.clear: true
+    ready.fresh_start.reason: restarted

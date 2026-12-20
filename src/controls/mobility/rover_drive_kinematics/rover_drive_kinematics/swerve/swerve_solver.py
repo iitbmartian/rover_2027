@@ -131,6 +131,7 @@ class SwerveSolver:
         else:
             self.aim = SteerFold.within(self.aim + rate * dt, limit)
         for i, angle in enumerate(self.wheel_angle):
-            self.wheel_angle[i] = Angles.step(angle, self.aim, lim.max_wheel_turn_rate * dt)
+            stepped = Angles.step(angle, self.aim, lim.max_wheel_turn_rate * dt)
+            self.wheel_angle[i] = SteerFold.within(stepped, lim.steer_limit)
         wheel_speed = speed / self.geometry.wheel_radius
         return list(self.wheel_angle), [wheel_speed] * len(self.wheel_angle)

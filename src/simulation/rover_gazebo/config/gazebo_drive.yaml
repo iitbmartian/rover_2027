@@ -1,69 +1,24 @@
-# Top speed of this target: full stick means this. To lower it, add
-#   /**:
-#     ros__parameters:
-#       max_speed: 0.5        # m/s, never above configs/mobility/limits.yaml
-# The drive stack in Gazebo (rover_bringup/mobility.launch.py domain:=gazebo). Joint names and
-# signs come from the rover geometry.
-wheel_controller:
+# The settings of the Gazebo drive adapter, read by rover_gazebo adapter.launch.py. The wheel_controller and
+# wheel_odometry values of this target are configs/mobility/parameters/gazebo.yaml.
+# The drive adapter of this target: efforts in, the joints out.
+gazebo_adapter:
   ros__parameters:
-    sync_to_feedback: true      # run the loops on each feedback message: a timer wait is loop delay
-    update_rate: 200.0
-    steer_release: 0.035        # rad: do not brake a parked wheel while it steers
-    # gains in effort per rad and per rad/s, hand tuned for the earlier model motors. For the motors
-    # of rover_motors.yaml the steering gains are times 8 / 1.63, its no load speeds before and now.
-    # kr and kv are 1 / the no load speeds. The drive feedback gains stay, as loops.yaml says.
-    steer: {kp: 3.9, ki: 2.45, kd: 0.15, kr: 0.61, i_limit: 0.6, deadzone: 0.002}
-    drive: {kp: 0.05, ki: 0.6, kd: 0.0, kv: 0.19, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
-
-# The wheel boards: the efforts of wheel_controller become duties for the adapter below, and the
-# states and health it publishes become the wheel feedback.
-wheel_boards:
-  ros__parameters:
-    feedback_source: gazebo
-    update_rate: 200.0
-    send_on_arrival: true
-    min_send_interval: 0.004
-    repeat_after: 0.005
-    effort_timeout: 0.25
-    brake_hold: false
+    # the effort of wheel_controller becomes a duty here, as wheel_joints does it on the real rover
+    effort_timeout: 0.25        # s without an effort, then every duty is zero
     max_duty: 1.0               # largest duty
     deadband: 0.0               # effort needed to overcome static friction
     start_effort: 0.001         # an effort from this size turns the duty on
     stop_effort: 0.001          # and one below this turns it off, in between it holds (no chatter)
-    publish_on_new_data: false
-    feedback_on_complete: true
-    feedback_max_wait: 0.03
-    max_stamp_offset: 0.5
-    source_timeout: 0.15        # s, a wheel with no state this long is dropped
-    steer_rate_window: 0.02     # s over which the steering rate is taken from the angle
-    require_health: true
-    health_timeout: 2.0
-    restart_delay: 0.5          # s from the first change of a restart parameter to the restart
-    state_depth: 5
-    command_depth: 1
-    topics:
-      command: hw/{w}/command
-      state: hw/{w}/state
-      health: hw/{w}/health
-    wheel:
-      steer_motor: motor1
-      drive_motor: motor2
-
-# Emulates the four wheel boards on the simulator's joints.
-gazebo_adapter:
-  ros__parameters:
+    source_timeout: 0.15        # s, a joint with no data this long is left out
     update_rate: 200.0          # Hz of the board states and the torque commands
-    command_timeout: 0.2        # s, an older board command counts as zero duty, as on the board
-    health_period: 0.5          # s between the boards' health reports
-    feedback_topic: gz/joint_states     # joint_state_broadcaster, remapped by sim.launch.py
-    suspension_joints: [FLS_joint, FRS_joint, BLS_joint, BRS_joint]   # read by gazebo_adapter itself (SuspensionRelay); model_joints has its own copy in model.yaml
+    feedback_topic: gz/joint_states     # joint_state_broadcaster, remapped by gazebo.launch.py
     command_order: [fl, fr, bl, br]     # the joint order in controllers.yaml
     steer_command_topic: steer_pid_controller/commands
     drive_command_topic: wheel_pid_controller/commands
     switch_controllers: false           # the effort controllers are spawned active
     activate_controllers: [steer_pid_controller, wheel_pid_controller]
     switch_service: controller_manager/switch_controller
-    # true: the simulator model carries the back-EMF as joint damping (sim.launch.py), so it acts
+    # true: the simulator model carries the back-EMF as joint damping (gazebo_model.py), so it acts
     # without the delay of this node. Computed here it makes the wheels oscillate on a busy computer.
     back_emf_in_physics: true
     # the motors are those of rover_description/config/rover_motors.yaml, the same as in mock, so

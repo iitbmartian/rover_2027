@@ -1,5 +1,4 @@
 from rover_motor_model.motor_model import MotorModel
-from rover_node_kit.values.wheels import WHEELS
 
 
 class JointTorques:
@@ -16,15 +15,6 @@ class JointTorques:
         self._motors = {"steer": steer_motor, "drive": drive_motor}
         self._maps = maps
         self._back_emf_in_physics = back_emf_in_physics
-
-    @staticmethod
-    def joint_defaults(geometry):
-        """Simulator name and sign of every joint, from the rover geometry."""
-        out = {}
-        for wheel, station in zip(WHEELS, geometry.stations, strict=True):
-            out[f"{wheel}_steer"] = {"name": station.steer_joint, "sign": station.steer_sign}
-            out[f"{wheel}_drive"] = {"name": station.drive_joint, "sign": station.drive_sign}
-        return out
 
     def of(self, duties, speeds):
         """(steering, driving) torques of the duties (-1 to 1), with the joint signs."""

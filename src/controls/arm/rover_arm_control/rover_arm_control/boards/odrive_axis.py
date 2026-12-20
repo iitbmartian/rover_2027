@@ -12,32 +12,24 @@ FLOAT32_MAX = 3.4028234663852886e38
 class AxisConfig:
     """The values of one axis, from configs/arm/boards.yaml. Times are seconds.
 
-    max_velocity 0 and max_position not above min_position mean no limit.
+    max_velocity 0 means no limit.
     """
 
     gear_ratio: float  # motor turns per joint turn
-    zero_offset_turns: float  # motor turns at joint 0
+    zero_offset_turns: float  # motor turns at joint 0; kept for the calibration, no command uses it
     direction: float  # 1.0, or -1.0 for an inverted axis
     max_velocity: float  # rad/s at the joint, either way
-    min_position: float  # rad
-    max_position: float  # rad
     closed_loop_state: int
-    position_mode: int
     velocity_mode: int
     passthrough_input: int
     status_timeout: float  # an older status does not make the axis ready
     mode_resend_period: float  # control mode sent again this long after it was last sent, 0: never
-    max_feedforward: float  # turn/s of the motor, the most the frame's int16 holds; more is clamped
 
     def __post_init__(self):
         if not self.gear_ratio > 0.0:
             raise ValueError("gear_ratio must be above zero")
-        if not self.max_feedforward > 0.0:
-            raise ValueError("max_feedforward must be above zero")
-        if self.max_velocity < 0.0 or self.max_position < self.min_position:
-            raise ValueError(
-                "max_velocity must not be negative, max_position not below min_position"
-            )
+        if self.max_velocity < 0.0:
+            raise ValueError("max_velocity must not be negative")
 
 
 @dataclass(frozen=True)
@@ -51,22 +43,18 @@ class AxisStatus:
 
 @dataclass(frozen=True)
 class AxisTarget:
-    """What the axis is to do: a position (rad) or a velocity (rad/s) at the joint."""
+    """What the axis is to do: a velocity (rad/s) at the joint."""
 
-    position_control: bool = False
-    position: float = 0.0
     velocity: float = 0.0
 
 
 @dataclass(frozen=True)
 class AxisCommand:
-    """The fields of an OdriveAxisCommand, in motor turns. -1 and NaN are none."""
+    """The fields of an OdriveBoardCommand, in motor turns. -1 and NaN are none."""
 
     requested_state: int = -1
     control_mode: int = -1
     input_mode: int = -1
-    input_position: float = math.nan
-    velocity_feedforward: float = math.nan
     input_velocity: float = math.nan
 
 
@@ -90,15 +78,14 @@ class Refusal(Enum):
 class OdriveAxis:
     """Judges one axis alone: starts it, knows when it is ready, and makes its commands.
 
-    The start sequence asks for closed loop and the position control mode; `start` gives it again at
+    The start sequence asks for closed loop and the velocity control mode; `start` gives it again at
     every call until a status of a ready axis confirms it. A command says its control mode ahead of
     its setpoint when the mode changed, was lost with the readiness, or `mode_resend_period` has
-    passed. Nothing is made unless the axis is ready, inside its limits and the values fit. The
-    feed-forward velocity of a position command is clamped to `max_feedforward`; a position or
-    velocity that does not fit its float32 is refused.
+    passed. Nothing is made unless the axis is ready, inside its velocity limit and the value fits
+    its float32. The arm moves by velocity only: the boards send no position.
 
     Example:
-        >>> config = AxisConfig(100.0, 0.0, 1.0, 0.0, 0.0, 0.0, 8, 3, 2, 1, 0.5, 1.0, 32.767)
+        >>> config = AxisConfig(100.0, 0.0, 1.0, 0.0, 8, 2, 1, 0.5, 1.0)
         >>> axis = OdriveAxis(config)
         >>> axis.start().requested_state
         8
@@ -142,7 +129,7 @@ class OdriveAxis:
         self._mode = None  # the next command says its mode again
         return AxisCommand(
             requested_state=self._config.closed_loop_state,
-            control_mode=self._config.position_mode,
+            control_mode=self._config.velocity_mode,
             input_mode=self._config.passthrough_input,
         )
 
@@ -178,16 +165,10 @@ class OdriveAxis:
         if self._outside_limits(target):
             return Refusal.OUT_OF_LIMIT, None
         config = self._config
-        mode = config.position_mode if target.position_control else config.velocity_mode
         speed = self.motor_turns_per_s(target.velocity)
-        if target.position_control:
-            position = self.motor_turns(target.position)
-            values = (position, speed)
-        else:
-            position = math.nan
-            values = (speed,)
-        if not all(math.isfinite(v) and abs(v) <= FLOAT32_MAX for v in values):
+        if not (math.isfinite(speed) and abs(speed) <= FLOAT32_MAX):
             return Refusal.BAD_VALUE, None
+        mode = config.velocity_mode
         due = self._mode != mode or (
             config.mode_resend_period > 0.0 and now - self._mode_sent >= config.mode_resend_period
         )
@@ -197,20 +178,9 @@ class OdriveAxis:
         command = AxisCommand(
             control_mode=mode if due else -1,
             input_mode=config.passthrough_input if due else -1,
-            input_position=position,
-            velocity_feedforward=self._clamped(speed) if target.position_control else math.nan,
-            input_velocity=math.nan if target.position_control else speed,
+            input_velocity=speed,
         )
         return Refusal.NONE, command
-
-    def _clamped(self, speed):
-        limit = self._config.max_feedforward
-        return max(-limit, min(limit, speed))
-
-    def motor_turns(self, rad):
-        """Motor turns at a joint angle in rad."""
-        config = self._config
-        return config.direction * rad * config.gear_ratio / TWO_PI + config.zero_offset_turns
 
     def motor_turns_per_s(self, rad_per_s):
         """Motor turn/s at a joint speed in rad/s."""
@@ -231,11 +201,5 @@ class OdriveAxis:
         self._mode = None
 
     def _outside_limits(self, target):
-        config = self._config
-        if config.max_velocity > 0.0 and abs(target.velocity) > config.max_velocity:
-            return True
-        return (
-            target.position_control
-            and config.max_position > config.min_position
-            and (target.position < config.min_position or target.position > config.max_position)
-        )
+        limit = self._config.max_velocity
+        return limit > 0.0 and abs(target.velocity) > limit

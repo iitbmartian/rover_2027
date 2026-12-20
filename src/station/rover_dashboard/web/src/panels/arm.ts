@@ -1,6 +1,6 @@
 import type { App, Panel } from "../app";
 import { config } from "../config";
-import type { ArmStatus, JointState, OdriveAxisState, Stm32BoardState } from "../data/types";
+import type { ArmStatus, JointState, OdriveBoardState, Stm32BoardState } from "../data/types";
 import { number } from "../ui/format";
 import { el, panel, readout, text } from "../ui/dom";
 import "./arm.css";
@@ -37,7 +37,7 @@ export function armStatusPanel(app: App): Panel {
   const overall = readout(["Mode", "Brake", "Takes commands", "Waiting"]);
   const axes = ([["shoulder", t.shoulder], ["elbow", t.elbow]] as const).map(([axis, topic]) => {
     const state = el("span");
-    const values = readout(["Position", "Velocity", "Axis state", "Axis error"]);
+    const values = readout(["Axis state", "Axis error"]);
     const name = axis.charAt(0).toUpperCase() + axis.slice(1);
     const root = el("div", { class: "axis" }, el("header", {}, el("b", {}, name), state), values.root);
     return { topic, state, values, root };
@@ -59,15 +59,13 @@ export function armStatusPanel(app: App): Panel {
     overall.set("Takes commands", !arm ? "—" : arm.ready_boards.join(", ") || "none", arm?.ready_boards.length ? "ok" : "dim");
     overall.set("Waiting", !arm ? "—" : arm.waiting.join("; ") || "none", arm?.waiting.length ? "warn" : "dim");
     for (const { topic, state, values } of axes) {
-      const msg = store.get<OdriveAxisState>(topic);
+      const msg = store.get<OdriveBoardState>(topic);
       const stale = store.age(topic) > config.stale_after;
       const [label, level] = !msg ? ["No data", "dim"] : stale ? ["Stale", "dim"]
         : msg.axis_error > 0 ? ["Error", "bad"] : msg.axis_state === CLOSED_LOOP ? ["Ready", "ok"] : ["Not ready", "warn"];
       text(state, label);
       state.className = `dot live ${level}`;
       const old = stale ? "dim" : "";
-      values.set("Position", msg ? number(msg.position_estimate, 2, "turns") : "—", old);
-      values.set("Velocity", msg ? number(msg.velocity_estimate, 2, "turn/s") : "—", old);
       values.set("Axis state", msg && msg.axis_state >= 0 ? String(msg.axis_state) : "—", old);
       values.set("Axis error", msg && msg.axis_error >= 0 ? `0x${msg.axis_error.toString(16)}` : "—",
         stale ? "dim" : msg && msg.axis_error > 0 ? "bad" : "");
@@ -76,11 +74,12 @@ export function armStatusPanel(app: App): Panel {
       const msg = store.get<Stm32BoardState>(topic);
       const stale = store.age(topic) > config.stale_after;
       text(box.meta, !msg ? "No data" : stale ? "Stale" : "");
-      const pair = (key: "angle" | "current") => `${number(msg!.motor1[key], 0)} / ${number(msg!.motor2[key], 0)}`;
+      const counts = () => `${number(msg!.motor1.encoder.count, 0)} / ${number(msg!.motor2.encoder.count, 0)}`;
+      const amps = () => `${number(msg!.motor1.current, 1)} / ${number(msg!.motor2.current, 1, "A")}`;
       const pressed = !msg ? [] : ([["motor1", "limit1"], ["motor1", "limit2"], ["motor2", "limit1"], ["motor2", "limit2"]] as const)
         .filter(([m, l]) => msg[m][l] === 1).map(([m, l]) => `${m.slice(-1)}.${l.slice(-1)}`);
-      values.set("Encoder 1 / 2", msg ? pair("angle") : "—", stale ? "dim" : "");
-      values.set("Current 1 / 2", msg ? pair("current") : "—", stale ? "dim" : "");
+      values.set("Encoder 1 / 2", msg ? counts() : "—", stale ? "dim" : "");
+      values.set("Current 1 / 2", msg ? amps() : "—", stale ? "dim" : "");
       values.set("Limit switches", !msg ? "—" : pressed.length ? `pressed: ${pressed.join(", ")}` : "free", stale ? "dim" : pressed.length ? "warn" : "");
     }
   }

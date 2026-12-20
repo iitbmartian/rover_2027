@@ -24,14 +24,25 @@ FAKE = Path(__file__).resolve().parents[3] / "support" / "fakes" / "fake_unity.p
 
 @pytest.mark.rostest
 def generate_test_description():
-    path = get_package_share_directory("rover_bringup") + "/launch/mobility.launch.py"
+    # the joints of Unity and the controls with unity.yaml, as a person starts them
+    path = get_package_share_directory("rover_fakes") + "/launch/unity.launch.py"
     stack = launch.actions.IncludeLaunchDescription(
         PythonLaunchDescriptionSource(path),
-        launch_arguments={"domain": "unity", "start_endpoint": "false"}.items(),
+        launch_arguments={"unity_control": "setpoint"}.items(),
+    )
+    # the brake, as a person starts it before the drive; the one brake node of the stack
+    teleop = get_package_share_directory("rover_teleop") + "/launch/teleop.launch.py"
+    brake = launch.actions.GroupAction(
+        [
+            launch.actions.IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(teleop), launch_arguments={"input": "none"}.items()
+            )
+        ],
+        forwarding=False,
     )
     unity = launch.actions.ExecuteProcess(cmd=[sys.executable, str(FAKE)], output="screen")
-    description = launch.LaunchDescription([stack, unity, launch_testing.actions.ReadyToTest()])
-    return description, {"unity": unity}
+    parts = [brake, stack, unity, launch_testing.actions.ReadyToTest()]
+    return launch.LaunchDescription(parts), {"unity": unity}
 
 
 class TestSetpointStack(unittest.TestCase):

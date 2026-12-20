@@ -2,8 +2,8 @@
 
 A node that talks to a bus or a device is designed so that a person finds a fault from the outside, while it runs.
 Put these in the skeleton as lines of their own. `can_bus` of `rover_can_bus` is the worked example for a bus, and the board nodes of `rover_can_boards` for a
-board ([bus README](../../../../../../src/hardware/can_bus/rover_can_bus/README.md),
-[board README](../../../../../../src/hardware/can_bus/rover_can_boards/README.md#debugging)): each has a dump
+board ([bus README](../../../../../../src/hardware/can/rover_can_bus/README.md),
+[board README](../../../../../../src/hardware/can/rover_can_boards/README.md#debugging)): each has a dump
 service, child loggers and a live per-board frame trace.
 
 | Need | Design | In `can_bus` |
@@ -15,7 +15,7 @@ service, child loggers and a live per-board frame trace.
 | frames of one device | a live trace per device, with a direction and a throttle that are parameters | `FrameTrace` |
 
 - Each output is one class in a `report/` folder, and the node only calls them
-  ([roles in a folder](../../../code/skills/structure/references/cpp.md#roles-in-a-nodes-folder)).
+  ([roles in a folder](../../../../code/skills/structure/references/cpp.md#roles-in-a-nodes-folder)).
 - The trace, like every tuning value, is a live parameter
   ([live parameters](../../../../../../docs/structure/live-parameters.md#live-parameters)).
 - A bad or missing parameter leaves the node loaded, with the reason on diagnostics

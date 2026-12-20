@@ -16,6 +16,28 @@ REQUIRED = ("computers",)  # the verdicts that must be heard; mobility only whil
 WORST = ("error", "warn", "stale", "ok")  # a required verdict that is silent is not an ok
 
 
+class DriveVerdict:
+    """What the wheel loops say on mobility/state, as a verdict of the Hardware screen.
+
+    Example:
+        >>> DriveVerdict.of(5, "no_joint_states")
+        ('error', 'no_joint_states')
+    """
+
+    # rover_msgs/DriveStatus: INIT, RUNNING, BRAKE_CUT, BRAKING, BRAKING_STALE, FEEDBACK_STALE,
+    # SETPOINTS_STALE. A brake that holds the wheels is no fault.
+    LEVELS = ("stale", "ok", "ok", "ok", "warn", "error", "warn")
+
+    @classmethod
+    def of(cls, state, reason):
+        """(level, words) of a state and the reason the drive gives. A drive that runs and names a
+        reason has a joint with no speed: a warning."""
+        level = cls.LEVELS[state] if state < len(cls.LEVELS) else "stale"
+        if level == "ok" and state == 1 and reason:
+            level = "warn"
+        return level, reason or "ok"
+
+
 @dataclass(frozen=True)
 class HardwareTimes:
     """Seconds without a message before a value is stale: the dashboard's can_stale_after and

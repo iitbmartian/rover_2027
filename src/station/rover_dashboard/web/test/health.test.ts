@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { config } from "../src/config";
-import { batteryWords, roverVerdict, verdict } from "../src/panels/health";
+import { batteryWords, driveVerdict, roverVerdict, verdict } from "../src/panels/health";
 import { bySave, type LiveChange } from "../src/panels/live";
 import { duration, number } from "../src/ui/format";
 
@@ -25,6 +25,20 @@ describe("the health of the rover", () => {
     expect(say({ [t.health_computers]: { msg: hot, age: 0.5 } }))
       .toEqual({ level: "bad", words: "computers: jetson: CPU at 85 degC", known: true });
     expect(say({ [t.health_mobility]: ok })).toEqual({ level: "dim", words: "computers: no data", known: true });
+  });
+
+  it("judges the drive from the joint health and from what the loops say", () => {
+    const joints = (level: number, message: string) => ({ msg: { status: [{ name: "joint_states", level, message, values: [] }] }, age: 0.5 });
+    const loops = (state: number, reason: string) => ({ msg: { state, brake: false, steer_mode: "crab", reason }, age: 0.5 });
+    const say = (topics: Parameters<typeof reader>[0]) => driveVerdict(reader(topics));
+    expect(say({}).known).toBe(false);
+    expect(say({ [t.health_mobility]: joints(0, "ok"), [t.drive_state]: loops(1, "") }))
+      .toEqual({ level: "ok", words: "ok", known: true });
+    expect(say({ [t.health_mobility]: joints(2, "no joint states"), [t.drive_state]: loops(5, "no_joint_states") }))
+      .toEqual({ level: "bad", words: "no joint states; no_joint_states", known: true });
+    expect(say({ [t.health_mobility]: joints(0, "ok"), [t.drive_state]: loops(1, "fl_drive: no speed, feed forward only") }).level)
+      .toBe("warn");
+    expect(say({ [t.drive_state]: loops(3, "brake engaged, wheels held still") }).level).toBe("ok");
   });
 
   it("shows neither an old verdict nor an old battery voltage", () => {

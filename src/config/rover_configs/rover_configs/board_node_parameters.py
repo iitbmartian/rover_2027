@@ -9,13 +9,20 @@ a changed restart parameter rebuilds the node's parts that many seconds after th
 and its debugging (the dump service, the
 trace defaults, the size of the event ring), as flat dotted keys. The message pair
 of the board's class picks the program of the node.
+
+A motor's current gets the zero and scale of its sensor (current_sensors.yaml), so the node
+publishes amps. The node of a motor without a sensor does not decode its current, which then
+stays unknown.
 """
 
 from rover_configs.config_error import ConfigError
 
 CONFIG_HASH = "$config_hash"
-COUNT_WIDTH = {"uint8": 256, "uint16": 65536, "uint32": 4294967296}
-PROGRAMS = {"stm32": "stm32_board_node", "odrive": "odrive_axis_node"}  # by message pair
+PROGRAMS = {
+    "stm32": "stm32_board_node",
+    "stm32_servo": "stm32_servo_board_node",
+    "odrive": "odrive_axis_node",
+}  # by message pair
 
 
 def program(messages, board="a board"):
@@ -78,7 +85,6 @@ class BoardNodeParameters:
             "restart_delay": float(node["restart_delay"]),
             "state_topic": topics["state"],
             "command_topic": topics["command"],
-            "brake_topic": topics["brake"],
             "state_depth": node["state_depth"],
             "command_depth": node["command_depth"],
             "accept_commands": bool(node["accept_commands"]),
@@ -109,8 +115,7 @@ class BoardNodeParameters:
         if "request" in beat:
             self._frame(found, "tx", beat["request"], frames[beat["request"]], ("first", "second"))
 
-    @classmethod
-    def _data_frames(cls, spec, found):
+    def _data_frames(self, spec, found):
         """The frames that fill the state message (rx) and are filled from the command (tx): every
         frame of the class but the two of the heartbeat of a board that is asked."""
         layers = spec.layers
@@ -128,7 +133,22 @@ class BoardNodeParameters:
                 continue
             found[f"{side}_frames"] = list(frames)
             for name, frame in frames.items():
-                cls._frame_rules(found, side, name, frame)
+                fields = dict(frame["fields"])
+                if side == "rx":
+                    fields = self._with_current(spec.name, fields)
+                self._frame_rules(found, side, name, {**frame, "fields": fields})
+
+    def _with_current(self, board, fields):
+        """The fields with each raw current (unit adc) in amps, without those of no sensor."""
+        found = {}
+        for name, rule in fields.items():
+            if rule.get("unit") != "adc":
+                found[name] = rule
+                continue
+            sensor = self._config.current_sensor(board, name.partition(".")[0])
+            if sensor is not None:
+                found[name] = {**rule, "zero": sensor.zero, "scale": sensor.scale, "unit": "A"}
+        return found
 
     @classmethod
     def _frame_rules(cls, found, side, name, frame):
@@ -137,6 +157,9 @@ class BoardNodeParameters:
         found[f"{prefix}.length"] = frame["length"]
         if frame["fields"]:
             found[f"{prefix}.fields"] = list(frame["fields"])
+        # rx frames with the same period are published as one state (rover_can_boards StateBatch)
+        if side == "rx" and frame.get("period"):
+            found[f"{prefix}.period"] = float(frame["period"])
         for key in ("send_when", "unless", "safe", "at_start", "cancels"):
             value = frame.get(key)
             if value not in (None, [], ()):
@@ -148,7 +171,8 @@ class BoardNodeParameters:
     def _field_rules(found, key, name, entry):
         found[f"{key}.offset"] = entry["offset"]
         found[f"{key}.type"] = entry["type"]
-        for rule, cast in (("scale", float), ("full", float), ("invalid", int)):
+        casts = {"zero": float, "scale": float, "full": float, "invalid": int, "mask": int}
+        for rule, cast in casts.items():
             if rule in entry:
                 found[f"{key}.{rule}"] = cast(entry[rule])
         if "sign" in entry:
@@ -157,11 +181,9 @@ class BoardNodeParameters:
             if rule in entry:
                 value = entry[rule]
                 found[f"{key}.{rule}"] = list(value) if isinstance(value, tuple) else value
-        # a count of an angle wraps at its range, the width of its type unless the file says
+        # a count wraps at its range, which the file says
         if "range" in entry:
             found[f"{key}.range"] = int(entry["range"])
-        elif name.endswith(".angle") and entry.get("unit") == "count":
-            found[f"{key}.range"] = COUNT_WIDTH[entry["type"]]
 
     @staticmethod
     def _frame(found, side, name, frame, only):

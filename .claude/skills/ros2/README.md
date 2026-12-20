@@ -68,7 +68,7 @@ Writes Python or C++ nodes and launch files, each as a class.
 
 ## ros2:interfaces
 
-Creates and changes messages, services and actions in `rover_msgs`: a message in use only gains fields, and an unused one is deleted.
+Creates and changes messages, services and actions in `rover_msgs`: a changed message moves every user with it, and an unused one is deleted.
 
 **When:** Any new or changed `.msg`, `.srv` or `.action`.
 

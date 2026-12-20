@@ -37,7 +37,7 @@ MOCK = Path(get_package_share_directory("rover_fakes")) / "config" / "mock_drive
 
 
 def adapter(**values):
-    overrides = file_overrides("wheel_boards", MOCK, **values)
+    overrides = file_overrides("mock_adapter", MOCK, **values)
     return AdapterNode("some_adapter", parameter_overrides=overrides)
 
 

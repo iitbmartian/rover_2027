@@ -56,15 +56,15 @@
       <plugin>${hw_plugin}</plugin>
     </hardware>
 
-    <xacro:steer_joint name="FLE_joint"/>
-    <xacro:steer_joint name="FRE_joint"/>
-    <xacro:steer_joint name="BLE_joint"/>
-    <xacro:steer_joint name="BRE_joint"/>
+    <xacro:steer_joint name="fl_steer"/>
+    <xacro:steer_joint name="fr_steer"/>
+    <xacro:steer_joint name="bl_steer"/>
+    <xacro:steer_joint name="br_steer"/>
 
-    <xacro:drive_joint name="FLD_joint"/>
-    <xacro:drive_joint name="FRD_joint"/>
-    <xacro:drive_joint name="BLD_joint"/>
-    <xacro:drive_joint name="BRD_joint"/>
+    <xacro:drive_joint name="fl_drive"/>
+    <xacro:drive_joint name="fr_drive"/>
+    <xacro:drive_joint name="bl_drive"/>
+    <xacro:drive_joint name="br_drive"/>
 
     <xacro:macro name="coupled_rocker" params="name">
       <joint name="${name}">

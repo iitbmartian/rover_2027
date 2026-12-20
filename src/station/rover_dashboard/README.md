@@ -14,13 +14,13 @@ Without the rover, the same dashboard on a simulator:
 
 ```bash
 rover up --sim                                        # Gazebo, flat world
-rover up --sim gazebo --world marsyard --autonomy     # with SLAM and Nav2
+rover up --sim gazebo --world marsyard                 # SLAM and Nav2 start by hand, see rover_nav2
 rover up --sim unity                                  # then press Play in the Unity editor
 ```
 
 Press **Full stack** there too. Drive with W A S D on the Drive screen, or with a gamepad when one is plugged in. The battery
 is made up, and "Pi" on the Health screen is this laptop. The simulator has a ROS domain of its own (42) and refuses the
-rover's, so it cannot move the real rover. Bench and the CAN boards are for the real rover only. Unity needs the
+rover's, so it cannot move the real rover. The CAN boards are for the real rover only. Unity needs the
 ROS-TCP-Endpoint that `rover setup` fetches.
 
 The page opens on the **Launch** screen.
@@ -28,16 +28,12 @@ The page opens on the **Launch** screen.
 | Button | On the Pi | On the laptop |
 |---|---|---|
 | Full stack | CAN, boards and mobility. The brake starts released | starts the joystick |
-| Bench | stops mobility, starts the boards alone | stops the joystick |
 | Stop all | stops the stack and closes a recording | stops the joystick |
 
-- **Bench screen:** what [bench_gui.py](../../../tools/pi/README.md#7-test-one-board) does, with the same limits.
-  Switching to Angle and speed starts the wheel loops on the Pi. Every motor stops when the screen is left or the
-  window loses focus, and one second after the page stops answering.
 - **Health screen:** battery, cells, power box and computers, with the verdicts of
-  [rover_health](../../hardware/rover_health/README.md), which Full stack and Bench start on the Pi. The battery is in
+  [rover_health](../../hardware/rover_health/README.md), which Full stack starts on the Pi. The battery is in
   the top bar too. The limits are placeholders until the bench test of the power box.
-- **Parameters screen (F9):** every value of the YAML files in one tree, with its meaning, the value on the rover and the
+- **Parameters screen (F8):** every value of the YAML files in one tree, with its meaning, the value on the rover and the
   value in the file. One value that several nodes use is one row.
 
   | Changed | Apply | Save | Apply and restart |
@@ -62,8 +58,6 @@ The page opens on the **Launch** screen.
 - **Arm in Full stack:** on by default; the box under the buttons leaves the arm boards and controls out.
 - **Systems screen:** start, stop and restart of a board run `rover can` on the Pi. A bus that stops reporting shows
   "No data" for its boards.
-- **Two bench windows:** the Bench screen can stay open beside `bench_gui.py`. It shows the readings and sends nothing
-  while the other one is sending.
 - **Page without data:** the page gets a new bridge by itself about 8 s after parts start on the Pi, whoever started
   them.
 - **Closing:** Ctrl+C ends the page and the joystick. The stack on the Pi keeps running and the brake stays as it
@@ -110,7 +104,8 @@ What to expect:
   state. Stop the script and start it again, then reload the page.
 - **Link lost:** no ROS data arrives at all, so the stack on the Pi is stopped or the laptop is on another network.
 - **Brake (X):** shows the brake from `safety/brake`. Without `rover up`, pressing it only logs an error, since the
-  bridge allows no service call. Brake with the joystick (Start toggles it) or `~/rover.sh brake` on the Pi.
+  bridge allows no service call. Brake with the joystick (Start toggles it) or
+  `~/rover_2027/tools/pi/rover.sh brake` on the Pi.
 - **Drive keys, steering modes, CAN buttons, goals and routes** send nothing, for the same reason.
 - **+ Topic** in the top bar adds a panel that shows any topic as text; add as many as needed. Each has Pause,
   Close and Pop out, and keeps its topic after a reload. Odometry shows the pose and twist only.
@@ -127,8 +122,7 @@ cd src/station/rover_dashboard/web && npm install && npm run dev -- --host 0.0.0
 
 ## With the simulator
 
-Start the simulator (`rover sim flat -- publish_odom:=true`, or `rover sim marsyard --autonomy --headless --
-publish_odom:=true` for the map and planned path), then `DOMAIN=0 src/station/rover_dashboard/start.sh`
+Start the simulator, the teleop and the controls (`rover sim flat`, then the other two as [rover_bringup](../../bringup/rover_bringup/README.md#gazebo) lists them), and for the map and the planned path the filter, SLAM and Nav2 ([autonomy in Gazebo](../../autonomy/rover_nav2/README.md#autonomy-in-gazebo)). Then `DOMAIN=0 src/station/rover_dashboard/start.sh`
 (0, or the `ROS_DOMAIN_ID` the simulator was started with). Drive with the simulator's teleop window. The mouse wheel zooms the map;
 **Global costmap** and **Local costmap** are a few Mbit/s each, so they are sent only while shown.
 
@@ -153,7 +147,7 @@ screen, `?bridge=ws://host:8765` reads from a bridge on another machine.
 | `web/src/panels/` | every panel, and the starting layout of each screen (`index.ts`) |
 | `web/src/main.ts` | top bar, keys, render loop |
 
-Keys: F1 to F9 screens, W A S D drive, Shift boost, Space stop, 1 to 4 steering mode, + and - speed, X brake,
+Keys: F1 to F8 screens, W A S D drive, Shift boost, Space stop, 1 to 4 steering mode, + and - speed, X brake,
 L lock or unlock the layout, Tab next camera, J keyboard or joystick, H the list of controls. The Controls button at
 the bottom right (or H) shows them and changes them; the defaults are `bindings` in `config/dashboard.yaml`, and a
 change is kept in that browser.

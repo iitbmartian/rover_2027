@@ -26,7 +26,7 @@
 start_wait: 40   # s a process has to show all its nodes on the graph after its launch starts
 stop_wait: 10    # s between SIGINT and SIGTERM when a process stops
 poll: 1.5        # s between two looks at the graph while waiting
-default: [drive, arm, teleop]   # what a plain `rover up` will start (used from phase C)
+default: [drive, arm, teleop, bench]   # what a plain `rover up` will start (used from phase C)
 
 processes:
   can:  # CAN driver, manager and supervisor of each bus
@@ -41,37 +41,73 @@ processes:
         nodes: [can_supervisor, can_manager_can0, can_manager_can1, can_bus_can0, can_bus_can1]
         argument: ""   # buses:= would start a second supervisor, so no partial start
 
-  boards:  # one node per board of configs/can/boards.yaml
+  boards:  # one node per board of configs/can/boards.yaml, with its command mux
     description: board nodes
     needs: [can]
     launch:
       - package: rover_can_boards
         file: boards.launch.py
         args: []
-        # all eight boards; tools/pi/rover.sh starts the four wheel boards alone when can1 is down
-        nodes: [fr_board, fl_board, br_board, bl_board, wrist_board, shoulder_board, elbow_board, base_board]
+        # the launch also starts <board>_command_mux beside each board node. The muxes are left out here, as
+        # boards:= cannot start a mux alone; the launch starts a mux again when it dies.
+        # all nine boards; tools/pi/rover.sh starts the four wheel boards alone when can1 is down
+        nodes: [fr_board, fl_board, br_board, bl_board, wrist_board, shoulder_board, elbow_board, base_board, gripper_board]
         argument: boards
         suffix: _board   # boards:=fr,fl names the boards without this ending
 
-  loops:  # angle and speed of each wheel: what rover.sh start loops runs
-    description: wheel loops
+  joints:  # raw board states to joint states, efforts to duties
+    description: wheel joints
     needs: [boards]
     launch:
       - package: rover_bringup
-        file: mobility.launch.py
-        args: [domain:=real, input:=none]
-        # mobility.launch.py always starts the five nodes after the loops, so they are loops' own
-        # until the launch is split (phase B)
-        nodes: [wheel_controller, mobility_health, wheel_boards, twist_mux, brake, robot_state_publisher, model_joints]
-        argument: drive_nodes
-        selects: [wheel_controller, mobility_health]
+        file: joints.launch.py
+        args: [domain:=hardware]
+        # the description rides with the joints: robot_state_publisher is started by the same launch
+        nodes: [wheel_joints, robot_state_publisher]
+        argument: ""
+
+  bench:  # a person runs one board by hand: rover bench
+    description: bench
+    needs: [boards]
+    launch:
+      - package: rover_bench
+        file: bench.launch.py
+        args: []
+        nodes: [bench]
+        argument: ""
+
+  brake:  # the one brake node; nothing can stop the controls without it
+    description: brake
+    needs: []
+    launch:
+      - package: rover_teleop
+        file: teleop.launch.py
+        args: [input:=none, "params:={repo}/configs/mobility/parameters/hardware.yaml"]
+        nodes: [brake]
+        argument: ""
         sim:
-          gazebo:  # sim.launch.py has robot_state_publisher; the adapter is gazebo_adapter
-            args: [domain:=gazebo]
-            nodes: [wheel_controller, mobility_health, gazebo_adapter, wheel_boards, twist_mux, brake, model_joints]
-          unity:  # Unity runs the wheel loops (unity_control:=setpoint); the two nodes here judge them
-            args: [domain:=unity, start_endpoint:=false]
-            nodes: [wheel_controller, mobility_health, unity_adapter, wheel_boards, twist_mux, brake, robot_state_publisher, model_joints]
+          gazebo:
+            args: [input:=none, "params:={repo}/configs/mobility/parameters/gazebo.yaml"]
+          unity:
+            args: [input:=none, "params:={repo}/configs/mobility/parameters/unity.yaml"]
+
+  loops:  # angle and speed of each wheel: what rover.sh start loops runs
+    description: wheel loops
+    needs: [joints, brake]
+    launch:
+      - package: rover_bringup
+        file: mobility.launch.py
+        args: []   # parameters:=hardware is its default
+        # mobility.launch.py always starts the nodes after the loops, so they are loops' own until
+        # the processes are split
+        nodes: [wheel_controller, twist_mux]
+        argument: drive_nodes
+        selects: [wheel_controller]
+        sim:
+          gazebo:  # the adapter and robot_state_publisher come with the sim process
+            args: [parameters:=gazebo]
+          unity:  # Unity runs the wheel loops; wheel_controller judges them
+            args: [parameters:=unity]
 
   drive:  # a velocity command moves the rover
     description: drive
@@ -79,19 +115,16 @@ processes:
     launch:
       - package: rover_bringup
         file: mobility.launch.py
-        args: [domain:=real, input:=none]
+        args: []
         nodes: [swerve_kinematics, wheel_odometry]
         argument: drive_nodes
-        # started by this launch whatever drive_nodes says; loops own them
-        also: [wheel_boards, twist_mux, brake, robot_state_publisher, model_joints]
+        # started by this launch whatever drive_nodes says; loops own it
+        also: [twist_mux]
         sim:
-          gazebo:
-            args: [domain:=gazebo]
-            nodes: [swerve_kinematics]   # no wheel_odometry on gazebo (publish_odom auto)
-            also: [gazebo_adapter, wheel_boards, twist_mux, brake, model_joints]
+          gazebo:  # wheel_odometry runs here too, without its transform
+            args: [parameters:=gazebo]
           unity:
-            args: [domain:=unity, start_endpoint:=false]
-            also: [unity_adapter, wheel_boards, twist_mux, brake, robot_state_publisher, model_joints]
+            args: [parameters:=unity]
 
   arm:  # arm joint control
     description: arm control
@@ -107,16 +140,16 @@ processes:
     description: joystick
     needs: [drive]
     launch:
-      - package: rover_teleop
+      - package: rover_teleop   # the brake is its own process: a second one would fight it
         file: teleop.launch.py
-        args: [input:=joy, "params:={repo}/configs/mobility/targets/real_drive.yaml"]
+        args: [input:=joy, brake:=false, "params:={repo}/configs/mobility/parameters/hardware.yaml"]
         nodes: [joy_node, teleop_joy]
         argument: ""
         sim:
           gazebo:
-            args: ["params:={repo}/src/simulation/rover_gazebo/config/gazebo_drive.yaml"]
+            args: ["params:={repo}/configs/mobility/parameters/gazebo.yaml"]
           unity:
-            args: ["params:={repo}/src/simulation/rover_unity/config/unity_drive.yaml"]
+            args: ["params:={repo}/configs/mobility/parameters/unity.yaml"]
 
   localization:  # EKF and SLAM
     description: EKF and SLAM
@@ -176,23 +209,22 @@ processes:
         argument: nodes
         once_on: pi
 
-  sim:  # the simulator: stands in for can and boards (the adapter of loops emulates the boards)
+  sim:  # the simulator: stands in for can, boards and joints (its adapter emulates them); no bench
     description: simulator
     needs: []
-    stands_in_for: [can, boards]
+    stands_in_for: [can, boards, joints, bench]
     launch:
       - package: rover_bringup
         file: sim.launch.py
-        only: gazebo
-        # the drive stack and the teleop are the processes above, so the simulator starts neither
-        args: ["world:=flat.sdf", "gui:=true", "drive_stack:=false", "teleop:=false", "teleop_gui:=false"]
+        # the brake, the drive stack and the teleop are the processes above, so the simulator starts none
+        args: []   # each simulator gives its own below
         # the bridge node is named ros_gz_bridge (parameter_bridge is its executable); the spawned
         # controllers are nodes too
-        nodes: [robot_state_publisher, ros_gz_bridge, gz_ros_control, controller_manager, joint_state_broadcaster, rocker_coupling_controller, steer_pid_controller, wheel_pid_controller]
+        nodes: [robot_state_publisher, gazebo_adapter, ros_gz_bridge, gz_ros_control, controller_manager, joint_state_broadcaster, rocker_coupling_controller, steer_pid_controller, wheel_pid_controller]
         argument: ""
-      - package: rover_unity
-        file: endpoint.launch.py
-        only: unity
-        args: []
-        nodes: [unity_endpoint]   # the executable is ros_tcp_endpoint, the node is named unity_endpoint
-        argument: ""
+        sim:
+          gazebo:
+            args: [sim:=gazebo, "world:=flat.sdf", "gui:=true"]
+          unity:  # the executable of unity_endpoint is ros_tcp_endpoint; Unity itself is opened by a person
+            args: [sim:=unity]
+            nodes: [unity_endpoint, unity_adapter, robot_state_publisher]

@@ -6,7 +6,6 @@ import time
 from abc import ABC, abstractmethod
 from pathlib import Path
 
-from .bench_data import BenchView, FakeBench
 from .events import EventLog
 from .hardware_fake import FakeHardware
 from .params_data import ParamsDesk, ParamsView
@@ -34,7 +33,7 @@ from .topics_data import FakeTopics
 
 SETS = {
     "full": "the full set: CAN, boards, wheel loops, drive, arm and the joystick",
-    "bench": "the bench set: CAN and the boards, nothing that drives",
+    "bench": "the bench set: CAN, the boards and the Bench node, nothing that drives",
     "stop": "stop all: every process goes down",
 }
 
@@ -106,26 +105,6 @@ class Hub(ABC):
     def toggle_joystick(self):
         """Drive with the joystick instead of the keys, or back."""
 
-    # -- BENCH: the Bench screen's calls, all answered by BenchSession (the dashboard's bench) ---
-    @abstractmethod
-    def bench_poll(self, mode) -> BenchView:
-        """The bench now, and the sign that its screen is still open: BenchSession stops every
-        board one second after the polls stop. mode is "duty" or "loops"."""
-
-    @abstractmethod
-    def bench_run(self, board, values, seconds):
-        """Run one board. values: {box: number}; seconds None for the loops, which hold until a
-        stop. ValueError with the reason when refused."""
-
-    @abstractmethod
-    def bench_stop(self, board=None):
-        """Stop one board, or every board when board is None. Never engages the brake."""
-
-    @abstractmethod
-    def bench_leave(self):
-        """The Bench screen closes: stop every board and drop the bench's node."""
-
-    # -- end of BENCH ---------------------------------------------------------------------------
     # -- PARAMS: the Params screen's calls, answered by ParamPage (the dashboard's page) ---------
     @abstractmethod
     def params_view(self) -> ParamsView:
@@ -197,9 +176,6 @@ class FakeHub(Hub):
         self.recording_since = None
         self.closed = False
         self.scale, self.mode, self.joystick = 0.5, 0, False
-        self.bench = FakeBench(
-            clock, lambda: self.brake, lambda: self._process_state("loops") == UP
-        )
         self.held = ()
         self.hardware = FakeHardware()  # hardware screen
         self.page = FakeParamPage()  # PARAMS
@@ -351,12 +327,8 @@ class FakeHub(Hub):
             )
         return path
 
-    def _process_state(self, name):
-        return next((s for n, _, s, _, _ in self.processes if n == name), DOWN)
-
     def run_set(self, name):
         self.calls.append(("set", name))
-        self.bench.session.shut()  # a set takes the wheels over: the bench goes first
         self.events.add(SETS[name], OK)
 
     def board_action(self, verb, board):  # hardware screen
@@ -388,26 +360,6 @@ class FakeHub(Hub):
         self.calls.append(("joystick",))
         self.joystick = not self.joystick
 
-    # -- BENCH ---------------------------------------------------------------------------------
-    def bench_poll(self, mode) -> BenchView:
-        return self.bench.poll(mode)
-
-    def bench_run(self, board, values, seconds):
-        self.calls.append(("bench_run", board, values, seconds))
-        self.bench.session.run(board, values, seconds)
-
-    def bench_stop(self, board=None):
-        self.calls.append(("bench_stop", board))
-        if board is None:
-            self.bench.session.stop_all()
-        else:
-            self.bench.session.stop(board)
-
-    def bench_leave(self):
-        self.calls.append(("bench_leave",))
-        self.bench.session.shut()
-
-    # -- end of BENCH ---------------------------------------------------------------------------
     # -- PARAMS ---------------------------------------------------------------------------------
     def params_view(self) -> ParamsView:
         return self._params.view()
@@ -442,5 +394,4 @@ class FakeHub(Hub):
     def close(self):
         self.calls.append(("close",))
         self.topics.watch(False)
-        self.bench.session.shut()
         self.closed = True

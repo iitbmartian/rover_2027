@@ -191,8 +191,8 @@ These edits have not been tried in ROS yet.
 - Readers of the link base and wrist find the count in `encoder` instead of `angle`, and the current is 0-255 instead
   of 0-4095. Both link base switches belong to motor 1; before, the second was `motor2.limit2`.
 - ROS sends motor 2 of the link base too (`base_2` in `configs/arm/boards.yaml`). The board ignores it.
-- To be decided: `steer_end` (type 10) is only for the wheels, and this firmware ignores it. **There is no 130 degree
-  stop on the board, only the limit switches.**
+- No node sends `steer_end` (type 10) any more, and this firmware ignores it. **There is no 130 degree stop on the board,
+  only the limit switches.**
 
 ### 4.3 Order
 
@@ -200,8 +200,8 @@ These edits have not been tried in ROS yet.
 2. Calculate the hash of all 7 boards from the final config and put each in `CONFIG_HASH` of its `board_config.h`.
 3. Flash all 7 boards and update ROS in one go. Before that, the wheels keep working with what they have now.
 
-Amps are made in ROS, as `(raw - current_offset) * current_gain` in `configs/mobility/calibration.yaml`. The offset is
-the raw reading with the motor off, the gain is amps per raw step. Both still have to be measured.
+Amps are made in ROS by the board nodes, from the sensor of each motor in `configs/can/current_sensors.yaml`. The
+op-amp's formula there is a placeholder. A change there needs no reflash.
 
 ## 5. To check on the bench
 
@@ -217,7 +217,7 @@ Lift the wheels and keep the power stop in reach.
 | Gripper: send a servo position, then a frame with sequence 0: the servo holds | Safe frame must not drop the load |
 | `cansend can1 0A2#0102`: the link base answers `0A6` with `03 00` first and `03` in byte 3 | Heartbeat |
 | Each motor's direction against its encoder | No signs are applied on the board |
-| Raw current with the motors off | This is `current_offset` |
+| Raw current with the motors off | This is the reading at 0 A that `configs/can/current_sensors.yaml` has to give (128 with the placeholder values) |
 | `candump can0` and `candump can1`: is each sensor id there about 100 times per second? | Confirms node ids and rate |
 
 Bus load, worst case with bit stuffing: about 30 % on can0 for the sensor frames and 100 Hz commands of four wheels.

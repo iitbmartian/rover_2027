@@ -1,6 +1,6 @@
 # Debugging CAN
 
-How the debugging tools of [rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md) fit together and how to read
+How the debugging tools of [rover_can_bus](../../src/hardware/can/rover_can_bus/README.md) fit together and how to read
 them. The commands are collected in the package README. Back to the [CAN overview](README.md).
 
 `can-utils` provides `candump`, `cansend` and `canbusload`. Interfaces are those of
@@ -168,7 +168,7 @@ and `.command`. The parameters `trace.direction` (`rx`, `tx`, `both`, `none`) an
 frames of that board with their fields by name and unit, and are live, as are the rates and the heartbeat period and
 timeout; the other parameters restart the node's parts, which sends the board's stop and holds commands until a zero
 command arrives. See the
-[rover_can_boards README](../../src/hardware/can_bus/rover_can_boards/README.md#debugging).
+[rover_can_boards README](../../src/hardware/can/rover_can_boards/README.md#debugging).
 
 ### A walk through, for a board that does not react
 

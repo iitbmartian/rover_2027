@@ -1,11 +1,10 @@
-"""Duty settings and the feedback subscription read and check a node's parameters."""
+"""Duty settings read and check a node's parameters."""
 
 import pytest
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rover_drive_adapter_kit.command.duty_settings import DutySettings
 from rover_drive_joints.joint_names import JOINTS
-from rover_drive_joints.messages.feedback_subscription import FeedbackSubscription
 from rover_node_kit.node.parameters import RequiredSettings
 
 pytestmark = pytest.mark.ros
@@ -44,11 +43,4 @@ def test_a_missing_value_is_refused_by_name(ros, name):
     node = node_with(**{k: v for k, v in PLAIN.items() if k != name})
     with pytest.raises(ValueError, match=name):
         read(node)
-    node.destroy_node()
-
-
-def test_an_unknown_feedback_kind_is_refused(ros):
-    node = node_with(feedback_msg="nonsense")
-    with pytest.raises(ValueError, match="feedback_msg"):
-        FeedbackSubscription.create(node, lambda *a: None)
     node.destroy_node()
