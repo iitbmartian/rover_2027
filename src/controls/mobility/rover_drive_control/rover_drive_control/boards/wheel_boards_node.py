@@ -2,17 +2,17 @@
 
 Per wheel the node publishes an Stm32BoardCommand on hw/<w>/controls_command (motor duties, already
 scaled and signed, stamped like the effort they come from; the board's command mux passes it on as
-hw/<w>/command, a simulated target has no mux and takes hw/<w>/command) and reads the Stm32BoardState on hw/<w>/state
-and the BoardHeartbeat on hw/<w>/health. The board is the real board node or, on a simulated target,
-the simulator's WheelBoardEmulator. mobility/effort_cmd becomes the duties: EffortIntake of the kit
-clamps it, applies the deadband, max_duty and hysteresis, and cmd_sign of each joint flips it
-(read_sign flips what is read, and read_scale corrects a joint that turns faster or slower than its
-board reports). All eight duties are checked before any is sent (DutyCheck). With
-send_on_arrival a new effort is sent at once, two sends at least min_send_interval apart, and the
-last effort is repeated at update_rate once none arrived for repeat_after; zeros go out from the
-start and after effort_timeout of silence. A brake that engages is sent at once, as zero duty or,
-with brake_hold, as the controller's braking effort. A wheel whose board is not ready in a fresh
-health report gets no command and gives no feedback.
+hw/<w>/command, a simulated target has no mux and takes hw/<w>/command) and reads the
+Stm32BoardState on hw/<w>/state and the BoardHeartbeat on hw/<w>/health. The board is the real board
+node or, on a simulated target, the simulator's WheelBoardEmulator. mobility/effort_cmd becomes the
+duties: EffortIntake of the kit clamps it, applies the deadband, max_duty and hysteresis, and
+cmd_sign of each joint flips it (read_sign flips what is read, and read_scale corrects a joint that
+turns faster or slower than its board reports). All eight duties are checked before any is sent
+(DutyCheck). With send_on_arrival a new effort is sent at once, two sends at least min_send_interval
+apart, and the last effort is repeated at update_rate once none arrived for repeat_after; zeros go
+out from the start and after effort_timeout of silence. A brake that engages is sent at once, as
+zero duty or, with brake_hold, as the controller's braking effort. A wheel whose board is not ready
+in a fresh health report gets no command and gives no feedback.
 
 Every value changes while the node runs. A live one (the duty values, pacing, timeouts, windows,
 restart_delay) applies at once and keeps the brake, the hysteresis and the pacing state. A restart
