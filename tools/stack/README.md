@@ -11,6 +11,7 @@ Set up the laptop once: [connect](../connect/README.md#setup).
 rover up drive              # drive, and what it needs: can, boards, joints, brake, loops
 rover up teleop             # the joystick, on this laptop
 rover up autonomy           # a system: localization and nav, and what they need
+rover up nav on:laptop      # nav on this laptop, this time only; the rest on its own computer
 rover up drive --plan       # what that would start, in which order and where; starts nothing
 rover status                # every process, where it runs and its state; --watch repeats, -v lists the nodes
 rover logs boards -f        # follow a log, from the computer that runs it
@@ -54,6 +55,10 @@ A **system** is one name for several processes, in every command:
 The list is [processes.yaml](../../configs/stack/processes.yaml): launch file, nodes and needs of each process. Where
 each one runs is [computers.yaml](../../configs/stack/computers.yaml). To move one to the NUC, move its name to that line.
 
+To move one for a single start, add `on:<computer>`. It counts for the processes you name; what they need stays on its
+own computer. `rover down`, `restart` and `logs` look on every computer with an address, so they take no `on:`.
+`rover status` on a third computer still shows the usual place.
+
 ## How it decides
 
 `rover up` looks at the running nodes first, so a node never runs twice:
@@ -95,6 +100,8 @@ Use one of them at a time. The dashboard uses `rover stack`, and the panel uses 
 | `was not started by rover on this computer` | stop it where it was started, such as `rover stack stop` |
 | `already runs without ...` | `rover down <process>`, then start it with the new arguments |
 | `unrecognized arguments: --needed` | the other computer has older code: update its checkout |
+| `already runs and was not started on ...` | `rover down <process>`, then start it there |
+| `... does not say what was started there` | that computer is off or has older code: run `rover down` on it |
 | `did not stop` | run the `kill` line it prints |
 | `uses zed, which pi does not have` | move the process in `computers.yaml`, or add what is connected to `provides` |
 | `this computer is not named` | `rover connect --setup`, or `--computer laptop` for one command |
@@ -112,6 +119,7 @@ nothing.
 | the decision to skip, start or refuse | `plan.py` |
 | starting and stopping on this computer | `runner.py`, `state.py` |
 | the same on another computer | `remote.py` |
+| which computer runs a process that `on:` moved | `whereabouts.py` |
 | addresses | `network.py`, `own_file.py` |
 
 ## Tests

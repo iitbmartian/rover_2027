@@ -152,14 +152,15 @@ class Computers:
         """The computers that run a process, in the file's order."""
         return tuple(c.name for c in self._computers.values() if process in c.processes)
 
-    def steps(self, ordered, this, simulator="") -> list:
+    def steps(self, ordered, this, simulator="", places=None) -> list:
         """The processes in start order as steps: one per run of processes on the same computer.
 
         A simulator puts every process on this computer. A process no computer runs is refused;
-        one that several run (health) is a step for each of them."""
-        steps = []
+        one that several run (health) is a step for each of them. places: {process: computers} for
+        those that run elsewhere this time."""
+        steps, elsewhere = [], places or {}
         for process in ordered:
-            places = (this,) if simulator else self.runs(process)
+            places = (this,) if simulator else elsewhere.get(process) or self.runs(process)
             if not places:
                 raise ComputersError(f"no computer runs {process}: add it to computers.yaml")
             for place in places:

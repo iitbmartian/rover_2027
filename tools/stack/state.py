@@ -131,9 +131,10 @@ class Pids:
     """The pid files of the processes: the pid, the log, then what else is known, one per line.
 
     words: the arguments of the launch. asked: a person named the process; without it the process
-    only runs because another one needs it."""
+    only runs because another one needs it. simulator: what it runs on, "" for the rover."""
 
-    def __init__(self, state: StateFolder, programs, clock=time.time, boot=boot_id):
+    def __init__(self, state: StateFolder, programs, clock=time.time, boot=boot_id, simulator=""):
+        self._simulator = simulator
         self._boot = boot()
         self._state = state
         self._programs = programs
@@ -141,7 +142,14 @@ class Pids:
 
     def write(self, process, pid, log, words=(), asked=True):
         self._state.prepare()
-        more = json.dumps({"words": list(words), "asked": asked, "boot": self._boot})
+        more = json.dumps(
+            {
+                "words": list(words),
+                "asked": asked,
+                "boot": self._boot,
+                "simulator": self._simulator,
+            }
+        )
         self._state.pid_file(process).write_text(f"{pid}\n{log}\n{more}\n", encoding="utf-8")
 
     def _more(self, process) -> dict:
@@ -155,6 +163,11 @@ class Pids:
     def words(self, process):
         """The arguments its launch got, None when they are not known."""
         return self._more(process).get("words") if self.alive(process) else None
+
+    def same_target(self, process) -> bool:
+        """Whether it runs on the simulator, or the rover, of this command. An older file does not
+        say: False."""
+        return self._more(process).get("simulator") == self._simulator
 
     def asked(self, process) -> bool:
         return bool(self._more(process).get("asked", True))
