@@ -696,23 +696,23 @@
 <text x="2972" y="2144" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#ffffff" text-anchor="middle">N</text>
 <rect x="1715.0" y="2427" width="310" height="42" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
 <text x="1870" y="2446" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="middle">/hw/shoulder/controls_command</text>
-<text x="1870" y="2462" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/OdriveAxisCommand</text>
+<text x="1870" y="2462" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/OdriveBoardCommand</text>
 <rect x="1715.0" y="2491" width="310" height="42" rx="0" fill="#fef3c7" stroke="#ea580c" stroke-width="2"/>
 <text x="1870" y="2510" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="middle">/hw/shoulder/bench_command</text>
-<text x="1870" y="2526" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/OdriveAxisCommand</text>
+<text x="1870" y="2526" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/OdriveBoardCommand</text>
 <ellipse cx="2400" cy="2480" rx="170" ry="44" fill="#bbf7d0" stroke="#16a34a" stroke-width="2.5"/>
 <text x="2400" y="2477" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="bold" fill="#111827" text-anchor="middle">/shoulder_command_mux</text>
 <text x="2400" y="2495" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#374151" text-anchor="middle">brake, then Bench, then controls</text>
 <circle cx="2110" cy="2418" r="7" fill="#dc2626"/>
 <rect x="2695.0" y="2423" width="290" height="42" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
 <text x="2840" y="2442" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="middle">/hw/shoulder/command</text>
-<text x="2840" y="2458" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/OdriveAxisCommand</text>
+<text x="2840" y="2458" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/OdriveBoardCommand</text>
 <rect x="2695.0" y="2479" width="290" height="42" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
 <text x="2840" y="2498" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="middle">/hw/shoulder/command_source</text>
 <text x="2840" y="2514" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">std_msgs/String, latched</text>
 <rect x="2695.0" y="2551" width="290" height="42" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
 <text x="2840" y="2570" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="middle">/hw/shoulder/state</text>
-<text x="2840" y="2586" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/OdriveAxisState</text>
+<text x="2840" y="2586" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/OdriveBoardState</text>
 <rect x="2695.0" y="2605" width="290" height="42" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
 <text x="2840" y="2624" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="middle">/hw/shoulder/health</text>
 <text x="2840" y="2640" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/BoardHeartbeat, latched</text>
@@ -742,23 +742,23 @@
 <text x="2972" y="2556" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#ffffff" text-anchor="middle">N</text>
 <rect x="1715.0" y="2767" width="310" height="42" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
 <text x="1870" y="2786" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="middle">/hw/elbow/controls_command</text>
-<text x="1870" y="2802" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/OdriveAxisCommand</text>
+<text x="1870" y="2802" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/OdriveBoardCommand</text>
 <rect x="1715.0" y="2831" width="310" height="42" rx="0" fill="#fef3c7" stroke="#ea580c" stroke-width="2"/>
 <text x="1870" y="2850" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="middle">/hw/elbow/bench_command</text>
-<text x="1870" y="2866" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/OdriveAxisCommand</text>
+<text x="1870" y="2866" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/OdriveBoardCommand</text>
 <ellipse cx="2400" cy="2820" rx="170" ry="44" fill="#bbf7d0" stroke="#16a34a" stroke-width="2.5"/>
 <text x="2400" y="2817" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="bold" fill="#111827" text-anchor="middle">/elbow_command_mux</text>
 <text x="2400" y="2835" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#374151" text-anchor="middle">brake, then Bench, then controls</text>
 <circle cx="2110" cy="2758" r="7" fill="#dc2626"/>
 <rect x="2695.0" y="2763" width="290" height="42" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
 <text x="2840" y="2782" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="middle">/hw/elbow/command</text>
-<text x="2840" y="2798" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/OdriveAxisCommand</text>
+<text x="2840" y="2798" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/OdriveBoardCommand</text>
 <rect x="2695.0" y="2819" width="290" height="42" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
 <text x="2840" y="2838" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="middle">/hw/elbow/command_source</text>
 <text x="2840" y="2854" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">std_msgs/String, latched</text>
 <rect x="2695.0" y="2891" width="290" height="42" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
 <text x="2840" y="2910" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="middle">/hw/elbow/state</text>
-<text x="2840" y="2926" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/OdriveAxisState</text>
+<text x="2840" y="2926" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/OdriveBoardState</text>
 <rect x="2695.0" y="2945" width="290" height="42" rx="0" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
 <text x="2840" y="2964" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#111827" text-anchor="middle">/hw/elbow/health</text>
 <text x="2840" y="2980" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#4b5563" text-anchor="middle">rover_msgs/BoardHeartbeat, latched</text>

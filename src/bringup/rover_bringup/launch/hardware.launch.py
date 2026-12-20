@@ -1,13 +1,14 @@
-"""The hardware below the control packages: the CAN buses and the board nodes, from one entry.
+"""The hardware below the control packages: the CAN buses, the board nodes and the Bench.
 
 ros2 launch rover_bringup hardware.launch.py                      # every bus, every board
 ros2 launch rover_bringup hardware.launch.py boards:=fr           # one wheel and its bus only
 ros2 launch rover_bringup hardware.launch.py boards:=wrist,base   # the arm boards
 ros2 launch rover_bringup hardware.launch.py buses:=can0 channel:=can0=vcan0
 
-It includes rover_can_bus can.launch.py (the driver and manager of each bus and the supervisor) and
-rover_can_boards boards.launch.py (one node and one command mux per board). The buses are those of
-buses:=, or the buses of the boards chosen. It starts no controls: on the real rover
+It includes rover_can_bus can.launch.py (the driver and manager of each bus and the supervisor),
+rover_can_boards boards.launch.py (one node and one command mux per board) and rover_bench
+bench.launch.py (the action server bench/run, for a person running a board by hand). The buses are
+those of buses:=, or the buses of the boards chosen. It starts no controls: on the real rover
 mobility.launch.py domain:=real runs beside it, in its own terminal.
 """
 
@@ -33,7 +34,7 @@ def include(package, launch_file, **arguments):
 
 
 class HardwareLaunch:
-    """The buses and the board nodes, as the arguments choose them.
+    """The buses, the board nodes and the Bench, as the arguments choose them.
 
     Example:
         ros2 launch rover_bringup hardware.launch.py boards:=fr
@@ -99,6 +100,7 @@ class HardwareLaunch:
                 params=value("params"),
                 overrides=value("overrides"),
             ),
+            include("rover_bench", "bench.launch.py", respawn=value("respawn")),
         ]
 
 

@@ -142,8 +142,8 @@ ARGUMENTS = [  # name, default, choices, description
         "",
         None,
         "the drive nodes to start, commas, empty: all the target runs. "
-        "wheel_controller,mobility_health runs the loops on setpoints sent by another program "
-        "(tools/pi/bench_gui.py), with no swerve_kinematics",
+        "wheel_controller,mobility_health runs the loops on setpoints sent by another program, "
+        "with no swerve_kinematics",
     ),
     ("keyboard_prefix", "gnome-terminal --wait --", None, "terminal for keyboard_terminal"),
     (
