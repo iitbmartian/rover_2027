@@ -208,7 +208,7 @@ def test_frames_of_the_tx_topics_appear_on_the_bus(ros, boards):
             (frame(1, MOTORS, COMMAND), DRIVE_FR, COMMAND),
             (frame(4, 2, [5, 6]), can_id(4, 2), bytes([5, 6])),
             (frame(9, MOTORS, COMMAND), can_id(9, MOTORS), COMMAND),
-            (frame(6, 2), can_id(6, 2), b""),  # estop
+            (frame(6, 7, [8, 0, 0, 0]), can_id(6, 7), bytes([8, 0, 0, 0])),  # axis state
             (frame(10, MOTORS, [*COMMAND, 7]), can_id(10, MOTORS), bytes([*COMMAND, 7])),  # servo
         ]
         for msg, ident, data in cases:
