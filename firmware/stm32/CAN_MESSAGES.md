@@ -98,7 +98,9 @@ Motor 2 comes first: that is the order the wheels always had.
 - A positive duty sets the DIR pin high, as direction 1 did in the old frames.
 - 200 ms without a command stops the motors.
 - Wheels (steering) and link base: the switches stop the motor on the board. PB2 blocks direction 0 (negative duty),
-  PB10 blocks direction 1 (positive duty).
+  PB10 blocks direction 1 (positive duty). `Blackpill_Wheel_Node_BR_F401` (back right) has the two swapped: PB10
+  blocks direction 0 and PB2 direction 1. Its bits 6 and 7 and its limit1 and limit2 swap too, so on every board
+  bit 6 and limit1 belong to direction 0.
 - Gripper servo: 0 = 1000 us, 255 = 2000 us. It gets no pulse until the first command. **With sequence 0, and when
   commands stop, the servo holds its position:** byte 5 of a safe frame is ignored, so a stop can't drop the load.
 
