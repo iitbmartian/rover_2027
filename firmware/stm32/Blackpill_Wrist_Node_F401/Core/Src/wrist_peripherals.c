@@ -9,20 +9,22 @@
 volatile uint16_t adc_buf[2]; // written by ADC DMA (circular): [0] = left current (PB0), [1] = right current (PB1)
 
 uCAN_MSG tx_motor;
-uCAN_MSG tx_heartbeat;
 uCAN_MSG rx;
 
-static volatile uint16_t heartbeater = 0;
-volatile uint32_t last_cmd_tick = 0; // time of the last PWM frame
+static uint32_t first_reply_tick = 0;  // time of the first heartbeat reply
+static uint8_t last_seq = 0;           // sequence of the last motor command
+volatile bool motors_timed_out = true; // no motor command for too long
+volatile uint32_t last_cmd_tick = 0; // time of the last motor command
 static volatile uint32_t tx_drop_count = 0;
 volatile bool CAN_checker = false;
 volatile uint32_t can_init_attempts = 0;
 
-uint16_t pwm_msg = MAKE_ARBITRATION_ID(wrist, PWM);
-uint16_t motor_left_msg = MAKE_ARBITRATION_ID(wrist, MOTOR_LEFT_SENSORS);
-uint16_t motor_right_msg = MAKE_ARBITRATION_ID(wrist, MOTOR_RIGHT_SENSORS);
-uint16_t heartbeat_msg = MAKE_ARBITRATION_ID(wrist, HEARTBEAT);
-uint16_t heartbeated_msg = MAKE_ARBITRATION_ID(wrist, HEARTBEATED);
+static const uint16_t motors_msg = MAKE_ARBITRATION_ID(NODE_ID, MOTORS_TYPE);
+static const uint16_t heartbeat_msg = MAKE_ARBITRATION_ID(NODE_ID, HEARTBEAT_TYPE);
+static const uint16_t heartbeated_msg = MAKE_ARBITRATION_ID(NODE_ID, HEARTBEAT_REPLY_TYPE);
+static const uint16_t sensor_check_msg = MAKE_ARBITRATION_ID(NODE_ID, SENSOR_CHECK_TYPE);
+static const uint16_t motor1_msg = MAKE_ARBITRATION_ID(NODE_ID, MOTOR1_SENSORS_TYPE);
+static const uint16_t motor2_msg = MAKE_ARBITRATION_ID(NODE_ID, MOTOR2_SENSORS_TYPE);
 
 /* Functions -----------------------------------------------------------------*/
 // One motor's sensor frame, raw values only, same layout as the wheel nodes:
@@ -49,17 +51,41 @@ void CAN_Send_Msgs(void){
 	uint16_t enc_left = (uint16_t)__HAL_TIM_GET_COUNTER(&LEFT_QUAD_TIM);
 	uint16_t enc_right = (uint16_t)__HAL_TIM_GET_COUNTER(&RIGHT_QUAD_TIM);
 
-	send_motor(CANSPI_TXB0, motor_left_msg, time, adc_buf[0], enc_left);
-	send_motor(CANSPI_TXB1, motor_right_msg, time, adc_buf[1], enc_right);
+	send_motor(CANSPI_TXB0, motor1_msg, time, adc_buf[0], enc_left);
+	send_motor(CANSPI_TXB1, motor2_msg, time, adc_buf[1], enc_right);
 }
 
-void CAN_Heartbeat(void){
-	tx_heartbeat.frame.idType = dSTANDARD_CAN_MSG_ID_2_0B;
-	tx_heartbeat.frame.id = heartbeated_msg;
-	tx_heartbeat.frame.dlc = 2;
-	tx_heartbeat.frame.data0 = heartbeater & 0xFF;        // LSB
-	tx_heartbeat.frame.data1 = (heartbeater >> 8) & 0xFF; // MSB
-	if (!CANSPI_Transmit(&tx_heartbeat)) tx_drop_count++;
+// heartbeat reply, same 8 bytes as the wheel nodes: sum of the request, state bits,
+// protocol version, config hash, sequence of the last motor command
+void CAN_Heartbeat(uint16_t sum){
+	uint32_t now = HAL_GetTick();
+	if (first_reply_tick == 0) first_reply_tick = now ? now : 1;
+
+	uint8_t state = 0;
+	if (now - first_reply_tick < RESTARTED_HOLD_MS) state |= 1u << STATE_BIT_RESTARTED;
+	if (motors_timed_out) state |= 1u << STATE_BIT_MOTORS_TIMED_OUT;
+
+	uCAN_MSG tx = {0};
+	tx.frame.idType = dSTANDARD_CAN_MSG_ID_2_0B;
+	tx.frame.id = heartbeated_msg;
+	tx.frame.dlc = HEARTBEAT_REPLY_LENGTH;
+	tx.frame.data0 = sum & 0xFF;
+	tx.frame.data1 = sum >> 8;
+	tx.frame.data2 = state;
+	tx.frame.data3 = PROTOCOL_VERSION;
+	tx.frame.data4 = CONFIG_HASH & 0xFF;
+	tx.frame.data5 = CONFIG_HASH >> 8;
+	tx.frame.data6 = last_seq;
+	if (!CANSPI_Transmit(&tx)) tx_drop_count++;
+}
+
+// sensor check reply, same 4 bytes as the wheel nodes: this board has no magnet or IMU, so all 0
+static void CAN_Send_SensorCheck(void){
+	uCAN_MSG tx = {0};
+	tx.frame.idType = dSTANDARD_CAN_MSG_ID_2_0B;
+	tx.frame.id = sensor_check_msg;
+	tx.frame.dlc = SENSOR_CHECK_LENGTH;
+	if (!CANSPI_Transmit(&tx)) tx_drop_count++;
 }
 
 void delay_us (uint16_t us){
@@ -92,7 +118,7 @@ void motor_set(uint32_t channel, uint8_t dir, uint16_t pwm){
 // MCP2515 hardware acceptance filters: only the frames CAN_ProcessRx() handles reach
 // the RX buffers. Motor commands first (they get RXB0). Call before CANSPI_Initialize().
 void CAN_ConfigFilters(void){
-	const uint16_t ids[] = { pwm_msg, heartbeat_msg };
+	const uint16_t ids[] = { motors_msg, heartbeat_msg, sensor_check_msg };
 	CANSPI_SetRxFilters(ids, sizeof(ids) / sizeof(ids[0]));
 }
 
@@ -103,38 +129,58 @@ void CAN_FlushRx(void){
 	}
 }
 
+// duty -1000..1000 to PWM 0..255
+static uint8_t duty_to_pwm(int16_t v){
+	uint32_t a = (v < 0) ? -v : v;
+	return (a * 255u + MOTORS_RAW_MAX / 2) / MOTORS_RAW_MAX;
+}
+
+static bool duty_ok(int16_t v){
+	return v >= -MOTORS_RAW_MAX && v <= MOTORS_RAW_MAX;
+}
+
+// run both motors (1 = left, 2 = right), sequence 0 = stop
+static void motors_apply(int16_t duty1, int16_t duty2, uint8_t seq){
+	if (seq == 0) duty1 = duty2 = 0;
+	else last_seq = seq;
+	last_cmd_tick = HAL_GetTick();
+	motors_timed_out = false;
+	motor_set(LEFT_PWM_CH, duty1 > 0, duty_to_pwm(duty1));
+	motor_set(RIGHT_PWM_CH, duty2 > 0, duty_to_pwm(duty2));
+}
+
 // drain the MCP2515 (up to CAN_RX_MAX_PER_PASS frames): heartbeats are answered in arrival
-// order, only the newest valid PWM frame is applied, once, at the end
+// order, only the newest valid motor command is applied, once, at the end
 void CAN_ProcessRx(void){
-	bool have_pwm = false;
-	uint8_t dir_left = 0, pwm_left = 0, dir_right = 0, pwm_right = 0;
+	bool have_cmd = false;
+	int16_t duty1 = 0, duty2 = 0;
+	uint8_t seq = 0;
 
 	for (int i = 0; i < CAN_RX_MAX_PER_PASS; i++){
 		if (!CANSPI_Receive(&rx)){
 			if (!CANSPI_messagesInBuffer()) break; // empty (a corrupt read just moves on to the next)
 			continue;
 		}
-		// frames shorter than the bytes they use are dropped: the missing bytes would be stale
+		// frames with the wrong length are dropped: missing bytes would be stale
 		// register contents from an earlier frame in that MCP2515 RX buffer
-		// PWM frame: data0 = left dir, data1 = left pwm, data2 = right dir, data3 = right pwm
-		if (rx.frame.id == pwm_msg){
-			if (rx.frame.dlc != PWM_FRAME_DLC) continue;
-			have_pwm = true;
-			dir_left = rx.frame.data0 ? 1 : 0;
-			pwm_left = rx.frame.data1;
-			dir_right = rx.frame.data2 ? 1 : 0;
-			pwm_right = rx.frame.data3;
+		// motor command: data0-1 = motor 2 duty, data2-3 = motor 1 duty (the order of the wheel nodes),
+		// data4 = sequence
+		if (rx.frame.id == motors_msg && rx.frame.dlc == MOTORS_LENGTH){
+			int16_t d2 = (int16_t)(rx.frame.data0 | (rx.frame.data1 << 8));
+			int16_t d1 = (int16_t)(rx.frame.data2 | (rx.frame.data3 << 8));
+			if (!duty_ok(d1) || !duty_ok(d2)) continue; // out of range
+			have_cmd = true;
+			duty1 = d1;
+			duty2 = d2;
+			seq = rx.frame.data4;
 		}
-		else if (rx.frame.id == heartbeat_msg){
-			if (rx.frame.dlc < 2) continue;
-			heartbeater = (uint16_t)rx.frame.data0 + rx.frame.data1;
-			CAN_Heartbeat();
+		else if (rx.frame.id == heartbeat_msg && rx.frame.dlc >= HEARTBEAT_LENGTH){
+			CAN_Heartbeat((uint16_t)rx.frame.data0 + rx.frame.data1);
+		}
+		else if (rx.frame.id == sensor_check_msg){
+			CAN_Send_SensorCheck();
 		}
 	}
 
-	if (have_pwm){
-		last_cmd_tick = HAL_GetTick();
-		motor_set(LEFT_PWM_CH, dir_left, pwm_left);
-		motor_set(RIGHT_PWM_CH, dir_right, pwm_right);
-	}
+	if (have_cmd) motors_apply(duty1, duty2, seq);
 }

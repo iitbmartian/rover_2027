@@ -234,6 +234,8 @@ Read this first. It is dense on purpose. Paths are relative to `Desktop/STM32` u
 
 - **2026-12-19, supersedes the frames above (both wrist projects):** two motor sensor frames, DLC 8, every 10 ms, same layout as the wheels: **type 12 = left** (motor 1, ROS `wrist_l`, TIM3, `adc_buf[0]`, TXB0), **type 13 = right** (motor 2, `wrist_r`, TIM2, `adc_buf[1]`, TXB1). data0 board time only (no switches), current `adc >> 4`, magnet 0xFFFF, rate -32768. `CANSPI.*` is now the wheels' two-mailbox version. Feedback type 2 and the RPM code are gone; PWM frame and heartbeat unchanged. ROS class `wrist` does not know these frames yet. To check on the bench: encoder/motor pairing (on the wheels CH3 turned out to go with TIM2, not TIM3).
 
+- **2026-12-19, issue rover_2027#187, supersedes the command and heartbeat above (both wrist projects):** see §17.
+
 ## 14. Link base (LB) nodes (`Blackpill_LB_Node_F401`, F411 `Blackpill_LB_Node`), 2026-12-15
 - **Source:** `Downloads/Blackpill_LB_Node.zip` (edited by the team 2026-12-14, on the old code). Its only real change was in `main.c`: **one motor** (TIM5 CH3 + DIR1 PA4, TIM3 encoder) with **two end stops on that motor** (PB2 blocks dir 0, PB10 blocks dir 1). CH4/PA5 and TIM2 are no longer used (still configured in the .ioc, never started). The zip's `.project` is an empty stub and was not taken.
 - **Integrated, along with everything the wrist got (§13):** app layer in `lb_peripherals.c/.h` (same in both projects); CANSPI/MCP2515 copied from the wrist (= the wheels' driver); IWDG; `motors_hard_off()` in the fault handlers and Error_Handler; `CAN_FlushRx()` after boot; RX drain where only the newest PWM frame is applied (PWM DLC >= 2, heartbeat >= 2); PA8 high before CAN init; SPI2 pins MEDIUM; SPI_debug LED recovery blink. The old `CAN_FAIL` loop counter is gone (CMD_TTL 200 ms covers it).
@@ -244,6 +246,8 @@ Read this first. It is dense on purpose. Paths are relative to `Desktop/STM32` u
 - **Open (ROS not changed, user's call):** `configs/can/classes/base.yaml` still describes 2 motors: feedback length 6 (quad_1, quad_2, current), 4-byte motors, a 1-byte heartbeat_reply and a 0.01 s feedback period. Nothing is bench-tested yet; `DEBOUNCE_TIME` 20 ms is a placeholder.
 
 - **2026-12-19, supersedes the frames above (both LB projects):** one motor sensor frame, **type 12, DLC 8, every 10 ms**, same layout as the wheels: data0 board time 6 bits + bit 6 PB2 + bit 7 PB10, data1 `adc_buf[0] >> 4`, data2-3 TIM3 count, data4-5 0xFFFF, data6-7 -32768. Feedback type 2, limit type 10 and the commented-out RPM code are gone. Heartbeat, PWM frame and node 5 unchanged. ROS class `base` does not know this frame yet (user: do not touch ROS).
+
+- **2026-12-19, issue rover_2027#187, supersedes the command and heartbeat above (both LB projects; type 13 is now sent too):** see §17.
 
 ## 15. BL fault hunting build (2026-12-17), BL F401 ONLY
 - **Symptom (user):** only BL's CAN fluctuates, only when its drive motor spins. PCB, STM32, drivers and molex were swapped; swapping the drive/steering channels did not move the fault off the drive motor. All 5 CAN nodes (4 wheels + Pi) have the 120 ohm termination on (= 24 ohm total; should be about 60).
@@ -262,3 +266,14 @@ Read this first. It is dense on purpose. Paths are relative to `Desktop/STM32` u
 - Fixed on the way: duty was scaled to 0-999 although TIM5 counts to 255 (full power from byte 66 up); PA8 was never set high; F411 SPI2 /4 -> /16.
 - F401 linker scripts cut to 64K RAM / 256K flash (was 96K/512K, CEU6), which fits a CCU6 and a CEU6. The .ioc/.cproject still say CEU6; chip not confirmed by the user.
 - F411 `Debug/` makefiles list I2C HAL files the project doesn't have: CubeIDE regenerates them. Builds in scratch copies: 0 warnings. Not bench-tested.
+
+- **2026-12-19, issue rover_2027#187, supersedes the command and heartbeat above (both gripper projects):** see §17.
+
+## 17. One command and heartbeat on every board (rover_2027#187), stage 1, 2026-12-19
+- LB, wrist and gripper (F401 and F411) now take the wheels' frames: command **type 9**, heartbeat **2 in / 6 out** (8 bytes, protocol 3, hash, state bits, last seq), sensor check **3** (answers four zeros). Types 18, 0 and 1 are gone. Frame tables: `CAN_MESSAGES.md` §3. Wheel firmware unchanged.
+- **Motor order: bytes 0-1 = motor 2, bytes 2-3 = motor 1**, as on the wheels. LB and gripper motor = motor 1. Duty > 0 = DIR high = old direction 1.
+- Gripper command is 6 bytes, servo in byte 5. Sequence 0 stops the motor and ignores the servo byte (servo holds).
+- New `Core/Inc/board_config.h` in all 6 projects (node id, types, timeouts). **`CONFIG_HASH` 0 is a placeholder**: ROS has no hash for these boards yet and refuses 0.
+- LB also sends type 13 (spare TIM2 and PB1), since one ROS class expects both frames; it now has the two-mailbox `CANSPI.*` of the wheels.
+- **Do not flash before stage 2 (ROS, `CAN_MESSAGES.md` §4)**: ROS still sends types 18 and 0. Stage 2 changes the wheels' hashes too, so all 7 boards are flashed together.
+- Checked: all 6 build with 0 warnings (F411 gripper needs its stale I2C entries removed from the makefiles, CubeIDE does this); host tests of the real `*_peripherals.c` with a stubbed HAL pass. Not bench-tested.
