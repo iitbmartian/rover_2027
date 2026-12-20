@@ -60,7 +60,7 @@ a safe frame. The classes that exist are the keys of `classes` in `configs/can/b
 `rover_configs` builds the parameters at build time: the driver gets, per class, the tx frames with `type`, `kind`,
 `length`, `safe`, `at_start` and `cancels`; the manager gets the rx and tx names and `message.<name>.type` and
 `.length`; the supervisor gets the full layouts for decoding and the heartbeat names of each class. A board node gets
-the rules of its own board ([rover_can_boards](../../src/hardware/can_bus/rover_can_boards/README.md)).
+the rules of its own board ([rover_can_boards](../../src/hardware/can/rover_can_boards/README.md)).
 Each node validates what it receives and stops with the parameter name when a value does not fit, for example an
 unknown `kind` or a length above 8.
 

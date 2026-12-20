@@ -159,11 +159,11 @@ The theory is in [docs/can](../../../../docs/can/README.md).
 
 | Suite | Proves |
 |---|---|
-| `src/tests/unit/hardware/can_bus/rover_can_boards/` | the numbers of a request, the sum and its width, the verdicts on recorded requests and replies, late by one, ready and status |
-| `src/tests/unit/hardware/can_bus/rover_can_boards/` (`test_frame_decoder.cpp`, `test_frame_encoder.cpp`, `test_fields.cpp`) | scale, invalid marker, low byte, float32, range; `full` rounding, the sign byte, the counter wrap, `send_when`, `unless`, a frame partly set, safe frames; every message field by name and an unknown name refused |
-| `src/tests/unit/hardware/can_bus/rover_can_boards/` (`test_board_events.cpp`, `test_board_dump.cpp`, `test_board_trace.cpp`) | the event ring (changes only, repeats, capacity), the dump text, the trace sides, throttle and line |
-| `src/tests/unit/hardware/can_bus/rover_can_boards/test_board_parameter_table.cpp` | every declared parameter has a kind, the live set, each check refuses NaN, negative, out of range, wrong type and unknown names |
-| `src/tests/ros2/hardware/can_bus/rover_can_boards/test_board_debug.py` | the dump service on a running node, the trace set live and logged under `rx` and `tx`, wrong settings refused |
-| `src/tests/ros2/hardware/can_bus/rover_can_boards/test_board_live_parameters.py` | a live value acts at once, a restart value sends the stop, rebuilds once for two changes and holds commands until a zero command, wrong values refused |
-| `src/tests/ros2/hardware/can_bus/rover_can_boards/` | a node against the cases of `support/board_cases/heartbeats.yaml`: requests on vcan0 through the driver, verdicts on replies, the launch and the contract; `test_board_cases.py`: the frames of each book to the state its views name, commands to bytes with `accept_commands`, the brake |
+| `src/tests/unit/hardware/can/rover_can_boards/` | the numbers of a request, the sum and its width, the verdicts on recorded requests and replies, late by one, ready and status |
+| `src/tests/unit/hardware/can/rover_can_boards/` (`test_frame_decoder.cpp`, `test_frame_encoder.cpp`, `test_fields.cpp`) | scale, invalid marker, low byte, float32, range; `full` rounding, the sign byte, the counter wrap, `send_when`, `unless`, a frame partly set, safe frames; every message field by name and an unknown name refused |
+| `src/tests/unit/hardware/can/rover_can_boards/` (`test_board_events.cpp`, `test_board_dump.cpp`, `test_board_trace.cpp`) | the event ring (changes only, repeats, capacity), the dump text, the trace sides, throttle and line |
+| `src/tests/unit/hardware/can/rover_can_boards/test_board_parameter_table.cpp` | every declared parameter has a kind, the live set, each check refuses NaN, negative, out of range, wrong type and unknown names |
+| `src/tests/ros2/hardware/can/rover_can_boards/test_board_debug.py` | the dump service on a running node, the trace set live and logged under `rx` and `tx`, wrong settings refused |
+| `src/tests/ros2/hardware/can/rover_can_boards/test_board_live_parameters.py` | a live value acts at once, a restart value sends the stop, rebuilds once for two changes and holds commands until a zero command, wrong values refused |
+| `src/tests/ros2/hardware/can/rover_can_boards/` | a node against the cases of `support/board_cases/heartbeats.yaml`: requests on vcan0 through the driver, verdicts on replies, the launch and the contract; `test_board_cases.py`: the frames of each book to the state its views name, commands to bytes with `accept_commands`, the brake |
 | `src/tests/ros2/bringup/rover_bringup/test_hardware_launch.py` | `hardware.launch.py`: one board starts its own bus only |

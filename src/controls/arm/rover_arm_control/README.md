@@ -6,7 +6,7 @@ motor map and signs, the zero lock, and the ODrive start sequence and turns. The
 
 <p align="center"><img src="diagrams/arm_flow.svg" alt="rover_teleop feeds arm_mode and arm_joint_control; in joint mode with no brake arm_joint_control publishes to arm_boards, otherwise it holds still"></p>
 
-Ownership: the board nodes of [rover_can_boards](../../../hardware/can_bus/rover_can_boards/README.md) only decode and
+Ownership: the board nodes of [rover_can_boards](../../../hardware/can/rover_can_boards/README.md) only decode and
 encode with the protocol's own scaling. `arm_boards` owns the arm's logic: the arm motor to board motor map and its
 signs, the zero lock, the command age check, the ODrive start sequence and the turns from gear ratio and offset.
 `configs/can/boards.yaml` holds board facts only; the arm's values are in `configs/arm/boards.yaml`.
@@ -107,7 +107,7 @@ The safe state is every velocity at zero.
 | commands are refused | `lock.max_command_age`: the stamp of `arm/motor_command` is older than that |
 | a motor turns the wrong way or the wrong motor moves | `motors.<arm motor>.sign` and `.motor` in `configs/arm/boards.yaml` |
 | a shoulder or elbow moves the wrong way | `axes.<axis>.invert` and `zero_offset_turns` of the same file |
-| a board node refuses the command | `ros2 service call /<board>_board/dump std_srvs/srv/Trigger`, [rover_can_boards](../../../hardware/can_bus/rover_can_boards/README.md#debugging) |
+| a board node refuses the command | `ros2 service call /<board>_board/dump std_srvs/srv/Trigger`, [rover_can_boards](../../../hardware/can/rover_can_boards/README.md#debugging) |
 
 Not confirmed on the rover: the arm motor map and its signs (`motors:` in `configs/arm/boards.yaml`) and the ODrive
 zero offsets and limits. The link base answers with node id 8 in `configs/can/boards.yaml`, while its firmware uses

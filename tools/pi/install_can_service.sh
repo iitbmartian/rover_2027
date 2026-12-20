@@ -15,7 +15,7 @@ unit=rover-can.service
 
 script=""
 for package in rover_can_bus rover_can; do # the name before the rename, on an older checkout
-  candidate="$checkout/src/hardware/can_bus/$package/scripts/setup_can.sh"
+  candidate="$checkout/src/hardware/can/$package/scripts/setup_can.sh"
   [[ -f "$candidate" ]] && script="$candidate" && break
 done
 [[ -n "$script" ]] || { echo "no setup_can.sh in $checkout" >&2; exit 1; }

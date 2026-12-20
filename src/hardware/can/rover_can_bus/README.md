@@ -288,8 +288,8 @@ More symptoms and the status keys: [debugging](../../../../docs/can/debugging.md
 
 | Suite | Holds |
 |---|---|
-| `src/tests/unit/hardware/can_bus/rover_can_bus/` | C++ gtests of queue, driver, health, codec, supervisor rules, collectors on fake machines, doctor, command line; Python tests of the manager settings, supervisor files and launch |
-| `src/tests/ros2/hardware/can_bus/rover_can_bus/` | `test_can_bus.py`, `test_can_manager.py`, `test_can_supervisor.py`, `test_launch.py`, `test_live_params.py`, `test_driver_restart.py`, `test_bus_debug.py`: real processes with fake boards on `vcan0` |
+| `src/tests/unit/hardware/can/rover_can_bus/` | C++ gtests of queue, driver, health, codec, supervisor rules, collectors on fake machines, doctor, command line; Python tests of the manager settings, supervisor files and launch |
+| `src/tests/ros2/hardware/can/rover_can_bus/` | `test_can_bus.py`, `test_can_manager.py`, `test_can_supervisor.py`, `test_launch.py`, `test_live_params.py`, `test_driver_restart.py`, `test_bus_debug.py`: real processes with fake boards on `vcan0` |
 
 ```bash
 sudo ip link add dev vcan0 type vcan && sudo ip link set up vcan0     # the ros2 suite needs it

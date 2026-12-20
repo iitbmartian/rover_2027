@@ -21,7 +21,7 @@ from rover_configs.write_parameters import ParameterWriter  # noqa: E402
 pytestmark = pytest.mark.unit
 
 TOPICS = REPO / "configs/can/names.yaml"
-SETUP = REPO / "src/hardware/can_bus/rover_can_bus/scripts/setup_can.sh"
+SETUP = REPO / "src/hardware/can/rover_can_bus/scripts/setup_can.sh"
 BOARDS = tuple(yaml.safe_load((REPO / "configs/can/boards.yaml").read_text())["boards"])
 
 
