@@ -16,17 +16,15 @@ per node into `share/rover_configs/ros/`.
 | `rover_configs/loader.py` | `ConfigLoader`: reads configs/; a missing value stops with its key and file |
 | `rover_configs/config_files.py` | `ConfigFiles`: the path of a file of configs/ (mobility, safety), from the share or the checkout; refuses a path outside configs/ |
 | `rover_configs/board_layers.py` | `BoardLayers`: merges the defaults, class and board layers of `can/boards.yaml` key by key, refuses an unknown key, fills `{board}` and `{bus}` |
+| `rover_configs/current_sensors.py` | `CurrentSensorFile`: the zero and scale of each motor's current sensor, from `can/current_sensors.yaml` |
 | `rover_configs/class_frames.py` | `ClassFrames`: the frames of a class as the layouts the wheel firmware reads, with the table of the firmware's field names |
 | `rover_configs/board_messages.py`, `board_rule_check.py` | the fields of the board messages, and the rules `ConsistencyCheck` applies to each class: fields name real message fields, no two share a byte, offsets lie inside the length, every state field has a unit |
 | `rover_configs/model.py` | frozen data: `RoverConfig`, `Bus`, `Node`, `Board`, `BoardSpec`, `CanClass`, `FrameLayout` |
 | `rover_configs/can_parameters.py`, `node_parameters.py` | parameters of `can_bus`, `can_manager`, the supervisor and the board nodes; every board has its board node (`fr_board`, `shoulder_board`) |
+| `rover_configs/command_mux_parameters.py` | `CommandMuxParameters`: parameters of the command mux `<board>_command_mux` in front of every board node |
 | `rover_configs/consistency.py` | `ConsistencyCheck` |
 | `rover_configs/launch_files.py` | `LaunchFiles`: the parameter files a launch file gives each node; the temporary ones it writes are removed when the launching process ends |
 | `rover_configs/write_parameters.py` | writes the parameter file of every node, run by the build; a configuration that `ConsistencyCheck` finds a problem in (an id twice, a safe frame of the wrong length) stops the build and writes nothing |
-| `rover_configs/wheel_boards/board_config.py` | `WheelConfig`, `BoardConfig`, `FrameLayout`, `FieldLayout` |
-| `rover_configs/wheel_boards/config_loader.py` | `ConfigLoader` of the wheel boards; a missing value stops with its key and file |
-| `rover_configs/wheel_boards/parameter_composer.py` | `ParameterComposer`: node parameters for the final frames |
-| `rover_configs/wheel_boards/header_writer.py` | `HeaderWriter`: the C header of one board |
 | `scripts/write_board_header` | command that writes one board folder, installed as `ros2 run rover_configs write_board_header` |
 
 The bytes of every frame, for codec writers, are in

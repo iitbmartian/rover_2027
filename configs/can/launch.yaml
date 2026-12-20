@@ -1,3 +1,4 @@
-# Values of can.launch.py (rover_can_bus) that are not settings of a node. rover_configs reads them for the launch.
+# Values of the CAN launch files that are not settings of a node. rover_configs reads them for the launch:
+# respawn_delay for can.launch.py and boards.launch.py, container for can.launch.py.
 respawn_delay: 2.0              # s before a process that died is started again
 container: can_container        # name of the component container that holds the drivers

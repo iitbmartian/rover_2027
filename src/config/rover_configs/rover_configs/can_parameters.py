@@ -14,7 +14,7 @@ class CanParameters:
     Example:
         >>> parameters = CanParameters(ConfigLoader().load())  # doctest: +SKIP
         >>> parameters.can_bus("can1")["device"]["wrist"]  # doctest: +SKIP
-        {'node_id': 9, 'class': 'wrist'}
+        {'node_id': 9, 'class': 'stm32'}
     """
 
     def __init__(self, config):

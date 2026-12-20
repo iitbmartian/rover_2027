@@ -16,8 +16,8 @@ from rover_configs.plain_yaml import PlainYaml
 
 
 class ParameterWriter:
-    """Writes NodeParameters as files, after the consistency check: an id used twice or a safe frame
-    of the wrong length stops the build instead of reaching a node.
+    """Writes NodeParameters as files, after the consistency check: an id used
+    twice or a safe frame of the wrong length stops the build instead of reaching a node.
 
     Example:
         >>> ParameterWriter(ConfigLoader().load()).write("build/ros")  # doctest: +SKIP
@@ -36,8 +36,7 @@ class ParameterWriter:
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         paths = []
-        names_file = self._root / "can" / "names.yaml"
-        for name, content in NodeParameters(self._config, names_file).files().items():
+        for name, content in NodeParameters(self._config, self._root).files().items():
             path = folder / f"{name}.yaml"
             header = "# Written by rover_configs from configs/: edit those files, not this one.\n"
             path.write_text(
