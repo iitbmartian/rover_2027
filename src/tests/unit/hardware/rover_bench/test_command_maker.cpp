@@ -74,15 +74,38 @@ TEST(CommandMaker, AnAxisNotInClosedLoopIsAskedForItAtZeroSpeed)
 TEST(CommandMaker, TheStartIsRepeatedOnlyAfterTheRetryPeriod)
 {
   CommandMaker<OdriveBoardCommand> maker(numbers());
-  EXPECT_TRUE(maker.make({{"input_velocity", 0.2}}, 0.0).has_value());
-  EXPECT_FALSE(maker.make({{"input_velocity", 0.2}}, 0.2).has_value());
-  EXPECT_TRUE(maker.make({{"input_velocity", 0.2}}, 0.5).has_value());
+  EXPECT_EQ(maker.make({{"input_velocity", 0.2}}, 0.0)->requested_state, 8);
+  EXPECT_EQ(maker.make({{"input_velocity", 0.2}}, 0.2)->requested_state, -1);  // not repeated
+  EXPECT_EQ(maker.make({{"input_velocity", 0.2}}, 0.5)->requested_state, 8);
+}
+
+// Between two requests, and while it stands still, a command that sets nothing goes out every
+// tick: the mux holds the board for bench_hold after each command, and the retry period is as long.
+void expect_sets_nothing(const OdriveBoardCommand & command)
+{
+  EXPECT_EQ(command.requested_state, -1);
+  EXPECT_EQ(command.control_mode, -1);
+  EXPECT_EQ(command.input_mode, -1);
+  EXPECT_TRUE(std::isnan(command.input_velocity));
+}
+
+TEST(CommandMaker, BetweenTwoRequestsACommandThatSetsNothingKeepsTheHold)
+{
+  CommandMaker<OdriveBoardCommand> maker(numbers());
+  maker.make({{"input_velocity", 0.2}}, 0.0);
+  for (const double now : {0.02, 0.1, 0.3, 0.48}) {
+    const auto command = maker.make({{"input_velocity", 0.2}}, now);
+    ASSERT_TRUE(command.has_value());
+    expect_sets_nothing(*command);
+  }
 }
 
 TEST(CommandMaker, AZeroSpeedNeverStartsAnAxis)
 {
   CommandMaker<OdriveBoardCommand> maker(numbers());
-  EXPECT_FALSE(maker.make({{"input_velocity", 0.0}}, 0.0).has_value());
+  const auto command = maker.make({{"input_velocity", 0.0}}, 0.0);
+  ASSERT_TRUE(command.has_value());
+  expect_sets_nothing(*command);  // no request for closed loop, only the hold
 }
 
 TEST(CommandMaker, InClosedLoopTheSpeedGoesOutAsTypedWithTheModeOncePerPeriod)

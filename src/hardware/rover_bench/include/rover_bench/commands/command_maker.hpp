@@ -83,7 +83,9 @@ struct AxisNumbers
 
 // An ODrive axis: input_velocity in turn/s of the motor. While the axis is not in closed loop it is
 // asked for it at zero speed, every start_retry_period; a zero speed never starts it, so a stop is
-// only a stop. In closed loop the speed goes out as typed, with the modes every
+// only a stop. Between two requests a command that sets nothing goes out (it encodes to no CAN
+// frame), so that the board's command mux, which holds the board for bench_hold after each command,
+// is told every tick that the Bench is still there. In closed loop the speed goes out as typed, with the modes every
 // mode_resend_period. After a run the axis stays in closed loop at zero speed.
 //
 //   CommandMaker<OdriveBoardCommand> maker(numbers);
@@ -108,7 +110,7 @@ public:
     heard_at_ = now;
   }
 
-  // The command to send now, empty for nothing.
+  // The command to send now. Always one: when it asks for nothing it sets nothing.
   std::optional<Command> make(const Values & values, double now)
   {
     const double speed = value_of(values, Box::kVelocity, 0.0);
@@ -116,7 +118,7 @@ public:
     if (!closed_loop(now)) {
       mode_sent_ = kNever;  // told its mode again once it runs
       if (speed == 0.0 || now - start_sent_ < numbers_.start_retry_period) {
-        return std::nullopt;
+        return command;  // sets nothing, only keeps the hold
       }
       start_sent_ = now;
       command.requested_state = numbers_.closed_loop_state;
