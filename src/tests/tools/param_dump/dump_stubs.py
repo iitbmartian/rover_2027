@@ -89,6 +89,9 @@ class Include(Recorded):
         return {name: str(value) for name, value in self.kwargs.get("launch_arguments", ())}
 
 
+STOOD_IN = ("launch", "launch_ros", "ament_index_python")
+
+
 class LaunchStubs:
     """Makes `launch`, `launch_ros` and `ament_index_python` importable; leaving undoes it.
 
@@ -99,12 +102,17 @@ class LaunchStubs:
 
     def __init__(self, packages):
         self._packages = packages
-        self._saved_modules = set()
+        self._saved_modules = {}
         self._saved_path = []
 
     def __enter__(self):
-        self._saved_modules = set(sys.modules)
+        self._saved_modules = dict(sys.modules)
         self._saved_path = list(sys.path)
+        # what is loaded already holds the real modules: the stand-ins start without it
+        hidden = {*STOOD_IN, *self._packages.folders()}
+        for name in self._saved_modules:
+            if name.split(".")[0] in hidden:
+                del sys.modules[name]
         self._install()
         for package, folder in self._packages.folders().items():
             if (Path(folder) / package / "__init__.py").is_file():
@@ -112,8 +120,9 @@ class LaunchStubs:
         return self
 
     def __exit__(self, *exc):
-        for name in set(sys.modules) - self._saved_modules:
+        for name in set(sys.modules) - set(self._saved_modules):
             del sys.modules[name]
+        sys.modules.update(self._saved_modules)  # the real ones that a stand-in replaced
         sys.path[:] = self._saved_path
 
     def _install(self):
