@@ -32,7 +32,14 @@ def test_boards_starts_only_the_nodes_of_the_boards_named_and_they_match_the_con
             wait_for(lambda: {"fr_board", "wrist_board"} <= running(probe), 30, "the nodes")
             assert not running(probe) & {"fl_board", "shoulder_board"}
             contract = load_contract(SHARE / "contract.yaml", on=("fr", "wrist"))
-            assert contract_problems(probe, contract, ["fr_board", "wrist_board"]) == []
+            assert (
+                contract_problems(
+                    probe,
+                    contract,
+                    ["fr_board", "wrist_board", "fr_command_mux", "wrist_command_mux"],
+                )
+                == []
+            )
     finally:
         launch.stop()
 

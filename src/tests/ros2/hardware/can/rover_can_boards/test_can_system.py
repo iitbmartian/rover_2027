@@ -100,8 +100,10 @@ class TestCanBoards(unittest.TestCase):
         contract = load_contract(
             Path(get_package_share_directory("rover_can_boards")) / "contract.yaml", on=BOARDS
         )
+        # the contract also lists the mux of each board: it publishes hw/<board>/command
         nodes = [f"{board}_board" for board in BOARDS]
-        self.assertEqual(contract_problems(self.node, contract, nodes, 20.0), [])
+        muxes = [f"{board}_command_mux" for board in BOARDS]
+        self.assertEqual(contract_problems(self.node, contract, nodes + muxes, 20.0), [])
         for node in nodes:
             names = self.call(
                 ListParameters, f"{node}/list_parameters", ListParameters.Request()
