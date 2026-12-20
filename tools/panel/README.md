@@ -26,8 +26,8 @@ Capital and small letters do the same everywhere.
 | ? | help |
 | Q | leave the panel; the rover keeps running |
 
-The top bar always shows the brake, battery, CAN buses, processes and the health verdict: green, yellow, red, or grey when
-none is heard. The verdict is only shown. **Only a person engages the brake.**
+The top bar always shows the brake, battery, CAN buses and processes. The health verdict is on F4.
+**Only a person engages the brake.**
 
 ## Sounds
 
@@ -48,7 +48,7 @@ dashboard open on the same laptop, only the dashboard plays. Over SSH the panel 
 
 | Screen | Shows | Keys |
 |---|---|---|
-| F1 Overview | processes, four wheels with graphs, command, battery, events | Enter process up or down, F full set, B bench set |
+| F1 Overview | processes, the four wheels and the five arm boards with graphs, command, battery, events | Enter process up or down, F full set, B bench set |
 | F2 Run | each process with its nodes, and its live log | U up, D down, E restart, L follow, / filter, Enter nodes |
 | F3 Bench | one board by hand, with its readings and a graph | Space stops every board, P this one, W next board, M duty or angle and speed, U wheel loops |
 | F4 Hardware | CAN buses, boards, battery, power box, computers | G start, K stop, E restart a board, D doctor, H health |
@@ -72,6 +72,12 @@ dashboard open on the same laptop, only the dashboard plays. Over SSH the panel 
   are known; the raw values of the board are always shown.
 - A run ends by itself 1 s after the panel, the laptop or the link is gone.
 - The limits of the boxes are in [pages.yaml](../pi/bench/pages.yaml). `rover bench` in a terminal has none.
+
+**Save** writes the file here and on the rover, and says so. When the rover does not answer, the panel says "saved here
+only" and tries again every 10 s while it is open. Other values that someone changed on the rover stay.
+
+An arm box shows what the board reports. The shoulder and the elbow (ODrive) report no angle, so their graph is the speed
+that the arm controls ask for.
 
 ## Drive from F1
 

@@ -27,7 +27,7 @@ rover up drive --sim mock   # the drive stack on a fake rover: no simulator, sta
 
 ## The processes
 
-<p align="center"><img src="diagrams/processes.svg" alt="can, then boards. arm and loops need boards, drive needs loops, teleop and localization need drive, nav needs localization. health and camera need nothing."></p>
+<p align="center"><img src="diagrams/processes.svg" alt="can, then boards. arm and loops need boards, drive needs loops, localization needs drive, nav needs localization. teleop, health and camera need nothing."></p>
 
 | Process | What it is | Needs | Runs on |
 |---|---|---|---|
@@ -36,7 +36,7 @@ rover up drive --sim mock   # the drive stack on a fake rover: no simulator, sta
 | `loops` | angle and speed control of each wheel | `boards` | Pi |
 | `drive` | turns a velocity command into wheel setpoints | `loops` | Pi |
 | `arm` | arm joint control | `boards` | Pi |
-| `teleop` | joystick | `drive` | laptop |
+| `teleop` | joystick | nothing | laptop |
 | `localization` | EKF and SLAM | `drive` | Pi |
 | `nav` | Nav2 | `localization` | Pi |
 | `health` | battery, power box and computer readings | | Pi |

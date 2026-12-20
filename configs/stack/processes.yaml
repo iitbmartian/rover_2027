@@ -160,7 +160,7 @@ processes:
   teleop:  # joystick; runs on the laptop or the Pi
     description: joystick
     uses: [joystick]
-    needs: [drive]
+    needs: []   # it only publishes what a person asks for, whoever listens
     launch:
       - package: rover_teleop   # the brake is its own process: a second one would fight it
         file: teleop.launch.py

@@ -1,4 +1,4 @@
-"""Overview (F1): processes, the four wheels, the command, the battery and the events."""
+"""Overview (F1): processes, the four wheels, the arm, the command, the battery and the events."""
 
 import time
 
@@ -8,6 +8,7 @@ from textual.binding import Binding
 from textual.containers import Grid, Horizontal
 from textual.widgets import DataTable, Static
 
+from ..data.arm_readings import BOARDS as ARM
 from ..data.driving import DriveKeys
 from ..data.hub import SETS
 from ..data.snapshot import UP
@@ -16,6 +17,7 @@ from ..widgets.graph import BatteryPlots, TracePlot
 from ..widgets.modals import Confirm
 from ..widgets.words import (
     EVENT_STYLES,
+    ArmWords,
     BatteryWords,
     CommandWords,
     ProcessWords,
@@ -71,6 +73,45 @@ class WheelBox(Box):
             )
 
 
+class ArmBox(Box):
+    """One board of the arm: what it reports and the last 10 seconds. Two motors: the encoder of
+    each. One motor: its encoder and its current. An axis: the speed the arm controls ask for."""
+
+    KEYS = {
+        0: Text("asked speed", "cyan"),
+        1: Text.assemble(("encoder", "cyan"), " ", ("amps", "green")),
+        2: Text.assemble(("M1", "cyan"), " ", ("M2", "green"), " encoder"),
+    }
+
+    def __init__(self, name):
+        super().__init__(name, id=f"arm-{name}")
+        self.board = name
+        self._words = None
+
+    def compose(self) -> ComposeResult:
+        yield Static(id=f"arm-words-{self.board}")
+        yield TracePlot(id=f"arm-plot-{self.board}")
+
+    def update_from(self, arm, graph):
+        self.border_subtitle = self.KEYS[len(arm.motors)]
+        words = ArmWords.lines(arm, self.content_size.width)
+        if words != self._words:
+            self._words = words
+            self.query_one(f"#arm-words-{self.board}", Static).update(words)
+        if graph:
+            self.query_one(f"#arm-plot-{self.board}", TracePlot).draw(
+                self._traces(arm), SECONDS, labels=False
+            )
+
+    @staticmethod
+    def _traces(arm) -> list:
+        if not arm.motors:
+            return [(arm.asked_trace, "cyan", "left")]
+        first = arm.motors[0]
+        second = arm.motors[1].place_trace if len(arm.motors) > 1 else first.amps_trace
+        return [(first.place_trace, "cyan", "left"), (second, "green", "right")]
+
+
 class OverviewScreen(PanelScreen):
     """The first screen. Drive keys count only while a widget of this screen has the focus.
 
@@ -86,8 +127,12 @@ class OverviewScreen(PanelScreen):
     ]
     DEFAULT_CSS = """
     OverviewScreen { layout: vertical; }
-    #top { height: 3fr; }
-    #bottom { height: 2fr; }
+    #top { height: 12fr; }
+    #arm { height: 6fr; }
+    #arm Static, #wheels Static { text-wrap: nowrap; }
+    #arm TracePlot, #wheels TracePlot { min-height: 2; }
+    #battery-box TracePlot { min-height: 1; }
+    #bottom { height: 8fr; }
     #processes-box { width: 38; }
     #wheels { grid-size: 2 2; grid-gutter: 0; width: 1fr; height: 100%; }
     #command-box { width: 38; }
@@ -113,6 +158,9 @@ class OverviewScreen(PanelScreen):
             with Grid(id="wheels"):
                 for name in WHEEL_NAMES:
                     yield WheelBox(name)
+        with Horizontal(id="arm"):
+            for name in ARM:
+                yield ArmBox(name)
         with Horizontal(id="bottom"):
             with Box("Command", id="command-box"):
                 yield Static(id="command")
@@ -138,6 +186,8 @@ class OverviewScreen(PanelScreen):
         self._events(snap.events)
         for box, wheel in zip(self.query(WheelBox), snap.wheels, strict=False):
             box.update_from(wheel, graphs)
+        for box, arm in zip(self.query(ArmBox), snap.arm, strict=False):
+            box.update_from(arm, graphs)
         words = CommandWords.lines(snap.command)
         command = self.query_one("#command", Static)
         if words.plain != getattr(command, "seen", ""):

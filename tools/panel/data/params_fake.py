@@ -30,6 +30,7 @@ class FakeParamPage:
                 "running": value if running is None and kind == LIVE else running,
             }
         self.calls = []
+        self.waiting = ""
 
     SAMPLE = (
         (
@@ -95,7 +96,11 @@ class FakeParamPage:
     )
 
     def view(self):
-        return {"problem": "", "rows": [dict(r) for r in self.rows.values()]}
+        return {
+            "problem": "",
+            "waiting": self.waiting,
+            "rows": [dict(r) for r in self.rows.values()],
+        }
 
     def change_file(self, row_id, value):
         """Somebody edits the file by hand."""

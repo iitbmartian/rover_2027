@@ -9,6 +9,8 @@ from params.file_values import FilesError, FileValues
 from params.yaml_edit import EditError, YamlEdit
 
 APPLIED, REFUSED, RESTART, ABSENT, NOTE = "applied", "refused", "restart", "not running", "note"
+RETRY = 10.0  # s between two tries to copy a file to a rover that did not take it
+NOT_COPIED = "not copied"  # saved on this computer, and the rover still has the old file
 
 
 @dataclass(frozen=True)
@@ -57,17 +59,18 @@ class LiveParams:
         live.undo(3)   # the file goes back to the text before save 3
     """
 
-    def __init__(
-        self, repo, files, watch, nodes, keep=lambda path, before, after: "", clock=time.time
-    ):
+    def __init__(self, repo, files, watch, nodes, keep=None, clock=time.time):
         self._repo, self._files, self._watch = repo, files, watch
         self._nodes, self._clock = nodes, clock
-        self._keep = keep or (lambda path, before, after: "")  # without a rover nothing is stored
+        self.to_rover = keep is not None  # a save also goes to the rover
+        self._keep = keep or (lambda path, before, after: "")
         self._lock = threading.RLock()
         self._changes = deque(maxlen=200)
         self._saves = {}  # number -> [Save]
         self._rover_has = {}  # path -> the text the rover holds, once it was saved here
         self._count = 0
+        self.uncopied = {}  # path -> why the rover does not have the newest save of it
+        self._tried = clock()
         self.problem = ""  # why the files cannot be used now, "" when they can
         self._values = self._read() or {}
         self._show()
@@ -83,8 +86,9 @@ class LiveParams:
         return values
 
     # -- a save --------------------------------------------------------------------------------
-    def look(self):
-        """Apply the files saved since the last look. Returns the new Changes."""
+    def look(self, restarts=False):
+        """Apply the files saved since the last look. Returns the new Changes. restarts: what
+        reads them starts again next, so files that no node takes live go to the rover too."""
         with self._lock:
             saves = self._watch.saves()
             if not saves:
@@ -103,7 +107,7 @@ class LiveParams:
                     before = after
                 new = self._send(number, before, after)
                 self._values = after
-                new += self._store(number, saves, new)
+                new += self._store(number, saves, new, restarts)
             self._changes.extend(new)
             self._show()
             return new
@@ -139,12 +143,12 @@ class LiveParams:
             for name, answer in answers.items()
         ]  # fmt: skip
 
-    def _store(self, number, saves, changes):
+    def _store(self, number, saves, changes, restarts):
         """Copy the saved files to the rover, but none that a node refused."""
         notes = []
         for save in saves:
             needs = FileValues.not_live(save.path)
-            if needs:
+            if needs and not restarts:
                 notes.append(self._note(number, save.path, RESTART, f"not sent: {needs}"))
                 continue
             self._saves[number] = [*self._saves.get(number, []), save]
@@ -155,7 +159,9 @@ class LiveParams:
             problem = self._keep(save.path, self._rover_has[save.path], save.after)
             if not problem:
                 self._rover_has[save.path] = save.after
+                self.uncopied.pop(save.path, None)
             if problem:
+                self.uncopied[save.path] = problem
                 notes.append(self._note(number, save.path, NOTE, problem))
             elif not mine:
                 notes.append(
@@ -164,6 +170,31 @@ class LiveParams:
                     )
                 )
         return notes
+
+    @property
+    def waiting(self):
+        """What the rover does not have yet, in words, "" when it has every save."""
+        with self._lock:
+            if not self.uncopied:
+                return ""
+            path, why = next(iter(self.uncopied.items()))
+            more = f" and {len(self.uncopied) - 1} more" if len(self.uncopied) > 1 else ""
+            return f"not on the rover yet, tried again: {path}{more} ({why})"
+
+    def copy_again(self):
+        """Try the copies that did not reach the rover once more, not more often than RETRY."""
+        with self._lock:
+            if not self.uncopied or self._clock() - self._tried < RETRY:
+                return
+            for path in list(self.uncopied):
+                after = (self._repo / path).read_text(encoding="utf-8")
+                problem = self._keep(path, self._rover_has[path], after)
+                if problem:
+                    self.uncopied[path] = problem
+                else:
+                    self._rover_has[path] = after
+                    del self.uncopied[path]
+            self._tried = self._clock()  # after the wait for an answer
 
     @staticmethod
     def _text(value):
