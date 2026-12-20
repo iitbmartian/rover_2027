@@ -1,6 +1,7 @@
 """The Bench screen on Textual's test pilot, with a FakeHub whose bench is BenchSession."""
 
 import asyncio
+import threading
 import time
 from types import SimpleNamespace
 
@@ -9,6 +10,7 @@ from textual.widgets import Button, Input, Label, Static
 
 from panel.app import PanelApp
 from panel.data.bench_data import BenchControl, BenchFiles, BenchForm, BenchView
+from panel.data.events import EventLog
 from panel.data.hub import FakeHub
 from panel.screens.bench import BenchScreen
 
@@ -206,6 +208,60 @@ def test_the_rover_hub_stops_the_bench_before_a_set(name):
     hub._processes_action = lambda *args: order.append("set")
     hub.run_set(name)
     assert order == ["shut", "set"]
+
+
+def test_the_screen_does_not_wait_while_the_bench_or_the_drive_opens():
+    pytest.importorskip("yaml")
+    try:
+        from panel.data.rover_hub import CONNECTING, RoverHub
+    except ImportError as error:
+        pytest.skip(str(error))
+    let_open, opened, calls = threading.Event(), threading.Event(), []
+
+    class Slow:
+        """A node that takes as long to make as the test wants."""
+
+        open = False
+
+        def poll(self, mode, page):
+            self._make()
+            raise ValueError("open now")  # stands for the view
+
+        def hold(self, keys, boost, scale, stop=False):
+            self._make()
+            calls.append(tuple(keys))
+
+        def _make(self):
+            if not self.open:
+                assert let_open.wait(5.0)
+                self.open = True
+
+        def shut(self):
+            calls.append("shut")
+            opened.set()
+
+    hub = object.__new__(RoverHub)
+    hub._simulator, hub._domain, hub._scale, hub.events = "", "no dashboard here", 0.5, EventLog()
+    hub._ros = SimpleNamespace(bench=Slow(), drive=Slow())
+    assert hub.bench_poll("duty").problem == CONNECTING
+    assert hub.bench_poll("duty").problem == CONNECTING
+    hub.bench_stop()  # nothing runs yet
+    hub.bench_leave()
+    hub.hold(["forward"])
+    assert calls == [] and not hub._ros.drive.open  # a key now drives nothing, also not later
+    hub._bench_shut()  # waits for its turn, not the screen
+    let_open.set()
+    assert opened.wait(5.0) and calls == ["shut"]
+    while hub._opener.busy:
+        time.sleep(0.01)
+    assert hub.bench_poll("duty").problem == "open now"
+    hub.stop_driving()
+    assert not hub._ros.drive.open  # a release makes no node
+    hub.hold(["forward"])
+    while hub._opener.busy:
+        time.sleep(0.01)
+    hub.hold(["forward"])
+    assert calls == ["shut", (), ("forward",)]  # ready first, then the key that is still held
 
 
 def test_the_rover_hub_refuses_without_a_bench():

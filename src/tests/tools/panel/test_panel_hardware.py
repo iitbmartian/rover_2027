@@ -1,6 +1,7 @@
 """The Hardware screen on the test pilot with a FakeHub, and its plain classes on their own."""
 
 import asyncio
+from dataclasses import replace
 
 import pytest
 from rich.text import Text
@@ -14,6 +15,7 @@ from panel.data.hardware_data import (
     DoctorView,
     DriveVerdict,
     HardwareBook,
+    JointRow,
 )
 from panel.data.hardware_tool import CanTool
 from panel.data.hub import FakeHub
@@ -25,9 +27,10 @@ from panel.widgets.hardware_words import (
     BusWords,
     ComputerWords,
     DoctorWords,
+    JointWords,
     PowerWords,
 )
-from panel.widgets.modals import Confirm
+from panel.widgets.modals import Confirm, EventsLog
 from panel.widgets.words import TopBarText
 
 pytestmark = pytest.mark.unit
@@ -517,3 +520,57 @@ def test_a_computer_without_a_known_sensor_shows_no_temperature():
     book.computer("pi", float("nan"), 0.5, False, False, False)
     words = ComputerWords.lines(book.view(["pi"]).computers).plain
     assert "nan" not in words and "—" in words
+
+
+def joint(name, level="warn", reason="not calibrated", angle=None):
+    return JointRow(name, level, reason, angle, None, 0.1)
+
+
+def test_joints_show_what_is_wrong_and_the_wheels_they_hold_back():
+    clock = Clock()
+    book = HardwareBook(clock)
+    assert "start the joints process" in JointWords.lines(book.view().joints).plain
+    rows = [
+        joint("fl_steer", "error", "magnet missing, not calibrated"),
+        joint("fr_steer", angle=1),
+    ]
+    book.joints("error", "not published: fl_steer magnet_missing", rows)
+    joints = book.view().joints
+    top, left, right = JointWords.lines(joints).plain.split("\n")
+    assert "not published: fl steer magnet missing" in top
+    assert "—" in left and "magnet missing, not calibrated" in left and "57.3°" in right
+    assert joints.trouble("fl") == "magnet missing"
+    assert joints.trouble("fr") == "waits for fl steer"
+    clock.now += 10
+    stale = book.view().joints
+    assert stale.trouble("fl") == "" and "no longer heard" in JointWords.lines(stale).plain
+
+
+def test_the_overview_names_why_a_wheel_has_no_data():
+    async def check(app, pilot, hub):
+        await pilot.press("f1")
+        await pilot.pause(0.05)
+        box = app.screen_now.query_one("#wheel-fl")
+        wheel = next(w for w in hub.snapshot().wheels if w.name == "fl")
+        box.update_from(replace(wheel, fresh=False), False, "magnet missing")
+        assert box.border_title == "fl front left: magnet missing"
+        box.update_from(replace(wheel, fresh=True), False, "magnet missing")
+        assert box.border_title == "fl front left"
+
+    run(check)
+
+
+@pytest.mark.parametrize("size", [(100, 30), (160, 50)])
+def test_ctrl_l_shows_the_events_on_any_screen_and_closes(size):
+    async def check(app, pilot, hub):
+        hub.events.add("♪ board lost: fl", "warn")
+        await pilot.pause(0.2)
+        await pilot.press("ctrl+l")
+        await pilot.pause(0.2)
+        assert isinstance(app.screen, EventsLog)
+        assert "♪ board lost: fl" in str(app.screen.query_one(Static).render())
+        await pilot.press("escape")
+        await pilot.pause(0.1)
+        assert not isinstance(app.screen, EventsLog)
+
+    run(check, size)

@@ -13,6 +13,7 @@ from ..widgets.bench_inputs import Field
 from ..widgets.bench_words import BenchWords
 from ..widgets.box import Box
 from ..widgets.graph import TracePlot
+from ..widgets.still import StillText
 from .base import PanelScreen
 
 GRAPH_EVERY = 3  # updates between two redraws of the graph: it costs the most
@@ -108,14 +109,14 @@ class BenchScreen(PanelScreen):
                         yield Button("", id="b-second", compact=True)
                         yield Button("Both", id="b-all", compact=True)
                         yield Button("Stop", id="b-stop", compact=True, variant="error")
-                    yield Static(id="bench-hint", classes="hint")
+                    yield StillText(id="bench-hint", classes="hint")
                 with Box("Graph", id="bench-plot-box"):
                     yield TracePlot(id="bench-plot")
             with Box("Readings", id="bench-readings-box"):
-                yield Static(id="bench-readings")
+                yield StillText(id="bench-readings")
         with Horizontal(id="bench-bottom"):
             yield Button("STOP ALL (Space)", id="bench-stop-all", variant="error")
-            yield Static(id="bench-reason")
+            yield StillText(id="bench-reason")
 
     def on_mount(self):
         self._paint_choice()

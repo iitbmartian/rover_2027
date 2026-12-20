@@ -23,6 +23,7 @@ Capital and small letters do the same everywhere.
 | R | start or stop a recording |
 | T | next colours |
 | V | sounds on or off; the choice lasts |
+| Ctrl+L | all events; a line with ♪ says why it beeped |
 | ? | help |
 | Q | leave the panel; the rover keeps running |
 
@@ -41,6 +42,8 @@ A sound says what changed. Nothing brakes or stops because of one.
 | link or board back, process up | short high tone |
 | brake on, brake off | low click, high click |
 
+Each sound has a line in the events, such as `♪ board lost: fl`. Ctrl+L shows them all on any screen.
+
 The tones, the repeats and the volume are in [sounds.yaml](../../configs/stack/sounds.yaml), for the dashboard too. With the
 dashboard open on the same laptop, only the dashboard plays. Over SSH the panel rings the terminal's bell.
 
@@ -51,7 +54,7 @@ dashboard open on the same laptop, only the dashboard plays. Over SSH the panel 
 | F1 Overview | processes, the four wheels and the five arm boards with graphs, command, battery, events | Enter process up or down, F full set, B bench set |
 | F2 Run | each process with its nodes, and its live log | U up, D down, E restart, L follow, / filter, Enter nodes |
 | F3 Bench | one board by hand, with its readings and a graph | Space stops every board, P this one, W next board, M duty or angle and speed, U wheel loops |
-| F4 Hardware | CAN buses, boards, battery, power box, computers | G start, K stop, E restart a board, D doctor, H health |
+| F4 Hardware | CAN buses, boards, battery, the health of each joint, power box, computers | G start, K stop, E restart a board, D doctor, H health |
 | F5 Params | every value: edited, on the rover, in the file | Enter edit, Ctrl+A apply, Ctrl+S save, Ctrl+E apply and restart, Ctrl+Z revert |
 | F6 Topics | every topic with its rate | / filter, Enter shows the messages |
 

@@ -1,5 +1,7 @@
 """The words of the Hardware screen, as rich Text. Plain classes: tested without a terminal."""
 
+import math
+
 from rich.text import Text
 
 from ..data.hardware_data import DoctorLines
@@ -160,6 +162,45 @@ class HealthWords:
             text.append(f"{VERDICT_MARKS.get(level, '○')} {name:<10}", colour)
             text.append(reason, GREY if health.stale or level == "stale" else "")
         return text
+
+
+class JointWords:
+    """Whether the joint states go out, then each joint: angle, speed, age of its data and what is
+    wrong. `steering` in degrees, `drive` in radians: a wheel turns on and on."""
+
+    @classmethod
+    def lines(cls, joints) -> Text:
+        if not joints.level:
+            return Text("no joint health heard: start the joints process (F2)", GREY)
+        text = Text(no_wrap=True, overflow="ellipsis")
+        colour = GREY if joints.stale else VERDICT_COLOURS.get(joints.level, GREY)
+        words = "no longer heard" if joints.stale else joints.words.replace("_", " ")
+        text.append(f"{VERDICT_MARKS.get(joints.level, '○')} joint states ", colour)
+        text.append(words, GREY if joints.stale else "")
+        for row in joints.rows:
+            text.append("\n")
+            text.append_text(cls._line(row, joints.stale))
+        return text
+
+    @classmethod
+    def _line(cls, row, stale) -> Text:
+        colour = GREY if stale else VERDICT_COLOURS.get(row.level, GREY)
+        text = Text(f"{VERDICT_MARKS.get(row.level, '○')} ", colour)
+        text.append(f"{row.name.replace('_', ' '):<9}", GREY if stale else "bold")
+        if row.age is not None or row.angle is not None:
+            steer = row.name.endswith("steer")
+            scale, unit = (180 / math.pi, "°") if steer else (1.0, " rad")
+            numbers = cls._number(row.angle, scale, unit, 7) + cls._number(
+                row.speed, scale, unit + "/s", 7
+            )
+            text.append(numbers + cls._number(row.age, 1.0, " s", 6, 2), GREY if stale else "")
+        text.append("  " + row.reason, colour)
+        return text
+
+    @staticmethod
+    def _number(value, scale, unit, width, digits=1) -> str:
+        shown = "—" if value is None else f"{value * scale:.{digits}f}"
+        return f"{shown:>{width}}{unit:<{4 if unit[0] == ' ' else 1}}"
 
 
 class DoctorWords:

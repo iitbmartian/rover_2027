@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- The network of the panel and of the dashboard's server (tools/pi/up/quick_network.py), for Fast DDS.
+     By default a send waits for the Wi-Fi, and all of Python with it: on a bad link the screen stood
+     still for seconds. non_blocking_send drops the packet instead. What is reliable is sent again. -->
+<dds xmlns="http://www.eprosima.com">
+  <profiles>
+    <transport_descriptors>
+      <transport_descriptor>
+        <transport_id>udp</transport_id>
+        <type>UDPv4</type>
+        <non_blocking_send>true</non_blocking_send>
+      </transport_descriptor>
+      <transport_descriptor>
+        <transport_id>shm</transport_id>
+        <type>SHM</type>
+      </transport_descriptor>
+    </transport_descriptors>
+    <participant profile_name="laptop" is_default_profile="true">
+      <rtps>
+        <userTransports>
+          <transport_id>udp</transport_id>
+          <transport_id>shm</transport_id>
+        </userTransports>
+        <useBuiltinTransports>false</useBuiltinTransports>
+      </rtps>
+    </participant>
+  </profiles>
+</dds>

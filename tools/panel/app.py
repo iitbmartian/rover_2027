@@ -12,7 +12,7 @@ from .screens.overview import ASK, OverviewScreen
 from .screens.params import ParamsScreen
 from .screens.run import RunScreen
 from .screens.topics import TopicsScreen
-from .widgets.modals import Confirm, Help
+from .widgets.modals import Confirm, EventsLog, Help
 from .widgets.topbar import TopBar
 
 THEMES = (
@@ -68,6 +68,7 @@ class PanelApp(App):
         Binding("r,R", "record", "Record"),
         Binding("t,T", "next_theme", "Theme"),
         Binding("v,V", "sounds", "Sounds", show=False),
+        Binding("ctrl+l", "events", "Events", show=False),
         Binding("question_mark", "help", "Help"),
         Binding("q,Q", "quit", "Quit"),
     ]
@@ -169,6 +170,10 @@ class PanelApp(App):
         """V: the sounds off, or on again. The choice lasts."""
         if self._sounds is not None:
             self.notify("Sounds on" if self._sounds.toggle() else "Sounds off")
+
+    def action_events(self):
+        """Ctrl+L on any screen: every event, and why each sound was played."""
+        self.push_screen(EventsLog(lambda: self._snapshot.events))
 
     def action_help(self):
         self.push_screen(Help())

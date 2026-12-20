@@ -4,6 +4,7 @@ import os
 import sys
 import threading
 import time
+from functools import cached_property
 from pathlib import Path
 
 import yaml
@@ -21,6 +22,7 @@ from .events import EventLog
 from .hardware_data import HardwareBook  # hardware screen
 from .hardware_tool import CanTool  # hardware screen
 from .hub import SETS, Hub
+from .opener import Opener
 from .params_data import ParamsDesk, ParamsView
 from .quiet import EventOutput, QuietShell
 from .readings import Readings
@@ -28,6 +30,7 @@ from .recorder import Recorder
 from .snapshot import BAD, INFO, OK, UP, WARN, ProcessView, RecordingView, Snapshot
 from .topics_ros import RosTopics
 
+CONNECTING = "connecting to the boards..."
 LOOK = 2.0  # s between two looks at the processes and the recording
 WHEEL_RADIUS = 0.15  # m, when the geometry cannot be read (as the dashboard shows)
 STEP = 0.1  # of the speed scale, from dashboard.yaml when it says
@@ -326,14 +329,19 @@ class RoverHub(Hub):
 
         self._job("record" if on else "unrecord", work)
 
+    @cached_property
+    def _opener(self):
+        """Opens the bench and the drive node, which can take seconds on a bad link."""
+        return Opener(lambda words: self.events.add(words, BAD))
+
     # -- driving -------------------------------------------------------------------------------
     def hold(self, keys):
         self._held = tuple(keys)
-        self._drive(lambda drive: drive.hold(list(keys), False, self._scale))
+        self._drive(lambda drive: drive.hold(list(keys), False, self._scale), opens=bool(keys))
 
     def stop_driving(self):
         self._held = ()
-        self._drive(lambda drive: drive.hold([], False, self._scale, stop=True))
+        self._drive(lambda drive: drive.hold([], False, self._scale, stop=True), opens=False)
 
     def choose_mode(self, number):
         if 0 < number <= len(self._modes):
@@ -350,9 +358,16 @@ class RoverHub(Hub):
         else:
             self.process_up(name)
 
-    def _drive(self, work):
+    def _drive(self, work, opens=True):
+        """opens: work makes the drive node when there is none. A release does not."""
         if self._ros is None:
             self.events.add(self._problem or "no ROS", BAD)
+            return
+        if self._opener.busy:  # it holds the lock of every node: nothing drives meanwhile
+            return
+        if not self._ros.drive.open:  # no keys make the node ready; a held key comes again
+            if opens:
+                self._opener.start(lambda: self._ros.drive.hold([], False, self._scale))
             return
         try:
             work(self._ros.drive)
@@ -379,7 +394,13 @@ class RoverHub(Hub):
 
     def bench_poll(self, mode) -> BenchView:
         try:
-            return BenchView.from_poll(mode, self._bench().poll(mode, PAGE))
+            if self._opener.busy:
+                return BenchView.closed(CONNECTING, mode)
+            bench = self._bench()
+            if not self._choice.shared and not bench.open:
+                self._opener.start(lambda: bench.poll(mode, PAGE))
+                return BenchView.closed(CONNECTING, mode)
+            return BenchView.from_poll(mode, bench.poll(mode, PAGE))
         except ValueError as error:
             return BenchView.closed(str(error), mode)
 
@@ -387,12 +408,14 @@ class RoverHub(Hub):
         self._bench().run(board, values, seconds, PAGE)
 
     def bench_stop(self, board=None):
+        if self._opener.busy:  # no node yet, so nothing runs
+            return
         bench = self._bench()
         bench.stop_all() if board is None else bench.stop(board)
 
     def bench_leave(self):
         """Stop the boards the panel runs. Those of the dashboard run on."""
-        if self._simulator:
+        if self._simulator or self._opener.busy:
             return
         try:
             self._bench().leave(PAGE)
@@ -401,8 +424,10 @@ class RoverHub(Hub):
 
     def _bench_shut(self):
         """Stop every board, and drop the panel's own node: another program takes the boards."""
-        if self._simulator:
-            return
+        if not self._simulator:
+            self._opener.then(self._shut_now)
+
+    def _shut_now(self):
         try:
             bench = self._bench()
             bench.stop_all() if self._choice.shared else bench.shut()

@@ -25,9 +25,9 @@ class Spinner:
         try:
             from rclpy.experimental import EventsExecutor
 
-            self._executor, self._spins = EventsExecutor(), EVENT_SPINS
+            self._executor, self._spins, self._queue = EventsExecutor(), EVENT_SPINS, True
         except ImportError:
-            self._executor, self._spins = SingleThreadedExecutor(), SPINS
+            self._executor, self._spins, self._queue = SingleThreadedExecutor(), SPINS, False
         self._lock, self._open = threading.Lock(), True
         atexit.register(self.close)  # its thread must end before Python does, or Python aborts
         self.add_node, self.remove_node = self._executor.add_node, self._executor.remove_node
@@ -35,8 +35,15 @@ class Spinner:
     def round(self):
         """The callbacks that wait now, at most one round of them. Does not block."""
         with self._lock:
-            for _ in range(self._spins if self._open else 0):
+            if not self._open:
+                return
+            # the events come in order: once a task put behind those that wait has run, none of them
+            # is left. Without it every round makes all its spins, which keeps half a core busy
+            last = self._executor.create_task(lambda: None) if self._queue else None
+            for _ in range(self._spins):
                 self._executor.spin_once(timeout_sec=0.0)
+                if last is not None and last.done():
+                    break
 
     def close(self):
         """End the executor, once the round that runs is over. Before rclpy shuts down; a second
