@@ -20,6 +20,7 @@ setup(
             "camera_driver = rover_cameras.capture.camera_driver_node:main",
             "camera_tiler = rover_cameras.tile.camera_tiler_node:main",
             "camera_servo = rover_cameras.servo.camera_servo_node:main",
+            "camera_viewer = rover_cameras.view.camera_viewer_node:main",
         ]
     },
 )

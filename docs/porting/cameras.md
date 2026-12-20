@@ -17,7 +17,7 @@ Before: `luckfox_multicam` (5 nodes) and `luckfox_multicam_interfaces`. After:
 
 ```
 hardware/cameras/rover_cameras    camera_driver (per camera), camera_tiler, camera_servo
-base station dashboard             shows the picture, not part of this port
+camera_viewer                      a window with the picture, clicks and keys; off unless gui:=true
 interfaces/rover_msgs             SelectCameraMode, JogCameraServo
 configs/cameras                   cameras.yaml
 ```
@@ -28,7 +28,7 @@ configs/cameras                   cameras.yaml
 
 | ID | Change | Why | Risk | Check |
 |---|---|---|---|---|
-| S1 | the operator window is not ported; the dashboard uses the topics, service and action | one dashboard shows the cameras beside its other work | cameras are unseen at the base until the dashboard has them | `test_nodes.py` |
+| S1 | the operator window comes back as `camera_viewer`, a node of its own that is off unless `gui:=true` of `cameras.launch.py` or `camera_viewer.launch.py` starts it; the dashboard can still use the topics, service and action | the review asked for the viewer in this change; the Jetson has no screen | needs a display; without one it stops and the cameras go on | `test_view.py`, `test_nodes.py`, `test_launch.py` |
 | S2 | messages move to `rover_msgs`; the interface package goes | one message package | a shared area changes | `message_check` |
 | S3 | logic in plain classes, thin nodes, feature folders | repo rules | none | unit tests |
 | S4 | every value in YAML, no defaults in code | repo rules | a missing value stops a node | parameter file tests |
@@ -62,7 +62,7 @@ configs/cameras                   cameras.yaml
 
 | What | It did |
 |---|---|
-| `viewer_node` | the operator window: the picture, mouse clicks and arrow keys; the dashboard takes this over |
+| `viewer_node` | the operator window, now `camera_viewer`: it no longer needs the camera list from a launch file, and it does not centre the servos on quit |
 | `ground_station_node` | a second window showing the raw streams without the tiler |
 | camera probing in the launch file | started drivers only for cameras that answered; drivers now retry instead |
 | `crop_tile`, `tile_bbox` | unused functions |
@@ -71,7 +71,8 @@ configs/cameras                   cameras.yaml
 
 ## Stays the same
 
-The picture layout, click behaviour and the board protocol.
+The picture layout, click behaviour, the keys of the window (arrows, digits 1 to 9, q or Esc) and the board
+protocol.
 
 ## Not doing
 
