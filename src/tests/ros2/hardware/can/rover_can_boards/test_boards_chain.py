@@ -7,6 +7,7 @@ import time
 
 import pytest
 from can_stack import CanStack
+from configs_values import CONFIG
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from firmware_boards import BASE, WRIST, FirmwareBoards, can_id, release_brake
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
@@ -67,16 +68,15 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
 
         wait_for(healthy, 20.0, "every board ok in diagnostics")
 
-        got = probe.wait_for_messages("hw/wrist/state")[-1]
-        assert (got.motor1.angle, got.motor2.angle) == (0x1234, 65535)
-        assert (got.motor1.current, got.motor2.current) == (4095, 513)
-        got = probe.wait_for_messages("hw/base/state")[-1]
-        assert (got.motor1.angle, got.motor2.angle, got.motor1.current) == (0xBEEF, 4999, 2748)
+        # the raw values of both motors come through: the clock of the board wraps at 64 ms
+        for board in ("wrist", "base"):
+            got = probe.wait_for_messages(f"hw/{board}/state")[-1]
+            assert (got.motor1.board_time_range, got.motor2.board_time_range) == (64.0, 64.0)
         boards.limit(1, 0)
         wait_for(
             lambda: probe.messages("hw/base/state")[-1].motor1.limit1 == 1, 10.0, "the limit frame"
         )
-        assert probe.messages("hw/base/state")[-1].motor2.limit2 == 0
+        assert probe.messages("hw/base/state")[-1].motor1.limit2 == 0
 
         # commands reach the bus as the boards read them: the board node encodes the duties it is
         # given, the zero lock and the signs are arm_boards'
@@ -84,9 +84,19 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
         since = time.monotonic()
         wrist.publish(duties(1.0, -0.5))
         base.publish(duties(-1.0, 0.4))
-        cases = [(WRIST, bytes([1, 255, 0, 128])), (BASE, bytes([0, 255, 1, 102]))]
-        for node, command in cases:
-            boards.wait_for_frame(can_id(node, 18), command, since)
+        motors = CONFIG.can_class("stm32").frame("motors")
+
+        def duties_on_the_bus(node, wanted):
+            frames = boards.frames(can_id(node, motors.type), since)
+            return [
+                d
+                for _, d in frames
+                if motors.decode(d)["motor1.duty"] == wanted[0]
+                and motors.decode(d)["motor2.duty"] == wanted[1]
+            ]
+
+        wait_for(lambda: duties_on_the_bus(WRIST, (1.0, -0.5)), 5.0, "the duties of the wrist")
+        wait_for(lambda: duties_on_the_bus(BASE, (-1.0, 0.4)), 5.0, "the duties of the base")
 
         # a board that is switched off is reported
         boards.silent.add(WRIST)

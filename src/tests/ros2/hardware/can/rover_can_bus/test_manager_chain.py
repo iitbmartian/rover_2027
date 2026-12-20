@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from can_stack import CanStack
 from diagnostic_msgs.msg import DiagnosticArray
-from firmware_boards import BASE, WHEELS, WRIST, FirmwareBoards, release_brake
+from firmware_boards import BASE, STM32_NODES, WRIST, FirmwareBoards, release_brake
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
     BoardHealth,
@@ -33,6 +33,7 @@ pytestmark = pytest.mark.ros
 
 REPO = Path(__file__).resolve().parents[6]
 ODRIVES = (6, 7)
+ODRIVE_BEAT = 6  # bytes of the heartbeat of an axis
 # the managers of the drive bus and of the payload bus
 HEALTH = ("can/can0/health", "can/can1/health")
 WHEEL_BOARDS = ("fr", "fl", "br", "bl")
@@ -54,20 +55,22 @@ class Rover(FirmwareBoards):
 
     def __init__(self):
         self.mute = set()
+        self._cycles = 0
         super().__init__()
 
     def _answer(self, ident, data):
         node, kind = ident >> 5, ident & 31
-        beat = 2 if node in WHEELS else 0
+        beat = 2 if node in self.boards else 0
         if node in self.mute and kind == beat:
             return
         super()._answer(ident, data)
 
-    def _readings(self, board):
-        super()._readings(board)
-        if board == "wrist":  # every 0.2 s: the ODrives' heartbeat, idle and without an error
+    def _readings(self, board_class):
+        super()._readings(board_class)
+        self._cycles += 1
+        if self._cycles % 10 == 0:  # every 0.1 s: the ODrives' heartbeat, idle and without an error
             for node in ODRIVES:
-                self._put(node, 1, bytes(8))
+                self._put(node, 1, bytes(ODRIVE_BEAT))
 
     def sent_to(self, name, since, until=None):
         """(type, data) of the frames the host sent to a board."""
@@ -193,7 +196,7 @@ def rates(watch, boards, window=2.0):
     out = {n: watch.probe.count(t) - before[n] for n, t in OUTPUTS.items()}
     beats = {}
     for name in BOARDS:
-        beat = 2 if NODE[name] in WHEELS else 0
+        beat = 2 if NODE[name] in STM32_NODES else 0
         if name not in ("shoulder", "elbow"):
             frames = boards.sent_to(name, since, since + window)
             beats[name] = sum(kind == beat for kind, _ in frames)
@@ -209,7 +212,7 @@ def heartbeat_path(watch, boards, window=1.0):
     for name in BOARDS:
         if name in ("shoulder", "elbow"):
             continue  # an ODrive sends its own heartbeat
-        beat = 2 if NODE[name] in WHEELS else 0
+        beat = 2 if NODE[name] in STM32_NODES else 0
         published = [m.type for t, m in watch.probe.rx[f"can/{name}/tx"] if t >= since]
         on_bus = sum(kind == beat for kind, _ in boards.sent_to(name, since))
         rows.append(
