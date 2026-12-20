@@ -90,7 +90,6 @@ recorded samples of the board. The steering encoder is taken as the true angle.
 | `backlash` | how far the motor turns back after each turn around before the magnet on the output follows, the mean over the turn arounds |
 | `gyro_sign`, `gyro_scale` | the rate sensor against the speed of the encoder while the steering turns |
 | `coupling` | drive counts that one steering turn adds through the bevel gears: a line fit of the still drive's count against the steering turns |
-| `counts_per_turn` | the counts moved by hand over a known number of turns, divided by the turns |
 | `r_encoder`, `r_magnet`, `r_rate` | the spread of each sensor with the wheel at rest |
 | `q_angle`, `q_rate` | a two-pass grid search: the filter is replayed over the busiest 20 s of the moving recording, encoder left out; the values closest to the encoder win |
 

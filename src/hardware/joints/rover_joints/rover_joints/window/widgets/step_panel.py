@@ -35,6 +35,14 @@ class StepPanel(QtWidgets.QGroupBox):
                 part
             )
 
+    def add_row(self, *widgets):
+        """Put these side by side under the buttons."""
+        row = QtWidgets.QHBoxLayout()
+        for widget in widgets:
+            row.addWidget(widget)
+        row.addStretch(1)
+        self.layout().insertLayout(2, row)  # after the words and the buttons
+
     def button(self, name):
         return self._buttons[name]
 

@@ -8,7 +8,7 @@ from rover_joints.calibration.fits.harmonic_fit import HarmonicFit
 from rover_joints.calibration.fits.harmonic_report import HarmonicReport
 from rover_joints.calibration.fits.sweep_fit import SweepFit
 
-STEPS = ("zero", "signs", "sweep", "turns")
+STEPS = ("zero", "signs", "sweep")
 
 
 @dataclass(frozen=True)
@@ -45,18 +45,17 @@ class WheelFits:
             "zero": self._zero,
             "signs": self._signs,
             "sweep": self._sweep,
-            "turns": self._turns,
         }
 
     def ran(self, motor, samples, duty):
         """Note a run that ended: its samples and the duty, positive as a positive joint effort."""
         self._last_run[motor] = (samples, duty)
 
-    def fit(self, step, motor="steer", turns=0.0):
+    def fit(self, step):
         """The FitResult of a step. FitError says what is missing."""
         if step not in self._steps:
             raise FitError(f"step {step!r} is not one of {', '.join(STEPS)}")
-        return self._steps[step](motor, turns)
+        return self._steps[step]()
 
     # -- at rest ----------------------------------------------------------------------
     def _number(self, motor):
@@ -66,13 +65,13 @@ class WheelFits:
         """The sign the signs step found, else the one of the files."""
         return self._found.get((motor, key), getattr(getattr(self._config.calibration, motor), key))
 
-    def _zero(self, *_):
+    def _zero(self):
         self._rest = self._samples.recent(self._number("steer"))
         zero = CalibrationFit(self._rest).zero(self._sign("steer", "magnet_sign"))
         return FitResult("zero from the magnet at rest", {"magnet_zero": zero})
 
     # -- of a short run ---------------------------------------------------------------
-    def _signs(self, *_):
+    def _signs(self):
         found = {}
         for motor in ("steer", "drive"):
             if motor not in self._last_run:
@@ -94,15 +93,8 @@ class WheelFits:
             message += "; the zero is taken again for the new magnet sign"
         return FitResult(message, found["steer"], found["drive"])
 
-    def _turns(self, motor, turns):
-        samples = self._samples.marked(self._number(motor))
-        counts = CalibrationFit(samples).counts_per_turn(turns)
-        # read_scale multiplies the reading afterwards
-        value = {"counts_per_turn": round(counts * self._config.read_scale[motor], 1)}
-        return FitResult(f"counts of {turns:g} turns of the {motor}", **{motor: value})
-
     # -- of the sweep, which the steering only has --------------------------------------
-    def _sweep(self, *_):
+    def _sweep(self):
         """Harmonics, play, coupling and the rate sensor from the sweep marked on both motors."""
         magnet_sign, quad_sign = (
             self._sign("steer", "magnet_sign"),

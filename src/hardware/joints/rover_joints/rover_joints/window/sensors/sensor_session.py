@@ -13,17 +13,39 @@ class SensorSession(StepSession):
 
     Example:
         session = SensorSession(wheel, runs, file, save)
+        session.turn(1, "small")          # until the wheel is straight
         session.zero()                    # each returns (ok, the line for the person)
         session.signs(); session.sweep()
-        session.start_turns(); session.finish_turns()
         session.save("fl", verified=False)
     """
 
     def __init__(self, wheel, runs, file, save):
         super().__init__(SENSOR_STEPS, wheel, lambda motor: file.values(wheel.config.wheel, motor))
         self._runs, self._file, self._save = runs, file, save
+        self.turn_duty = runs.turn.duty  # of the turn buttons; the window changes it
 
     # -- the steps ---------------------------------------------------------------------
+    def turn(self, way, size):
+        """Turn the steering a little with its motor, to bring the wheel to straight ahead: way is 1
+        or -1, size "small" or "large". It finds no value and leaves the steps as they are."""
+        if self.board.running:
+            return False, f"{self.board.running} is still running"
+        turn = self._runs.turn
+        seconds = {"small": turn.small_seconds, "large": turn.large_seconds}[size]
+        try:
+            self._run("steer", way * self.turn_duty, seconds)
+        except RuntimeError as error:
+            return False, str(error)
+        return True, (
+            f"turned {seconds:g} s at duty {self.turn_duty:g}: "
+            "press Take when the wheel points straight ahead"
+        )
+
+    def turn_times(self):
+        """In words: how long a press of each turn button runs the motor."""
+        turn = self._runs.turn
+        return f"< > run {turn.small_seconds:g} s, << >> run {turn.large_seconds:g} s"
+
     def zero(self):
         """The magnet at rest is the zero."""
         return self._step("zero", lambda: self._wheel.fit("zero"))
@@ -35,16 +57,6 @@ class SensorSession(StepSession):
     def sweep(self):
         """The steering from end to end and back, the drive still."""
         return self._step("sweep", self._sweep)
-
-    def start_turns(self):
-        """Begin counting the turns made by hand."""
-        self._wheel.mark("drive")
-        return True, "counting: turn the wheel by hand"
-
-    def finish_turns(self):
-        """The turns are made: the counts per turn of the drive."""
-        turns = float(self._runs.drive.turns)
-        return self._step("turns", lambda: self._wheel.fit("turns", "drive", turns))
 
     def zero_status(self):
         """In words: whether the steering zero of this wheel was verified, and when it was taken."""
