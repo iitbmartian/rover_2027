@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from rover_gazebo.launching.gazebo_model import GazeboModel
 
 pytestmark = pytest.mark.unit
@@ -97,3 +97,16 @@ def test_the_drive_stack_and_the_brake_are_not_started_here():
              if isinstance(a, DeclareLaunchArgument)}  # fmt: skip
     assert not names & {"drive_stack", "teleop", "teleop_gui", "publish_odom"}
     assert {"sim", "gz_version", "unity_control", "lockstep", "link"} <= names
+
+
+def test_no_argument_leaks_into_an_included_launch_file():
+    """gz_version is a name here and a number in ros_gz_sim: leaked, Gazebo does not start."""
+    context = LaunchContext()
+    context.launch_configurations["gz_version"] = "harmonic"
+    group = sim.Include("rover_gazebo", "gazebo.launch.py", {"world": "w"}).action()
+    for action in group.execute(context):
+        if isinstance(action, IncludeLaunchDescription):
+            break
+        action.execute(context)
+    assert isinstance(action, IncludeLaunchDescription)
+    assert "gz_version" not in context.launch_configurations
