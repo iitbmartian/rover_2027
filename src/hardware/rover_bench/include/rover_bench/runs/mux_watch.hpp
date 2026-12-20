@@ -1,4 +1,4 @@
-// Whether the command mux of a board still carries the Bench's run. No ROS, time passed in as seconds.
+// Whether the command mux of a board still carries the Bench's run. No ROS, time is given in s.
 #pragma once
 
 #include <map>
@@ -9,8 +9,8 @@ namespace rover_bench
 
 // The mux of a board takes the Bench's command only while it is there to take it, and says so on
 // hw/<board>/command_source. After the mux or the board node restarts, nothing says the run is
-// still wanted, so a run ends as soon as its mux stops listening, or its source has not said "bench"
-// for longer than one hold (bench_hold of configs/can/mux.yaml).
+// still wanted, so a run ends as soon as its mux stops listening, or its source has not said
+// "bench" for longer than one hold (bench_hold of configs/can/mux.yaml).
 //
 //   MuxWatch watch(0.5);
 //   watch.begin("fr", now);                           // the run starts
@@ -34,7 +34,7 @@ public:
   void end(const std::string & board) {last_bench_.erase(board);}
 
   // Empty while the run may go on, else why it ends. `listens`: the mux of the board subscribes to
-  // the Bench's topic; `source`: the last text of hw/<board>/command_source, empty when never heard.
+  // the Bench's topic; `source`: the last text of hw/<board>/command_source, empty when none came.
   // A board that has no begin gives empty.
   std::string check(
     const std::string & board, bool listens, const std::string & source, double now);

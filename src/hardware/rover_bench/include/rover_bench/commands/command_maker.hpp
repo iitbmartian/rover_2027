@@ -85,8 +85,8 @@ struct AxisNumbers
 // asked for it at zero speed, every start_retry_period; a zero speed never starts it, so a stop is
 // only a stop. Between two requests a command that sets nothing goes out (it encodes to no CAN
 // frame), so that the board's command mux, which holds the board for bench_hold after each command,
-// is told every tick that the Bench is still there. In closed loop the speed goes out as typed, with the modes every
-// mode_resend_period. After a run the axis stays in closed loop at zero speed.
+// is told every tick that the Bench is still there. In closed loop the speed goes out as typed,
+// with the modes every mode_resend_period. After a run the axis stays in closed loop at zero speed.
 //
 //   CommandMaker<OdriveBoardCommand> maker(numbers);
 //   maker.heard_state(8, now);                          // from hw/<board>/state
