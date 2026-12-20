@@ -8,11 +8,11 @@ from can_boards import SHIFT, Boards, can_id  # the raw socket of the driver's t
 from configs_values import CONFIG, node_id
 from rover_fakes.wheels.wheel_board import FakeWheelBoard
 
-# every STM32 board runs the same firmware: the wheels, the wrist and the base answer and send alike
-STM32 = ("fr", "fl", "br", "bl", "wrist", "base")
+# every STM32 board runs the same firmware, so all of them answer and send alike
+STM32 = ("fr", "fl", "br", "bl", "wrist", "base", "gripper")
 WHEELS = tuple(node_id(w) for w in STM32[:4])
 STM32_NODES = tuple(node_id(name) for name in STM32)
-WRIST, BASE = node_id("wrist"), node_id("base")
+WRIST, BASE, GRIPPER = node_id("wrist"), node_id("base"), node_id("gripper")
 PERIODS = {  # s between the readings of every board
     "stm32": CONFIG.can_class("stm32").frame("motor1_sensors").period,
 }
