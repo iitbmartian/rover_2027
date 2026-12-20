@@ -104,7 +104,7 @@ class RoverHub(Hub):
             self.events.add(self._problem, WARN)
             return
         target = rover_up.SIMULATORS[self._simulator] if self._simulator else rover_up.REAL_SETTINGS
-        self._ros = RosSide(self._repo, None, self._repo / target, lambda: self._joystick_on)
+        self._ros = RosSide(self._repo / target, lambda: self._joystick_on)
         RosLink(self._ros.node, self._readings, self._topics, self._buses)
         self._link_hardware()  # hardware screen
         self._domain = str(domain)

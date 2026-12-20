@@ -33,7 +33,7 @@ DOCTOR = (
     "      fix: flash the board again with the current configs/",
 )
 BITS = {"fr": ("steer_cut",), "base": ("motors_timed_out",)}
-SENSORS = {"wrist": "enc ok imu ok", "base": "enc ✗ imu ok"}
+SENSORS = {"wrist": "enc 1 2  mag 1 2  imu 1", "base": "enc 1"}
 
 
 class FakeHardware:

@@ -127,9 +127,9 @@ def test_values_go_stale_after_the_dashboards_times():
 
 
 def test_sensors_and_doctor_lines_have_words():
-    assert BoardFlags.sensors(0x20, 1, 0) == "enc ok imu ok"
-    assert BoardFlags.sensors(0, 0, 2) == "enc ✗ imu ✗ i2c 2"
-    assert BoardFlags.sensors(-1, -1, -1) == ""
+    nan = float("nan")
+    assert BoardFlags.sensors([(5.0, 2048.0, 0.1), (7.0, nan, nan)]) == "enc 1 2  mag 1  imu 1"
+    assert BoardFlags.sensors([(nan, nan, nan), (nan, nan, nan)]) == ""
     assert [DoctorLines.level(x) for x in ("PASS a", "  WARN b", "FAIL c", "  fix: d")] == [
         "PASS",
         "WARN",

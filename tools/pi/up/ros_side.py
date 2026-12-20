@@ -22,7 +22,7 @@ class RosSide:
     """Owns the ROS thread.
 
     Example:
-        ros = RosSide(repo, None, settings, lambda: False)
+        ros = RosSide(settings, lambda: False)
         ros.request_brake(True)  # "brake engaged"
     """
 
