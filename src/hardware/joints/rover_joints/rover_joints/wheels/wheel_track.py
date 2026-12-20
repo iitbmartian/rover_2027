@@ -46,10 +46,11 @@ class WheelTrack:
     angle is continuous: past 180 deg it reads 190 deg, not -170 deg (ContinuousAngle). Both run on
     the board's own sample times (BoardClock), so a late frame moves nothing. After a lost board or
     a lost magnet the angle goes on at the turn it had, so a short dropout at 190 deg does not come
-    back as -170 deg. A state that repeats the sample of the last one (a frame of the other motor)
-    updates the limits and currents only. The steering also turns the drive's encoder through the
-    bevel gears: the drive's `coupling` counts per steering turn are taken out of its count, so a
-    steering move is not read as driving.
+    back as -170 deg. When magnet and encoder disagree, the old angle is held for a few samples
+    and then goes on from the magnet. A state that repeats the sample of the last one (a
+    frame of the other motor) updates the limits and currents only. The steering also turns the
+    drive's encoder through the bevel gears: the drive's `coupling` counts per steering turn are
+    taken out of its count, so a steering move is not read as driving.
 
     Example:
         track = WheelTrack(WheelTrackSettings())
@@ -74,7 +75,8 @@ class WheelTrack:
         self.magnet_ok = False  # the steering filter has a magnet angle
         self.magnet_seen = False  # the newest steering frame carried a magnet angle
         self.rate_ok = False  # the newest steering frame carried a rate
-        self.disagrees = False  # magnet and quadrature moved differently: the angle is unknown
+        self.disagrees = False  # magnet and quadrature moved differently: the old angle is held
+        self.disagreements = 0  # times that happened since the start
         self._agreement = self._new_agreement()
         self._drive_clock = BoardClock(settings.clock)
         self._steer_clock = BoardClock(settings.clock)
@@ -226,10 +228,12 @@ class WheelTrack:
             rate = calibration.rate(steer.imu.gyro_rate)
         if encoder is not None and magnet is not None:
             self._agreement.take(magnet, encoder)
+        self.disagreements += self._agreement.disagrees and not self.disagrees
         self.disagrees = self._agreement.disagrees
         estimate = self._steer.update(t, magnet=magnet, encoder=encoder, rate=rate)
-        valid = estimate.valid and not self.disagrees
-        self.angle = self._continuous.update(estimate.angle) if valid else None
+        valid = estimate.valid
+        if not (valid and self.disagrees and self.angle is not None):  # else the old angle holds
+            self.angle = self._continuous.update(estimate.angle) if valid else None
         self.angle_rate = estimate.rate if valid and estimate.rate is not None else 0.0
         self.magnet_ok = valid
         self.magnet_seen = magnet is not None

@@ -19,12 +19,14 @@ wheel_joints:
     stop_effort: 0.12          # and one below this turns it off, in between it holds (no chatter)
     feedback_max_wait: 0.06    # s without a complete set, then the timer publishes what is fresh
     max_stamp_offset: 0.5      # s, a sample stamped further from the node clock is dropped
-    source_timeout: 0.15       # s without data of a wheel: dropped, and its wheel angle holds
+    source_timeout: 0.4        # s without data of a wheel: dropped, and its wheel angle holds
     limit_guard: true          # no steering duty into a pressed end stop (limit1 blocks a negative duty, limit2 a positive
                                # one), a second layer behind the board. Needs each switch wired to its own direction:
                                # check it with the wheels lifted
     require_health: true       # a wheel counts and is commanded only while hw/<w>/health is ready
     health_timeout: 2.0        # s, an older hw/<w>/health counts as none
+    ready_grace: 0.4           # s a board that stops being ready still counts, its old angle held: a busy Pi loses
+                               # heartbeats for moments. A board that restarted is out at once
     restart_delay: 0.5         # s from the first change of a restart parameter to the restart (switches, depths, topics, wheel map, signs); changes inside it share it
     # history of each hw/<w>/state subscription: kept short, so a busy computer skips old samples and
     # reads the newest instead of working through a backlog that is all too late

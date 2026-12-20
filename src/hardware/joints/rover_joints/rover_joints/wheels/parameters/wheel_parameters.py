@@ -44,6 +44,7 @@ class WheelParameterTable:
         rows["max_duty"] = (LIVE, Checks.number("max_duty", above=0.0, at_most=1.0))
         for name in ("deadband", "start_effort", "stop_effort"):
             rows[name] = (LIVE, Checks.number(name, at_least=0.0, below=1.0))
+        rows["ready_grace"] = (LIVE, Checks.number("ready_grace", at_least=0.0))
         rows.update(EstimationParameters.rows())
         rows["limit_guard"] = (LIVE, Checks.flag("limit_guard"))
         rows["require_health"] = (RESTART, Checks.flag("require_health"))

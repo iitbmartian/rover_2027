@@ -38,8 +38,9 @@ def test_an_inverted_count_wraps_at_65536_and_the_rate_turns_over():
     assert calibration.rate(0.5) == -0.5
 
 
-def check(limit=100.0, hold=3):
-    return AgreementCheck(AgreementSettings(limit=limit, hold=hold, quad_counts_per_turn=16128))
+def check(limit=100.0, hold=3, drop=4):
+    settings = AgreementSettings(limit=limit, hold=hold, drop=drop, quad_counts_per_turn=16128)
+    return AgreementCheck(settings)
 
 
 def test_sensors_that_move_together_agree_across_both_wraps():
@@ -57,13 +58,25 @@ def test_a_still_wheel_agrees():
     assert not agreement.disagrees
 
 
-def test_a_dead_count_is_found_and_stays_found():
-    agreement = check()
-    for step in range(30):
+def test_a_dead_count_is_found_again_and_again():
+    agreement = check(drop=4)
+    found = []
+    for step in range(60):
         agreement.take(10 * step, 0.0)
-    assert agreement.disagrees
+        found.append(agreement.disagrees)
+    starts = [i for i in range(1, 60) if found[i] and not found[i - 1]]
+    assert starts == [13, 30, 47]  # 110 counts apart at step 11, the third in a row at 13
+    assert found[13:18] == [True] * 4 + [False]
+
+
+def test_sensors_that_agree_again_after_a_jump_stay_in_agreement():
+    agreement = check(drop=4)
     agreement.take(0, 0.0)
-    assert agreement.disagrees
+    found = []
+    for _ in range(50):
+        agreement.take(500, 0.0)  # the encoder missed a move, then both stand still
+        found.append(agreement.disagrees)
+    assert found == [False] * 2 + [True] * 4 + [False] * 44
 
 
 def test_one_bad_sample_is_not_a_disagreement():

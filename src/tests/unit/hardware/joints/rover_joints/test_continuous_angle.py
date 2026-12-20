@@ -11,18 +11,28 @@ pytestmark = pytest.mark.unit
 
 def test_an_angle_that_wraps_goes_on_in_the_same_direction():
     angle = ContinuousAngle()
-    seen = [angle.update(math.radians(a)) for a in (150.0, 170.0, -170.0, -150.0)]
-    assert [round(math.degrees(a)) for a in seen] == [150, 170, 190, 210]
+    seen = [angle.update(math.radians(a)) for a in (150.0, 170.0, -170.0, -165.0)]
+    assert [round(math.degrees(a)) for a in seen] == [150, 170, 190, 195]
 
 
 def test_it_goes_the_other_way_round_as_well_and_comes_back_to_the_range():
     angle = ContinuousAngle()
-    for a in (-150.0, -170.0, 170.0, 150.0):
+    for a in (-150.0, -170.0, 170.0, 165.0):
         last = angle.update(math.radians(a))
-    assert math.degrees(last) == pytest.approx(-210.0)
+    assert math.degrees(last) == pytest.approx(-195.0)
     for a in (-170.0, -150.0, -100.0, -10.0):
         last = angle.update(math.radians(a))
     assert math.degrees(last) == pytest.approx(-10.0)
+
+
+@pytest.mark.parametrize("side", [1.0, -1.0])
+def test_a_wrong_turn_is_taken_back_as_no_wheel_can_stand_there(side):
+    """bl on the rover, 2026-12-21: at its end stop at -137 deg, it was reported at 223 deg and the
+    loop pushed it into the stop."""
+    angle = ContinuousAngle()
+    angle.update(math.radians(side * 60.0))  # a wrong reading, or most of a turn in a dropout
+    found = angle.update(math.radians(side * -137.0))
+    assert math.degrees(found) == pytest.approx(side * -137.0)
 
 
 def test_the_first_angle_after_a_restart_stays_in_the_range():

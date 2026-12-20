@@ -32,8 +32,9 @@ All are parameters of `wheel_joints`, set in [`wheels.yaml`](../../../../configs
 | Parameter | Meaning |
 |---|---|
 | `effort_timeout` (0.25 s) | no effort for this long: zero duty to every board |
-| `source_timeout` (0.15 s) | no data of a wheel for this long: its samples are dropped and its wheel angle holds |
+| `source_timeout` (0.4 s) | no data of a wheel for this long: its samples are dropped and its wheel angle holds |
 | `require_health`, `health_timeout` (2.0 s) | a wheel counts and is commanded only while `hw/<w>/health` says ready and is younger than this |
+| `ready_grace` (0.4 s) | a board that stops being ready still counts this long, with its old angle. A board that restarted is out at once |
 | `limit_guard` | cut the steering duty into a pressed end stop, see below |
 | `max_duty`, `deadband`, `start_effort`, `stop_effort` | the duty from an effort |
 | `joints.<joint>.cmd_sign`, `read_sign`, `read_scale` | the sign and scale of one joint |
@@ -64,7 +65,7 @@ The `reason` of a joint on `mobility/joint_health`, in the order the node looks 
 | `board_not_ready` | `hw/<w>/health` is not ready | its `reason` names the cause: silent, restarted, another configuration |
 | `stale` | the newest data is older than `source_timeout`, or its stamp is more than `max_stamp_offset` off the node clock | busy computer or bus; the node logs `sample stamped ... dropped` |
 | `magnet_missing` | the steering frame has no magnet angle | the magnet sensor of the board: wiring and distance |
-| `sensors_disagree` | the magnet and the encoder moved apart by more than about 10 deg over a quarter turn, and stay so until the check starts again | a slipping encoder or a wrong sign or counts per turn: calibrate |
+| `sensors_disagree` (warning) | the magnet and the encoder moved apart by more than about 20 deg over a quarter turn. The old angle is held for 5 samples (50 ms), then the angle goes on from the magnet | once: lost samples, nothing to do. Again and again in the log (`moved apart`): a slipping encoder or a wrong sign or counts per turn, calibrate |
 | `speed_implausible` | a speed above `max_joint_speed` (rad/s, `rover_motors.yaml` of `rover_description`) | the counts per turn or `read_scale` of the joint |
 | `limit_pressed` (warning) | an end stop is pressed | move the wheel off it; with `limit_guard` the duty into it is cut |
 | `gyro_missing` (warning) | the steering frame has no rate | the rate sensor of the board |

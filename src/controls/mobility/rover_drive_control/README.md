@@ -135,7 +135,7 @@ package does not read.
 | State | Reason | Cause | What to do |
 |---|---|---|---|
 | `running` | empty, or `fl_drive: no speed, feed forward only` | the loops follow the setpoints; a named drive joint is missing from `joint_states` and runs on feed forward | for a named joint read `mobility/joint_health` |
-| `feedback_stale` | `no_joint_states` | no `mobility/joint_states` for `feedback_timeout` (0.2 s): every effort is zero | `mobility/joint_health` names the joint and its reason; for the rover see [rover_joints](../../../hardware/joints/rover_joints/README.md#troubleshooting) |
+| `feedback_stale` | `no_joint_states` | no `mobility/joint_states` for `feedback_timeout` (0.2 s, 0.5 s on the rover): every effort is zero | `mobility/joint_health` names the joint and its reason; for the rover see [rover_joints](../../../hardware/joints/rover_joints/README.md#troubleshooting) |
 | `feedback_stale` | `joint_states are back, waiting for the command to be at rest` | the messages came back, and the setpoints have not been below `rest_speed` yet | send a zero command, or let the stick go |
 | `setpoints_stale` | `no fresh setpoints` | `swerve_kinematics` never sent setpoints, or died with `stale_brake: false` | `ros2 node list`; start `mobility.launch.py` |
 | `braking_stale` | `setpoints stopped arriving, wheels held still` | the same, with `stale_brake: true` | the same |

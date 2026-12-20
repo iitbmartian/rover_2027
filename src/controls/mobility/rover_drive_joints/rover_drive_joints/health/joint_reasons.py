@@ -13,9 +13,9 @@ NO_STATE = "no_state"  # nothing came from the board
 BOARD_NOT_READY = "board_not_ready"
 STALE = "stale"  # the newest data is old, or its stamp is wrong
 MAGNET_MISSING = "magnet_missing"
-SENSORS_DISAGREE = "sensors_disagree"  # the magnet and the encoder moved apart
 SPEED_IMPLAUSIBLE = "speed_implausible"
 # warning
+SENSORS_DISAGREE = "sensors_disagree"  # the magnet and the encoder moved apart
 GYRO_MISSING = "gyro_missing"
 NOT_CALIBRATED = "not_calibrated"
 LIMIT_PRESSED = "limit_pressed"
@@ -50,9 +50,9 @@ JOINT_ORDER = (
     (BOARD_NOT_READY, DiagnosticStatus.ERROR),
     (STALE, DiagnosticStatus.ERROR),
     (MAGNET_MISSING, DiagnosticStatus.ERROR),
-    (SENSORS_DISAGREE, DiagnosticStatus.ERROR),
     (SPEED_IMPLAUSIBLE, DiagnosticStatus.ERROR),
     (LIMIT_PRESSED, DiagnosticStatus.WARN),  # before the two that are there until a person acts
+    (SENSORS_DISAGREE, DiagnosticStatus.WARN),  # the old angle is held for a few samples
     (GYRO_MISSING, DiagnosticStatus.WARN),
     (NOT_CALIBRATED, DiagnosticStatus.WARN),
 )

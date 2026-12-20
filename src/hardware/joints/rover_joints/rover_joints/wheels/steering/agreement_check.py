@@ -7,16 +7,19 @@ from rover_joints.calibration.wheel_calibration import MAGNET_COUNTS
 
 @dataclass(frozen=True)
 class AgreementSettings:
-    """limit: magnet counts the two may differ by, hold: samples in a row above it."""
+    """limit: magnet counts the two may differ by, hold: samples in a row above it, drop: samples
+    a disagreement lasts, in which the wheel keeps its old angle."""
 
-    limit: float = 114.0  # 10 degrees
-    hold: int = 10
+    limit: float = 228.0  # 20 degrees: lost samples on a busy computer make a few
+    hold: int = 30
+    drop: int = 5
     quad_counts_per_turn: float = 16128.0
 
 
 class AgreementCheck:
     """Compares the movement of both sensors since a reference, which is taken again every quarter
-    turn so small errors do not add up. A disagreement stays until the check is made again.
+    turn so small errors do not add up. A disagreement ends after `drop` samples and the comparison
+    starts again from there, so sensors that stay apart are found again as the wheel turns on.
 
     Example:
         agreement = AgreementCheck(AgreementSettings())
@@ -28,15 +31,22 @@ class AgreementCheck:
         self._settings = settings
         self._reference = None
         self._above = 0
+        self._to_drop = 0
         self.disagrees = False
 
     def rebase(self):
         """The quadrature count started again: compare from the next sample on. A disagreement that
-        was found stays."""
+        was found still drops its samples."""
         self._reference = None
         self._above = 0
 
     def take(self, magnet, quad):
+        if self.disagrees:
+            self._to_drop -= 1
+            if self._to_drop > 0:
+                return
+            self.disagrees = False
+            self.rebase()
         if self._reference is None:
             self._reference = (magnet, quad)
             return
@@ -45,7 +55,8 @@ class AgreementCheck:
         counted = (quad - self._reference[1]) * MAGNET_COUNTS / self._settings.quad_counts_per_turn
         if abs(turned - counted) > self._settings.limit:
             self._above += 1
-            self.disagrees = self.disagrees or self._above >= self._settings.hold
+            if self._above >= self._settings.hold:
+                self.disagrees, self._to_drop = True, self._settings.drop
             return
         self._above = 0
         if abs(counted) > MAGNET_COUNTS / 4:

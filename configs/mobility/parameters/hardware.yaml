@@ -18,8 +18,9 @@ wheel_controller:
     # mode limits the current. The steering gains below are stable on the MODEL up to 150 ms of delay.
     # They are calculated from the datasheets and an assumed delay, NOT yet checked on the rover:
     # recalculate and check them as the README says before relying on them.
-    # four periods of 20 Hz wheel data, the slowest expected [OPEN Q16]
-    feedback_timeout: 0.2
+    # above source_timeout and ready_grace of wheel_joints (0.4 s), so a moment without wheel data on a busy Pi does
+    # not stop the drive. The wheels run on old data for up to this long
+    feedback_timeout: 0.5
     # Lower drive gains than in the simulators: 20 Hz data and a 0.1 s speed window make about
     # 0.1 s of delay, and the simulator gains oscillate with it. Retune on the rover.
     # static friction is compensated once, by the deadband of wheel_joints, not by a loop gain
