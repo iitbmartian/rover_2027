@@ -7,14 +7,14 @@ from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_drive_kinematics.geometry.rover_geometry import Station
 from rover_ekf.body_fit import BodyFit, Sample
 from rover_ekf.imu_covariance import orientation_covariance
-from rover_ekf.stations import load_wheels
+from rover_ekf.stations import feedback_joints, load_wheels
 from rover_ekf.wheel_split import EncoderSplitter
 from rover_ekf.wheel_velocity import WheelVelocity, twist_covariance
 
 pytestmark = pytest.mark.unit
 
 NAN = float("nan")
-JOINTS = [f"{s}{k}_joint" for s in ("FL", "FR", "BL", "BR") for k in "DE"]
+JOINTS = [f"{w}_{k}" for w in ("fl", "fr", "bl", "br") for k in ("drive", "steer")]
 
 
 class NoNoise:
@@ -33,7 +33,7 @@ def test_the_wheels_are_the_four_stations_of_the_geometry():
         "wheel_rl": (-0.372365, 0.218),
         "wheel_rr": (-0.371204, -0.218),
     }
-    assert wheels["wheel_rr"].drive_joint == "BRD_joint"
+    assert feedback_joints(wheels)["wheel_rr"].drive_joint == "br_drive"
 
 
 def test_a_geometry_file_that_cannot_be_read_names_the_parameter():
@@ -43,7 +43,7 @@ def test_a_geometry_file_that_cannot_be_read_names_the_parameter():
 
 @pytest.fixture
 def splitter():
-    return EncoderSplitter(load_wheels(GeometryLoader.default_path())[1])
+    return EncoderSplitter(feedback_joints(load_wheels(GeometryLoader.default_path())[1]))
 
 
 def split(splitter, stamp, positions=None, velocities=None):
@@ -52,13 +52,13 @@ def split(splitter, stamp, positions=None, velocities=None):
     return splitter.step(JOINTS, positions, velocities, stamp)
 
 
-def test_each_wheel_gets_its_joints_with_the_signs_of_the_body(splitter):
+def test_each_wheel_gets_its_joints_as_mobility_joint_states_has_them(splitter):
     out = split(splitter, 1.0)
-    # (drive, steer) position and velocity: steer is mirrored everywhere, drive only back right
-    assert out["wheel_fl"] == ((1, -2), (10, -20))
-    assert out["wheel_fr"] == ((3, -4), (30, -40))
-    assert out["wheel_rl"] == ((5, -6), (50, -60))
-    assert out["wheel_rr"] == ((-7, -8), (-70, -80))
+    # (drive, steer) position and velocity: the joints already have the signs of the body
+    assert out["wheel_fl"] == ((1, 2), (10, 20))
+    assert out["wheel_fr"] == ((3, 4), (30, 40))
+    assert out["wheel_rl"] == ((5, 6), (50, 60))
+    assert out["wheel_rr"] == ((7, 8), (70, 80))
 
 
 def test_a_wheel_is_sent_at_most_every_10_ms(splitter):
@@ -83,7 +83,7 @@ def test_without_a_velocity_it_is_the_difference_of_the_positions(splitter):
 def test_a_missing_joint_drops_its_wheel_and_is_noted(splitter):
     out = splitter.step(JOINTS[1:], [0.0] * 7, [0.0] * 7, 1.0)
     assert sorted(out) == ["wheel_fr", "wheel_rl", "wheel_rr"]
-    assert splitter.missing == {"FLD_joint"}
+    assert splitter.missing == {"fl_drive"}
 
 
 def test_a_wheel_moves_along_its_steering_angle():

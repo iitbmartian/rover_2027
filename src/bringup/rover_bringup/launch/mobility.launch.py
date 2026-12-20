@@ -25,12 +25,13 @@ wheel_joints are started here. The wrist, the link base, the shoulder and the el
 by arm_boards of rover_arm_control, which arm:=true starts, through their board nodes.
 
 Every target also runs the brake (rover_safety), twist_mux (configs/mobility/mux.yaml:
-cmd_vel_teleop and cmd_vel_nav into cmd_vel) and model_joints (joint_states of the model).
-robot_state_publisher runs here, except for gazebo, where sim.launch.py starts it with the
-simulator's model. The transform odom -> base_footprint is wheel_odometry's where no state estimator
-runs (publish_tf in the target's file). The real rover's wheels are wheel_joints of rover_joints,
-with the files of configs/joints/mobility (wheels.yaml, calibration/sensors.yaml and
-calibration/filter.yaml); a simulator's are its adapter, with the target's file. Parameters load in the order
+cmd_vel_teleop and cmd_vel_nav into cmd_vel). robot_state_publisher runs here and reads
+mobility/joint_states, since the wheel joints of the model are named like the drive's joints; for
+gazebo sim.launch.py starts it, with the simulator's model and its own joint states. The transform
+odom -> base_footprint is wheel_odometry's where no state estimator runs (publish_tf in the
+target's file). The real rover's wheels are wheel_joints of rover_joints, with the files of
+configs/joints/mobility (wheels.yaml, calibration/sensors.yaml and calibration/filter.yaml); a
+simulator's are its adapter, with the target's file. Parameters load in the order
 configs/mobility/limits.yaml, the drive node's own file in configs/mobility/nodes, the domain's
 file, extra_params, the clock (use_sim_time), then the files this launch writes for a value that
 has to win: remote for the wheel loops, publish_tf false for the odometry, the lockstep settings,
@@ -376,7 +377,7 @@ def joints_params(plan):
 
 
 def drive(plan):
-    """The drive nodes of rover_drive_control, and model_joints, in one include."""
+    """The drive nodes of rover_drive_control, in one include."""
     nodes = ["swerve_kinematics"]  # it owns the steering modes, so it runs in every mode
     late = []
     if plan.mode != "twist":
@@ -402,7 +403,6 @@ def drive(plan):
             "rover_drive_control",
             "mobility_nodes.launch.py",
             nodes=",".join(nodes),
-            model="true",
             params=",".join(plan.overrides),
             late_params=",".join(f for f in late if f),
             **plan.settings(),

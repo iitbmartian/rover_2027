@@ -14,9 +14,12 @@
 
   leaving FLS_joint as the single free suspension coordinate.
 
-  Joint names carry a _joint suffix because SDF keeps links and joints in
-  one namespace and the export gave them matching names. Link and frame
-  names are unchanged from the CAD.
+  The eight wheel joints are named as the drive stack names them (fl_steer,
+  fl_drive, ... br_drive), and their axes are turned so that a positive steering
+  angle points the wheel left and a positive drive speed rolls the rover forward.
+  Every other joint carries a _joint suffix because SDF keeps links and joints in
+  one namespace and the export gave them matching names. Link and frame names
+  are unchanged from the CAD.
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
@@ -426,7 +429,7 @@
   </link>
 
   <!-- the one free suspension coordinate; everything else mimics it -->
-  <joint name="FLS_joint" type="revolute">
+  <joint name="FLS_joint" type="${rocker_type}">
       <origin xyz="-0.15 -0.3 0.236" rpy="0 0 -0.00563357703574"/>
       <parent link="chassis_link"/>
       <child link="FLS"/>
@@ -444,17 +447,17 @@
       <child link="LCON"/>
   </joint>
 
-  <joint name="FLE_joint" type="revolute">
+  <joint name="fl_steer" type="revolute">
       <origin xyz="-0.22188 -0.02 -0.018" rpy="0 0 0"/>
       <parent link="FLS"/>
       <child link="FLE"/>
-      <axis xyz="0 -1 0"/>
+      <axis xyz="0 1 0"/>
       <limit lower="-1.75" upper="1.75" effort="500.0" velocity="20.0"/>
       <dynamics damping="${1.0 + steer_back_emf}" friction="0.5"/>
   </joint>
 
   <!-- drive; continuous, the export's effort=0 would lock it solid -->
-  <joint name="FLD_joint" type="continuous">
+  <joint name="fl_drive" type="continuous">
       <origin xyz="0 -0.25263 -0.07" rpy="0 0 0"/>
       <parent link="FLE"/>
       <child link="FLD"/>
@@ -464,7 +467,7 @@
   </joint>
 
   <!-- follower: FRS = -1.00774 x FLS, held there by rocker_coupling_controller -->
-  <joint name="FRS_joint" type="revolute">
+  <joint name="FRS_joint" type="${rocker_type}">
       <origin xyz="-0.15 -0.3 -0.236" rpy="0 0 -0.00563357703571"/>
       <parent link="chassis_link"/>
       <child link="FRS"/>
@@ -482,17 +485,17 @@
       <child link="RCON"/>
   </joint>
 
-  <joint name="FRE_joint" type="revolute">
+  <joint name="fr_steer" type="revolute">
       <origin xyz="-0.22188 -0.02 0.018" rpy="0 0 0"/>
       <parent link="FRS"/>
       <child link="FRE"/>
-      <axis xyz="0 -1 0"/>
+      <axis xyz="0 1 0"/>
       <limit lower="-1.75" upper="1.75" effort="500.0" velocity="20.0"/>
       <dynamics damping="${1.0 + steer_back_emf}" friction="0.5"/>
   </joint>
 
   <!-- drive; continuous, the export's effort=0 would lock it solid -->
-  <joint name="FRD_joint" type="continuous">
+  <joint name="fr_drive" type="continuous">
       <origin xyz="0 -0.25263 0.07" rpy="0 0 0"/>
       <parent link="FRE"/>
       <child link="FRD"/>
@@ -502,7 +505,7 @@
   </joint>
 
   <!-- follower: BRS = +0.57716 x FLS, held there by rocker_coupling_controller -->
-  <joint name="BRS_joint" type="revolute">
+  <joint name="BRS_joint" type="${rocker_type}">
       <origin xyz="0.15 -0.3 -0.236" rpy="0 0 0"/>
       <parent link="chassis_link"/>
       <child link="BRS"/>
@@ -511,21 +514,21 @@
       <dynamics damping="${5.0 + rocker_damping}" friction="0.5"/>
   </joint>
 
-  <joint name="BRE_joint" type="revolute">
+  <joint name="br_steer" type="revolute">
       <origin xyz="0.2215792494 -0.03026125989 0.018" rpy="0 0 0"/>
       <parent link="BRS"/>
       <child link="BRE"/>
-      <axis xyz="0 -1 0"/>
+      <axis xyz="0 1 0"/>
       <limit lower="-1.75" upper="1.75" effort="500.0" velocity="20.0"/>
       <dynamics damping="${1.0 + steer_back_emf}" friction="0.5"/>
   </joint>
 
   <!-- drive; continuous, the export's effort=0 would lock it solid -->
-  <joint name="BRD_joint" type="continuous">
+  <joint name="br_drive" type="continuous">
       <origin xyz="0.001160750633 -0.2423687401 0.07" rpy="0 0 0"/>
       <parent link="BRE"/>
       <child link="BRD"/>
-      <axis xyz="0 0 -1"/>
+      <axis xyz="0 0 1"/>
       <limit effort="500.0" velocity="30.0"/>
       <dynamics damping="${0.05 + drive_back_emf}" friction="0.1"/>
   </joint>
@@ -538,7 +541,7 @@
   </joint>
 
   <!-- follower: BLS = -0.57716 x FLS, held there by rocker_coupling_controller -->
-  <joint name="BLS_joint" type="revolute">
+  <joint name="BLS_joint" type="${rocker_type}">
       <origin xyz="0.15 -0.3 0.236" rpy="0 0 0"/>
       <parent link="chassis_link"/>
       <child link="BLS"/>
@@ -547,17 +550,17 @@
       <dynamics damping="${5.0 + rocker_damping}" friction="0.5"/>
   </joint>
 
-  <joint name="BLE_joint" type="revolute">
+  <joint name="bl_steer" type="revolute">
       <origin xyz="0.22274 -0.02 -0.018" rpy="0 0 0"/>
       <parent link="BLS"/>
       <child link="BLE"/>
-      <axis xyz="0 -1 0"/>
+      <axis xyz="0 1 0"/>
       <limit lower="-1.75" upper="1.75" effort="500.0" velocity="20.0"/>
       <dynamics damping="${1.0 + steer_back_emf}" friction="0.5"/>
   </joint>
 
   <!-- drive; continuous, the export's effort=0 would lock it solid -->
-  <joint name="BLD_joint" type="continuous">
+  <joint name="bl_drive" type="continuous">
       <origin xyz="0 -0.25263 0.07" rpy="0 0 0"/>
       <parent link="BLE"/>
       <child link="BLD"/>

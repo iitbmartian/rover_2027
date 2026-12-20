@@ -8,7 +8,6 @@ subscribes:
 publishes:
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: gazebo, note: "the eight joints of the drive, in rad and rad/s, as the target gives them"}
   - {topic: mobility/joint_health, type: diagnostic_msgs/msg/DiagnosticArray, by: gazebo, note: "one row per joint and the top row joint_states, from the same rules as wheel_joints"}
-  - {topic: mobility/suspension_states, type: sensor_msgs/msg/JointState, by: gazebo, note: "model joint names, for model_joints"}
   - {topic: steer_pid_controller/commands, type: std_msgs/msg/Float64MultiArray, by: gazebo, note: "joint torques, N m"}
   - {topic: wheel_pid_controller/commands, type: std_msgs/msg/Float64MultiArray, by: gazebo, note: "joint torques, N m"}
   - {topic: tf, type: tf2_msgs/msg/TFMessage, note: "odom -> base_footprint, only when gt_odom_tf.py runs"}

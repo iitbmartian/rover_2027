@@ -7,9 +7,8 @@ subscribes:
   - {topic: mobility/steer_rate_cmd, type: std_msgs/msg/Float64, note: "explicit mode: steering rate of all wheels, rad/s, left positive. Zero after command_timeout"}
   - {topic: mobility/steer_mode, type: std_msgs/msg/String, note: "wheel_controller: the mode in use, from swerve_kinematics; live and latched publishers are both heard"}
   - {topic: safety/brake, type: std_msgs/msg/Bool, note: "true stops; live and latched publishers are both heard"}
-  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, note: "from the adapter: wheel_joints on the real rover, the simulator's adapter or the mock; the steering of all four wheels, a drive joint when it is there"}
+  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, note: "from the adapter: wheel_joints on the real rover, the simulator's adapter or the mock; published only with all four steering joints, a drive joint that is not fresh is left out. None for feedback_timeout stops the rover. Also read by robot_state_publisher, which draws the wheels"}
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState}
-  - {topic: mobility/suspension_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "model joint names; from gazebo_adapter, rest angles on the other targets"}
 publishes:
   - {topic: mobility/steer_mode, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", note: "swerve_kinematics: the mode in use, at start and at every change. wheel_controller, Unity and diagnostics follow it"}
   - {topic: mobility/steer_modes, type: rover_msgs/msg/SteerModes, qos: "reliable, transient local, depth 1", note: "swerve_kinematics: the modes on offer in operator order, and what each of linear x, linear y and angular z means (speed, yaw, spin, aim, none). Once, at start"}
@@ -18,8 +17,7 @@ publishes:
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState}
   - {topic: mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "controller state (WARN, naming the drive joints that gave no speed) and per joint error; mobility/cmd_vel warns when cmd_vel goes silent while asking for motion"}
   - {topic: mobility/wheel_odom, type: nav_msgs/msg/Odometry, frame: odom}
-  - {topic: mobility/state, type: rover_msgs/msg/DriveStatus, qos: "reliable, transient local, depth 1", note: "wheel_controller: state, brake, steering mode and reason (which names the wheels with old feedback), at every change and at state_rate"}
-  - {topic: joint_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "model joint names and signs"}
+  - {topic: mobility/state, type: rover_msgs/msg/DriveStatus, qos: "reliable, transient local, depth 1", note: "wheel_controller: state, brake, steering mode and reason (no_joint_states, or the drive joints that gave no speed), at every change and at state_rate"}
   - {topic: mobility/controller_config, type: std_msgs/msg/String, qos: "reliable, transient local", only: "remote: true", note: "gains for the loops that run elsewhere"}
   - {topic: mobility/controller_enable, type: std_msgs/msg/Bool, only: "remote: true", note: "true while running or braking on a brake, false for remote_reset_time when a brake ends; replaces the effort"}
   - {topic: tf, type: tf2_msgs/msg/TFMessage, only: "publish_tf: true", note: "wheel_odometry, only with publish_tf"}

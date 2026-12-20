@@ -180,6 +180,9 @@ def generate_launch_description():
         package="robot_state_publisher",
         executable="robot_state_publisher",
         parameters=[{"robot_description": robot_description, "use_sim_time": True}],
+        # the model has the joint names of the drive stack, and the simulator reports all of them,
+        # the suspension too: the one publisher of the model's joint states
+        remappings=[("joint_states", "gz/joint_states")],
         output="screen",
     )
 
@@ -220,7 +223,7 @@ def generate_launch_description():
             arguments=[name, "--controller-manager", "/controller_manager", *extra],
         )
 
-    # the simulator's joints under a target name: joint_states belongs to model_joints
+    # the simulator's joints under a name of their own, which the adapter and the model read
     jsb = spawner(
         "joint_state_broadcaster", "--controller-ros-args", "-r joint_states:=gz/joint_states"
     )

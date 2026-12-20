@@ -24,5 +24,4 @@ names:
   mobility/joint_health: mobility/joint_health
   mobility/controller_config: mobility/controller_config
   mobility/controller_enable: mobility/controller_enable
-  mobility/suspension_states: mobility/suspension_states
   teleop/context: teleop/context

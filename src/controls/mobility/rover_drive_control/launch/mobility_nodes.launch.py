@@ -1,7 +1,6 @@
 """Start this package's drive nodes alone: values from configs/mobility/nodes/, names from config/.
 
 ros2 launch rover_drive_control mobility_nodes.launch.py
-ros2 launch rover_drive_control mobility_nodes.launch.py model:=true
 ros2 launch rover_drive_control mobility_nodes.launch.py nodes:=swerve_kinematics
 
 Needs an adapter that gives mobility/joint_states. Without the brake node the drive counts the

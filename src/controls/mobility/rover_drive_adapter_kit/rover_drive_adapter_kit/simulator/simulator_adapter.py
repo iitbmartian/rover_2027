@@ -45,19 +45,18 @@ class SimulatorAdapter(AdapterNode):
     # faster than the states are wanted
     PUBLISH_ON_INGEST = True
 
-    def __init__(self, name, joint_defaults=None, **node_kwargs):
+    def __init__(self, name, **node_kwargs):
         super().__init__(name, **node_kwargs)
         default_topic = self._feedback_topic() if self.INGESTS_JOINT_STATES else None
-        self._read_joint_maps(default_topic, joint_defaults or {})
+        self._read_joint_maps(default_topic)
 
     def _feedback_topic(self):
         return RequiredSettings(self, self.SETTINGS_FILE).read("feedback_topic")
 
-    def _read_joint_maps(self, default_topic, joint_defaults):
+    def _read_joint_maps(self, default_topic):
         self.maps = {}
         for joint in JOINTS:
             settings = {"name": joint, "topic": default_topic}
-            settings.update(joint_defaults.get(joint, {}))
             settings.update(
                 {
                     k: v

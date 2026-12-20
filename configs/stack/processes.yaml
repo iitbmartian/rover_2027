@@ -95,15 +95,15 @@ processes:
         nodes: [swerve_kinematics, wheel_odometry]
         argument: drive_nodes
         # started by this launch whatever drive_nodes says; loops own them
-        also: [wheel_joints, twist_mux, brake, robot_state_publisher, model_joints]
+        also: [wheel_joints, twist_mux, brake, robot_state_publisher]
         sim:
           gazebo:
             args: [domain:=gazebo]
             nodes: [swerve_kinematics]   # no wheel_odometry on gazebo (publish_odom auto)
-            also: [gazebo_adapter, twist_mux, brake, model_joints]
+            also: [gazebo_adapter, twist_mux, brake]
           unity:
             args: [domain:=unity, start_endpoint:=false]
-            also: [unity_adapter, twist_mux, brake, robot_state_publisher, model_joints]
+            also: [unity_adapter, twist_mux, brake, robot_state_publisher]
 
   arm:  # arm joint control
     description: arm control

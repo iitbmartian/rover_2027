@@ -65,8 +65,19 @@ def test_the_geometry_joints_exist_in_the_model(model):
     geometry = yaml.safe_load((SHARE / "config" / "rover_kinematics.yaml").read_text())["rover"]
     wheels = geometry["wheels"]
     assert set(wheels) == {"FL", "FR", "BL", "BR"}
-    for wheel in wheels.values():
-        assert {wheel["steer_joint"], wheel["drive_joint"]} <= names
+    assert {f"{w}_{kind}" for w in ("fl", "fr", "bl", "br") for kind in ("steer", "drive")} <= names
+    assert not any("_joint" in key for wheel in wheels.values() for key in wheel)
+
+
+def test_the_wheel_joints_are_those_of_joint_states_and_fixed_rockers_stop_the_suspension():
+    fixed = expand("fixed_rockers:=true", "ros2_control:=false")
+    types = {j.get("name"): j.get("type") for j in fixed.findall("joint")}
+    assert all(types[f"{w}S_joint"] == "fixed" for w in ("FL", "FR", "BL", "BR"))
+    assert types["fl_steer"] == "revolute" and types["fl_drive"] == "continuous"
+    default = expand()
+    assert {j.get("name"): j.get("type") for j in default.findall("joint")}[
+        "FLS_joint"
+    ] == "revolute"
 
 
 def test_the_geometry_file_names_no_home_folder():

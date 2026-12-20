@@ -15,4 +15,3 @@ BRAKE = "safety/brake"
 BRAKE_SRV = "safety/brake_request"  # std_srvs/SetBool, true stops and false releases
 WHEEL_ODOM = "mobility/wheel_odom"
 DIAGNOSTICS = "mobility/diagnostics"
-SUSPENSION_STATES = "mobility/suspension_states"  # model joint names, from a simulator

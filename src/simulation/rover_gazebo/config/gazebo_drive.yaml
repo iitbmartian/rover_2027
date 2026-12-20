@@ -2,8 +2,8 @@
 #   /**:
 #     ros__parameters:
 #       max_speed: 0.5        # m/s, never above configs/mobility/limits.yaml
-# The drive stack in Gazebo (rover_bringup/mobility.launch.py domain:=gazebo). Joint names and
-# signs come from the rover geometry.
+# The drive stack in Gazebo (rover_bringup/mobility.launch.py domain:=gazebo). The joints of the
+# model are named fl_steer ... br_drive and signed as the drive stack has them.
 wheel_controller:
   ros__parameters:
     sync_to_feedback: true      # run the loops on each feedback message: a timer wait is loop delay
@@ -27,7 +27,6 @@ gazebo_adapter:
     source_timeout: 0.15        # s, a joint with no data this long is left out
     update_rate: 200.0          # Hz of the board states and the torque commands
     feedback_topic: gz/joint_states     # joint_state_broadcaster, remapped by sim.launch.py
-    suspension_joints: [FLS_joint, FRS_joint, BLS_joint, BRS_joint]   # read by gazebo_adapter itself (SuspensionRelay); model_joints has its own copy in model.yaml
     command_order: [fl, fr, bl, br]     # the joint order in controllers.yaml
     steer_command_topic: steer_pid_controller/commands
     drive_command_topic: wheel_pid_controller/commands

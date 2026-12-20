@@ -411,22 +411,17 @@ def emit_yaml(d, out):
         f"    ground_below_chassis_origin: {f(dt['ground_below_chassis_origin_m'])}",
         "",
         "  # Wheel stations in base_link axes: x forward, y left, from the rover centre.",
-        "  # Joint names carry a _joint suffix; SDF will not load a model whose joint",
-        "  # shares a name with a link, and the CAD export gave them matching names.",
-        "  # steer_sign is +1 when a positive joint angle points that wheel left.",
-        "  # drive_sign is +1 when a positive joint speed rolls the rover forward.",
+        "  # The wheel joints of the model are fl_steer, fl_drive ... br_drive, with their axes",
+        "  # turned so that positive steering points left and positive driving rolls forward;",
+        "  # generate_description.py takes the signs from the CAD export, so none is kept here.",
         "  wheels:",
     ]
     for k in order:
         e = w[k]
         lines += [
             f"    {k}:",
-            f"      steer_joint: {j(e['steer_joint'])}",
-            f"      drive_joint: {j(e['drive_joint'])}",
             f"      x: {f(e['x'])}",
             f"      y: {f(e['y'])}",
-            f"      steer_sign: {e['steer_sign']:+.1f}",
-            f"      drive_sign: {e['drive_sign']:+.1f}",
         ]
     lines += [
         "",

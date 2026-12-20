@@ -24,6 +24,9 @@
     mesh_collision  false       true restores the exporter's mesh collision on the
                                 chassis, rockers and knuckles.
     ros2_control    true        false strips the hardware interface, for RViz-only use.
+    fixed_rockers   false       true makes the four suspension joints fixed, for a target that does
+                                not measure them: the model then moves its wheels only, from the
+                                steering and drive joints of mobility/joint_states.
 -->
 <robot name="rover" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
@@ -32,6 +35,7 @@
   <xacro:arg name="mesh_collision" default="false"/>
   <xacro:arg name="ros2_control"   default="true"/>
   <xacro:arg name="controllers_file" default=""/>
+  <xacro:arg name="fixed_rockers"  default="false"/>
   <!-- back-EMF of the simulated motors in N m s/rad, added to the joint damping. The simulator
        launch fills these in from the motor values of its settings file. -->
   <xacro:arg name="drive_back_emf" default="0.0"/>
@@ -44,6 +48,7 @@
   <xacro:property name="steer_back_emf" value="$(arg steer_back_emf)"/>
   <xacro:property name="rocker_damping" value="$(arg rocker_damping)"/>
   <xacro:property name="mass_scale"     value="$(arg mass_scale)"/>
+  <xacro:property name="rocker_type"    value="${'fixed' if '$(arg fixed_rockers)' in ['true', 'True', '1'] else 'revolute'}"/>
   <xacro:property name="mesh_collision" value="$(arg mesh_collision)"/>
 
   <!-- ================================================================= -->

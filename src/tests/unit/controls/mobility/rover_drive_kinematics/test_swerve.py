@@ -238,9 +238,11 @@ def test_the_wheel_fit_returns_the_commanded_motion():
     assert omega == pytest.approx(0.4, abs=1e-2)
 
 
-def test_each_station_names_its_two_joints():
-    joints = [(s.steer_joint, s.drive_joint) for s in GEO.stations]
-    assert joints == [(f"{w}E_joint", f"{w}D_joint") for w in ("FL", "FR", "BL", "BR")]
+def test_a_station_is_a_place_only():
+    assert [(s.x, s.y) for s in GEO.stations] == [(s.x, s.y) for s in GEO.stations]
+    assert not hasattr(GEO.stations[0], "steer_sign") and not hasattr(
+        GEO.stations[0], "drive_joint"
+    )
 
 
 def test_ramp_and_angle_step():
@@ -255,8 +257,6 @@ def test_ramp_and_angle_step():
     )
 
 
-@pytest.mark.parametrize("mode", ["crab", "ackermann", "spot", "explicit"])
-@pytest.mark.parametrize("want", [(1.0, 1.0, 0.0), (2.5, 2.5, 0.0), (-1.0, 1.0, 0.0)])
 def test_explicit_mode_turns_wheels_at_the_stops_back_through_zero():
     # the shared aim at +limit with wheels at -limit: the gap is just above pi, and a wrapped
     # step took it as the way round the back, to -270 deg
@@ -290,6 +290,8 @@ def test_no_mode_change_or_command_ever_sets_a_wheel_beyond_the_steer_limit_or_t
                 before = list(angles)
 
 
+@pytest.mark.parametrize("mode", ["crab", "ackermann", "spot", "explicit"])
+@pytest.mark.parametrize("want", [(1.0, 1.0, 0.0), (2.5, 2.5, 0.0), (-1.0, 1.0, 0.0)])
 def test_no_mode_drives_faster_than_max_speed(mode, want):
     solver = SwerveSolver(GEO, mode=mode)
     angles, speeds = settle(solver, want)
