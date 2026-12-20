@@ -16,7 +16,7 @@ from panel.widgets.params_tables import BranchTable, ValueTable
 pytestmark = pytest.mark.unit
 
 LIVE_ROW = "cfg/Drive / Wheel loops|steer.kp"
-RESTART_ROW = "cfg/Drive / Wheel output|duty_limit"
+RESTART_ROW = "cfg/Wheel joints|duty_limit"
 PROGRAM_ROW = "cfg/Drive / Who drives|use_stamped"
 
 
@@ -139,6 +139,10 @@ def test_a_live_edit_enables_apply_and_save_and_a_restart_edit_only_apply_and_re
         await edit(app, pilot, LIVE_ROW, "3")
         assert not disabled(app)["apply"] and not disabled(app)["save"]
         assert disabled(app)["restart"] and not disabled(app)["revert"]
+        tree = app.query_one(BranchTable)
+        tree.focus()
+        tree.move_cursor(row=[x.path for x in tree.lines].index("Wheel joints"))
+        await pilot.pause(0.1)
         await edit(app, pilot, RESTART_ROW, "0.8")
         assert disabled(app)["apply"] and disabled(app)["save"]
         assert not disabled(app)["restart"]
