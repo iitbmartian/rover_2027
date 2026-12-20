@@ -28,12 +28,13 @@
 namespace biobox
 {
 
-// Sizes of the camera library's enum, which the settings header cannot name. 800x600 JPEGs at
-// 5 per second fit the board's WiFi, which a 1600x1200 frame would not.
-constexpr framesize_t kFrameSizeWithPsram = FRAMESIZE_SVGA;
+// Sizes of the camera library's enum, which the settings header cannot name. A 1600x1200 JPEG
+// is large, so the feed sends one per second (FEED_PERIOD_MS), which the board's WiFi carries.
+constexpr framesize_t kFrameSizeWithPsram = FRAMESIZE_UXGA;
 constexpr framesize_t kFrameSizeNoPsram = FRAMESIZE_VGA;
-// The OV3660 module tested on the bench did not start at 20 MHz.
-constexpr uint32_t kCameraClockHz = 10000000;
+// The OV2640 module runs at 20 MHz. An OV3660 module did not start at 20 MHz on the bench: set
+// 10000000 for it.
+constexpr uint32_t kCameraClockHz = 20000000;
 
 class Camera
 {

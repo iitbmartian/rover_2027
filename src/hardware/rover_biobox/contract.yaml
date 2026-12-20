@@ -4,7 +4,7 @@ status: active
 subscribes:
   - {topic: relay_commands, type: rover_msgs/msg/BioboxOutputs, qos: "reliable, depth 10", note: "biobox_driver: each message becomes one relay_command packet on port 5001 of the connected box; a message for another box is ignored"}
 publishes:
-  - {topic: feed, type: sensor_msgs/msg/CompressedImage, qos: "best effort, depth 5", note: "biobox_driver: JPEG of the active box, 5 Hz, stamped with the capture time mapped from the board's uptime"}
+  - {topic: feed, type: sensor_msgs/msg/CompressedImage, qos: "best effort, depth 5", note: "biobox_driver: JPEG of the active box, 1600x1200, 1 Hz, stamped with the capture time mapped from the board's uptime"}
   - {topic: biobox/board_state, type: rover_msgs/msg/BioboxOutputs, qos: "reliable, depth 10", note: "biobox_driver: each state packet of the board, confirmed true"}
 services:
   - {name: biobox/connect_box, type: rover_msgs/srv/ConnectBox, note: "biobox_driver: connects the feed and control sockets to one box, called by box_supervisor"}

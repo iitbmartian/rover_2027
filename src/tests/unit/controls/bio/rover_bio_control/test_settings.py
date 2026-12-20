@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 from rover_bio_control.settings import NODES, PackageFiles
-from rover_configs import ConfigFiles
+from rover_configs import BoardFile, ConfigFiles
 
 pytestmark = pytest.mark.unit
 
@@ -71,3 +71,10 @@ def test_a_box_switch_waits_longer_than_both_driver_connects():
     driver = node_values("biobox_driver")["connect_timeout"]
     assert node_values("box_supervisor")["connect_timeout"] > 2 * driver
 
+
+def test_the_waits_for_a_frame_outlast_the_frame_period():
+    period = BoardFile.load().require("feed_period")
+    # one period, and 2 s for a large frame to cross a weak link
+    assert node_values("box_supervisor")["first_frame_timeout"] >= period + 2.0
+    # a sample every frame or fewer, so none is counted stale
+    assert node_values("assay_supervisor")["sample_period"] >= period

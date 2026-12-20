@@ -69,7 +69,7 @@
 // taken.
 #define FEED_TYPE 16
 #define FEED_HEADER_BYTES 13
-#define FEED_PERIOD_MS 200  // 5 Hz
+#define FEED_PERIOD_MS 1000  // 1 Hz
 #define FEED_JPEG_QUALITY 10             // 0 best .. 63 worst, with the PSRAM fitted
 #define FEED_JPEG_QUALITY_NO_PSRAM 12    // smaller frames, for the internal RAM
 #define FEED_SEND_TIMEOUT_S 2            // a frame not sent in this time drops the client

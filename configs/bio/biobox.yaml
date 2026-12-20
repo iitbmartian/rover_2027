@@ -5,7 +5,7 @@ biobox:
   ros__parameters:
     feed_port: 5000          # TCP: one packet per camera frame, board to ROS
     control_port: 5001       # TCP: packets [type, length, data], both ways
-    feed_period: 0.2         # s between two frames (5 Hz)
+    feed_period: 1.0         # s between two frames (1 Hz)
     # The Peltier switches itself off after this long without a relay_command with peltier 1, so a
     # driver repeats the command faster, about every command_timeout / 4. The LED never times out.
     command_timeout: 10.0    # s

@@ -51,7 +51,7 @@ settings:                       # every #define of the header; ros: where ROS ho
     value: 13
     ros: {file: configs/bio/biobox.yaml, key: biobox.ros__parameters.feed.header_bytes}
   FEED_PERIOD_MS:
-    value: 200
+    value: 1000
     ros: {file: configs/bio/biobox.yaml, key: biobox.ros__parameters.feed_period, factor: 1000}
   FEED_JPEG_QUALITY: {value: 10}
   FEED_JPEG_QUALITY_NO_PSRAM: {value: 12}

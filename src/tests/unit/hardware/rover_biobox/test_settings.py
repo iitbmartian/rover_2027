@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 from rover_biobox.settings import NODE, PackageFiles
-from rover_configs import ConfigFiles
+from rover_configs import BoardFile, ConfigFiles
 
 pytestmark = pytest.mark.unit
 
@@ -48,3 +48,9 @@ def test_the_cli_args_carry_the_file_and_every_name():
 def test_a_missing_value_is_reported_with_its_file():
     assert PackageFiles.source() == "configs/bio/nodes/biobox_driver.yaml"
 
+
+def test_the_read_timeout_outlasts_two_frame_periods_and_a_slow_frame():
+    values = yaml.safe_load(Path(PackageFiles().parameters()[0]).read_text())
+    timeout = values[NODE]["ros__parameters"]["read_timeout"]
+    # two periods, and 2 s for a large frame to cross a weak link
+    assert timeout >= 2 * BoardFile.load().require("feed_period") + 2.0

@@ -4,7 +4,7 @@ box_supervisor:
     board_file: ""             # path of the board file, "": configs/bio/biobox.yaml
     # must exceed 2 x connect_timeout of biobox_driver: it connects feed, then control, in series
     connect_timeout: 7.0       # s to wait for the reply of connect_box
-    first_frame_timeout: 2.0   # s to wait for the first new feed frame after the connect (10 frames at 5 Hz)
+    first_frame_timeout: 5.0   # s to wait for the first new feed frame after the connect (a frame every 1 s)
     confirm_timeout: 1.0       # s for the board's state to confirm a command
     max_on_time: 600.0         # s the Peltier may stay on per request  # placeholder: unknown, set it once measured
     tick_rate: 10.0            # Hz of the step that sends commands and moves the box switch on

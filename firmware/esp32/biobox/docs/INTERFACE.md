@@ -12,7 +12,7 @@ Numbers are little endian.
 
 | Port | Name | Direction | Carries |
 |---|---|---|---|
-| 5000 | `feed` | board to ROS | one packet per camera frame, every 200 ms (5 Hz) |
+| 5000 | `feed` | board to ROS | one packet per camera frame, every 1000 ms (1 Hz) |
 | 5001 | `relay_commands` | both ways | packets `[type, length, data]`, `length` counts the data bytes |
 
 ## Feed
@@ -28,7 +28,7 @@ Each frame is a 13 byte header followed by the JPEG.
 
 The board has no wall clock. A driver time stamps a frame from `capture_ms`: it keeps the offset between the board's
 uptime and its own clock (set at the first frame, lowered whenever a frame arrives sooner than it predicts), and
-treats a smaller `sequence` than before as a reboot. Frames are 800x600 JPEGs (the board falls back to 640x480 without PSRAM).
+treats a smaller `sequence` than before as a reboot. Frames are 1600x1200 JPEGs, one per second (the board falls back to 640x480 without PSRAM).
 
 ## Control packets
 

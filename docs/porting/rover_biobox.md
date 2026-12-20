@@ -6,7 +6,7 @@ Status: built on 2026-12-16, with the decisions listed under Decisions. Uncommit
 
 The biobox is a box of four test tubes that an ESP32-CAM watches, with an LED and a Peltier switched by a relay.
 Up to four boxes exist, and one is active at a time. The board's firmware is in `firmware/esp32/biobox`: it sends
-time stamped JPEG frames at 5 Hz on TCP port 5000, and it takes LED and Peltier commands on port 5001. This plan is
+time stamped JPEG frames at 1 Hz on TCP port 5000, and it takes LED and Peltier commands on port 5001. This plan is
 the onboard side, six nodes in two Python packages: `biobox_driver` in `src/hardware/rover_biobox`, and the other five in
 `src/controls/bio/rover_bio_control`:
 

@@ -1,7 +1,7 @@
 # Values of assay_supervisor (rover_bio_control). Names are in names.yaml.
 assay_supervisor:
   ros__parameters:
-    sample_period: 1.0                  # s, the wait between two samples of a run (the user's value)
+    sample_period: 2.0                  # s, the wait between two samples of a run: every second frame (the feed is 1 Hz)
     ticks_per_period: 4                 # checks per sample_period: a late check delays a sample by 1/4 period at most
     estimate_timeout: 5.0               # s, an estimate answered later than this is dropped and logged
     output_folder: ~/biobox_data/assay  # folder of the run folders, ~ is the user's home

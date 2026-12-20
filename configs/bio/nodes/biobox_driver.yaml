@@ -7,7 +7,7 @@ biobox_driver:
     retry_delay: 1.0           # s between two connects after a drop
     poll_period: 0.1           # s a socket read waits before it checks whether the link was closed
     read_bytes: 65536          # bytes asked of one socket read
-    read_timeout: 2.0          # s without a feed byte that count as a drop (frames come every 0.2 s)
+    read_timeout: 5.0          # s without a feed byte that count as a drop (a frame every 1 s, and time to send one)
     max_jpeg_bytes: 1000000    # bytes; a longer jpeg_length means the feed is out of step
     frame_id: biobox_camera    # header.frame_id of each feed frame
     qos:
