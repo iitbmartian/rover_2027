@@ -123,6 +123,21 @@ TEST(FrameEncoder, BytesThatNoFieldClaimsGoOutAsZero)
     first_bytes(found.frames[0]), (std::vector<uint8_t>{0x00, 0x00, 0xf4, 0x01, 0x01, 0xff}));
 }
 
+TEST(FrameEncoder, AGripperDutyWithoutAServoPositionIsRefusedAndAZeroDutyGivesTheSafeFrame)
+{
+  FrameEncoder encoder({gripper_motors()});
+  const Encoding refused = encoder.encode(lookup({{"motor1.duty", 0.5}}));
+  EXPECT_TRUE(refused.frames.empty());
+  EXPECT_NE(refused.refusal.find("servo"), std::string::npos);
+  const Encoding stop = encoder.encode(lookup({{"motor1.duty", 0.0}}));  // no servo: the stop
+  ASSERT_EQ(stop.frames.size(), 1u);
+  EXPECT_EQ(first_bytes(stop.frames[0]), (std::vector<uint8_t>{0, 0, 0, 0, 0, 0}));  // sequence 0
+  // the stop and the refusal did not advance the counter: the next frame is the first
+  const Encoding next = encoder.encode(lookup({{"motor1.duty", 0.5}, {"servo", 0.5}}));
+  ASSERT_EQ(next.frames.size(), 1u);
+  EXPECT_EQ(next.frames[0].data[4], 1);
+}
+
 TEST(FrameEncoder, TheCounterAdvancesPerFrameSentAndWrapsFromLastToFirst)
 {
   FrameEncoder encoder({wheel_motors()});
