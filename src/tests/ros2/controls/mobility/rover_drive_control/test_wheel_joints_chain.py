@@ -223,3 +223,52 @@ def test_a_board_that_is_not_ready_is_named_by_the_health(ros):
             assert rig.health()["commands"].message == "board_not_ready"
     finally:
         node.destroy_node()
+
+
+def now(rig):
+    return rig.probe.get_clock().now().nanoseconds * 1e-9
+
+
+def steer_duties(rig, wheel, since):
+    """The steering duties sent to a wheel from the time `since` on."""
+    return [duty for t, duty, _ in rig.commands(wheel) if t >= since]
+
+
+@pytest.mark.parametrize("pressed, blocked", [((1, 0), -1.0), ((0, 1), 1.0)])
+@pytest.mark.parametrize("effort", [0.5, -0.5])
+@pytest.mark.limit(60)
+def test_no_steering_duty_goes_into_a_pressed_end_stop_and_the_row_says_so(
+    commanded, pressed, blocked, effort
+):
+    """limit1 blocks a negative duty and limit2 a positive one, as sent to the board: one of the
+    two efforts is cut whatever cmd_sign is, and the other goes through."""
+    commanded.limits = {"fl": pressed}
+    commanded.efforts = {"fl_steer": effort}
+    wait_for(lambda: commanded.health().get("fl_steer"), 10.0, "the health report")
+    settle(1.0)
+    since = now(commanded)
+    settle(1.0)
+    sent = steer_duties(commanded, "fl", since)
+    assert sent and all(duty * blocked <= 0.0 for duty in sent)
+    row = commanded.health()["fl_steer"]
+    values = {kv.key: kv.value for kv in row.values}
+    assert values["limit1" if pressed[0] else "limit2"] == "pressed"
+    assert values["limit2" if pressed[0] else "limit1"] == "released"
+    assert row.message.startswith("limit_pressed")
+    was_cut = all(duty == 0.0 for duty in sent)
+    assert was_cut == ("cut" in row.message)
+    commanded.limits = {"fl": (0, 0)}  # released: the duty goes through at once
+    released = now(commanded)
+    wait_for(
+        lambda: any(d != 0.0 for d in steer_duties(commanded, "fl", released)), 5.0, "the release"
+    )
+
+
+@pytest.mark.limit(60)
+def test_a_wheel_with_no_switches_reported_is_not_held_back(commanded):
+    commanded.limits = {"fl": (-1, -1)}
+    commanded.efforts = {"fl_steer": 0.5}
+    wait_for(lambda: commanded.last_duty("fl") not in (None, (0.0, 0.0)), 8.0, "a duty")
+    wait_for(lambda: commanded.health().get("fl_steer"), 10.0, "the health report")
+    values = {kv.key: kv.value for kv in commanded.health()["fl_steer"].values}
+    assert values["limit1"] == values["limit2"] == "not_reported"

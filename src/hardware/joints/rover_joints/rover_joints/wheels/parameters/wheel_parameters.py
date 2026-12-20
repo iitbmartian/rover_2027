@@ -45,6 +45,7 @@ class WheelParameterTable:
         for name in ("deadband", "start_effort", "stop_effort"):
             rows[name] = (LIVE, Checks.number(name, at_least=0.0, below=1.0))
         rows.update(EstimationParameters.rows())
+        rows["limit_guard"] = (LIVE, Checks.flag("limit_guard"))
         rows["require_health"] = (RESTART, Checks.flag("require_health"))
         for name in DEPTHS:
             rows[name] = (RESTART, Checks.whole(name, 1, MAX_DEPTH))

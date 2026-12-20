@@ -3,7 +3,7 @@ hw/<w>/health and the commands they receive on hw/<w>/controls_command), the con
 mobility/effort_cmd and the brake.
 
 Example:
-    rig = BoardsRig()
+    rig = JointsRig()
     with ros.running(rig.probe, node):
         rig.report()                              # every board ready
         rig.efforts = {"fr_drive": 1.0}           # published at 20 Hz
@@ -12,20 +12,29 @@ Example:
 
 from diagnostic_msgs.msg import DiagnosticArray
 from rover_drive_joints.joint_names import JOINTS
-from rover_msgs.msg import BoardHeartbeat, Stm32BoardCommand, Stm32BoardState
+from rover_msgs.msg import (
+    BoardHeartbeat,
+    Stm32BoardCommand,
+    Stm32BoardState,
+    Stm32Encoder,
+    Stm32Imu,
+    Stm32MagneticEncoder,
+    Stm32MotorState,
+)
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import Probe
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Bool
+from std_msgs.msg import Bool, Header
 
 
-class BoardsRig:
+class JointsRig:
     """One probe that plays the board nodes, the controller and the brake."""
 
     def __init__(self):
         self.probe = Probe("wheel_joints_rig")
         self.efforts = None  # {joint: effort} published at 20 Hz while set
+        self.limits = None  # {wheel: (limit1, limit2)} of the states published at 20 Hz while set
         self.state = {
             w: self.probe.create_publisher(Stm32BoardState, f"hw/{w}/state", 100) for w in WHEELS
         }
@@ -44,6 +53,30 @@ class BoardsRig:
     def _publish(self):
         if self.efforts is not None:
             self.effort.publish(self.effort_message(self.efforts))
+        if self.limits is not None:
+            for wheel in WHEELS:
+                self.send_state(wheel, *self.limits.get(wheel, (0, 0)))
+
+    def send_state(self, wheel, limit1=0, limit2=0):
+        """A board state with fresh stamps, both motors still, with these end stop values."""
+        now = self.probe.get_clock().now().to_msg()
+        board_time = float(round(now.nanosec / 1e6) % 64)
+
+        def motor():
+            return Stm32MotorState(
+                stamp=now,
+                board_time=board_time,
+                board_time_range=64.0,
+                limit1=limit1,
+                limit2=limit2,
+                encoder=Stm32Encoder(count=0.0, range=65536.0),
+                magnetic_encoder=Stm32MagneticEncoder(count=0.0, range=4096.0),
+                imu=Stm32Imu(gyro_rate=0.0),
+            )
+
+        self.state[wheel].publish(
+            Stm32BoardState(header=Header(stamp=now), board=wheel, motor1=motor(), motor2=motor())
+        )
 
     @staticmethod
     def effort_message(efforts):

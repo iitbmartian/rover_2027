@@ -15,6 +15,7 @@ class WheelFacts:
 
     def __init__(self, tracks, gate, age, max_speed):
         self.tracks, self.gate, self.age, self.max_speed = tracks, gate, age, max_speed
+        self.cuts = {}  # joint -> the words of the duty the node cuts into a pressed end stop
 
     def of(self, joint, now):
         """The facts of one joint, like "fl_steer", at `now` seconds on the node clock."""
@@ -37,4 +38,5 @@ class WheelFacts:
             calibrated=track.steer_calibrated,
             limit1=track.switches[0],
             limit2=track.switches[1],
+            cut=self.cuts.get(joint, ""),
         )

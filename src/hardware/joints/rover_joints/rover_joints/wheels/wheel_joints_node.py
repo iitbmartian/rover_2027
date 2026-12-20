@@ -5,7 +5,8 @@ like the effort they come from) and reads the Stm32BoardState and the BoardHeart
 real board node behind its command mux. Nothing else knows about counts, zeros or signs.
 
 Command: EffortIntake clamps mobility/effort_cmd and applies the deadband, max_duty and hysteresis,
-and cmd_sign of each joint flips it. All eight duties are checked before any is sent (DutyCheck). A
+and cmd_sign of each joint flips it. A steering duty into a pressed end stop is cut to zero
+(LimitGuard, limit_guard). All eight duties are checked before any is sent (DutyCheck). A
 new effort is sent at once, two sends at least min_send_interval apart, and the last effort is
 repeated at update_rate once none arrived for repeat_after. Zeros go out from the start, after
 effort_timeout of silence and while the brake is engaged. A wheel whose board is not ready in a
@@ -48,6 +49,7 @@ from rover_joints.common.send_pacer import SendPacer
 from rover_joints.wheels.board_links import BoardLinks
 from rover_joints.wheels.parameters.estimation_parameters import JOINT_COUNTS, EstimationParameters
 from rover_joints.wheels.parameters.wheel_parameters import WheelParameterTable
+from rover_joints.wheels.steering.limit_guard import LimitGuard
 from rover_joints.wheels.wheel_board_settings import WheelBoardSettings
 from rover_joints.wheels.wheel_facts import WheelFacts
 from rover_joints.wheels.wheel_map import DutyCheck, WheelMap
@@ -83,6 +85,7 @@ class WheelJointsNode(AdapterNode):
         self.gate = BoardGate(settings.require_health, float(values["health_timeout"]))
         self.age = DataAge(self.max_stamp_offset, self.source_timeout)
         self.facts = WheelFacts(self.tracks, self.gate, self.age, self.max_speed)
+        self.limit_guard = bool(p("limit_guard"))  # no steering duty into a pressed end stop
         self.brake = False
         self.effort_stamp = None  # of the newest effort message, which the commands carry
         self.stopped = False  # exiting: nothing but zeros from now on
@@ -184,6 +187,7 @@ class WheelJointsNode(AdapterNode):
         if self.stopped or self.brake or self.zero_wait.waiting:
             u = dict.fromkeys(JOINTS, 0.0)
         duty = {j: self.cmd_sign[j] * self.duty(j, u[j]) for j in JOINTS}
+        self._guard_limits(duty)
         problem = DutyCheck.problem(duty)
         if problem:
             self.get_logger().error(f"no duty sent: {problem}", throttle_duration_sec=1.0)
@@ -195,6 +199,16 @@ class WheelJointsNode(AdapterNode):
             if self.gate.open(wheel, now):
                 command = self.wheels.command(stamp, duty[f"{wheel}_steer"], duty[f"{wheel}_drive"])
                 self.links.commands[wheel].publish(command)
+
+    def _guard_limits(self, duty):
+        """Cut a steering duty that turns into a pressed end stop, as the board's own rule has
+        it, and keep the words for the joint health. `duty` is changed in place."""
+        for wheel in WHEELS:
+            joint = f"{wheel}_steer"
+            cut = ""
+            if self.limit_guard:
+                duty[joint], cut = LimitGuard.apply(duty[joint], *self.tracks[wheel].switches)
+            self.facts.cuts[joint] = cut
 
     def _command_stamp(self):
         """The stamp of the effort the duties come from; the time of the send for an unstamped one.
@@ -226,6 +240,7 @@ class WheelJointsNode(AdapterNode):
         hysteresis state, the pacing state and the wait for a zero stay as they are."""
         value = self._value
         self.max_duty = float(value("max_duty"))
+        self.limit_guard = bool(value("limit_guard"))
         self.start_effort = float(value("start_effort"))
         self.stop_effort = float(value("stop_effort"))
         for joint in JOINTS:
@@ -389,6 +404,7 @@ class WheelJointsNode(AdapterNode):
                 reasons=tuple(why for _, why in JointReasons.holding(facts)),
                 limit1=JointFacts.switch(facts.limit1),
                 limit2=JointFacts.switch(facts.limit2),
+                note=facts.cut,
             )
         return rows
 
