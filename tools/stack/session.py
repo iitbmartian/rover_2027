@@ -43,10 +43,12 @@ class Session:
         try:
             if here:
                 self._processes.check_names(names)
+                self._check_computer(self._this, names)
                 return self._finish(self._runner.up(names, extra, needed), names, "up", began)
             order = self._processes.start_order(names, self._simulator)
             steps = self._computers.steps(order, self._this_name(), self._simulator)
-            for step in steps:  # all of them can be reached, before the first one starts
+            for step in steps:  # all of them can run and be reached, before the first one starts
+                self._check_computer(step.computer, step.processes)
                 if step.computer != self._this:
                     self._computers.reach(step.computer)
         except (ProcessesError, ComputersError) as error:
@@ -64,6 +66,8 @@ class Session:
         try:
             order = self._processes.start_order(names, self._simulator)
             steps = self._computers.steps(order, self._this or "here", self._simulator)
+            for step in steps:
+                self._check_computer(step.computer, step.processes)
         except (ProcessesError, ComputersError) as error:
             self._out.error(str(error))
             return 1
@@ -87,6 +91,11 @@ class Session:
         if state.state == PARTLY:
             return f"partly up, missing {', '.join(state.missing)}"
         return "would start"
+
+    def _check_computer(self, computer, names):
+        """Whether what the processes use is there. A simulator and the mock need none of it."""
+        for name in () if self._simulator else names:
+            self._computers.check_provides(computer, self._processes.get(name))
 
     def _finish(self, code, names, state, began, left=()) -> int:
         """The one-line result of up and down, then the code unchanged. left: not stopped."""

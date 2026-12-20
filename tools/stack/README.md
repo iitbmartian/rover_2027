@@ -85,6 +85,7 @@ Use one of them at a time. The dashboard uses `rover stack`, and the panel uses 
 | `already runs without ...` | `rover down <process>`, then start it with the new arguments |
 | `unrecognized arguments: --needed` | the other computer has older code: update its checkout |
 | `did not stop` | run the `kill` line it prints |
+| `uses zed, which pi does not have` | move the process in `computers.yaml`, or add what is connected to `provides` |
 | `this computer is not named` | `rover connect --setup`, or `--computer laptop` for one command |
 
 Each computer keeps its pid files and logs in `~/.rover`. `rover --dry-run up drive` prints the commands and starts
