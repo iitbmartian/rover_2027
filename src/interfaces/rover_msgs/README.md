@@ -20,6 +20,7 @@ from the repo, so a change here reaches everyone.
 | `CanBusStats`, `CanBoardStats` | Counts and timings of one bus and of each of its boards, on `can/<bus>/bus_stats`, from the driver |
 | `PowerBoxStatus` | One sample of the power box: the current, the battery voltage, the temperature and the humidity, for `health/power_box` |
 | `ComputerReadings` | One sample of a computer: temperatures, throttle and under-voltage flags, frequency, load, memory, disk and supply voltages, for `health/computers/<name>` |
+| `LinkProbe`, `LinkStats` | Probes of the radio link and its round trip, loss and level, from `rover_comms` |
 
 | Service | Purpose |
 |---|---|

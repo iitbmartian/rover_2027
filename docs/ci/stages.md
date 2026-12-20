@@ -76,7 +76,8 @@ once, each in its own ROS domain; those on the virtual CAN bus take turns. Launc
 alone. Coverage uses the `sysmon` tracer: the default one takes so much CPU that the drive loops run late.
 
 The sample board runs
-when everything or `rover_can_bus` is selected. The node graph report, CAN skip check and upload run always.
+when everything or `rover_can_bus` is selected. The node graph report, the CAN and radio bridge skip
+checks and the upload run always.
 
 | Checks | Command | Fails when |
 |---|---|---|
@@ -87,6 +88,7 @@ when everything or `rover_can_bus` is selected. The node graph report, CAN skip 
 | the firmware test framework | the command in [Firmware framework](#firmware-framework) | a sample board test fails |
 | live node graph of the launch tests | part of `--graph` | warnings only |
 | CAN tests ran | the step greps the result files | a test was skipped with `no vcan0 interface` |
+| radio bridge tests ran | the step greps the result files | a test was skipped with `no zenoh-bridge-ros2dds` |
 
 `rover test ros2 [package ...]` runs the node, launch, system and C++ node tests together.
 

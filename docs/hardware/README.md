@@ -54,7 +54,7 @@ CAN transceivers and bus termination: unknown.
 | CAN bit rate | 250 kbit/s today, 500 kbit/s target | [CAN](../can/README.md) |
 | CAN `can1` | second MCP2515 on the Pi, by default the arm boards; `bus:` of a board moves it | [boards.yaml](../../configs/can/boards.yaml) |
 | I2C | read errors counted by the wheel boards, with AS5600 and BNO055 status | [boards](boards.md) |
-| Radio link to the base station | planned, with Zenoh transport; radio hardware unknown | [comms](../../src/hardware/comms/README.md) |
+| Radio link to the base station | `rover_comms`, over Zenoh; untested on the radios | [rover_comms](../../src/hardware/comms/rover_comms/README.md) |
 
 Node ids are in [configs/can](../../configs/README.md).
 

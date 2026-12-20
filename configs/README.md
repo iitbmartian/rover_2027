@@ -75,6 +75,12 @@ finds a file by its path.
 `cameras/cameras.yaml` holds the ROS parameters of `rover_cameras`, one block per node. The addresses are
 placeholders. Like `mobility/`, it is not CAN data, and `ConfigFiles` finds it by its path.
 
+## Comms
+
+`comms/` holds the settings of `rover_comms`: the node parameters (`comms.yaml`), what crosses the radio
+(`link.yaml`), which computers exist (`site.yaml`, `site_bench.yaml`) and the templates of the installer
+(`ros.env.in`, `60-ros.conf`). The addresses are placeholders: the real site file stays outside the repository.
+
 ## Where a node gets its values
 
 The build writes one parameter file per node into `share/rover_configs/ros/<node>.yaml`; launch files give it

@@ -7,7 +7,7 @@ Each job also checks out the repository.
 | `scope` | `0 scope` | runner | Select packages and stages |
 | `lint` | `1 lint` | runner, C++ checks in `ros:jazzy-ros-base` | Install lint tools, Check files, Check Python, Check Python format, Check extra Python rules, Check C++ style and manifests, Check shell scripts, Check workflows, Check repository rules |
 | `unit` | `2 unit` | `ci:<input hash>`, else `ros:jazzy-ros-base` | Install dependencies, Create the virtual CAN bus, Build packages, Test repository tools, Test the terminal panel, Test Python units, Test C++ units, Check CAN bus skips, Keep results |
-| `ros2` | `3 ros2 nodes`, `3 ros2 launch` | `ci:<input hash>`, else `ros:jazzy-ros-base` | Install dependencies, Create the virtual CAN bus, Build packages, Check the dependency graph, Test nodes, Test launch files, Test the launched systems, Prove the firmware tests on the sample board, Check the node graph, Check CAN bus skips, Keep results |
+| `ros2` | `3 ros2 nodes`, `3 ros2 launch` | `ci:<input hash>`, else `ros:jazzy-ros-base` | Install dependencies, Create the virtual CAN bus, Build packages, Check the dependency graph, Test nodes, Test launch files, Test the launched systems, Prove the firmware tests on the sample board, Check the node graph, Check radio bridge skips, Check CAN bus skips, Keep results |
 | `firmware` | `3 firmware` | `ci:<input hash>`, else `ros:jazzy-ros-base` | Install dependencies (boards), compilers for the selected chips, Build the imported projects, Create the virtual CAN bus, Build the board drivers, Test the boards (these three for boards), Keep results |
 | `gate` | `gate` | runner | Require every stage to pass, Fetch the coverage data, Fetch the coverage of main, Check coverage, Keep the coverage of main |
 

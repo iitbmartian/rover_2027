@@ -154,6 +154,11 @@ def test_a_package_of_the_config_group_is_known(dry):
     assert lines == [f"{RUN_LAYER} unit --packages rover_configs"]
 
 
+def test_setup_installs_the_pinned_packages_apt_has_no_source_for(dry):
+    lines = dry("setup", "--ci")[1]
+    assert any("tools/debs.py" in line and line.endswith("tools/config.yaml") for line in lines)
+
+
 def test_setup_resolves_the_dependencies_of_every_package(dry):
     _, lines = dry("setup", "--ci")
     assert any("rosdep install --from-paths src --ignore-src" in line for line in lines)

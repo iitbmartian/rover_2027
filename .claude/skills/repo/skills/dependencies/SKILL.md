@@ -19,6 +19,7 @@ pinned version moves.
 | an import used only by tests | [rover_tests/package.xml](../../../../../src/tests/support/rover_tests/package.xml) |
 | source that has to be built here, at a fixed version | a `.repos` file in [deps/](../../../../../deps/third_party.repos) |
 | a tool every developer or CI needs before rosdep runs | `setup.apt` in [tools/config.yaml](../../../../../tools/config.yaml), or the [setup command](../../../../../tools/commands/workspace/setup.py) |
+| a `.deb` that neither Ubuntu nor ROS has | `setup.debs` in [tools/config.yaml](../../../../../tools/config.yaml): a version, a URL and a SHA256 per CPU type, installed by [tools/debs.py](../../../../../tools/debs.py) |
 | a tool every job needs that setup does not install | [docker/Dockerfile.ci](../../../../../docker/Dockerfile.ci), and the same tool in setup so the fallback matches |
 | a style or secret hook | [.pre-commit-config.yaml](../../../../../.pre-commit-config.yaml) |
 
@@ -68,7 +69,8 @@ it, as [gz_ros2_control](../../../../../src/simulation/gz_ros2_control/README.md
 
 [docker/Dockerfile.ci](../../../../../docker/Dockerfile.ci) is the dependency image of CI and local checks, built for
 `linux/amd64` and `linux/arm64`. [docker/ci_image.py](../../../../../docker/ci_image.py) names its inputs
-(`docker/`, `deps/`, every `package.xml`, the `setup.apt` list of `tools/config.yaml`) and their hash. A change to any of them is a new image:
+(`docker/`, `deps/`, every `package.xml`, the `setup.apt` and `setup.debs` lists of `tools/config.yaml`, `tools/debs.py`)
+and their hash. A change to any of them is a new image:
 [docker.yml](../../../../../.github/workflows/docker.yml) builds it on the pull request, amd64 and arm64 on a machine of
 their own, and publishes
 `ci:jazzy` and `ci:<hash>` on `main`, while [ci.yml](../../../../../.github/workflows/ci.yml) tests that pull request
