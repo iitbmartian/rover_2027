@@ -201,7 +201,8 @@ rover bench stop                        # every board the bench runs
   `configs/arm/boards.yaml` (arm).
 - Shoulder and elbow start in closed loop at zero speed, then turn. After the run they **hold** (zero speed, still in
   closed loop). The arm's signs, zeros and limits are not verified yet: start low, one motor at a time.
-- The dashboard and the panel get the Bench back later, through the same action (issue #216).
+- The Bench pages of the dashboard and the panel (F3) use the same action, with lower limits
+  ([pages.yaml](bench/pages.yaml)).
 
 **One motor by hand:** use the Bench (`rover bench br 0.1 0 2`, above). It goes through the command mux, so the
 brake still holds the wheel.
