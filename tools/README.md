@@ -91,6 +91,8 @@ rover can doctor                       # on the Pi: PASS, WARN or FAIL for every
 | `run <computer> -- <command ...>` | run one command on a rover computer, in its folder of the repository |
 | `copy <from> <to>` | copy files to or from a rover computer: pi:<path> is a path there |
 | `sync [computer] [-n] [--all] [--no-build] [--yes] [--force]` | copy this checkout to a rover computer and build there what changed |
+| `reboot <computer> [--force]` | start a rover computer again; it asks first |
+| `shutdown <computer> [--force]` | turn a rover computer off; it asks first |
 | `can start\|stop\|restart\|status [board ...] [--bus <bus>]` | every CAN bus, one bus or single boards |
 | `can doctor` | checklist of the CAN system: PASS, WARN or FAIL, each with a fix |
 | `stack start\|stop\|status\|watch\|record\|unrecord\|log\|joy [name]` | the whole rover stack, its recording, or the joystick of another computer |

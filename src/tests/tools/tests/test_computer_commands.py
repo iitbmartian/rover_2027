@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.main import App
+from commands.robot import computer
 from connect.profiles import Profiles
 from stack.own_file import Own
 
@@ -203,3 +204,42 @@ def test_the_question_says_how_many_files_are_replaced_and_deleted():
     changes = [("new", "a"), ("changed", "b"), ("changed", "c"), ("deleted", "d")]
     assert sync.agreed(changes, "~/r", lambda q: asked.append(q) or "Y")
     assert "1 new" in asked[0] and "replace 2" in asked[0] and "delete 1" in asked[0]
+
+
+# -- reboot and shutdown -----------------------------------------------------------------------
+@pytest.fixture
+def power(dry, monkeypatch, capsys):
+    """Run reboot or shutdown with what runs there, the answer and the exit code of ssh."""
+
+    def run(*argv, running=(), answer="y", code=255):
+        sent = []
+        monkeypatch.setattr(computer, "running_from", lambda target, folder: list(running))
+        monkeypatch.setattr("builtins.input", lambda question: answer)
+        monkeypatch.setattr(
+            "shell.host.Shell.run", lambda self, words, check=True: sent.append(words) or code
+        )
+        return App(REPO, "posix").run([*argv]), capsys.readouterr().out, sent
+
+    return run
+
+
+@pytest.mark.parametrize(("name", "action"), [("reboot", "reboot"), ("shutdown", "poweroff")])
+def test_a_yes_sends_the_command_and_a_lost_connection_is_success(power, name, action):
+    code, text, (words,) = power(name, "pi")
+    assert code == 0 and words[-2:] == ["me@10.0.0.101", f"sudo systemctl {action}"]
+    assert f"asked to {'reboot' if name == 'reboot' else 'turn off'}" in text
+
+
+def test_without_a_yes_the_computer_stays_on(power):
+    code, text, sent = power("reboot", "pi", answer="")
+    assert code == 1 and not sent and "pi stays on" in text
+
+
+def test_a_computer_that_runs_the_rover_is_not_rebooted(power):
+    code, text, sent = power("reboot", "pi", running=["wheel_controller"])
+    assert code == 1 and not sent and "wheel_controller" in text and "rover down" in text
+    assert len(power("reboot", "pi", "--force", running=["wheel_controller"])[2]) == 1
+
+
+def test_a_wrong_password_is_a_failure(power):
+    assert power("shutdown", "pi", code=1)[0] == 1
