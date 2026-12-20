@@ -129,6 +129,7 @@ class Services:
         while self._live and not self._ended.is_set():
             try:
                 self._live.look()
+                self._live.copy_again()
             except Exception as error:  # the next save must still be noticed
                 print(f"live parameters: {type(error).__name__}: {error}", flush=True)
             self._ended.wait(self._periods["files"])
@@ -323,7 +324,8 @@ class UpApp:
         if ros.params is None:
             return None
         files = FileValues(REPO, target)
-        return LiveParams(REPO, files, FileWatch(REPO), ros.params, link.store)
+        keep = link.store if target == "real" else None  # a simulator reads the file itself
+        return LiveParams(REPO, files, FileWatch(REPO), ros.params, keep)
 
     @staticmethod
     def _param_page(link, ros, live, joystick, refresh):

@@ -4,12 +4,15 @@ import hashlib
 import re
 import shlex
 import subprocess
+import tempfile
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from connect.ssh_command import SSH_FAILED, SshCommand
 
 DRIVING = ("hardware", "teleop", "mobility")  # the parts that make the whole stack
+DIFFERS = 3  # the exit code of a file there that is not the one expected
 NODE = re.compile(r"[a-z][a-z0-9_]{0,60}")
 
 
@@ -116,26 +119,51 @@ class PiLink:
         )
 
     def store(self, path, before, after):
-        """Replace a file of the Pi's checkout, only if it still holds `before`: the Pi may run
-        other values that this laptop has never seen. Returns a problem in words, "" when done."""
+        """Bring a save from `before` to `after` into the same file of the Pi's checkout. When the
+        Pi's file has other values too, only the changed lines go into it, and not at all when it
+        has those lines changed as well. Returns a problem in words, "" when done."""
+        done = self._swap(path, before, after)
+        if done.returncode == DIFFERS:
+            there = self._there(f"cat {shlex.quote(path)}")
+            merged = None if there.returncode else self.merge(there.stdout, before, after)
+            if merged is None:
+                return f"the Pi has other values in the same lines of {path}: run `rover sync`"
+            done = self._swap(path, there.stdout, merged)
+        if done.returncode == SSH_FAILED:
+            return f"no answer from {self.host}"
+        return done.stderr.strip()[-120:] or "the Pi refused it" if done.returncode else ""
+
+    def _swap(self, path, before, after):
+        """Replace the file there if it holds `before`; DIFFERS when it holds something else."""
         old, new = (hashlib.sha256(text.encode()).hexdigest() for text in (before, after))
         name = shlex.quote(path)
-        folder = SshCommand.folder(self._values["pi_repo"])
-        script = (
-            f"cd {folder} && has=$(sha256sum {name} | cut -d' ' -f1)"
-            f' && {{ [ "$has" = {new} ] && exit 0; [ "$has" = {old} ] || exit 3; }};'
+        return self._there(
+            f"has=$(sha256sum {name} | cut -d' ' -f1)"
+            f' && {{ [ "$has" = {new} ] && exit 0; [ "$has" = {old} ] || exit {DIFFERS}; }};'
             f" [ $? = 0 ] || exit 4; cat >{name}.new && chmod --reference={name} {name}.new"
-            f" && mv {name}.new {name}"
+            f" && mv {name}.new {name}",
+            after,
         )
+
+    def _there(self, script, text=""):
+        """Run a short script in the Pi's checkout; no answer is SSH_FAILED."""
+        line = self.ssh(f"cd {SshCommand.folder(self._values['pi_repo'])} && {script}")
         try:
-            done = self._run(
-                self.ssh(script), input=after, capture_output=True, text=True, timeout=10
-            )
+            return self._run(line, input=text, capture_output=True, text=True, timeout=10)
         except (OSError, subprocess.TimeoutExpired):
-            return "not copied: no answer from the Pi, a restart there brings the old value back"
-        if done.returncode == 3:
-            return "not copied: the Pi's file differs from yours, run tools/pi/sync.py"
-        return f"not copied: {done.stderr.strip()[-120:]}" if done.returncode else ""
+            return subprocess.CompletedProcess(line, SSH_FAILED, "", "")
+
+    @staticmethod
+    def merge(there, before, after):
+        """`there` with the change from `before` to `after`; None when both changed a line."""
+        with tempfile.TemporaryDirectory() as folder:
+            names = [Path(folder, name) for name in ("there", "before", "after")]
+            for name, text in zip(names, (there, before, after), strict=True):
+                name.write_text(text, encoding="utf-8")
+            done = subprocess.run(
+                ["git", "merge-file", "-p", *map(str, names)], capture_output=True, text=True
+            )
+        return None if done.returncode else done.stdout
 
     # -- actions -------------------------------------------------------------------------------
     def command(self, script, say):

@@ -169,7 +169,7 @@ def test_enter_on_a_process_starts_or_stops_it():
         table = app.query_one("#processes", DataTable)
         table.move_cursor(row=4)  # teleop is down
         await pilot.press("enter")
-        assert hub.calls[-1] == ("up", "teleop")
+        assert hub.calls[-1] == ("up", "arm")
 
     run(check)
 

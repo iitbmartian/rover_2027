@@ -45,6 +45,13 @@ def test_the_processes_of_a_command_are_started_once_each():
     assert order == ["can", "boards", "joints", "brake", "loops", "drive", "arm", "teleop"]
 
 
+def test_the_joystick_stands_beside_the_health_and_starts_alone():
+    processes = load_processes()
+    assert processes.start_order(["teleop"]) == ["teleop"]
+    tree = dict(processes.tree())
+    assert tree["teleop"] == tree["health"] == 0
+
+
 def test_down_stops_the_process_named_only():
     processes = load_processes()
     assert processes.stop_order(["drive"]) == ["drive"]

@@ -52,7 +52,7 @@ class ParamCells:
                 style="red",
             )
         elif said:
-            style = "red" if said.result == "refused" else "green"
+            style = "red" if said.result in ("refused", "not copied") else "green"
             second = Text(ParamWords.result(said), style=style)
         return first, second
 
@@ -63,4 +63,9 @@ class ParamCells:
         for words, style in ((failure, "red"), (problem, "red"), (invalid, "red")):
             if words:
                 return Text(words, style=style)
-        return Text(summary, style="green" if not summary.startswith("refused") else "red")
+        return Text(
+            summary,
+            style="red"
+            if summary.startswith("refused") or "not on the rover" in summary
+            else "green",
+        )

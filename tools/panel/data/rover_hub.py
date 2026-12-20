@@ -13,6 +13,7 @@ from commands.base import Context
 from commands.robot.processes import ProcessSession
 from shell.ros import RosShell
 
+from .arm_readings import ArmReadings
 from .battery import BatteryJudge, BatteryLimits
 from .bench_data import BenchView
 from .bench_remote import PAGE, BenchChoice
@@ -71,6 +72,7 @@ class RoverHub(Hub):
         self._buses = tuple(settings.up.server["can"])
         judge = BatteryJudge(BatteryLimits.load(self._repo))
         self._readings = Readings(clock, WHEEL_RADIUS, battery=judge)
+        self._arm = ArmReadings(clock, ArmReadings.motor_names(self._repo))
         self._dashboard = dashboard  # hardware screen
         self._hardware = HardwareBook(  # hardware screen
             clock, self._bitrates(), self._config_hashes(), expected=self._bus_boards()
@@ -111,7 +113,7 @@ class RoverHub(Hub):
             return
         target = rover_up.SIMULATORS[self._simulator] if self._simulator else rover_up.REAL_SETTINGS
         self._ros = RosSide(self._repo, self._repo / target, lambda: self._joystick_on)
-        RosLink(self._ros.node, self._readings, self._topics, self._buses)
+        RosLink(self._ros.node, self._readings, self._topics, self._buses, self._arm)
         self._link_hardware()  # hardware screen
         self._domain = str(domain)
 
@@ -217,6 +219,7 @@ class RoverHub(Hub):
             buses=readings.bus_views(self._buses),
             processes=processes,
             wheels=readings.wheel_views(),
+            arm=self._arm.views(),
             command=readings.command_view(self._scale, source, self._modes, self._held),
             recording=RecordingView(since is not None, self._clock() - since if since else 0.0),
             events=self.events.view(),
@@ -427,7 +430,9 @@ class RoverHub(Hub):
 
         link = self._pi_link()
         target = self._simulator or "real"
-        keep = link.store if link else None
+        keep = None  # a simulator has no other computer
+        if not self._simulator:
+            keep = link.store if link else lambda *_: self._no_pi()
         live = LiveParams(
             self._repo,
             FileValues(self._repo, target),

@@ -5,7 +5,7 @@ import { type Branch, differs, Edits, type Filter, inside, leaf, levels, restart
 import { button, el, text } from "../ui/dom";
 import "./params.css";
 
-interface View { problem: string; rows: Row[] }
+interface View { problem: string; waiting: string; rows: Row[] }
 interface Result { id: string; name: string; result: string; reason: string }
 const POLL = 4000; // ms
 const MOST = 250; // rows drawn at once
@@ -19,7 +19,7 @@ export function paramsPanel(app: App): Panel {
   let path = "Drive/Limits";
   const open = new Set(["Drive"]);
   const filter: Filter = { words: "", changed: false, differs: false };
-  let failure = "", problem = "", busy = false, working = "", last = -Infinity, drawnTree = "", drawnRows = "";
+  let failure = "", problem = "", waiting = "", busy = false, working = "", last = -Infinity, drawnTree = "", drawnRows = "";
   const results = new Map<string, Result>(); // what the last button did to each row
 
   const search = el("input", { type: "search", placeholder: "Search a name, a node or a meaning", "aria-label": "Search" });
@@ -48,7 +48,7 @@ export function paramsPanel(app: App): Panel {
         results.set(r.id, r);
         // an applied value stays an edit: the file does not have it yet
         if (r.result !== "refused" && what !== "apply") edits.drop(r.id);
-        store.log(`${r.name}: ${r.result}${r.reason ? `, ${r.reason}` : ""}`, r.result === "refused" ? "warn" : "info");
+        store.log(`${r.name}: ${r.result}${r.reason ? `, ${r.reason}` : ""}`, ["refused", "not copied"].includes(r.result) ? "warn" : "info");
       }
       failure = "";
     } catch (error) {
@@ -135,7 +135,7 @@ export function paramsPanel(app: App): Panel {
     const words = edits.conflict(row) ? `The file was changed meanwhile: it now has ${show(row.value)}`
       : !r ? "" : r.reason || { applied: "applied", "not running": "not running" }[r.result] || r.result;
     text(now.said, words);
-    now.said.className = `param-said ${edits.conflict(row) || r?.result === "refused" ? "bad" : "ok"}`;
+    now.said.className = `param-said ${edits.conflict(row) || ["refused", "not copied"].includes(r?.result ?? "") ? "bad" : "ok"}`;
   }
 
   function drawRows(shown: Row[]) {
@@ -167,6 +167,7 @@ export function paramsPanel(app: App): Panel {
     try {
       const view = await launcher.get<View>("/api/params");
       problem = view.problem;
+      waiting = view.waiting;
       if (!problem) {
         list = view.rows;
         rows = new Map(list.map((row) => [row.id, row]));
@@ -184,11 +185,11 @@ export function paramsPanel(app: App): Panel {
   function render() {
     if (launcher.available && !busy && !working && performance.now() - last >= POLL) void poll();
     const { live, restart: needs, invalid } = edits.buttons(rows);
-    const words = !launcher.available ? NOT_RUNNING : working ? `${working}...` : failure || (problem ? `The files cannot be read: ${problem}` : invalid)
+    const words = !launcher.available ? NOT_RUNNING : working ? `${working}...` : failure || (problem ? `The files cannot be read: ${problem}` : waiting || invalid)
       || (!list.length ? "Reading the files..." : "");
     text(note, words);
     note.hidden = !words;
-    note.className = `live-note ${failure || problem || invalid ? "bad" : "dim"}`;
+    note.className = `live-note ${failure || problem || waiting || invalid ? "bad" : "dim"}`;
     content.hidden = !list.length;
     text(count, edits.size ? `${edits.size} changed${needs ? ", needs a restart" : ""}` : "Nothing changed");
     apply.disabled = save.disabled = !live || !!working;

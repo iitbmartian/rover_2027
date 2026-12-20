@@ -28,7 +28,7 @@ def test_the_hub_starts_ros_with_the_settings_of_its_target(simulator, monkeypat
     hub = object.__new__(RoverHub)
     hub._repo, hub._simulator = REPO, simulator
     hub._built = SimpleNamespace(session=None)
-    hub._readings = hub._topics = hub._buses = None
+    hub._readings = hub._topics = hub._buses = hub._arm = None
     hub.events = EventLog()
     hub._link_hardware = lambda: None
     settings = SimpleNamespace(up=SimpleNamespace(server={"domain": 77}))
@@ -57,6 +57,7 @@ def test_every_callback_of_the_panel_takes_the_message_it_subscribes_to():
     pytest.importorskip("rover_msgs")
     import yaml
 
+    from panel.data.arm_readings import ArmReadings
     from panel.data.hardware_data import HardwareBook
     from panel.data.hardware_link import HardwareLink
     from panel.data.readings import Readings
@@ -65,7 +66,8 @@ def test_every_callback_of_the_panel_takes_the_message_it_subscribes_to():
     text = (REPO / "tools/rover_dashboard/config/dashboard.yaml").read_text(encoding="utf-8")
     board, node = yaml.safe_load(text), RecordingNode()
     topics, buses = board["topics"], ("can0", "can1")
-    RosLink(node, Readings(lambda: 0.0), topics, buses)
+    arm = ArmReadings(lambda: 0.0, ArmReadings.motor_names(REPO))
+    RosLink(node, Readings(lambda: 0.0), topics, buses, arm)
     computers = {"pi": topics["computer_pi"]}
     heartbeat = board["board_heartbeat"]
     HardwareLink(
@@ -74,6 +76,9 @@ def test_every_callback_of_the_panel_takes_the_message_it_subscribes_to():
     assert len(node.heard) > 15
     for kind, topic, callback in node.heard:
         try:
-            callback(kind())
+            message = kind()
+            if topic.startswith("hw/"):
+                message.board = topic.split("/")[1]  # an empty name would be left out
+            callback(message)
         except AttributeError as error:
             pytest.fail(f"{topic}: {error}")

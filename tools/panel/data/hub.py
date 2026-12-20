@@ -21,6 +21,8 @@ from .snapshot import (
     UP,
     WAITING,
     WARN,
+    ArmMotorView,
+    ArmView,
     BatteryView,
     BusView,
     CommandView,
@@ -210,8 +212,8 @@ class FakeHub(Hub):
             ("boards", 1, UP, "pi", "8 of 8"),
             ("loops", 2, PARTLY, "nuc", "swerve_kinematics missing"),
             ("drive", 3, WAITING, "nuc", "waits for loops"),
-            ("teleop", 4, DOWN, "laptop", ""),
             ("arm", 2, DOWN, "nuc", ""),
+            ("teleop", 0, DOWN, "laptop", ""),
             ("health", 0, UP, "pi,jetson,nuc", "3 of 3"),
         ]
         self.events.add("boards up in 3.1 s", OK)
@@ -236,6 +238,7 @@ class FakeHub(Hub):
                 ProcessView(n, d, s, c, x, "3 min" if s == UP else "", self._nodes(n, s))
                 for n, d, s, c, x in self.processes
             ),
+            arm=self._arm(t),
             wheels=tuple(self._wheel(w, i, t) for i, w in enumerate(WHEELS)),
             command=CommandView(
                 self.MODES[self.mode],
@@ -304,6 +307,32 @@ class FakeHub(Hub):
             line(target_angle),
             line(speed),
             line(target_speed),
+        )
+
+    @staticmethod
+    def _arm(t) -> tuple:
+        def line(f):
+            ages = tuple(a / 10 for a in range(100, -1, -2))
+            return Trace(ages, tuple(f(t - a) for a in ages))
+
+        def motor(name, shift):
+            def place(x):
+                return 1200 + 300 * math.sin(x / 3 + shift)
+
+            def amps(x):
+                return 0.5 + 0.2 * math.sin(x * 2 + shift)
+
+            return ArmMotorView(name, place(t), amps(t), 0.2, (), line(place), line(amps))
+
+        def speed(x):
+            return 0.3 * math.sin(x / 2)
+
+        return (
+            ArmView("shoulder", True, axis="closed loop", asked=speed(t), asked_trace=line(speed)),
+            ArmView("elbow", True, axis="idle"),
+            ArmView("base", True, (motor("M1", 0.0),)),
+            ArmView("wrist", True, (motor("M1", 1.0), motor("M2", 2.0))),
+            ArmView("gripper", False, (ArmMotorView("M1"),)),
         )
 
     def _recording(self) -> RecordingView:

@@ -188,7 +188,11 @@ class ParamsScreen(PanelScreen):
             summary += ", needs a restart"
         self.query_one("#p-status", Static).update(
             ParamCells.status(
-                self._working, self._failure, buttons.invalid, self._view.problem, summary
+                self._working,
+                self._failure,
+                buttons.invalid,
+                self._view.problem or self._view.waiting,
+                summary,
             )
         )
 
