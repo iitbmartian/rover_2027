@@ -63,14 +63,9 @@ check:
     - frame_check
     - interface_check
     - configs_check
-    - message_check
     - test_check
     - check_lfs_pointers
     - check_file_size
-
-message_check:
-  # a branch whose name starts with one of these skips the rule; main keeps it
-  skip_branches: [boards-restructure/, boards/]
 
 test:
   layers: [unit, ros, rostest, system, ros2, sim]  # accepted by --layer

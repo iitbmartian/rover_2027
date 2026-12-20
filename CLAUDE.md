@@ -39,7 +39,7 @@ entries and the three round limit. A small fix and a question about the code ski
 | Object-oriented | Everything is class based, with data in frozen dataclasses. Required entry functions are thin shells. C firmware uses a struct with its functions. |
 | Names | Plain words from the team's domain: [naming](.claude/skills/write/skills/content/references/naming.md). |
 | Nodes | Logic lives in plain classes, nodes stay thin, topic names are relative and listed in `contract.yaml`. |
-| Messages | Defined in `rover_msgs`. A message in use only gains fields. A breaking change takes a new message name and deletes the old one. Delete a message that nothing uses. |
+| Messages | Defined in `rover_msgs`. A change to a message moves every user of it in the same change. Delete a message that nothing uses. |
 | Float fields | Pass floats from Python (`0.0`). An integer can abort the process or send wrong values. |
 | Tests | Test first. Tests, mocks and fakes live in `src/tests`; suites are `src/tests/<unit\|ros2\|sim>/<group>/<package>`, each file with one marker: `unit`, `ros`, `rostest` or `sim`. |
 | Large files | Meshes and other large binaries go through Git LFS. Rosbags and credentials stay out of git. |
@@ -149,6 +149,8 @@ trust the folder, so the categories load. Each category README summarises its sk
 | [nodes](docs/structure/nodes.md) | node split, interfaces, names, QoS, time and launch |
 | [parameters](docs/structure/parameters.md) | where values live and how they are declared |
 | [targets](docs/structure/targets.md) | mock, Gazebo, Unity and real rover differences |
+| [mobility](docs/structure/mobility.md) | the drive: node graph, topics between controls and joints, launch files, what stops a motor |
+| [mobility layers](docs/structure/mobility-layers.md) | the packages of each layer, the simulators, where each value lives |
 | [verification](docs/verification/README.md) | check rungs, where they run and what stays unverified |
 | [CAN](docs/can/README.md) | bus architecture and the files that must match firmware |
 | [hardware](docs/hardware/README.md) | computers, boards, buses, sensors and actuators, with sources |

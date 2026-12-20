@@ -78,7 +78,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           lfs: true
-          fetch-depth: 0 # message_check compares rover_msgs with origin/main
+          fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"

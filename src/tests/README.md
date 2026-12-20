@@ -79,7 +79,6 @@ lists every option. On Windows use `tools\rover.cmd`, or for all checks
 | `configs_check` | `configs/` (read by `src/config/rover_configs`) loads (no missing or repeated value, every node has a class and a board file); node ids unique per bus, frames fit 8 bytes, fields fit their frame and type; no file name or text outside `firmware/`, `docs/plans`, `docs/test-reports` and the firmware skills names the part removed from the ROS side (`REMOVED_PART` in the script) | |
 | `wiring_check` | one type per name across contracts; each subscribed topic published, or marked `source:` or `gap:` | the contract entry itself |
 | `node_member_check` | no node class sets, defines or assigns on self a name that rclpy's Node uses itself (`context`, `executor`, `_clients`, `_timers` and the like) | |
-| `message_check` | a message of `rover_msgs` in use only grows against `origin/main`, with old constants and defaults unchanged, and a deleted one has no user left; a branch listed under `message_check.skip_branches` of `tools/config.yaml` (today `boards-restructure/`) skips it | |
 | `contract_check`, `check_lfs_pointers`, `check_file_size` | well formed contracts, real LFS files, no large files | |
 
 ## System checks

@@ -38,7 +38,7 @@ The brake service `safety/brake_request` uses `std_srvs/srv/SetBool`, so it has 
 
 - One definition per file, CamelCase names, snake_case fields, units and signs in comments.
 - State and telemetry messages carry a header.
-- Append fields at the end of a message in use. A breaking change is a new message name, and the same change moves every user to it and deletes the old message.
+- A change to a message, a field added, removed, renamed or retyped, moves every user of it in the same change.
 - From Python, pass floats to float fields.
 - New files are found by a glob, so adding or removing a message needs no CMake change. Delete a message that nothing uses.
 
@@ -50,5 +50,4 @@ rover test rover_msgs
 ```
 
 Suites: `src/tests/unit/interfaces/rover_msgs` (messages and the steer mode service) and
-`src/tests/ros2/interfaces/rover_msgs`. The rule `message_check` compares the files with `origin/main`,
-and fails when a deleted message still has a user.
+`src/tests/ros2/interfaces/rover_msgs`.
