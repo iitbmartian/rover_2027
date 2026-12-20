@@ -12,6 +12,7 @@ rover run pi -- git status          # one command there, in the folder of the re
 rover copy pi:bags/today ./bags/    # fetch files; swap the two to send them
 rover sync -n                       # list what your checkout would change on the Pi
 rover sync pi                       # the same list, then it asks, copies and builds what changed
+rover reboot pi                     # start it again; rover shutdown pi turns it off
 ```
 
 In `rover copy` a path on the Pi starts at its home folder. `ssh`, `scp`, `rsync` and editors can use the name
@@ -60,6 +61,12 @@ copies only.
 | a new or deleted file, C++, CMake or package files | that package is built |
 | messages or C++ headers | the packages that depend on them too |
 
+## Reboot and shut down
+
+`rover reboot pi` and `rover shutdown pi` ask for a yes, then for the Pi's password. They refuse while rover programs
+run there, and name them: run `rover down` first, or use `--force`. After a shutdown someone at the rover has to turn
+it on again.
+
 ## Debugging
 
 | You see | Do |
@@ -79,6 +86,7 @@ copies only.
 | the questions of `--setup` | `setup.py` |
 | the SSH entries, the key | `ssh_profiles.py`, `keys.py` |
 | the SSH command lines of every tool | `ssh_command.py` |
+| what runs on another computer | `far_programs.py` |
 | waiting for a computer, the list | `waiter.py`, `computer_probe.py` |
 | the commands | [`commands/robot/`](../commands/robot/): `connect.py`, `computer.py` |
 | the numbers, bands and your own file | [`stack/`](../stack/README.md): `network.py`, `own_file.py` |

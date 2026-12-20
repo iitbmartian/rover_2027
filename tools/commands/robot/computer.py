@@ -1,12 +1,13 @@
-"""rover run, copy and sync: one command, files, and this checkout on a rover computer."""
+"""rover run, copy, sync, reboot and shutdown: what one rover computer does from here."""
 
 import re
 import shlex
 import sys
 
 from app.output import make_output
+from connect.far_programs import running_from
 from connect.profiles import Profiles
-from connect.ssh_command import SshCommand
+from connect.ssh_command import SSH_FAILED, SshCommand
 from stack.network import ComputersError
 
 from ..base import Command
@@ -135,3 +136,76 @@ class SyncCommand(ComputerCommand):
         options = [option for option, wanted in given.items() if wanted]
         script = self._context.repo / "tools" / "pi" / "sync.py"
         return self._do([self._context.python, script, "--computer", args.computer, *options])
+
+
+class PowerCommand(ComputerCommand):
+    """Base of reboot and shutdown: a person says yes, and nothing of the rover runs there."""
+
+    ACTION = ""  # of systemctl
+    AFTER = ""
+
+    def arguments(self, parser):
+        parser.add_argument("computer")
+        parser.add_argument("--force", action="store_true", help="also while the rover runs there")
+
+    def act(self, args, computers) -> int:
+        name, out = args.computer, make_output()
+        computer = computers.reach(name)
+        command = SshCommand(computer.target).terminal(f"sudo systemctl {self.ACTION}")
+        if self._context.shell.dry_run:
+            return self._do(command)
+        running = running_from(computer.target, computers.checkout_on(name))
+        if running:
+            out.line(f"running on {name}: {', '.join(running)}")
+            if not args.force:
+                raise ComputersError(f"{name} stays on: stop them with rover down, or use --force")
+        if not self._agreed(f"{self.name} {name}? [y/N] "):
+            out.line(f"{name} stays on")
+            return 1
+        code = self._do(command)
+        if code not in (0, SSH_FAILED):  # ssh loses the computer as it goes off
+            return code
+        out.line(f"{name}: {self.AFTER.format(name=name)}")
+        return 0
+
+    @staticmethod
+    def _agreed(question) -> bool:
+        try:
+            return input(question).strip().lower() in ("y", "yes")
+        except EOFError as error:
+            raise ComputersError("it asks first: run it in a terminal") from error
+
+
+class RebootCommand(PowerCommand):
+    """Starts a rover computer again, after a yes. It asks for the password of that computer.
+
+    It refuses while rover programs run there: stop them with rover down.
+
+    Example: rover reboot pi; rover connect pi
+    """
+
+    name = "reboot"
+    usage = "reboot <computer> [--force]"
+    description = "start a rover computer again; it asks first"
+    summary = "start a rover computer again"
+    see_also = ("connect", "shutdown")
+    ACTION = "reboot"
+    AFTER = "asked to reboot. rover connect {name} waits until it is back"
+
+
+class ShutdownCommand(PowerCommand):
+    """Turns a rover computer off, after a yes. It asks for the password of that computer.
+
+    It refuses while rover programs run there: stop them with rover down. Only a person at the
+    rover can turn it on again.
+
+    Example: rover shutdown pi
+    """
+
+    name = "shutdown"
+    usage = "shutdown <computer> [--force]"
+    description = "turn a rover computer off; it asks first"
+    summary = "turn a rover computer off"
+    see_also = ("connect", "reboot")
+    ACTION = "poweroff"
+    AFTER = "asked to turn off. Wait for its light before you cut the power"
