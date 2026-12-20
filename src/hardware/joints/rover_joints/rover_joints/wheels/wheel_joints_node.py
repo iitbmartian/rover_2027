@@ -14,8 +14,9 @@ fresh health report gets no command and gives no joint state.
 Joint states: WheelTrack applies the calibration to the raw sensor values and turns them into the
 wheel angle, the wheel speed and the steering angle; read_sign and read_scale make them the joint's
 own. A set goes out as soon as every wheel sent a new sample; the timer publishes when no set
-completes. mobility/joint_health says for every joint why it is not fine, with the fixed reasons of
-joint_reasons.py.
+completes. mobility/joint_states goes out only when all four steering joints are usable. Every
+cycle mobility/joint_health says, for every joint, its values, age and why it is not fine, with
+the fixed reasons of joint_reasons.py.
 
 Every value changes while the node runs (WheelParameterTable). A live one applies at once and keeps
 the brake, the hysteresis and the pacing state. A restart one rebuilds the node's parts once,
@@ -28,6 +29,8 @@ engaged through it.
 from rclpy.clock import ClockType
 from rclpy.time import Time
 from rover_drive_adapter_kit.adapter_node import AdapterNode
+from rover_drive_joints.health.joint_health_report import JointRow
+from rover_drive_joints.health.joint_reasons import JointReasons
 from rover_drive_joints.joint_names import JOINTS
 from rover_node_kit.node.live_changes import RestartRun, ZeroWait
 from rover_node_kit.node.live_parameters import LiveParameters
@@ -39,8 +42,6 @@ from rover_node_kit.values.wheels import WHEELS
 
 from rover_joints.common.board_gate import BoardGate
 from rover_joints.common.data_age import DataAge
-from rover_joints.common.joint_health_report import JointHealthReport
-from rover_joints.common.joint_reasons import JointReasons
 from rover_joints.common.send_pacer import SendPacer
 from rover_joints.wheels.board_links import BoardLinks
 from rover_joints.wheels.parameters.estimation_parameters import JOINT_COUNTS, EstimationParameters
@@ -91,7 +92,6 @@ class WheelJointsNode(AdapterNode):
         self.late = 0  # samples dropped for their time stamp
         self._init_pacing(p)
         self.links = BoardLinks(self, settings, self.on_state, self.on_health)
-        self.report = JointHealthReport(self)
         BrakeFollower(self, self.on_brake)
         self._make_timers()
         self._restart = RestartRun(self._stop_boards, self._rebuild, self.zero_wait)
@@ -368,27 +368,28 @@ class WheelJointsNode(AdapterNode):
         now = self.get_clock().now()
         if not Freshness.fresh(now, self.last_set, self.max_wait):
             self._publish_outputs()
-        self._report_health(now.nanoseconds * 1e-9)
 
     def _publish_outputs(self):
-        """The usable values of every wheel as joint states."""
+        """The usable values of every wheel as joint states, and the joint health."""
         self._output()
         self.publish_feedback()
 
-    def _report_health(self, now):
-        """One row for each joint and one for the commands, to mobility/joint_health."""
+    def joint_rows(self, now):
+        """The row of each joint: the first reason that holds, with its latest values."""
+        seconds = now.nanoseconds * 1e-9
         rows = {}
         for joint in JOINTS:
-            level, reason = JointReasons.joint(self.facts.of(joint, now))
-            rows[joint] = (level, reason, joint.split("_")[0])
-        clock = self.get_clock().now()
-        effort = any(
-            Freshness.fresh(clock, self.u_time.get(j), self.effort_timeout) for j in JOINTS
-        )
-        ready = all(self.gate.open(wheel, now) for wheel in WHEELS)
+            level, reason = JointReasons.joint(self.facts.of(joint, seconds))
+            rows[joint] = self.row(joint, level, reason, joint.split("_")[0], now)
+        return rows
+
+    def extra_rows(self, now):
+        """The row of the commands: sending, or why the boards get zeros."""
+        seconds = now.nanoseconds * 1e-9
+        effort = any(Freshness.fresh(now, self.u_time.get(j), self.effort_timeout) for j in JOINTS)
+        ready = all(self.gate.open(wheel, seconds) for wheel in WHEELS)
         level, reason = JointReasons.commands(self.brake, effort, ready)
-        rows["commands"] = (level, reason, "wheel_joints")
-        self.report.update(rows, now)
+        return {"commands": JointRow(level, reason, "wheel_joints")}
 
     def _seconds(self):
         return self.get_clock().now().nanoseconds * 1e-9

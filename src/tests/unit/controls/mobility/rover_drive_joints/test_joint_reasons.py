@@ -2,8 +2,8 @@
 
 import pytest
 from diagnostic_msgs.msg import DiagnosticStatus
-from rover_joints.common import joint_reasons as r
-from rover_joints.common.joint_reasons import JointFacts, JointReasons
+from rover_drive_joints.health import joint_reasons as r
+from rover_drive_joints.health.joint_reasons import JointFacts, JointReasons
 
 pytestmark = pytest.mark.unit
 

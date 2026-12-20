@@ -24,6 +24,22 @@ SENDING = "sending"
 BRAKE = "brake"
 NO_EFFORT = "no_effort"
 
+WORDS = {
+    OK: "the joint is fine",
+    NO_STATE: "nothing has come from its board",
+    BOARD_NOT_READY: "its board does not report ready",
+    STALE: "its newest data is old or its stamp is wrong",
+    MAGNET_MISSING: "the steering frame has no magnet angle",
+    SENSORS_DISAGREE: "the magnet and the encoder moved apart",
+    SPEED_IMPLAUSIBLE: "its speed is not plausible",
+    GYRO_MISSING: "the steering frame has no rate",
+    NOT_CALIBRATED: "a person has not verified its calibration",
+    LIMIT_PRESSED: "an end stop is pressed",
+    SENDING: "the efforts are sent to the boards",
+    BRAKE: "the brake holds every duty at zero",
+    NO_EFFORT: "no effort arrived lately, zeros are sent",
+}
+
 JOINT_ORDER = (
     (NO_STATE, DiagnosticStatus.ERROR),
     (BOARD_NOT_READY, DiagnosticStatus.ERROR),

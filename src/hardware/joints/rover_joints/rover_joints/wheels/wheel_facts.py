@@ -1,6 +1,6 @@
 """What is known of each joint of a wheel now, in the terms of the joint health."""
 
-from rover_joints.common.joint_reasons import JointFacts
+from rover_drive_joints.health.joint_reasons import JointFacts
 
 MAGNET_LOST = "magnet_lost"  # a status bit of the board's heartbeat
 

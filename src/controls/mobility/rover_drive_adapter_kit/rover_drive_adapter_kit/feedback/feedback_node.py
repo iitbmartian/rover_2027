@@ -1,9 +1,16 @@
 """The feedback half of the drive adapter: measurements in, mobility/joint_states out.
 
-a target's measurements  -->  mobility/joint_states
+a target's measurements  -->  mobility/joint_states, and mobility/joint_health every cycle
+
+mobility/joint_states goes out only when all four steering joints are usable. A drive joint goes
+out when usable and is left out when not. mobility/joint_health says for every joint why not.
 """
 
+from diagnostic_msgs.msg import DiagnosticStatus
 from rclpy.node import Node
+from rover_drive_joints.health.joint_health_report import JointHealthReport, JointRow
+from rover_drive_joints.health.joint_publication import JointPublication
+from rover_drive_joints.health.joint_reasons import JointFacts, JointReasons
 from rover_drive_joints.joint_names import JOINTS
 from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters, RequiredSettings
@@ -53,6 +60,7 @@ class FeedbackNode(Node):
         self.new_data = False
         self._silent = set()
         self.joint_pub = self.create_publisher(JointState, JOINT_STATES, 10)
+        self.health_report = JointHealthReport(self)
 
     def mark_new(self, joints):
         """These joints have a new measurement."""
@@ -74,16 +82,51 @@ class FeedbackNode(Node):
             self._silent.discard(joint)
         return ok
 
+    def joint_rows(self, now):
+        """The JointRow of every joint. A target with more to tell (boards, sensors) overrides it.
+
+        Here a joint is fine while it has a value and a recent sample."""
+        rows = {}
+        for joint in JOINTS:
+            has = joint in self.pos or joint in self.vel
+            facts = JointFacts(
+                heard=has, ready=True, fresh=has and self.is_live(joint, now), calibrated=True
+            )
+            level, reason = JointReasons.joint(facts)
+            rows[joint] = self.row(joint, level, reason, joint.split("_")[0], now)
+        return rows
+
+    def row(self, joint, level, reason, board, now):
+        """A JointRow with the latest values of the joint and the age of its newest sample."""
+        then = self.src_time.get(joint)
+        age = (now - then).nanoseconds * 1e-9 if then is not None else float("nan")
+        position = self.pos if joint.endswith("_steer") else self.drive_pos
+        return JointRow(
+            level, reason, board, position.get(joint, float("nan")),
+            self.vel.get(joint, float("nan")), age,
+        )  # fmt: skip
+
+    def extra_rows(self, now):
+        """Rows besides the joints, name -> JointRow; none here."""
+        return {}
+
     def publish_feedback(self):
-        """Publish the joints that have a value and are live."""
+        """Report every joint, and publish the joints when the four steering ones are usable."""
         if self.publish_on_new_data and self.src_time:
             if not self.new_data:
                 return
             self.new_data = False
         now = self.get_clock().now()
-        names = [j for j in JOINTS if (j in self.pos or j in self.vel) and self.is_live(j, now)]
-        if names:
-            self._publish(now.to_msg(), names)
+        rows = self.joint_rows(now)
+        usable = [
+            j
+            for j in JOINTS
+            if rows[j].level != DiagnosticStatus.ERROR and (j in self.pos or j in self.vel)
+        ]
+        verdict = JointPublication.decide(usable)
+        self.health_report.publish({**rows, **self.extra_rows(now)}, verdict)
+        if verdict.published:
+            self._publish(now.to_msg(), list(verdict.names))
 
     def _publish(self, stamp, names):
         self.new_joints = set()
