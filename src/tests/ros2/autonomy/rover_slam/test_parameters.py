@@ -9,7 +9,7 @@ import signal
 import pytest
 from rcl_interfaces.srv import GetParameters, ListParameters
 from rclpy.parameter import parameter_value_to_python
-from rover_test_utils import NodeProcess, Probe, unknown_parameters, wait_for
+from rover_test_utils import NodeProcess, Probe, unknown_parameters
 from slam_description import nodes
 
 pytestmark = pytest.mark.rostest
@@ -34,12 +34,8 @@ class Declared:
 
 
 def call(probe, kind, service, request):
-    client = probe.create_client(kind, service)
-    assert client.wait_for_service(timeout_sec=30), service
-    future = client.call_async(request)
-    wait_for(future.done, 30, service)
-    probe.destroy_client(client)
-    return future.result()
+    # the node has only just started, so a question can be lost: it is asked again
+    return probe.call(kind, service, request, timeout=30.0, ask_again=5.0)
 
 
 def check(probe, node, expected):

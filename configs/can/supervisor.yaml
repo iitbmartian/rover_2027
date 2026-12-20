@@ -61,6 +61,6 @@ can_supervisor:
 
     # the command line tools
     doctor_wait: 4.0            # s the doctor waits for the latched can/status of the supervisor
-    control_wait: 5.0           # s can_control waits for the service of a manager
+    control_wait: 10.0          # s can_control waits for the service of a manager: finding one that runs took up to 4.5 s
     control_answer: 30.0        # s can_control waits for its answer, the manager gives up on the driver long before
     log_dir: ~/.ros/can_log/snapshots   # where snapshots go

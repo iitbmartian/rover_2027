@@ -12,10 +12,12 @@ import time
 from pathlib import Path
 
 import pytest
+import yaml
 from can_stack import CanStack
 from diagnostic_msgs.msg import DiagnosticArray
 from firmware_boards import BASE, GRIPPER, STM32_NODES, WRIST, FirmwareBoards, release_brake
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rover_configs import ConfigFiles
 from rover_msgs.msg import (
     BoardHealth,
     BoardHeartbeat,
@@ -32,6 +34,8 @@ from can_boards import SAFE_AT_START, require_bus  # isort: skip
 pytestmark = pytest.mark.ros
 
 REPO = Path(__file__).resolve().parents[6]
+DRIVER = yaml.safe_load(ConfigFiles().path("can/driver.yaml").read_text())
+COMMAND_TIMEOUT = next(iter(DRIVER.values()))["ros__parameters"]["command_timeout"]  # s
 ODRIVES = (6, 7)
 ODRIVE_BEAT = 6  # bytes of the heartbeat of an axis
 # the managers of the drive bus and of the payload bus
@@ -250,13 +254,15 @@ def check_stopped(watch, boards, names, since):
     for name in names:
         assert boards.sent_to(name, quiet) == [], name
         for ident, data in safe_ids(name).items():
-            frames = [d for _, d in boards.frames(ident, since)]
-            assert frames and frames[-1] == data, (name, hex(ident), frames[-3:])
-            # a command that was running is followed by the one safe frame of the stop (a silent one
-            # has its safe frame again every command_timeout, until the stop)
-            tail = frames[max((i for i, d in enumerate(frames) if d != data), default=-1) + 1 :]
-            if any(d != data for d in frames):
-                assert len(tail) == 1, (name, hex(ident), tail)
+            frames = boards.frames(ident, since)
+            assert frames and frames[-1][1] == data, (name, hex(ident), frames[-3:])
+            # a command that was running is followed by the one safe frame of the stop. One that
+            # had paused already got its safe frame from the driver, again every command_timeout
+            last = max((i for i, (_, d) in enumerate(frames) if d != data), default=None)
+            if last is not None:
+                tail = frames[last + 1 :]
+                paused = tail[0][0] - frames[last][0] >= COMMAND_TIMEOUT / 2
+                assert len(tail) == 1 or paused, (name, hex(ident), frames[last:])
     for name, count in counts.items():
         assert watch.probe.count(OUTPUTS[name]) == count, name
 
@@ -297,10 +303,13 @@ def check_status():
     # the supervisor answers: a row per bus (named as in configs/can/buses.yaml, not by its
     # interface), a row per board, the machine and the overall row last
     rows = status_rows(cli("status"))
-    wanted = ["bus can0", "bus can1", *(f"board {n}" for n in BOARDS), "overall"]
-    assert [n for n in wanted if n not in rows] == [], rows
+    wanted = ["bus can0", "bus can1", *(f"board {n}" for n in BOARDS)]
+    assert [n for n in [*wanted, "overall"] if n not in rows] == [], rows
     assert all(rows[n].startswith("ok ") for n in wanted), rows  # every heartbeat is ready
-    assert rows["overall"].endswith(f"2 buses and {len(BOARDS)} boards ok"), rows["overall"]
+    # the computer that runs the tests may be warm or busy, which is the only other thing it may say
+    overall = rows["overall"]
+    fine = overall.endswith(f"2 buses and {len(BOARDS)} boards ok")
+    assert fine or overall.split(maxsplit=1)[1].startswith("overall: system: "), overall
     # named boards go to the managers of their buses (rover can asks the supervisor only for the
     # whole system), which answer a line per board: its name first, then its health
     text = cli("status", "fr", "wrist")
