@@ -231,6 +231,8 @@ class Session:
         states = Classifier(self._processes, self._simulator).all(snapshot)
         # on a simulator the processes it stands in for are hidden; on the rover the simulator is
         hidden = set(self._processes.stand_ins()) if self._simulator else {SIM}
+        get = self._processes.get
+        hidden.update(p for p in self._processes.names if not get(p).launches_for(self._simulator))
         rows = []
         for name, depth in self._processes.tree():
             if name in hidden:

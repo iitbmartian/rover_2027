@@ -18,6 +18,7 @@ rover down drive            # stop one process, and what only ran for it
 rover down drive --alone    # stop drive and nothing else
 rover down                  # stop everything that rover up started
 rover up drive --sim gazebo # the same on a simulator, all on this laptop; or --sim unity
+rover up drive --sim mock   # the drive stack on a fake rover: no simulator, starts in seconds
 ```
 
 **`boards` starts the arm's board nodes too.** Tell whoever works on the arm before you start it.
