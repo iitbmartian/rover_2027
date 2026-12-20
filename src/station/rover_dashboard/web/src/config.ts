@@ -6,7 +6,7 @@ export interface Camera { id: string; name: string; pan?: boolean; tilt?: boolea
 
 export interface Config {
   topics: Record<
-    | "brake" | "steer_mode" | "wheel_feedback" | "wheel_odom" | "cmd_vel"
+    | "brake" | "steer_mode" | "joint_states" | "wheel_odom" | "cmd_vel"
     | "can_health" | "can_health_old" | "can_health_arm" | "shoulder" | "elbow" | "arm_command" | "arm_state" | "wrist" | "base"
     | "health_computers" | "health_mobility" | "power_box"
     | "computer_pi" | "computer_jetson" | "computer_nuc"

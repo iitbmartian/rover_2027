@@ -1,31 +1,31 @@
-"""The Unity adapter of the drive stack: it emulates the wheel boards on Unity's joints.
+"""The Unity adapter of the drive stack: efforts in, Unity's joints out.
 
 ros2 run rover_unity unity_adapter.py, with config/unity_drive.yaml.
 
 Unity sends the eight joints as unity/joint_states (steering angle positive to the left, wheel speed
-positive forward, rad and rad/s), so no joint needs a sign. They go out as the boards' states
-(hw/<w>/state) and health. The boards' commands (hw/<w>/command) are what goes back, and that
-depends on who runs the wheel loops:
+positive forward, rad and rad/s), so no joint needs a sign. They go out as mobility/joint_states and
+mobility/joint_health. The efforts (mobility/effort_cmd) go back as duties, and that depends on who
+runs the wheel loops:
 
     publish_effort true    the loops run in ROS: unity/effort_cmd carries the eight duties
     publish_effort false   the loops run in Unity (setpoint mode) or Unity follows cmd_vel (twist
                            mode): the duties are ignored and the states are still published
 
 The effort array is [steer fl fr bl br, drive fl fr bl br] in command_order. The deadband, max_duty
-and hysteresis are those of wheel_boards.
+and hysteresis are those of this node's own block.
 
 Unity's IMU and ground truth (unity/imu, unity/odom) go out as imu/data and odom with the ROS time.
 
 lockstep true (rover_bringup mobility.launch.py lockstep:=true): Unity steps its physics only when
 answered. This node then publishes /clock from Unity's physics time, puts the rover's link between
-Unity and the controller (link.*, link/) and answers on unity/step_cmd (lockstep/) once the four
-boards have a command of the stamp of the state. Stamps are Unity's physics time then, also on
+Unity and the controller (link.*, link/) and answers on unity/step_cmd (lockstep/) once the
+controller sent an effort of the stamp of the state. Stamps are Unity's physics time then, also on
 imu/data and odom.
 """
 
 from nav_msgs.msg import Odometry
 from rclpy.time import Time as RosTime
-from rover_drive_adapter_kit.emulation.wheel_board_emulator import WheelBoardEmulator
+from rover_drive_adapter_kit.simulator.simulator_adapter import SimulatorAdapter
 from rover_drive_joints.joint_names import JOINTS
 from rover_node_kit.node.parameters import NodeParameters
 from rover_node_kit.node.runner import NodeProcess
@@ -39,7 +39,7 @@ from rover_unity.drive.sensor_relay import SensorRelay
 from rover_unity.lockstep.lockstep_clock import LockstepClock
 
 
-class UnityDriveNode(WheelBoardEmulator):
+class UnityDriveNode(SimulatorAdapter):
     """The node `unity_adapter`, free running or in lockstep. Zero effort on exit.
 
     NodeProcess.run(UnityDriveNode, on_exit=UnityDriveNode.stop)
@@ -69,16 +69,17 @@ class UnityDriveNode(WheelBoardEmulator):
             self.create_timer(1.0 / self.rate, self.step)
         self.create_timer(1.0, LinkReport(self).update)
 
-    def on_command(self, stamp):
-        """In lockstep, the four boards' commands of one stamp may release Unity's next step."""
+    def on_effort(self, msg):
+        """In lockstep, an effort of a new stamp may release Unity's next step."""
+        super().on_effort(msg)
         if self.lockstep is None:
             return
-        shared = self.command_stamp()
-        key = None if shared is None else (shared.sec, shared.nanosec)
-        if key is None or key == self._answered:
+        stamp = msg.header.stamp
+        key = (stamp.sec, stamp.nanosec)
+        if key == self._answered:
             return
         self._answered = key
-        self.lockstep.on_effort(shared, self.duties())
+        self.lockstep.on_effort(stamp, self.duties())
 
     def publish_sample(self, stamp, sample):
         """A sample that has crossed the link: stamped with when it was taken."""
@@ -92,7 +93,7 @@ class UnityDriveNode(WheelBoardEmulator):
         )
         self.src_time.update(dict.fromkeys(names, taken))
         self.mark_new(names)
-        self.publish_states()
+        self.publish_feedback()
 
     def step(self):
         """One free running tick: send the duties to Unity."""

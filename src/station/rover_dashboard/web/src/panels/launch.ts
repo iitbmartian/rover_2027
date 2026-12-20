@@ -86,7 +86,7 @@ export function launchPanel(app: App): Panel {
     checks.show(SIM_ROW, !!state.sim);
     if (state.sim) {
       // Unity is started by hand: the stack may run and wait for it
-      const moves = store.age(config.topics.wheel_feedback) <= config.stale_after;
+      const moves = store.age(config.topics.joint_states) <= config.stale_after;
       if (!state.parts.simulator || moves) part(SIM_ROW, state.parts.simulator);
       else checks.set(SIM_ROW, state.sim === "unity" ? "waiting: press Play in Unity" : "starting", "warn");
     }

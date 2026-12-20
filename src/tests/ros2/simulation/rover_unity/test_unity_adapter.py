@@ -1,5 +1,5 @@
-"""The Unity wheel board emulator: board states from Unity's joints, the effort array from the
-board commands, setpoint mode, the 200 ms timeout and the exit."""
+"""The Unity adapter: joint states from Unity's joints, the effort array from the efforts,
+setpoint mode, the effort timeout and the exit."""
 
 import math
 import signal
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
-from emulator_side import EmulatorSide
+from adapter_side import AdapterSide
 from rover_drive_joints.joint_names import JOINTS
 from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_node_kit.values.wheels import WHEELS
@@ -39,7 +39,7 @@ def parameters(**values):
 @contextmanager
 def rig(ros, **overrides):
     node = UnityDriveNode(parameter_overrides=parameters(**overrides))
-    side = EmulatorSide("unity_side")
+    side = AdapterSide("unity_side")
     side.probe.listen(EFFORT, Float64MultiArray)
     joints = side.probe.create_publisher(JointState, "unity/joint_states", 10)
     with ros.running(node, side.probe):
@@ -48,8 +48,7 @@ def rig(ros, **overrides):
 
 
 def keep_sending(side, joints, duties=None, angle=0.5, speed=2.0):
-    """Unity's joints at 50 Hz, and the boards' commands: duties is (steer, drive) of every wheel,
-    or eight values in the order of JOINTS."""
+    """Unity's joints at 50 Hz, and the efforts: duties is eight values in the order of JOINTS."""
     probe = side.probe
 
     def send():
@@ -58,24 +57,20 @@ def keep_sending(side, joints, duties=None, angle=0.5, speed=2.0):
         velocity = [0.0] * 4 + [speed] * 4
         joints.publish(JointStateMsg.make(stamp, JOINTS, position=position, velocity=velocity))
         if duties is not None:
-            steer, drive = duties[:4], duties[4:]
-            for i, wheel in enumerate(WHEELS):
-                side.commands[wheel].publish(side.command(steer[i], drive[i]))
+            effort = JointState(name=list(JOINTS), effort=[float(v) for v in duties])
+            effort.header.stamp = stamp
+            side.effort.publish(effort)
 
     return probe.create_timer(0.02, send)
 
 
-def test_four_states_come_from_one_joint_message(ros):
+def test_the_joint_states_come_from_one_joint_message(ros):
     with rig(ros) as (_node, side, joints):
         keep_sending(side, joints, angle=0.4, speed=3.0)
-        wait_for(side.all_states, 10, "a state of every wheel")
-        wait_for(side.all_health, 10, "the health of every wheel")
-        states = [side.states(w)[-1] for w in WHEELS]
-        health = [side.health(w)[-1] for w in WHEELS]
-    assert [s.motor1.angle for s in states] == pytest.approx([0.4] * 4)
-    assert [s.motor2.velocity for s in states] == pytest.approx([3.0] * 4)
-    assert [s.board for s in states] == list(WHEELS)
-    assert all(h.ready for h in health)
+        wait_for(side.published, 10, "joint states")
+        pos, vel = side.latest()
+    assert [pos[f"{w}_steer"] for w in WHEELS] == pytest.approx([0.4] * 4)
+    assert [vel[f"{w}_drive"] for w in WHEELS] == pytest.approx([3.0] * 4)
 
 
 def test_duties_go_to_unity_steering_first_each_in_the_order_of_the_wheels(ros):
@@ -99,13 +94,12 @@ def test_the_command_order_sets_the_order_of_the_wheels(ros):
 def test_setpoint_mode_ignores_the_duties_and_still_publishes_the_states(ros):
     with rig(ros, publish_effort=False) as (_node, side, joints):
         keep_sending(side, joints, [0.5] * 8)
-        wait_for(lambda: all(len(side.states(w)) > 10 for w in WHEELS), 10, "states")
+        wait_for(lambda: len(side.joint_states()) > 10, 10, "joint states")
         assert side.probe.count(EFFORT) == 0
-        assert all(side.health(w) and side.health(w)[-1].ready for w in WHEELS)
 
 
-def test_the_duty_goes_to_zero_after_the_timeout_of_the_boards(ros):
-    with rig(ros, command_timeout=0.2) as (_node, side, joints):
+def test_the_duty_goes_to_zero_after_the_effort_timeout(ros):
+    with rig(ros, effort_timeout=0.2) as (_node, side, joints):
         timer = keep_sending(side, joints, [0.5] * 8)
         wait_for(lambda: side.probe.count(EFFORT) and any(side.probe.data(EFFORT)[-1]), 10, "u")
         side.probe.destroy_timer(timer)
@@ -126,18 +120,12 @@ def test_a_value_that_is_not_finite_gives_no_state(ros):
     with rig(ros) as (_node, side, joints):
         keep_sending(side, joints, [0.0] * 8, angle=math.nan, speed=math.nan)
         wait_for(lambda: side.probe.count(EFFORT) > 20, 10, "commands")
-        assert not any(side.states(w) for w in WHEELS)
-
-
-@pytest.mark.parametrize("old", ["effort_timeout", "deadband", "max_duty", "source_timeout"])
-def test_a_setting_that_moved_to_wheel_boards_is_refused(ros, old):
-    with pytest.raises(ValueError, match=f"{old}.*wheel_boards"):
-        UnityDriveNode(parameter_overrides=parameters(**{old: 0.1}))
+        assert not side.joint_states()
 
 
 @pytest.mark.parametrize(
     "name,value",
-    [("update_rate", 0.0), ("command_order", ["fl", "fl", "bl", "br"]), ("command_timeout", 0.0)],
+    [("update_rate", 0.0), ("command_order", ["fl", "fl", "bl", "br"]), ("effort_timeout", 0.0)],
 )
 def test_bad_parameters_are_refused_by_name(ros, name, value):
     with pytest.raises(ValueError, match=name):

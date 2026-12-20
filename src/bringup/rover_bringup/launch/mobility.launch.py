@@ -8,11 +8,11 @@ ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy arm:=true
 ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort \\
     lockstep:=true link:=rover
 
-The drive nodes and wheel_boards are the same everywhere. Only the board side changes: the real
-rover has the board nodes of rover_can_boards, which hardware.launch.py starts (run it beside
-this launch: ros2 launch rover_bringup hardware.launch.py), a simulator has its adapter, which
-emulates the wheel boards on the same topics (hw/<w>/command in, hw/<w>/state and hw/<w>/health
-out). The adapter and its settings file are in the target's package: rover_gazebo or rover_unity.
+The drive nodes are the same everywhere. Only the wheel side changes: the real rover has
+wheel_joints of rover_joints, which commands the board nodes of rover_can_boards (hardware.launch.py
+starts them: run it beside this launch) and turns their states into joint states, a simulator has
+its adapter, which takes mobility/effort_cmd and publishes mobility/joint_states in the same way.
+The adapter and its settings file are in the target's package: rover_gazebo or rover_unity.
 The mock target has its own launch, rover_fakes mock.launch.py.
 
 This file only composes: it decides the files, names and clock of each part, and includes the launch
@@ -21,17 +21,16 @@ mobility_nodes.launch.py, rover_teleop teleop.launch.py, rover_description descr
 with arm:=true rover_arm_control arm_nodes.launch.py, and the simulator's adapter launch). It starts
 no hardware: the CAN buses and the board nodes are hardware.launch.py's. The arguments each of them
 takes are those of NodeSettings in rover_node_kit. twist_mux (configs/mobility/mux.yaml) and
-wheel_boards are started here. The wrist, the link base, the shoulder and the elbow are commanded
+wheel_joints are started here. The wrist, the link base, the shoulder and the elbow are commanded
 by arm_boards of rover_arm_control, which arm:=true starts, through their board nodes.
 
 Every target also runs the brake (rover_safety), twist_mux (configs/mobility/mux.yaml:
 cmd_vel_teleop and cmd_vel_nav into cmd_vel) and model_joints (joint_states of the model).
 robot_state_publisher runs here, except for gazebo, where sim.launch.py starts it with the
 simulator's model. The transform odom -> base_footprint is wheel_odometry's where no state estimator
-runs (publish_tf in the target's file). The wheels of every target are wheel_boards of
-rover_drive_control, which commands the board nodes <w>_board of the real rover or the board
-emulator of a simulator, with the wheel_boards block of the target's file (the real rover's:
-configs/mobility/targets/real_drive.yaml). Parameters load in the order
+runs (publish_tf in the target's file). The real rover's wheels are wheel_joints of rover_joints,
+with the files of configs/joints/mobility (wheels.yaml, calibration/sensors.yaml and
+calibration/filter.yaml); a simulator's are its adapter, with the target's file. Parameters load in the order
 configs/mobility/limits.yaml, the drive node's own file in configs/mobility/nodes, the domain's
 file, extra_params, the clock (use_sim_time), then the files this launch writes for a value that has
 to win: remote for the wheel loops and the health node, publish_tf false for the odometry, the
@@ -97,9 +96,9 @@ DOMAINS = {
         "rover_gazebo", "gazebo_adapter.py", "gazebo_adapter", "gazebo_drive.yaml", True
     ),
     "real": Target(
-        "rover_drive_control",
-        "wheel_boards",
-        "wheel_boards",
+        "rover_joints",
+        "wheel_joints",
+        "wheel_joints",
         "real_drive.yaml",
         False,
         odometry=True,
@@ -340,10 +339,9 @@ def simulation(plan):
 
 
 def adapter(plan):
-    """wheel_boards, and the board emulator of a simulator: its package's launch file."""
-    boards = RestartableNode.actions(lambda: wheel_boards(params_of(plan), plan.remaps))
+    """wheel_joints on the real rover, the adapter of a simulator: its package's launch file."""
     if plan.domain == "real":
-        return boards
+        return RestartableNode.actions(lambda: wheel_joints(joints_params(plan), plan.remaps))
     target = plan.target
     # unity setpoint and twist: Unity runs the wheel loops or follows cmd_vel, so no effort goes out
     sent = (
@@ -352,7 +350,6 @@ def adapter(plan):
         else plan.stepped
     )
     return [
-        *boards,
         include(
             target.package,
             target.launch_file,
@@ -364,11 +361,18 @@ def adapter(plan):
     ]
 
 
-def params_of(plan):
-    """The parameter entries of wheel_boards, a later file winning: the limits, the target's file,
-    extra_params, then the clock."""
-    files = [limits_file(), *plan.overrides]
-    return [*files, {"use_sim_time": plan.sim_time}]
+JOINT_FILES = (
+    "joints/mobility/wheels.yaml",
+    "joints/mobility/calibration/sensors.yaml",
+    "joints/mobility/calibration/filter.yaml",
+)
+
+
+def joints_params(plan):
+    """The parameter entries of wheel_joints, a later file winning: the wheel files of
+    configs/joints/mobility, extra_params (the files after the target's own), then the clock."""
+    files = [str(ConfigFiles().path(name)) for name in JOINT_FILES]
+    return [*files, *plan.overrides[1:], {"use_sim_time": plan.sim_time}]
 
 
 def drive(plan):
@@ -497,12 +501,12 @@ def mux(remaps):
     )
 
 
-def wheel_boards(params, remaps):
-    """wheel_boards of rover_drive_control, the wheels of every target."""
+def wheel_joints(params, remaps):
+    """wheel_joints of rover_joints, the wheels of the real rover."""
     return Node(
-        package="rover_drive_control",
-        executable="wheel_boards",
-        name="wheel_boards",
+        package="rover_joints",
+        executable="wheel_joints",
+        name="wheel_joints",
         output="screen",
         parameters=params,
         remappings=remaps,

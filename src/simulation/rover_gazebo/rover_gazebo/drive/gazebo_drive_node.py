@@ -1,10 +1,10 @@
-"""The Gazebo adapter of the drive stack: it emulates the wheel boards on the simulator's joints.
+"""The Gazebo adapter of the drive stack: efforts in, the simulator's joints out.
 
 ros2 run rover_gazebo gazebo_adapter.py, with config/gazebo_drive.yaml.
 
-The board commands (hw/<w>/command) go through the DC motor model to a torque on
+The efforts (mobility/effort_cmd) become duties, go through the DC motor model to a torque on
 steer_pid_controller/commands and wheel_pid_controller/commands, and the simulator's joint states
-come back as the boards' states (hw/<w>/state) and health, at update_rate. With back_emf_in_physics
+come back as mobility/joint_states and mobility/joint_health, at update_rate. With back_emf_in_physics
 the torque sent is the one of the duty alone, and the back-EMF is the damping of the joint in the
 robot model: the physics applies it without delay, as a real motor does. Joint names and signs come
 from the rover geometry. The simulator launch spawns those effort controllers active;
@@ -12,7 +12,7 @@ switch_controllers:=true makes the adapter activate them itself and hold zero to
 """
 
 from rclpy.qos import qos_profile_sensor_data
-from rover_drive_adapter_kit.emulation.wheel_board_emulator import WheelBoardEmulator
+from rover_drive_adapter_kit.simulator.simulator_adapter import SimulatorAdapter
 from rover_drive_joints.joint_names import JOINTS
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_motor_model.motor_parameters import MotorParameters
@@ -27,14 +27,14 @@ from rover_gazebo.drive.joint_torques import JointTorques
 from rover_gazebo.drive.suspension_relay import SuspensionRelay
 
 
-class GazeboDriveNode(WheelBoardEmulator):
+class GazeboDriveNode(SimulatorAdapter):
     """The node `gazebo_adapter`. Zero torque until the controllers are active, and on exit.
 
     NodeProcess.run(GazeboDriveNode, on_exit=GazeboDriveNode.stop_joints)
     """
 
     SETTINGS_FILE = "config/gazebo_drive.yaml of rover_gazebo"
-    PUBLISH_ON_INGEST = False  # the simulator reports at the physics rate: states at update_rate
+    PUBLISH_ON_INGEST = False  # the simulator reports at the physics rate: joints at update_rate
 
     def __init__(self, **node_kwargs):
         geometry = GeometryLoader.load(GeometryLoader.default_path())
@@ -74,8 +74,9 @@ class GazeboDriveNode(WheelBoardEmulator):
         )
         self.create_timer(1.0 / self.rate, self.step)
 
-    def on_command(self, stamp):
-        """Apply a new command at once."""
+    def on_effort(self, msg):
+        """Apply a new effort at once."""
+        super().on_effort(msg)
         self.apply()  # waiting for the next tick would be delay inside the wheel loops
 
     def ingest(self, topic, msg):
@@ -84,8 +85,8 @@ class GazeboDriveNode(WheelBoardEmulator):
         self.suspension.take(msg)
 
     def step(self):
-        """One tick: publish the board states and command the torques."""
-        self.publish_states()
+        """One tick: publish the joints and command the torques."""
+        self.publish_feedback()
         self.suspension.publish()
         self.apply()
 

@@ -15,7 +15,7 @@ LAUNCH = "src/bringup/rover_bringup/launch/mobility.launch.py"
 FAKES = "src/tests/support/rover_fakes/launch/"
 SAFETY = "src/controls/safety/rover_safety/launch/safety.launch.py"
 TELEOP = "src/controls/teleop/rover_teleop/launch/teleop.launch.py"
-HERE = ("twist_mux", "wheel_boards")  # nodes that mobility.launch.py starts itself
+HERE = ("twist_mux", "wheel_joints")  # nodes that mobility.launch.py starts itself
 HANDLED = {"rover_drive_control", "rover_safety", "rover_teleop"}
 
 
@@ -25,7 +25,7 @@ class StaticDump:
     The mobility launch plan (rover_bringup mobility.launch.py, with the mock and bench wrappers of
     rover_fakes) runs with its launch arguments at their defaults and domain set to the target. Each
     include it makes for rover_drive_control, rover_safety or rover_teleop, twist_mux and
-    wheel_boards, is turned into a node with the files NodeSettings, PackageFiles and
+    wheel_joints, is turned into a node with the files NodeSettings, PackageFiles and
     TeleopFiles would give it. Adapters, the simulator, robot_state_publisher and the state
     estimator are listed as `not_dumped`.
 

@@ -29,7 +29,7 @@ mock_spec.loader.exec_module(mock)
 TARGETS = {**mobility.DOMAINS, **mock.MockStack().targets}
 
 CORE = ["swerve_kinematics", "wheel_controller", "mobility_health", "wheel_odometry"]
-# the package launch file of each target's adapter; the real rover's wheel_boards is a node
+# the package launch file of each target's adapter; the real rover's wheel_joints is a node
 ADAPTER_FILE = {
     "gazebo": "rover_gazebo/adapter.launch.py",
     "unity": "rover_unity/adapter.launch.py",
@@ -109,15 +109,17 @@ def test_every_target_runs_the_same_core_with_the_shared_files(monkeypatch, doma
 @pytest.mark.parametrize("domain", list(TARGETS))
 def test_each_target_has_its_own_adapter(monkeypatch, domain):
     seen = started(monkeypatch, domain)
-    # wheel_boards of rover_drive_control on every target, with the target's file and clock
-    node = seen.nodes["wheel_boards"]
-    assert node["package"] == "rover_drive_control" and node["executable"] == "wheel_boards"
-    names = [Path(p).name for p in node["parameters"] if isinstance(p, str)]
-    assert names == ["limits.yaml", Path(TARGETS[domain].settings).name]
-    assert node["parameters"][-1] == {"use_sim_time": domain == "gazebo"}
+    if domain == "real":  # wheel_joints of rover_joints, with the wheel files of configs/joints
+        node = seen.nodes["wheel_joints"]
+        assert node["package"] == "rover_joints" and node["executable"] == "wheel_joints"
+        names = [Path(p).name for p in node["parameters"] if isinstance(p, str)]
+        assert names == ["wheels.yaml", "sensors.yaml", "filter.yaml"]
+        assert node["parameters"][-1] == {"use_sim_time": False}
+    else:
+        assert "wheel_joints" not in seen.nodes
     if domain == "real":  # the board nodes of rover_can_boards are its boards
         assert not set(ADAPTER_FILE.values()) & set(seen.includes)
-    else:  # the simulator's adapter emulates the wheel boards
+    else:  # the simulator's adapter takes the efforts and gives the joints
         assert ADAPTER_FILE[domain] in seen.includes
         # the adapter's launch file owns the settings file: only the files after it are given
         assert seen.files(ADAPTER_FILE[domain]) == []
@@ -268,15 +270,15 @@ def test_every_target_starts_the_brake_owner_without_a_teleop(monkeypatch, domai
     assert TELEOP not in seen.includes
 
 
-def test_the_real_wheels_are_wheel_boards_with_the_one_target_file(monkeypatch, tmp_path):
+def test_the_real_wheels_are_wheel_joints_with_the_files_of_the_joints_folder(monkeypatch, tmp_path):
     extra = tmp_path / "extra.yaml"
-    extra.write_text("wheel_boards:\n  ros__parameters:\n    source_timeout: 0.2\n")
-    node = started(monkeypatch, "real", extra_params=str(extra)).nodes["wheel_boards"]
+    extra.write_text("wheel_joints:\n  ros__parameters:\n    source_timeout: 0.2\n")
+    node = started(monkeypatch, "real", extra_params=str(extra)).nodes["wheel_joints"]
     names = [Path(p).name for p in node["parameters"] if isinstance(p, str)]
-    assert names == ["limits.yaml", "real_drive.yaml", "extra.yaml"]
+    assert names == ["wheels.yaml", "sensors.yaml", "filter.yaml", "extra.yaml"]
     assert node["parameters"][-1] == {"use_sim_time": False}
-    real = Path(next(p for p in node["parameters"] if "real_drive" in str(p)))
-    assert real.parent.name == "targets"
+    first = Path(next(p for p in node["parameters"] if "wheels.yaml" in str(p)))
+    assert first.parent.name == "mobility" and first.parent.parent.name == "joints"
 
 
 def test_the_mobility_launch_offers_no_mock_and_asks_for_the_domain():
@@ -304,7 +306,7 @@ def test_drive_nodes_starts_the_loops_without_swerve_kinematics(monkeypatch):
     # another program sends the wheel setpoints itself
     seen = started(monkeypatch, "real", drive_nodes="wheel_controller,mobility_health")
     assert seen.drive_nodes() == ["wheel_controller", "mobility_health"]
-    assert "wheel_boards" in seen.nodes and SAFETY in seen.includes
+    assert "wheel_joints" in seen.nodes and SAFETY in seen.includes
 
 
 def test_empty_drive_nodes_starts_every_drive_node_of_the_target(monkeypatch):

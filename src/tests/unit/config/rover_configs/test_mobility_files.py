@@ -101,18 +101,22 @@ def test_no_file_sets_a_brake_timeout():
                 assert "brake_timeout" not in block["ros__parameters"], (path.name, node)
 
 
-def test_the_wheel_boards_hold_the_health_pair():
-    wheel_boards = blocks("mobility/targets/real_drive.yaml")["wheel_boards"]["ros__parameters"]
-    assert (wheel_boards["require_health"], wheel_boards["health_timeout"]) == (True, 2.0)
+def test_the_wheel_joints_hold_the_health_pair():
+    joints = blocks("joints/mobility/wheels.yaml")["wheel_joints"]["ros__parameters"]
+    assert (joints["require_health"], joints["health_timeout"]) == (True, 2.0)
     assert not (REPO / "configs/mobility/board_health.yaml").exists()
 
 
 def test_the_real_target_is_one_file_with_a_block_per_node():
     real = blocks("mobility/targets/real_drive.yaml")
-    assert sorted(real) == ["wheel_boards", "wheel_controller", "wheel_odometry"]
-    given = real["wheel_boards"]["ros__parameters"]
-    assert {"source_timeout", "feedback_max_wait", "steer_rate_window"} <= set(given)
-    assert {"update_rate", "command_depth", "brake_hold", "max_duty"} <= set(given)
+    assert sorted(real) == ["wheel_controller", "wheel_odometry"]
+
+
+def test_the_wheel_hardware_is_in_the_joints_folder_only():
+    given = blocks("joints/mobility/wheels.yaml")["wheel_joints"]["ros__parameters"]
+    assert {"source_timeout", "feedback_max_wait", "drive_rate_window"} <= set(given)
+    assert {"update_rate", "command_depth", "max_duty", "steer", "drive"} <= set(given)
+    assert {"encoder_counts_per_motor_turn", "gear_ratio"} <= set(given["drive"])
 
 
 def test_the_joint_plants_are_in_the_plant_package_and_not_in_the_motors_file():

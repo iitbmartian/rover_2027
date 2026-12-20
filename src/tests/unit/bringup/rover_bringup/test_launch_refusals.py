@@ -34,8 +34,8 @@ def started(launch, **given):
 @pytest.mark.parametrize(
     "name,argument,block,new",
     [
-        ("mobility", "extra_params", "can_adapter", "wheel_boards"),
-        ("mobility", "extra_params", "drive_actuator", "wheel_boards"),
+        ("mobility", "extra_params", "can_adapter", "wheel_joints"),
+        ("mobility", "extra_params", "drive_actuator", "wheel_joints"),
     ],
 )
 def test_a_file_with_an_old_node_block_stops_the_launch(tmp_path, name, argument, block, new):

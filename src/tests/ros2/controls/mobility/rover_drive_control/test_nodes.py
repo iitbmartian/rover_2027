@@ -16,11 +16,8 @@ from rover_drive_control.settings import PackageFiles
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
 from rover_drive_joints.joint_names import JOINTS, STEER_JOINTS
 from rover_drive_joints.messages.joint_state_msg import JointStateMsg
-from rover_drive_joints.messages.wheel_feedback_msg import WheelFeedbackMsg
-from rover_msgs.msg import WheelModuleState
 from rover_msgs.srv import SetSteerMode
 from rover_node_kit.node.qos import LATCHED
-from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import Probe, wait_for
 from std_msgs.msg import Bool
 
@@ -178,12 +175,9 @@ def test_nan_feedback_stops_the_controller(controller):
     last_effort(controller)
     controller.inputs.feedback_time = {}
     stamp = controller.get_clock().now().to_msg()
-    modules = [
-        {"wheel": w, "flags": 3, "steer_position": math.nan, "drive_velocity": math.nan}
-        for w in WHEELS
-    ]
-    pos, vel, present = WheelFeedbackMsg.to_dicts(WheelFeedbackMsg.make(stamp, 1, 1, modules))
-    controller.on_feedback(pos, vel, present, stamp)
+    msg = JointStateMsg.make(stamp, JOINTS, position=[math.nan] * 8, velocity=[math.nan] * 8)
+    pos, vel, _ = JointStateMsg.to_dicts(msg)
+    controller.on_feedback(pos, vel, JointStateMsg.usable(pos, vel, msg.name), stamp)
     assert last_effort(controller) == [0.0] * 8
     assert controller.state == "feedback_stale"
 
@@ -314,7 +308,7 @@ def test_a_bad_covariance_is_refused(ros):
         build(WheelOdometryNode, twist_covariance=[0.1, math.nan, 0.1])
 
 
-@pytest.mark.parametrize("name, value", [("remote", True), ("feedback_msg", "joint_states")])
+@pytest.mark.parametrize("name, value", [("remote", True)])
 def test_settings_read_at_start_cannot_be_changed_later(ros, name, value):
     node = build(WheelControllerNode, steer__kp=3.0)
     try:
@@ -349,11 +343,9 @@ def test_a_zero_command_timeout_still_means_off(ros):
 
 
 def absurd_feedback(value):
-    flags = WheelModuleState.STEER_VALID | WheelModuleState.DRIVE_VALID
-    modules = [
-        {"wheel": w, "flags": flags, "steer_position": 0.0, "drive_velocity": value} for w in WHEELS
-    ]
-    return WheelFeedbackMsg.make(Time().to_msg(), 1, 1, modules)
+    return JointStateMsg.make(
+        Time().to_msg(), JOINTS, position=[0.0] * 8, velocity=[0.0] * 4 + [value] * 4
+    )
 
 
 @pytest.mark.parametrize("bad", [1e308, -3.4e38, 1e30])
@@ -362,8 +354,9 @@ def test_absurd_wheel_feedback_does_not_move_the_odometry_pose(ros, bad):
     node.pub = Sink()
     try:
         for value in (0.0, bad, bad, 0.0, 0.0):
-            pos, vel, present = WheelFeedbackMsg.to_dicts(absurd_feedback(value))
-            node.on_feedback(pos, vel, present, Time().to_msg())
+            msg = absurd_feedback(value)
+            pos, vel, _ = JointStateMsg.to_dicts(msg)
+            node.on_feedback(pos, vel, JointStateMsg.usable(pos, vel, msg.name), Time().to_msg())
             time.sleep(0.01)
         assert node.odometry.pose == Pose()
     finally:

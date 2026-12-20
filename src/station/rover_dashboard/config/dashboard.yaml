@@ -3,7 +3,7 @@
 topics:                      # relative ROS names
   brake: safety/brake        # latched Bool, true: the brake holds the wheels
   steer_mode: mobility/steer_mode
-  wheel_feedback: mobility/wheel_feedback
+  joint_states: mobility/joint_states   # the steering angle and the wheel speed of each wheel
   wheel_odom: mobility/wheel_odom
   cmd_vel: cmd_vel
   can_health: can/can0/health   # drive bus: the wheels

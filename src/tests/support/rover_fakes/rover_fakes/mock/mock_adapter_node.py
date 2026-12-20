@@ -1,8 +1,8 @@
-"""Wheel board emulator without a simulator: each joint is a DC motor driving an inertia.
+"""Drive adapter without a simulator: each joint is a DC motor driving an inertia.
 
-The board commands (hw/<w>/command) are the motor duties, and the joints come out as the boards'
-states (hw/<w>/state) and health. Good for tests and pipeline checks, it is not physics of the
-rover.
+The efforts (mobility/effort_cmd) become the motor duties, and the joints come out as
+mobility/joint_states and mobility/joint_health. Good for tests and pipeline checks, it is not
+physics of the rover.
 ros2 launch rover_fakes mock.launch.py starts it with the drive stack.
 """
 
@@ -10,7 +10,7 @@ import math
 import random
 from dataclasses import replace
 
-from rover_drive_adapter_kit.emulation.wheel_board_emulator import WheelBoardEmulator
+from rover_drive_adapter_kit.adapter_node import AdapterNode
 from rover_drive_joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
 from rover_motor_model.joint_plant import JointPlant
 from rover_motor_model.motor_parameters import MotorParameters
@@ -25,14 +25,13 @@ from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.values.rover_values import RoverValues
 
 
-class MockAdapterNode(WheelBoardEmulator):
-    """The node `mock_adapter`: eight simulated motors behind the wheel boards' topics.
+class MockAdapterNode(AdapterNode):
+    """The node `mock_adapter`: eight simulated motors behind the drive's topics.
 
     NodeProcess.run(MockAdapterNode)
     """
 
     SETTINGS_FILE = "config/mock_drive.yaml of rover_fakes"
-    INGESTS_JOINT_STATES = False  # the plants are the joints
 
     def __init__(self, **node_kwargs):
         super().__init__("mock_adapter", **node_kwargs)
@@ -74,6 +73,7 @@ class MockAdapterNode(WheelBoardEmulator):
                 self.pos[joint] = self._noisy(plant.pos, self.pos_noise)
                 self.vel[joint] = plant.vel
                 continue
+            self.drive_pos[joint] = plant.pos
             speed = self._noisy(plant.vel, self.vel_noise)
             if self.counts:
                 resolution = 2 * math.pi / self.counts / self.dt  # one count per period
@@ -82,7 +82,7 @@ class MockAdapterNode(WheelBoardEmulator):
         now = self.get_clock().now()
         self.src_time = dict.fromkeys(self.plants, now)
         self.mark_new(self.plants)  # every tick is a new simulated measurement
-        self.publish_states()
+        self.publish_feedback()
 
 
 def main():

@@ -65,7 +65,7 @@ def test_a_process_partly_up_without_a_way_to_start_the_rest_is_refused(rig):
 
 
 def test_a_launch_that_would_start_a_running_node_again_is_refused(rig):
-    rig.world.nodes += ["wheel_controller", "mobility_health", "wheel_boards", "twist_mux"]
+    rig.world.nodes += ["wheel_controller", "mobility_health", "wheel_joints", "twist_mux"]
     rig.world.nodes += ["brake", "robot_state_publisher", "model_joints"]
     assert rig.runner.up(["drive"]) == 1
     assert rig.world.started == []

@@ -15,46 +15,17 @@ wheel_controller:
     steer: {kp: 3.9, ki: 2.45, kd: 0.15, kr: 0.61, i_limit: 0.6, deadzone: 0.002}
     drive: {kp: 0.05, ki: 0.6, kd: 0.0, kv: 0.19, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
 
-# The wheel boards: the efforts of wheel_controller become duties for the adapter below, and the
-# states and health it publishes become the wheel feedback.
-wheel_boards:
+# The drive adapter of this target: efforts in, the joints out.
+gazebo_adapter:
   ros__parameters:
-    feedback_source: gazebo
-    update_rate: 200.0
-    send_on_arrival: true
-    min_send_interval: 0.004
-    repeat_after: 0.005
-    effort_timeout: 0.25
-    brake_hold: false
+    # the effort of wheel_controller becomes a duty here, as wheel_joints does it on the real rover
+    effort_timeout: 0.25        # s without an effort, then every duty is zero
     max_duty: 1.0               # largest duty
     deadband: 0.0               # effort needed to overcome static friction
     start_effort: 0.001         # an effort from this size turns the duty on
     stop_effort: 0.001          # and one below this turns it off, in between it holds (no chatter)
-    publish_on_new_data: false
-    feedback_on_complete: true
-    feedback_max_wait: 0.03
-    max_stamp_offset: 0.5
-    source_timeout: 0.15        # s, a wheel with no state this long is dropped
-    steer_rate_window: 0.02     # s over which the steering rate is taken from the angle
-    require_health: true
-    health_timeout: 2.0
-    restart_delay: 0.5          # s from the first change of a restart parameter to the restart
-    state_depth: 5
-    command_depth: 1
-    topics:
-      command: hw/{w}/command
-      state: hw/{w}/state
-      health: hw/{w}/health
-    wheel:
-      steer_motor: motor1
-      drive_motor: motor2
-
-# Emulates the four wheel boards on the simulator's joints.
-gazebo_adapter:
-  ros__parameters:
+    source_timeout: 0.15        # s, a joint with no data this long is left out
     update_rate: 200.0          # Hz of the board states and the torque commands
-    command_timeout: 0.2        # s, an older board command counts as zero duty, as on the board
-    health_period: 0.5          # s between the boards' health reports
     feedback_topic: gz/joint_states     # joint_state_broadcaster, remapped by sim.launch.py
     suspension_joints: [FLS_joint, FRS_joint, BLS_joint, BRS_joint]   # read by gazebo_adapter itself (SuspensionRelay); model_joints has its own copy in model.yaml
     command_order: [fl, fr, bl, br]     # the joint order in controllers.yaml

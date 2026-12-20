@@ -9,8 +9,8 @@ from rover_drive_control.health.mobility_health_node import MobilityHealthNode
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.settings import PackageFiles
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
-from rover_drive_joints.messages.wheel_feedback_msg import WheelFeedbackMsg
-from rover_msgs.msg import WheelFeedback, WheelModuleState
+from rover_drive_joints.joint_names import JOINTS
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import Probe, settle, wait_for
 from sensor_msgs.msg import JointState
@@ -18,42 +18,33 @@ from test_nodes import build
 
 pytestmark = pytest.mark.ros
 
-BOTH = WheelModuleState.STEER_VALID | WheelModuleState.DRIVE_VALID
 HEALTH = "mobility/health"
 
 
 class FakeAdapter(Probe):
-    """The adapter of a target: wheel feedback at 50 Hz for the wheels that are alive, and a
+    """The adapter of a target: joint states at 50 Hz for the wheels that are alive, and a
     record of the effort it receives. A test drops a wheel, or only its drive joint."""
 
     def __init__(self):
         super().__init__("fake_adapter")
         self.alive = set(WHEELS)
         self.drive_dead = set()
-        self._seq = 0
-        self._publisher = self.create_publisher(WheelFeedback, "mobility/wheel_feedback", 10)
+        self._publisher = self.create_publisher(JointState, "mobility/joint_states", 10)
         self.create_timer(0.02, self._send)
         self.listen("mobility/effort_cmd", JointState)
         self.listen(HEALTH, DiagnosticArray)
 
     def _send(self):
-        self._seq += 1
-        modules = [
-            {
-                "wheel": w,
-                "flags": BOTH & ~(WheelModuleState.DRIVE_VALID if w in self.drive_dead else 0),
-                # a value that is left out is NaN and the joint then never counts as fresh
-                "steer_position": 0.0,
-                "steer_velocity": 0.0,
-                "drive_velocity": 0.0,
-            }
-            for w in WHEELS
-            if w in self.alive
+        # a joint that is left out never counts as fresh
+        names = [
+            j
+            for j in JOINTS
+            if j.split("_")[0] in self.alive
+            and not (j.endswith("drive") and j.split("_")[0] in self.drive_dead)
         ]
         stamp = self.get_clock().now().to_msg()
-        self._publisher.publish(
-            WheelFeedbackMsg.make(stamp, WheelFeedback.SOURCE_MOCK, self._seq, modules)
-        )
+        zeros = [0.0] * len(names)
+        self._publisher.publish(JointStateMsg.make(stamp, names, position=zeros, velocity=zeros))
 
     def array(self):
         """The newest mobility/health message, or None."""

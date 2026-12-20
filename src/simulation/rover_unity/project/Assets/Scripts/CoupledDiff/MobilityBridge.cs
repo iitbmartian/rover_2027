@@ -112,11 +112,11 @@ public class MobilityBridge : MonoBehaviour
     public float driveMaxTorque = 300f;     // N m, joint side
 
     [Header("Setpoint mode: the same shaping and timeout as rover_drive_adapter_kit; unity.yaml names")]
-    [Tooltip("wheel_boards deadband (unity_drive.yaml): effort needed to overcome static friction.")]
+    [Tooltip("unity_adapter deadband (unity_drive.yaml): effort needed to overcome static friction.")]
     public float deadband = 0f;
-    [Tooltip("wheel_boards max_duty: the duty an effort of 1 gives.")]
+    [Tooltip("unity_adapter max_duty: the duty an effort of 1 gives.")]
     public float max_duty = 1f;
-    [Tooltip("wheel_boards effort_timeout, s: setpoints older than this give no effort.")]
+    [Tooltip("unity_adapter effort_timeout, s: setpoints older than this give no effort.")]
     public float effort_timeout = 0.25f;
     [Tooltip("unity_adapter start_effort: an effort from this size turns the duty on.")]
     public float start_effort = 0.001f;
@@ -673,7 +673,7 @@ public class MobilityBridge : MonoBehaviour
             wasRunning = false;
             return;
         }
-        // like effort_timeout of wheel_boards: setpoints gone quiet give no effort
+        // like effort_timeout of unity_adapter: setpoints gone quiet give no effort
         bool fresh = Mobility.DutyShape.Fresh(now - setpointTime, effort_timeout);
         if (!wasRunning) { ctl.Reset(); wasRunning = true; }   // fresh integrators, like wheel_controller
 

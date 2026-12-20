@@ -74,16 +74,16 @@ processes:
         args: [domain:=real, input:=none]
         # mobility.launch.py always starts the five nodes after the loops, so they are loops' own
         # until the launch is split (phase B)
-        nodes: [wheel_controller, mobility_health, wheel_boards, twist_mux, brake, robot_state_publisher, model_joints]
+        nodes: [wheel_controller, mobility_health, wheel_joints, twist_mux, brake, robot_state_publisher, model_joints]
         argument: drive_nodes
         selects: [wheel_controller, mobility_health]
         sim:
           gazebo:  # sim.launch.py has robot_state_publisher; the adapter is gazebo_adapter
             args: [domain:=gazebo]
-            nodes: [wheel_controller, mobility_health, gazebo_adapter, wheel_boards, twist_mux, brake, model_joints]
+            nodes: [wheel_controller, mobility_health, gazebo_adapter, twist_mux, brake, model_joints]
           unity:  # Unity runs the wheel loops (unity_control:=setpoint); the two nodes here judge them
             args: [domain:=unity, start_endpoint:=false]
-            nodes: [wheel_controller, mobility_health, unity_adapter, wheel_boards, twist_mux, brake, robot_state_publisher, model_joints]
+            nodes: [wheel_controller, mobility_health, unity_adapter, twist_mux, brake, robot_state_publisher, model_joints]
 
   drive:  # a velocity command moves the rover
     description: drive
@@ -95,15 +95,15 @@ processes:
         nodes: [swerve_kinematics, wheel_odometry]
         argument: drive_nodes
         # started by this launch whatever drive_nodes says; loops own them
-        also: [wheel_boards, twist_mux, brake, robot_state_publisher, model_joints]
+        also: [wheel_joints, twist_mux, brake, robot_state_publisher, model_joints]
         sim:
           gazebo:
             args: [domain:=gazebo]
             nodes: [swerve_kinematics]   # no wheel_odometry on gazebo (publish_odom auto)
-            also: [gazebo_adapter, wheel_boards, twist_mux, brake, model_joints]
+            also: [gazebo_adapter, twist_mux, brake, model_joints]
           unity:
             args: [domain:=unity, start_endpoint:=false]
-            also: [unity_adapter, wheel_boards, twist_mux, brake, robot_state_publisher, model_joints]
+            also: [unity_adapter, twist_mux, brake, robot_state_publisher, model_joints]
 
   arm:  # arm joint control
     description: arm control

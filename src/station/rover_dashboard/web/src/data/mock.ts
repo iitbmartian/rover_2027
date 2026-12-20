@@ -2,8 +2,7 @@
 // Scenario from the URL: ?scenario=link_lost or board_lost, the default is a healthy rover.
 import { config, limits } from "../config";
 import type { DataSource } from "./source";
-import type { BoardHealth, CameraAim, CameraAimRequest, CanHealth, Joy, ServiceReply, Twist, WheelFeedback } from "./types";
-import { DRIVE_VALID, STEER_VALID } from "./types";
+import type { BoardHealth, CameraAim, CameraAimRequest, CanHealth, Joy, ServiceReply, Twist, JointState } from "./types";
 
 export type Scenario = "normal" | "link_lost" | "board_lost";
 const COMMAND_TIMEOUT = 0.5; // s, as in rover_mobility
@@ -111,16 +110,17 @@ export class MockSource implements DataSource {
     this.emit(t.brake, { data: this.brake });
     this.emit(t.steer_mode, { data: this.mode });
     this.emit(t.wheel_odom, { pose: { ...this.pose }, twist: { linear: { x: vx, y: vy }, angular: { z: wz } } });
-    const feedback: WheelFeedback = {
-      modules: (["fl", "fr", "bl", "br"] as const).map((wheel) => ({
-        wheel,
-        steer_position: this.mode === "crab" ? Math.atan2(vy, vx || 1e-9) : 0,
-        drive_velocity: speed / WHEEL_RADIUS,
-        drive_current: 0.4 + speed * 1.8,
-        flags: lost(wheel) ? 0 : STEER_VALID | DRIVE_VALID,
-      })),
-    };
-    this.emit(t.wheel_feedback, feedback);
+    // as the real rover: nothing at all when a steering joint is missing, a drive joint left out
+    const wheels = (["fl", "fr", "bl", "br"] as const).filter((wheel) => !lost(wheel));
+    const steer = this.mode === "crab" ? Math.atan2(vy, vx || 1e-9) : 0;
+    if (wheels.length === 4) {
+      const joints: JointState = {
+        name: [...wheels.map((w) => `${w}_steer`), ...wheels.map((w) => `${w}_drive`)],
+        position: [...wheels.map(() => steer), ...wheels.map(() => 0)],
+        velocity: [...wheels.map(() => 0), ...wheels.map(() => speed / WHEEL_RADIUS)],
+      };
+      this.emit(t.joint_states, joints);
+    }
 
     const boards: BoardHealth[] = BOARDS.map(([name, node_id]) => {
       const state = this.stopped.has(name) ? 4 : lost(name) ? 3 : 1;

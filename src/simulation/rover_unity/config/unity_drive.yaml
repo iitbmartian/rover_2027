@@ -15,48 +15,20 @@ wheel_controller:
     steer: {kp: 5.5, ki: 1.0, kd: 0.04, kr: 0.15, i_limit: 0.4, deadzone: 0.002}
     drive: {kp: 0.1, ki: 0.6, kd: 0.0, kv: 0.0625, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
 
-# The wheel boards: the efforts of wheel_controller become duties for the adapter below, and the
-# states and health it publishes become the wheel feedback. In setpoint mode Unity shapes the effort
-# itself with the same values (MobilityBridge inspector), which Tools/Parity checks against this block
-# (deadband, max_duty, effort_timeout, start/stop_effort).
-wheel_boards:
+# The drive adapter of this target: efforts in, the joints out.
+unity_adapter:
   ros__parameters:
-    feedback_source: unity
-    update_rate: 100.0
-    send_on_arrival: true
-    min_send_interval: 0.004   # s, below physics_dt: in lockstep a held send would wait on a clock only the answer moves
-    repeat_after: 0.01
-    effort_timeout: 0.25
-    brake_hold: false
+    # In setpoint mode Unity shapes the effort itself with the same values (MobilityBridge
+    # inspector), which Tools/Parity checks against these (deadband, max_duty, effort_timeout,
+    # start/stop_effort).
+    # the effort of wheel_controller becomes a duty here, as wheel_joints does it on the real rover
+    effort_timeout: 0.25        # s without an effort, then every duty is zero
     max_duty: 1.0               # largest duty
     deadband: 0.0               # effort needed to overcome static friction
     start_effort: 0.001         # an effort from this size turns the duty on
     stop_effort: 0.001          # and one below this turns it off, in between it holds (no chatter)
-    publish_on_new_data: false
-    feedback_on_complete: true
-    feedback_max_wait: 0.05
-    max_stamp_offset: 0.5
-    source_timeout: 0.15        # s, a wheel with no state this long is dropped
-    steer_rate_window: 0.04     # s over which the steering rate is taken from the angle
-    require_health: true
-    health_timeout: 2.0
-    restart_delay: 0.5          # s from the first change of a restart parameter to the restart
-    state_depth: 5
-    command_depth: 1
-    topics:
-      command: hw/{w}/command
-      state: hw/{w}/state
-      health: hw/{w}/health
-    wheel:
-      steer_motor: motor1
-      drive_motor: motor2
-
-# Emulates the four wheel boards on Unity's joints.
-unity_adapter:
-  ros__parameters:
+    source_timeout: 0.15        # s, a joint with no data this long is left out
     update_rate: 100.0          # Hz of the effort array sent to Unity
-    command_timeout: 0.2        # s, an older board command counts as zero duty, as on the board
-    health_period: 0.5          # s between the boards' health reports
     link_timeout: 0.15          # s without unity/joint_states, then Unity counts as not connected
     feedback_topic: unity/joint_states
     effort_topic: unity/effort_cmd

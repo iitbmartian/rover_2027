@@ -546,10 +546,10 @@ services:
   - {name: /can_container/_container/unload_node, type: composition_interfaces/srv/UnloadNode, server: can_container, clients: []}
 actions: []
 outside_inputs:
-  /hw/fr/controls_command: wheel_boards of mobility.launch.py domain:=real
-  /hw/fl/controls_command: wheel_boards of mobility.launch.py domain:=real
-  /hw/br/controls_command: wheel_boards of mobility.launch.py domain:=real
-  /hw/bl/controls_command: wheel_boards of mobility.launch.py domain:=real
+  /hw/fr/controls_command: wheel_joints of mobility.launch.py domain:=real
+  /hw/fl/controls_command: wheel_joints of mobility.launch.py domain:=real
+  /hw/br/controls_command: wheel_joints of mobility.launch.py domain:=real
+  /hw/bl/controls_command: wheel_joints of mobility.launch.py domain:=real
   /hw/wrist/controls_command: arm_boards of rover_arm_control, with arm:=true
   /hw/base/controls_command: arm_boards of rover_arm_control, with arm:=true
   /hw/gripper/controls_command: arm_boards of rover_arm_control, with arm:=true

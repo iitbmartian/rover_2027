@@ -55,10 +55,10 @@ class FakeParamPage:
         ),
         ("Drive / Wheel loops", "enabled", True, ("wheel_loops",), LIVE, "loops on or off", None),
         (
-            "Drive / Wheel output",
+            "Wheel joints",
             "duty_limit",
             0.9,
-            ("wheel_boards",),
+            ("wheel_joints",),
             REBUILD,
             "largest duty",
             0.9,

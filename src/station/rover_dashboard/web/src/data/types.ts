@@ -9,16 +9,6 @@ export interface Odometry {
   twist: Twist;
 }
 
-export const STEER_VALID = 1;
-export const DRIVE_VALID = 2;
-export interface WheelModuleState {
-  wheel: "fl" | "fr" | "bl" | "br";
-  steer_position: number; // rad
-  drive_velocity: number; // rad/s
-  drive_current: number; // A
-  flags: number;
-}
-export interface WheelFeedback { modules: WheelModuleState[] }
 
 export const BOARD_STATES = ["Unknown", "Healthy", "Unhealthy", "Lost", "Stopped"] as const;
 export interface BoardHealth {
