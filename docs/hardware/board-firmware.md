@@ -41,7 +41,7 @@ Run with the wheels off the ground and the brake engaged, and release it only wh
 1. **Every wheel board answers.** `rover can status` shows every board healthy. Turn each wheel by hand: only its
    `hw/<board>/state` values change.
 2. **Every wheel is ready.** `ready` of each `hw/<board>/health` is true for all four wheels.
-3. **Angles are right.** The angles in `mobility/wheel_feedback` follow the real wheels in direction and settle within
+3. **Angles are right.** The angles in `mobility/joint_states` follow the real wheels in direction and settle within
    about 0.2 s.
 4. **No dropped samples.** `wheel_boards` does not warn about samples stamped far from the node clock.
 5. **A lost board stops its wheel alone.** With a small command driving, unplug one wheel board: `mobility/state` keeps
@@ -54,8 +54,8 @@ the channel is `can0` and not the virtual `vcan0`.
 ## Steering zero
 
 The wheel board sends the magnet count as it reads it. ROS takes the zero off with
-`configs/mobility/calibration/wheels.yaml`
-([how to measure it](../../src/controls/mobility/rover_drive_calibration/README.md)), so calibrating a wheel needs no
+`configs/joints/mobility/calibration/sensors.yaml`
+([how to measure it](../../src/hardware/joints/rover_joints/README.md#calibrate-a-wheel)), so calibrating a wheel needs no
 flashing.
 
 **Warning: only the limit switches stop the steering on the board.** The wheel firmware has no angle limit and ignores

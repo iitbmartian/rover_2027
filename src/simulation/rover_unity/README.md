@@ -6,7 +6,7 @@ other target (see `docs/structure/targets.md`).
 
 | Part | Does |
 |---|---|
-| `unity_adapter.py` | the wheel board emulator: Unity's joints to `hw/<w>/state` and `hw/<w>/health`, `hw/<w>/command` to Unity as efforts, IMU and ground truth relayed |
+| `unity_adapter.py` | the drive adapter: `mobility/effort_cmd` to Unity as efforts, Unity's joints to `mobility/joint_states` and `mobility/joint_health`, IMU and ground truth relayed |
 | `unity_endpoint.py` | the ROS-TCP server Unity connects to, with Nagle's algorithm off |
 | `launch/endpoint.launch.py` | starts the endpoint alone |
 
@@ -43,7 +43,7 @@ The launch starts the endpoint on `127.0.0.1:10000`. Use `ros_ip:=` to bind anot
 | Mode | ROS runs | ROS sends | Wheel loops |
 |---|---|---|---|
 | `setpoint` (default) | teleop, kinematics, `wheel_controller` with `remote: true`, adapter | `mobility/wheel_setpoints`, `mobility/controller_config`, `mobility/controller_enable` | in Unity, every physics step (a C# copy of the PID, tested against the Python one) |
-| `effort` | everything | `unity/effort_cmd` (the board duties) | in ROS, over TCP |
+| `effort` | everything | `unity/effort_cmd` (the duties) | in ROS, over TCP |
 | `twist` | teleop, adapter, `swerve_kinematics` (only for the steering modes) | `cmd_vel`, `mobility/steer_mode` | Unity's own servos |
 
 Unity renders at about 10 frames per second in the editor and handles ROS messages once per frame, so in
