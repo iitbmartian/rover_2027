@@ -1,5 +1,5 @@
-"""The files of configs/joints/mobility make the settings of every wheel, with nothing measured
-claimed as verified."""
+"""The files of configs/joints/mobility make the settings of every wheel. What a calibration
+writes is compared with the file, so a new calibration breaks no test."""
 
 import math
 from pathlib import Path
@@ -51,26 +51,23 @@ def test_every_wheel_gets_its_settings_from_the_files():
 
 
 def test_the_zeros_and_the_noise_are_those_of_each_wheel():
-    settings = read(shipped())
-    assert [settings[w].calibration.steer.magnet_zero for w in ("fr", "fl", "br", "bl")] == [
-        811,
-        3466,
-        2148,
-        989,
-    ]
-    assert settings["fr"].steer.noise.r_magnet == pytest.approx(3.311e-05)
-    assert settings["bl"].steer.noise.r_magnet == pytest.approx(2.955e-05)
-    assert settings["fl"].steer.noise.r_encoder == pytest.approx(2.353e-06)
+    values = shipped()
+    for i, wheel in enumerate(WHEELS):
+        values[f"sensors.{wheel}.steer.magnet_zero"] = 100 + i
+        values[f"steer_filter.{wheel}.r_magnet"] = 1.0e-5 * (1 + i)
+    settings = read(values)
+    for i, wheel in enumerate(WHEELS):
+        assert settings[wheel].calibration.steer.magnet_zero == 100 + i
+        assert settings[wheel].steer.noise.r_magnet == pytest.approx(1.0e-5 * (1 + i))
 
 
-def test_nothing_measured_is_claimed_and_the_coupling_starts_at_zero():
-    settings = read(shipped())
-    for wheel in WHEELS:
-        calibration = settings[wheel].calibration
-        assert not calibration.verified
-        assert calibration.drive.coupling == 0.0
-        assert calibration.steer.gyro_scale == 1.0
-        assert settings[wheel].steer.backlash == 0.0
+def test_a_wheel_is_verified_only_when_the_file_says_so_of_both_motors():
+    values = shipped()
+    for steer, drive in (("verified", "unverified"), ("unverified", "verified")):
+        values["sensors.fr.steer.status"], values["sensors.fr.drive.status"] = steer, drive
+        assert not read(values)["fr"].calibration.verified
+    values["sensors.fr.steer.status"] = values["sensors.fr.drive.status"] = "verified"
+    assert read(values)["fr"].calibration.verified
 
 
 def test_a_counts_per_turn_of_a_wheel_replaces_the_common_one():

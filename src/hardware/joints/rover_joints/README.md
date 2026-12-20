@@ -184,9 +184,12 @@ Work from the top. The steps `2  Signs` and `3  Steering sweep` stay grey until 
 
 | Step | Do | The rover does | Done when |
 |---|---|---|---|
-| `1  Zero`, buttons `Turn -`, `Turn +` and `Take` | Wheels off the ground. Press `<` or `>` for a small turn, `<<` or `>>` for a large one, until the wheel points straight ahead. Check it against a straight edge. Press `Take` | each turn button runs the steering at the duty in the box `Turn duty`, for 0.2 s or 1 s. The box starts at 0.2 (`turn` in `runs.yaml`) and a new value counts from the next press, for this wheel, until the window closes. On `Take` no motor: the window reads about 0.5 s of the magnet (it waits up to 3 s for samples) | `[x]` and `zero from the magnet at rest`; row `steer magnet_zero`; the right side says `Zero taken now: save it, and tick verified once the wheel was seen straight.` |
-| `2  Signs`, button `Run` | Wheels off the ground. Press `Run` | the steering turns 2 s each way at duty 0.1, then the drive the same. Each run returns to where it started | `[x]` and `signs from a short run of each motor`. Rows `steer magnet_sign`, `steer quad_sign`, `drive quad_sign`; the zero is taken again for the new magnet sign |
-| `3  Steering sweep`, button `Run` | Wheels off the ground, people clear. Press `Run`, wait | the steering goes to one end and back, three times, at duty 0.4, the drive still. A run ends when the steering stops for 1 s, a limit switch is pressed, or after 30 s | `[x]` and `sweep fitted`. Rows `steer harmonic_a1` to `harmonic_b2`, `backlash`, `gyro_sign`, `gyro_scale` and `drive coupling`. A report with the fit error is kept in the record folder as `<time>_<wheel>_sweep.csv` |
+| `1  Zero`, buttons `Turn -`, `Turn +` and `Take` | Wheels off the ground. Press `<` or `>` for a small turn, `<<` or `>>` for a large one, until the wheel points straight ahead. Check it against a straight edge. Press `Take` | each turn button runs the steering at the duty in the box `Duty`, 0.2 at the start, for 0.2 s or 1 s. On `Take` no motor: the window reads about 0.5 s of the magnet (it waits up to 60 s for samples) | `[x]` and `zero from the magnet at rest`; row `steer magnet_zero`; the right side says `Zero taken now: save it, and tick verified once the wheel was seen straight.` |
+| `2  Signs`, button `Run` | Wheels off the ground. Press `Run` | the steering turns 2 s each way at the duty in the box `Duty`, 0.1 at the start, then the drive the same. Each run returns to where it started | `[x]` and `signs from a short run of each motor`. Rows `steer magnet_sign`, `steer quad_sign`, `drive quad_sign`; the zero is taken again for the new magnet sign |
+| `3  Steering sweep`, button `Run` | Wheels off the ground, people clear. Press `Run`, wait | the steering goes to one end and back, three times, at the duty in the box `Duty`, 0.4 at the start, the drive still. A run ends when the steering stops for 1 s, a limit switch is pressed, or after 30 s | `[x]` and `sweep fitted`. Rows `steer harmonic_a1` to `harmonic_b2`, `backlash`, `gyro_sign`, `gyro_scale` and `drive coupling`. A report with the fit error is kept in the record folder as `<time>_<wheel>_sweep.csv` |
+
+Each step has its own box `Duty`, from 0.01 to 1 (full power). A new value counts from the next press, for this wheel,
+until the window closes. The boxes start at `turn.duty`, `signs.duty` and `sweep.duty` of `runs.yaml`.
 
 Then, for the wheel:
 
@@ -251,12 +254,14 @@ calibrate again: a new Save replaces the values. `runs.yaml` sets duties, times 
 | `the motor did not run: bench/run is not served: start the hardware and its Bench` | no Bench in this domain | start `hardware.launch.py`; same `ROS_DOMAIN_ID` |
 | `the motor did not run: the brake is engaged` | `safety/brake` is true | release the brake ([rover_teleop](../../../controls/teleop/rover_teleop/README.md#the-brake)) |
 | `the motor did not run: the rover is being driven: stop the drive first` | an effort above `stop_effort` arrived in the last second | stop the joystick or the controls; start the stack with `input:=none` |
-| `the motor did not run: fr sends no data: is its board running?` | no `hw/<w>/state` for 0.5 s | `ros2 topic hz hw/fr/state`; the board node and the bus |
+| under the running step: `no data from fr: the motor stands, trying for N s more` | no `hw/<w>/state` for 0.5 s: frames or the network were lost | wait: the step goes on by itself for the time it had left. `STOP ALL MOTORS` ends it |
+| `fr sent no data for 60 s: is its board running?` | the data stayed away for 60 s in all in this run (`retry_seconds` in `runs.yaml`) | `ros2 topic hz hw/fr/state`; the board node, the bus and the network |
+| `the motor did not run: stopped` | `STOP ALL MOTORS` was pressed | start the step again |
 | `the motor did not run: the Bench refused the run`, or another reason | the Bench ended the run | [rover_bench troubleshooting](../../rover_bench/README.md#troubleshooting) |
-| `too few samples of fr: is its board running?` | zero: fewer than 50 samples in 3 s | the board node |
-| a turn button of step 1 does not move the wheel, or moves it too far | the duty or the time of a press | change `Turn duty` in the window; to keep it, change `turn.duty` in `runs.yaml`. The times are `turn.small_seconds` and `turn.large_seconds` there |
-| `the magnet moved less than 50 counts`, `the encoder moved less than 50 counts` | signs: the motor did not turn the sensor | raise `signs.duty` in `runs.yaml`; check the motor and the sensor cable |
-| `the steering moved less than 0.05 of a turn in the sweep`, `N of 360 degrees were covered, 200 needed` | the steering is blocked or the duty too small | raise `sweep.duty`; free the wheel |
+| `too few samples of fr: is its board running?` | zero: fewer than 50 samples in 60 s | the board node |
+| a turn button of step 1 does not move the wheel, or moves it too far | the duty or the time of a press | change `Duty` in the window; to keep it, change `turn.duty` in `runs.yaml`. The times are `turn.small_seconds` and `turn.large_seconds` there |
+| `the magnet moved less than 50 counts`, `the encoder moved less than 50 counts` | signs: the motor did not turn the sensor | raise `Duty` of the step Signs; check the motor and the sensor cable |
+| `the steering moved less than 0.05 of a turn in the sweep`, `N of 360 degrees were covered, 200 needed` | the steering is blocked or the duty too small | raise `Duty` of the sweep; free the wheel |
 | `the wheel went all the way round, so its travel has no middle` | the steering has no end stop in reach | check the limit switches, or a wheel that turns freely |
 | `the quadrature hardly moved`, `the magnet moved X times what the quadrature did` | encoder cable, or wrong counts per turn in `wheels.yaml` | check the cable and the gear values |
 | `the error does not repeat` or `an error of N degrees is not believable` | the magnet error did not repeat between passes | repeat the sweep; check the magnet's distance and play |

@@ -33,16 +33,23 @@ class SensorWindow(CalibrationWindow):
     def _build_steps(self, part):
         super()._build_steps(part)
         session = part.session
-        self._duty = QtWidgets.QDoubleSpinBox()
-        self._duty.setRange(0.01, 1.0)
-        self._duty.setSingleStep(0.05)
-        self._duty.setValue(session.turn_duty)
-        self._duty.valueChanged.connect(partial(setattr, session, "turn_duty"))
-        self._panels["zero"].add_row(
-            QtWidgets.QLabel("Turn duty (0.01 to 1):"),
-            self._duty,
-            QtWidgets.QLabel(session.turn_times()),
-        )
+        self._duty = {key: self._duty_box(session, key) for key in session.duty}
+        for key, box in self._duty.items():
+            label = QtWidgets.QLabel("Duty (0.01 to 1):")
+            if key == "zero":  # its five buttons fill their row
+                self._panels[key].add_row(label, box, QtWidgets.QLabel(session.turn_times()))
+            else:
+                self._panels[key].add_beside(label, box)
+
+    @staticmethod
+    def _duty_box(session, key):
+        """The duty of a step, as the person sets it for this wheel."""
+        box = QtWidgets.QDoubleSpinBox()
+        box.setRange(0.01, 1.0)
+        box.setSingleStep(0.05)
+        box.setValue(session.duty[key])
+        box.valueChanged.connect(partial(session.duty.__setitem__, key))
+        return box
 
     def _actions(self, session):
         return {
