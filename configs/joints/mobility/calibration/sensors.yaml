@@ -8,7 +8,8 @@
 #   backlash               degrees of play in the steering gears, 0 until measured
 #   harmonic_a1, b1, a2, b2  AS5600 counts the magnet reads too much at the raw angle x:
 #                          a1 cos(x) + b1 sin(x) + a2 cos(2x) + b2 sin(2x). 0 until measured; the zero stays
-#   counts_per_turn        quadrature counts per turn of this motor's joint; 0: wheels.yaml
+#   counts_per_turn        quadrature counts per turn of this motor's joint, measured; 0: counted from
+#                          wheels.yaml (counts per motor turn x gear ratio)
 #   coupling               drive only: drive counts that one steering turn adds through the bevel gears.
 #                          0.0 until the window measures it; the drive count takes it out
 #   status, date, method   who measured it; "verified" only after a person ticked it in the window

@@ -12,6 +12,7 @@ from rover_node_kit.values.wheels import WHEELS
 pytestmark = pytest.mark.unit
 
 FOLDER = Path(__file__).resolve().parents[6] / "configs/joints/mobility"
+MOTORS = FOLDER.parents[2] / "src/description/rover_description/config/rover_motors.yaml"
 FILES = ("wheels.yaml", "calibration/sensors.yaml", "calibration/filter.yaml")
 
 
@@ -44,8 +45,8 @@ def test_every_wheel_gets_its_settings_from_the_files():
     settings = read(shipped())
     assert set(settings) == set(WHEELS)
     for wheel in WHEELS:
-        assert settings[wheel].steer.encoder_counts_per_rev == 16128.0
-        assert settings[wheel].drive.ticks_per_rev == 10562.0
+        assert settings[wheel].steer.encoder_counts_per_rev == pytest.approx(16128.0)
+        assert settings[wheel].drive.ticks_per_rev == pytest.approx(10562.16)
         assert settings[wheel].drive.average.new_weight == 0.05
 
 
@@ -79,7 +80,28 @@ def test_a_counts_per_turn_of_a_wheel_replaces_the_common_one():
     settings = read(values)
     assert settings["fr"].drive.ticks_per_rev == 10600.0
     assert settings["fr"].steer.encoder_counts_per_rev == 16000.0
-    assert settings["fl"].drive.ticks_per_rev == 10562.0
+    assert settings["fl"].drive.ticks_per_rev == pytest.approx(10562.16)
+
+
+def test_a_wheel_may_have_its_own_gear_ratio_or_counts_per_motor_turn():
+    values = shipped()
+    values["joints.bl_drive.gear_ratio"] = 400.0
+    values["joints.bl_steer.encoder_counts_per_motor_turn"] = 14.0
+    settings = read(values)
+    assert settings["bl"].drive.ticks_per_rev == pytest.approx(28.0 * 400.0)
+    assert settings["bl"].steer.encoder_counts_per_rev == pytest.approx(14.0 * 576.0)
+    assert settings["br"].drive.ticks_per_rev == pytest.approx(10562.16)
+
+
+def test_the_motor_model_and_the_wheel_files_agree_on_the_gear_ratios():
+    motors = yaml.safe_load(MOTORS.read_text(encoding="utf-8"))["rover_motors"]
+    values = shipped()
+    assert motors["drive_motor"]["gear_ratio"] == pytest.approx(
+        values["drive.gear_ratio"], rel=1e-3
+    )
+    assert motors["steer_motor"]["gear_ratio"] == pytest.approx(
+        values["steer.gear_ratio"], rel=1e-3
+    )
 
 
 @pytest.mark.parametrize(
@@ -87,6 +109,8 @@ def test_a_counts_per_turn_of_a_wheel_replaces_the_common_one():
     [
         ("sensors.fr.steer.magnet_zero", 5000, "sensors.fr.steer.magnet_zero"),
         ("sensors.fl.drive.coupling", math.nan, "sensors.fl.drive.coupling"),
+        ("drive.gear_ratio", 0.0, "drive.gear_ratio"),
+        ("steer.magnet_counts_per_turn", 1024.0, "steer.magnet_counts_per_turn"),
         ("drive_speed_new_weight", 1.5, "drive_speed_new_weight"),
         ("steer_filter.br.r_magnet", 0.0, "steer_filter.br.r_magnet"),
     ],

@@ -8,7 +8,7 @@ LIMIT_NAMES = (
     "cmd_vel_timeout",
     "rate_window",
 )
-START = ("rate_window", "publish_rate", "feedback_msg", "cmd_vel_stamped", "remote")
+START = ("rate_window", "publish_rate", "cmd_vel_stamped", "remote")
 
 
 class HealthParameterTable:

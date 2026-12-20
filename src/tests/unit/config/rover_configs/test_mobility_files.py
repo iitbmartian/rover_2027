@@ -59,8 +59,6 @@ def test_the_keys_two_nodes_repeat_agree():
     for key in ("zero_command", "cmd_vel_stamped"):
         assert health[key] == steering[key], key
     assert health["cmd_vel_timeout"] == steering["command_timeout"]
-    feedback = {node: node_parameters(node)["feedback_msg"] for node in tuned_files()}
-    assert len(set(feedback.values())) == 1, feedback
 
 
 def test_the_names_and_the_mux_load():

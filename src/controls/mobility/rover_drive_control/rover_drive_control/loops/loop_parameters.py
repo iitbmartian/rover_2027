@@ -9,7 +9,7 @@ TIMERS = ("update_rate", "diagnostics_rate", "state_rate")
 POSITIVE = (*TIMERS, "feedback_timeout", "setpoint_timeout", "stale_log_period")
 NOT_NEGATIVE = ("sync_max_dt", "steer_release", "remote_reset_time")
 SWITCHES = ("cos_scaling", "brake_hold", "stale_brake")
-START = ("remote", "remote_config_period", "sync_to_feedback", "feedback_msg")
+START = ("remote", "remote_config_period", "sync_to_feedback")
 
 
 class LoopParameterTable:

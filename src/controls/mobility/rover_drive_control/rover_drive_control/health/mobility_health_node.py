@@ -48,7 +48,7 @@ class MobilityHealthNode(Node):
     def __init__(self, **node_kwargs):
         super().__init__("mobility_health", **node_kwargs)
         read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
-        for name in (*NUMBERS, "feedback_msg", "cmd_vel_stamped", "remote"):
+        for name in (*NUMBERS, "cmd_vel_stamped", "remote"):
             read(name)
         NodeParameters.guard(self, NUMBERS, positive=POSITIVE)
         self._read = read

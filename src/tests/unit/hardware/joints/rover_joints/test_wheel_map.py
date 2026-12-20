@@ -4,8 +4,8 @@ import math
 
 import pytest
 from builtin_interfaces.msg import Time
-from rover_drive_control.boards.wheel_map import DutyCheck, WheelMap
 from rover_drive_joints.joint_names import JOINTS
+from rover_joints.wheels.wheel_map import DutyCheck, WheelMap
 from rover_msgs.msg import Stm32BoardState
 
 pytestmark = pytest.mark.unit
@@ -21,9 +21,11 @@ def test_each_duty_goes_to_its_motor():
 
 def test_the_motors_of_a_state_are_the_steering_and_the_drive_one():
     state = Stm32BoardState()
-    state.motor1.angle, state.motor2.velocity = 0.5, 2.0
+    state.motor1.encoder.count, state.motor2.encoder.count = 5.0, 7.0
     wheels = WheelMap("motor1", "motor2")
-    assert wheels.steer(state).angle == 0.5 and wheels.drive(state).velocity == 2.0
+    assert wheels.steer(state).encoder.count == 5.0 and wheels.drive(state).encoder.count == 7.0
+    swapped = WheelMap("motor2", "motor1")
+    assert swapped.steer(state).encoder.count == 7.0
 
 
 @pytest.mark.parametrize(

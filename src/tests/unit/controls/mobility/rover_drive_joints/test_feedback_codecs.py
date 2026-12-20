@@ -1,4 +1,4 @@
-"""The joint names and the wheel feedback and JointState codecs."""
+"""The joint names and the JointState codec."""
 
 import math
 
@@ -6,8 +6,6 @@ import pytest
 from builtin_interfaces.msg import Time
 from rover_drive_joints.joint_names import DRIVE_JOINTS, JOINTS, STEER_JOINTS
 from rover_drive_joints.messages.joint_state_msg import JointStateMsg
-from rover_drive_joints.messages.wheel_feedback_msg import WheelFeedbackMsg
-from rover_msgs.msg import WheelModuleState
 
 pytestmark = pytest.mark.unit
 
@@ -28,23 +26,8 @@ def test_joint_state_refuses_a_list_of_the_wrong_length():
         JointStateMsg.make(_stamp(), ["fl_steer"], position=[0.0, 1.0])
 
 
-def test_wheel_feedback_keeps_only_the_modules_flagged_valid():
-    modules = [
-        {"wheel": "fl", "flags": WheelModuleState.STEER_VALID, "steer_position": 0.2},
-        {"wheel": "fr", "flags": 0, "steer_position": 0.3},
-    ]
-    msg = WheelFeedbackMsg.make(_stamp(), 1, 7, modules)
-    pos, vel, fresh = WheelFeedbackMsg.to_dicts(msg)
-    assert pos == {"fl_steer": 0.2} and fresh == ["fl_steer"] and vel == {}
-
-
-def test_wheel_feedback_without_modules_is_empty():
-    msg = WheelFeedbackMsg.make(_stamp(), 1, 0, [])
-    assert WheelFeedbackMsg.to_dicts(msg) == ({}, {}, [])
-
-
 def test_a_left_out_value_never_counts_as_usable():
-    assert WheelFeedbackMsg.usable({"fl_steer": 0.0}, {}, ["fl_steer", "fl_drive"]) == ["fl_steer"]
+    assert JointStateMsg.usable({"fl_steer": 0.0}, {}, ["fl_steer", "fl_drive"]) == ["fl_steer"]
 
 
 def _stamp():

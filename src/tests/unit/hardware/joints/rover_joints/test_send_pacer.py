@@ -1,7 +1,7 @@
 """When wheel_boards sends: a fake clock drives the pacer and its one timer."""
 
 import pytest
-from rover_drive_control.boards.send_pacer import SendPacer
+from rover_joints.common.send_pacer import SendPacer
 
 pytestmark = pytest.mark.unit
 

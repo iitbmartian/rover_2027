@@ -23,11 +23,14 @@ class WheelMap:
     drive_motor: str
 
     def __post_init__(self):
-        for key, motor in (("steer_motor", self.steer_motor), ("drive_motor", self.drive_motor)):
+        for key, motor in (
+            ("steer.board_motor", self.steer_motor),
+            ("drive.board_motor", self.drive_motor),
+        ):
             if motor not in MOTORS:
-                raise ValueError(f"parameter wheel.{key} must be one of {MOTORS}, got {motor!r}")
+                raise ValueError(f"parameter {key} must be one of {MOTORS}, got {motor!r}")
         if self.steer_motor == self.drive_motor:
-            raise ValueError("parameters wheel.steer_motor and wheel.drive_motor must differ")
+            raise ValueError("parameters steer.board_motor and drive.board_motor must differ")
 
     def command(self, stamp, steer_duty, drive_duty):
         """The Stm32BoardCommand with each duty on its motor."""

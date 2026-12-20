@@ -88,7 +88,7 @@ class WheelControllerNode(Node):
     def __init__(self, **node_kwargs):
         super().__init__("wheel_controller", **OVERRIDABLE, **node_kwargs)
         read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
-        for name in (*NUMBERS, "feedback_msg"):
+        for name in NUMBERS:
             read(name)
         NodeParameters.guard(self, NUMBERS, positive=POSITIVE)
         self.remote = bool(read("remote"))

@@ -1,7 +1,7 @@
 """A wheel counts only while its board reports ready in a fresh health report."""
 
 import pytest
-from rover_drive_control.boards.board_gate import BoardGate
+from rover_joints.common.board_gate import BoardGate
 from rover_msgs.msg import BoardHeartbeat
 
 pytestmark = pytest.mark.unit

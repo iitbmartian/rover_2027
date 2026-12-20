@@ -8,6 +8,7 @@ import pytest
 from builtin_interfaces.msg import Time
 from rover_joints.calibration.wheel_calibration import MotorCalibration, WheelCalibration
 from rover_joints.wheels.drive.drive_counter import DriveCounterSettings
+from rover_joints.wheels.drive.speed_average import SpeedAverageSettings
 from rover_joints.wheels.wheel_track import WheelTrack, WheelTrackSettings
 from rover_msgs.msg import Stm32Encoder, Stm32Imu, Stm32MagneticEncoder, Stm32MotorState
 
@@ -239,3 +240,61 @@ def test_new_counts_per_turn_keep_the_position_of_the_wheel():
     track.configure(WheelTrackSettings(drive=DriveCounterSettings(ticks_per_rev=2000.0)))
     assert track.position == pytest.approx(position)
     assert track._drive_angle == pytest.approx(position / 2.0)
+
+
+AVERAGED = WheelTrackSettings(
+    drive=DriveCounterSettings(
+        ticks_per_rev=1000.0,
+        rate_window=0.04,
+        average=SpeedAverageSettings(new_weight=0.05, weight_period=0.01),
+    )
+)
+
+
+def test_the_averaged_speed_stays_flat_across_a_counter_wrap_and_the_board_clock_wraps():
+    track = WheelTrack(AVERAGED)
+    speeds, positions = [], []
+    for i in range(300):  # 3 s at 10 ms: the board clock wraps every 64 ms, the count at 65536
+        t = 10.0 + i * 0.010
+        track.take(t, *motors(t, count=65000 + 10 * i), ready=True)  # 1 turn/s at 1000/turn
+        speeds.append(track.speed)
+        positions.append(track.position)
+    flat = TURN
+    assert all(s == pytest.approx(flat) for s in speeds[6:])
+    assert positions[-1] == pytest.approx(
+        TURN * 10.0 * 299 / 1000.0
+    )  # the position is never averaged
+    steps = [b - a for a, b in zip(positions, positions[1:], strict=False)]
+    assert all(step == pytest.approx(TURN * 10.0 / 1000.0) for step in steps)
+
+
+def test_the_average_is_weighted_by_the_board_time_that_passed_not_by_the_frames():
+    track = WheelTrack(AVERAGED)
+    for i in range(60):  # a steady 1 turn/s
+        t = 10.0 + i * 0.010
+        track.take(t, *motors(t, count=10 * i), ready=True)
+    # then the wheel doubles its speed; two frames in three are lost
+    count, t = 590, 10.59
+    for _ in range(20):
+        t, count = t + 0.030, count + 60
+        track.take(t, *motors(t, count=count), ready=True)
+    lost_frames = track.speed
+    other = WheelTrack(AVERAGED)
+    for i in range(60):
+        t = 10.0 + i * 0.010
+        other.take(t, *motors(t, count=10 * i), ready=True)
+    count, t = 590, 10.59
+    for _ in range(60):  # the same change with every frame there
+        t, count = t + 0.010, count + 20
+        other.take(t, *motors(t, count=count), ready=True)
+    assert lost_frames == pytest.approx(other.speed, rel=1e-3)
+
+
+def test_a_counter_that_starts_again_after_a_long_gap_is_no_jump_of_the_position():
+    track = WheelTrack(AVERAGED)
+    run(track, 11, count=lambda i: 10 * i)
+    position = track.position
+    steer, drive = motors(20.0, count=3)  # 10 s later, the count is somewhere else entirely
+    track.take(20.0, steer, drive, ready=True)
+    assert track.position == pytest.approx(position)
+    assert track.speed is None  # no speed from a step that cannot be told

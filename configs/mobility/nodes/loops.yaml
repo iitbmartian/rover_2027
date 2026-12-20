@@ -15,7 +15,6 @@ wheel_controller:
     stale_log_period: 5.0       # s, a wheel's lost feedback is logged at most this often (a wheel that never reported is not logged)
     diagnostics_rate: 5.0       # Hz
     state_rate: 10.0            # Hz of mobility/state, which is also sent at every change
-    feedback_msg: wheel_feedback   # or joint_states, the plain mirror
     remote: false               # true: the loops run elsewhere, only publish their settings
     sync_to_feedback: false     # true: run the loops once per feedback message
     sync_max_dt: 0.25           # s, largest time step with sync_to_feedback

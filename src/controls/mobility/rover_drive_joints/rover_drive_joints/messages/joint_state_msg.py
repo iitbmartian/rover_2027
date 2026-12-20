@@ -33,9 +33,15 @@ class JointStateMsg:
         return pos, vel, eff
 
     @staticmethod
+    def usable(pos, vel, names):
+        """The joints that may count as fresh: a steering joint needs a usable angle, a drive joint
+        a usable speed. A value that was left out never counts."""
+        return [n for n in names if (n in pos if n.endswith("_steer") else n in vel)]
+
+    @staticmethod
     def mirror(stamp, names, pos, drive_pos, vel):
-        """The plain mirror of the wheel feedback: a steering joint's position is its angle, a
-        drive joint's the accumulated wheel angle. A value that is unknown is NaN."""
+        """The joints of the drive: a steering joint's position is its angle, a drive joint's the
+        accumulated wheel angle. A value that is unknown is NaN."""
         angles = [(pos if n.endswith("_steer") else drive_pos).get(n, math.nan) for n in names]
         speeds = [vel.get(n, math.nan) for n in names]
         return JointStateMsg.make(stamp, names, position=angles, velocity=speeds)

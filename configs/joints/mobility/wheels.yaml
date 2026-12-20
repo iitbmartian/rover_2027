@@ -1,5 +1,5 @@
 # The wheel hardware of the real rover, read by the node wheel_joints of rover_joints (the only node
-# that takes it): which board and motor is each joint, the signs, the counts per turn, the duty limits
+# that takes it): which board and motor is each joint, the signs, the counts per motor turn and gear ratios, the duty limits
 # and the timeouts. Read at start; a live value applies at once (the parameter table of wheel_joints
 # says which). The boards are in configs/can/, what was measured of the sensors in calibration/ beside
 # this file, the drive control in configs/mobility/.
@@ -31,15 +31,29 @@ wheel_joints:
       command: hw/{w}/controls_command  # an input of the board node's command mux
       state: hw/{w}/state
       health: hw/{w}/health
-    wheel:                     # the same for every wheel board
-      steer_motor: motor1      # its duty, its quadrature count, its magnet, its rate sensor and its limit switches
-      drive_motor: motor2      # its duty and its quadrature count
 
-    # The encoders. 7 pulses * 4 edges * 576 = 16128 and 5281.1 * 2 = 10562, from the team's fr wheel
-    # firmware code (docs/plans/2026-12-09-fr-wheel-firmware-review.md), still to be confirmed by
-    # electronics. A wheel's own measured value is counts_per_turn in calibration/sensors.yaml.
-    steer_counts_per_turn: 16128.0   # quadrature counts of one steering turn
-    drive_counts_per_turn: 10562.0   # quadrature counts of one wheel turn
+    # The two joints of every wheel, the same on all four; a wheel that differs gets the key under
+    # joints.<wheel>_<steer|drive> below. Counts per joint turn = encoder_counts_per_motor_turn *
+    # gear_ratio, unless calibration/sensors.yaml holds a measured counts_per_turn for the wheel
+    # (the sensor window writes it). All of it is live: wheel_joints takes a change at once.
+    steer:
+      board_motor: motor1      # its duty, quadrature count, magnet, rate sensor and limit switches
+      # firmware/stm32/WHEEL_FIRMWARE_CONTEXT.md line 55: 16128 counts per steering turn =
+      # 28 x 19.2 x 30 (28 counts per motor turn, a 19.2:1 gearbox, a 1:30 worm). Unverified,
+      # measured by the sensor window.
+      encoder_counts_per_motor_turn: 28.0
+      gear_ratio: 576.0        # 19.2 x 30, WHEEL_FIRMWARE_CONTEXT.md line 55; unverified, measured by the sensor window
+      magnet_counts_per_turn: 4096.0   # AS5600, 12 bit; the board reports the same as its range
+    drive:
+      board_motor: motor2      # its duty and its quadrature count
+      # firmware/stm32/Blackpill_Wheel_Node_1/Core/Inc/board_config.h line 19 (the same in all eight
+      # wheel projects): 28 counts per motor turn
+      encoder_counts_per_motor_turn: 28.0
+      # the same file, line 20: (1 + 46/17)^4 * 2 motor turns per wheel turn. 28 x 377.22 = 10562.16
+      # counts per wheel turn (WHEEL_FIRMWARE_CONTEXT.md line 54). Unverified, measured by the
+      # sensor window (turn the wheel 5 times by hand).
+      gear_ratio: 377.22
+
     drive_rate_window: 0.04    # s over which the drive speed is taken from the counts
     # A new drive speed counts 1/20 per 10 ms, so one reading is no jerk. The speed loop and the
     # odometry see a change about 0.2 s later: check the first drive with the wheels lifted.

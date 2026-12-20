@@ -60,15 +60,19 @@ class FakeWheelBoard:
     @staticmethod
     def _encoders():
         """The counts per turn of the sensors: the magnet's from rover_motors.yaml, the quadrature
-        ones from the wheel hardware's file (configs/joints/mobility/wheels.yaml), as the node reads."""
+        ones from configs/joints/mobility/wheels.yaml, where the node reads them."""
         wheels = ConfigFiles().path("joints/mobility/wheels.yaml").read_text(encoding="utf-8")
         found = yaml.safe_load(wheels)["wheel_joints"]["ros__parameters"]
+
+        def counts(kind):
+            return found[kind]["encoder_counts_per_motor_turn"] * found[kind]["gear_ratio"]
+
         return {
             "steer_mag_counts_per_rev": RoverValues.motors()["encoders"][
                 "steer_mag_counts_per_rev"
             ],
-            "steer_quad_counts_per_rev": found["steer_counts_per_turn"],
-            "drive_ticks_per_rev": found["drive_counts_per_turn"],
+            "steer_quad_counts_per_rev": counts("steer"),
+            "drive_ticks_per_rev": counts("drive"),
         }
 
     @staticmethod

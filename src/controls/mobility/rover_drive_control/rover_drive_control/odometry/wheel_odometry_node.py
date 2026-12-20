@@ -33,7 +33,6 @@ class WheelOdometryNode(Node):
     def __init__(self, **node_kwargs):
         super().__init__("wheel_odometry", **node_kwargs)
         read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
-        read("feedback_msg")
         path = read("kinematics_file") or GeometryLoader.default_path()
         self.odom_frame = read("odom_frame")
         self.base_frame = read("base_frame")

@@ -26,6 +26,7 @@ class WheelTrackSettings:
     max_gap: float = 3.0  # s between two frames over which a count step could alias
     calibration: WheelCalibration = field(default_factory=WheelCalibration)
     agreement: AgreementSettings = field(default_factory=AgreementSettings)
+    filter_verified: bool = False  # a person checked the noise of the steering filter
 
 
 def _known(value):
@@ -65,6 +66,7 @@ class WheelTrack:
         self.limit1 = False  # steering end stop of direction 0 pressed
         self.limit2 = False
         self.magnet_ok = False  # the steering filter has a magnet angle
+        self.magnet_seen = False  # the newest steering frame carried a magnet angle
         self.rate_ok = False  # the newest steering frame carried a rate
         self.disagrees = False  # magnet and quadrature moved differently: the angle is unknown
         self._agreement = self._new_agreement()
@@ -114,6 +116,16 @@ class WheelTrack:
         return self._settings.calibration
 
     @property
+    def steer_calibrated(self):
+        """A person checked the steering's sensors and its filter."""
+        return self._settings.calibration.steer.verified and self._settings.filter_verified
+
+    @property
+    def drive_calibrated(self):
+        """A person checked the drive's sensor."""
+        return self._settings.calibration.drive.verified
+
+    @property
     def sample_time(self):
         """Seconds of the newest sample taken, None before any."""
         return self._sample
@@ -157,7 +169,7 @@ class WheelTrack:
             self._steer = SteerFilter(self._settings.steer)
             self._steer_counts = self._new_counts()
         self.angle, self.angle_rate = None, 0.0
-        self.magnet_ok = self.rate_ok = False
+        self.magnet_ok = self.rate_ok = self.magnet_seen = False
 
     def _take_drive(self, drive, ready):
         t = self._sample_time(self._drive_clock, drive) if ready else None
@@ -195,4 +207,5 @@ class WheelTrack:
         self.angle = estimate.angle if valid else None
         self.angle_rate = estimate.rate if valid and estimate.rate is not None else 0.0
         self.magnet_ok = valid
+        self.magnet_seen = magnet is not None
         self.rate_ok = rate is not None
