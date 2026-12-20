@@ -54,7 +54,7 @@ class FakeWheelBoard:
         self.steer.pos = initial_steer
         self.silent = False
         self.mute = False
-        self.limits = (False, False)  # left, right
+        self.limits = (False, False)  # limit1, limit2: the end of a negative and of a positive duty
         self.reboot()
 
     @staticmethod
@@ -143,7 +143,7 @@ class FakeWheelBoard:
 
     def _blocked(self, steer):
         left, right = self.limits
-        return (left and steer > 0.0) or (right and steer < 0.0)
+        return (left and steer < 0.0) or (right and steer > 0.0)
 
     def step(self, dt, now):
         """Move the motors and the limit switches. The switches ride in every sensor frame."""
@@ -153,7 +153,7 @@ class FakeWheelBoard:
             self.steer.vel = 0.0  # the board cuts the motor at once
         self.drive.step(drive, dt)
         self.steer.step(steer, dt)
-        self.limits = (self.steer.pos >= self.limit_angle, self.steer.pos <= -self.limit_angle)
+        self.limits = (self.steer.pos <= -self.limit_angle, self.steer.pos >= self.limit_angle)
 
     def sensors(self, now):
         """[(type, data) of motor1_sensors, (type, data) of motor2_sensors] at `now` seconds."""

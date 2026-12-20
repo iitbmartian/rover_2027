@@ -189,7 +189,7 @@ def test_a_steering_angle_at_the_end_sends_a_limit_frame(ros):
         node.simulate()
         limit = board.can.frame("limit")
         (frame,) = (m for m in node.frames_out["fr"].msgs if m.type == limit.type)
-        assert limit.decode(bytes(frame.data[: frame.length])) == {"left": 1, "right": 0}
+        assert limit.decode(bytes(frame.data[: frame.length])) == {"left": 0, "right": 1}
         node.simulate()  # no change, no frame
         assert len(node.frames_out["fr"].msgs) == 1
     finally:

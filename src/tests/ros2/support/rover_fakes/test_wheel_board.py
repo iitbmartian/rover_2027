@@ -43,7 +43,7 @@ def test_the_motors_stop_without_commands():
 def test_a_limit_switch_blocks_that_way_only():
     board = FakeWheelBoard("fr")
     events = run(board, 0.0, 6.0, steer=1.0)
-    assert board.limits == (True, False) and len(events) == 1
+    assert board.limits == (False, True) and len(events) == 1  # limit2: the end of a positive duty
     stopped = board.steer.pos
     run(board, 6.0, 0.5, steer=1.0)
     assert board.steer.pos == pytest.approx(stopped)
