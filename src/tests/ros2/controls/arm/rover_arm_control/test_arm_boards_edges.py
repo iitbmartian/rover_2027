@@ -41,10 +41,10 @@ def answer(node, board, verdict):
 
 
 def test_a_message_with_no_stamp_has_no_age(node):
-    assert node._age(OdriveBoardState().status_stamp) is None
+    assert node._age(OdriveBoardState().header.stamp) is None
 
 
-def test_an_axis_state_with_no_status_stamp_is_not_judged(node, monkeypatch):
+def test_an_axis_state_with_no_stamp_is_not_judged(node, monkeypatch):
     judged = []
     monkeypatch.setattr(node, "_report", lambda *args: judged.append(args))
     node.on_axis_state("shoulder", OdriveBoardState())
@@ -53,8 +53,10 @@ def test_an_axis_state_with_no_status_stamp_is_not_judged(node, monkeypatch):
 
 def test_the_stop_at_exit_sends_the_duty_boards_zero(node, sent):
     node.stop()
-    for board in node._outputs.boards:
+    for board in ("wrist", "base"):
         assert [(m.motor1.duty, m.motor2.duty) for m in sent[board]] == [(0.0, 0.0)]
+    assert [m.motor1.duty for m in sent["gripper"]] == [0.0]
+    assert [m.servo for m in sent["gripper"]] == [-1.0]  # the servo holds
 
 
 def test_a_duty_outside_the_range_is_not_sent(node, sent, warnings):

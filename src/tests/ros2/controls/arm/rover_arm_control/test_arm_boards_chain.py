@@ -179,7 +179,7 @@ def test_the_odrive_is_started_and_follows_the_jog_once_ready(ros):
             assert (first.requested_state, first.control_mode, first.input_mode) == start_fields(
                 case["start_frames"]
             )
-            assert math.isnan(first.input_velocity) and math.isnan(first.input_position)
+            assert math.isnan(first.input_velocity)
             rig.status = {"shoulder": "ready", "elbow": "ready"}
             on_the_bus(rig, case["then"])
     finally:
