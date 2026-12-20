@@ -139,7 +139,7 @@ up:
   server:
     dashboard: src/station/rover_dashboard/start.sh
     page_port: 5173  # of the dashboard page
-    api_port: 8766  # on 127.0.0.1 only: the buttons of the Launch and Bench screens
+    api_port: 8766  # on 127.0.0.1 only: the buttons of the Launch screen
     domain: 10  # ROS domain of the rover
     sim_domain: 42  # of `rover up --sim`, never the rover's
     pi_repo: rover_2027_main  # checkout on the Pi, from its home folder
@@ -163,6 +163,6 @@ panel:  # rover panel, and rover alone on a terminal
   theme: flexoki  # black and high contrast; t cycles the others
   dashboard: src/station/rover_dashboard/config/dashboard.yaml  # topic names, modes and speed scale
   sets:  # the processes that Full set and Bench start, each with the processes it needs
-    full: [drive, arm, teleop]
-    bench: [boards]
+    full: [drive, arm, teleop, bench]
+    bench: [bench]
   joystick: teleop  # the process whose nodes are the joystick

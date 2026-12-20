@@ -11,29 +11,24 @@ BOARD = re.compile(r"[a-z][a-z0-9_]{0,20}")
 
 
 class Controller:
-    """Keeps the full stack and the bench apart: only one of them ever commands the wheels.
+    """The full stack on the Pi and the joystick here.
 
-    link: PiLink; joystick: Program; halt_bench(): stops what the bench sends;
-    refresh(): called once new nodes run on the Pi.
+    link: PiLink; joystick: Program; refresh(): called once new nodes run on the Pi.
     brake_answers(): True when the brake node is heard.
 
     Example:
-        controller = Controller(link, joystick, halt, refresh, service, heard)
+        controller = Controller(link, joystick, refresh, service, heard)
         jobs.start("full", controller.actions["full"])
     """
 
-    def __init__(
-        self, link, joystick, halt_bench, refresh, can_service, brake_answers, sleep=time.sleep
-    ):
+    def __init__(self, link, joystick, refresh, can_service, brake_answers, sleep=time.sleep):
         self._link, self._joystick = link, joystick
-        self._halt_bench, self._refresh = halt_bench, refresh
+        self._refresh = refresh
         self._can_service, self._brake_answers = can_service, brake_answers
         self._sleep = sleep
         self.actions = {
             "full": self.full,
             "full_wheels": lambda say: self.full(say, arm=False),
-            "bench": lambda say: self.bench(say, loops=False),
-            "bench_loops": lambda say: self.bench(say, loops=True),
             "stop": self.stop,
             "check": lambda say: self._expect(link.in_checkout("tools/rover can doctor", say)),
             "logs": lambda say: link.script(["log"], say),
@@ -90,7 +85,6 @@ class Controller:
     def full(self, say, arm=True):
         """CAN, boards and mobility on the Pi, then the joystick here. Nothing engages the brake,
         but the joystick only starts once the brake could be used."""
-        self._halt_bench()
         state = self._probe()
         if state.loops:
             self._joystick.stop()
@@ -116,21 +110,6 @@ class Controller:
         self._refresh()
         say("ready. The brake starts released: the sticks move the rover")
 
-    def bench(self, say, loops):
-        """The boards, with or without the wheel loops, and nothing else that moves a wheel."""
-        self._halt_bench()
-        self._joystick.stop()
-        state = self._probe()
-        if state.parts.get(MOBILITY) and not (loops and state.loops):
-            self._stop_pi(say)
-            state = self._probe()
-        self._bring_up_can(state, say)
-        wanted = [HARDWARE, MOBILITY] if loops else [HARDWARE]
-        self._start_pi(["loops" if loops else "boards"], wanted, say)
-        self._refresh()
-        say("ready. Lift the wheels before the first run")
-
     def stop(self, say):
-        self._halt_bench()
         self._joystick.stop()
         self._stop_pi(say)

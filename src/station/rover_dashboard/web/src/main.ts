@@ -16,7 +16,6 @@ import { BOARD_STATES, type Bool, type LinkStats, type Text } from "./data/types
 import { CHOICES, PANELS, SCREENS } from "./panels";
 import { batteryWords } from "./panels/health";
 import { mainCamera } from "./panels/camera";
-import { benchShown } from "./panels/bench";
 import { canBoards } from "./panels/systems";
 import { type Action, Bindings, keyName, normalise } from "./ui/bindings";
 import { controls } from "./ui/controls";
@@ -31,7 +30,7 @@ import "./panels/launch.css";
 import "./panels/systems.css";
 
 const t = config.topics;
-const LAUNCHER_SCREENS = ["Launch", "Bench", "Health", "Parameters"];
+const LAUNCHER_SCREENS = ["Launch", "Health", "Parameters"];
 const params = new URLSearchParams(location.search);
 // live data from the bridge; ?source=mock or ?scenario= shows the made up rover instead
 const mock = params.get("source") === "mock" || params.has("scenario")
@@ -223,11 +222,6 @@ addEventListener("keydown", (event) => {
   }
   const action = bindings.actionFor(normalise(event.key));
   const screen = /^screen_(\d)$/.exec(action ?? "");
-  // the bench panel has the keyboard: typing and Space are for it, only the screen keys still act
-  if (benchShown()) {
-    release();
-    if (!screen) return;
-  }
   // a field that takes text has the keyboard: an x typed there is no brake
   const typing = event.target instanceof HTMLInputElement && ["text", "search"].includes(event.target.type);
   if (typing && !screen) return;

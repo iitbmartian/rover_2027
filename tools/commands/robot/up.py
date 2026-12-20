@@ -4,7 +4,7 @@ from ..base import Command
 
 
 class UpCommand(Command):
-    """Opens the dashboard on its Launch screen: full stack, bench, stop, brake and recording.
+    """Opens the dashboard on its Launch screen: full stack, stop, brake and recording.
 
     Example: rover up pi@192.168.1.5; then only: rover up. Once per Pi: rover up --setup
     Simulated: rover up --sim, rover up --sim gazebo --world marsyard --autonomy,
@@ -14,12 +14,12 @@ class UpCommand(Command):
     name = "up"
     group = "Robot"
     usage = "up [user@pi] [--setup] [--sim [gazebo|unity]]"
-    description = "the whole rover from the laptop: dashboard, the Pi's stack, joystick and bench"
+    description = "the whole rover from the laptop: dashboard, the Pi's stack and joystick"
     PROCESSES = "up <process ...> [name=value] [--sim gazebo|unity] [--here]"
     passthrough = True
     see_also = ("down", "status", "logs")
     summaries = {
-        usage: "the dashboard: the Pi's stack, joystick and bench",
+        usage: "the dashboard: the Pi's stack and joystick",
         PROCESSES: "start processes and what they need",
     }
     form_examples = {

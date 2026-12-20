@@ -87,7 +87,6 @@ bindings:
   screen_6: F6
   screen_7: F7
   screen_8: F8
-  screen_9: F9
   layout: l
   help: h
 speed_scale: 0.5             # part of full speed at start

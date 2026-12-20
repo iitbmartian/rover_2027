@@ -19,8 +19,6 @@ HELP = """\
   1-4     steering mode    + -  speed scale   J   keys or joystick   Space  stop driving
 
 [b]Run[/b]  U up   D down   E restart   L follow the log   / filter   Enter nodes
-[b]Bench[/b]  Space stops every board   P stops this one   W board   M mode   U loops
-  Only the buttons run a motor there
 [b]Hardware[/b]  G start   K stop   E restart a board   D doctor   H health
 [b]Params[/b]  Enter edit   / search   ^A apply   ^S save   ^E apply and restart   ^Z revert
 [b]Topics[/b]  / filter   Enter shows the messages of a topic

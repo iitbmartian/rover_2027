@@ -75,7 +75,7 @@ def test_a_simulator_that_does_not_start_is_said_with_its_reason():
         rig(dies=True).press["full"](lambda line: None)
 
 
-@pytest.mark.parametrize("button", ["bench", "bench_loops", "check"])
+@pytest.mark.parametrize("button", ["check"])
 def test_what_needs_the_real_boards_is_refused(button):
     r = rig()
     with pytest.raises(LinkError, match="real rover"):
