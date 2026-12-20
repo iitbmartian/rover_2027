@@ -16,9 +16,12 @@ from lifecycle_msgs.msg import State, Transition
 from lifecycle_msgs.srv import ChangeState, GetState
 from nav2_common.launch import RewrittenYaml
 from nav2_transforms import send_transforms
+from nav_msgs.msg import OccupancyGrid
 from rcl_interfaces.srv import ListParameters
 from rclpy.parameter import Parameter
+from rclpy.qos import QoSProfile, ReliabilityPolicy
 from rover_nav2.rover_values import rewrites
+from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import (
     NodeProcess,
     Probe,
@@ -30,6 +33,8 @@ from rover_test_utils import (
 from rover_test_utils.clock import ClockPublisher
 from rover_test_utils.params import flatten
 from sensor_msgs.msg import PointCloud2, PointField
+from sensor_msgs_py import point_cloud2
+from std_msgs.msg import Header
 from std_srvs.srv import Trigger
 
 pytestmark = pytest.mark.ros
@@ -187,6 +192,39 @@ def test_a_silent_obstacle_source_stops_the_rover(stack):
     assert speeds() == [0.0] * 5
     probe.every(0.1, empty_cloud, PointCloud2, "/lidar/points")
     wait_for(lambda: speeds() == [pytest.approx(0.2)] * 5, 10.0, "the command to pass")
+
+
+@pytest.mark.limit(100)
+def test_a_red_zone_on_the_ground_becomes_lethal_in_the_local_costmap(stack):
+    """red_zone_layer: points at ground height from the red_zone node are marked."""
+    probe, path = stack
+    base = "base_footprint" if sim_file(path) else "base_link"
+    zone = [(x, y, 0.0) for x in (2.0, 2.05, 2.1, 2.15, 2.2) for y in (-0.1, -0.05, 0.0, 0.05, 0.1)]
+
+    def cloud():
+        header = Header(stamp=probe.get_clock().now().to_msg(), frame_id=base)
+        return point_cloud2.create_cloud_xyz32(header, zone)
+
+    def cost_at(grid, x, y):
+        info = grid.info
+        col = int((x - info.origin.position.x) / info.resolution)
+        row = int((y - info.origin.position.y) / info.resolution)
+        return grid.data[row * info.width + col]
+
+    def lethal():
+        grids = probe.messages("/local_costmap/costmap", last=1)
+        # 100 is lethal; the cells of the zone, not its inflated border
+        cells = [cost_at(grids[0], x, y) for x, y, _ in zone] if grids else []
+        return 100 in cells
+
+    latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE)
+    latched.durability = LATCHED.durability
+    probe.listen("/local_costmap/costmap", OccupancyGrid, latched)
+    sensor = QoSProfile(depth=5, reliability=ReliabilityPolicy.BEST_EFFORT)
+    probe.every(0.1, cloud, PointCloud2, "/red_zone/points", sensor)
+    wait_for(lethal, 20.0, "the red zone to be lethal in the local costmap")
+    grid = probe.messages("/local_costmap/costmap", last=1)[0]
+    assert cost_at(grid, -2.0, 0.0) < 100, "only the zone is marked"
 
 
 def rendered(name):

@@ -10,6 +10,7 @@ subscribes:
   - {topic: odom, type: nav_msgs/msg/Odometry, only: "sim: true", note: only the velocity is used}
   - {topic: lidar/points, type: sensor_msgs/msg/PointCloud2, only: "sim: true"}
   - {topic: camera/depth_points, type: sensor_msgs/msg/PointCloud2, only: "sim: true", note: local costmap only, source: "depth_image_proc, started by pipeline.launch.py"}
+  - {topic: red_zone/points, type: sensor_msgs/msg/PointCloud2, qos: "best effort, volatile, depth 5", note: "red_zone_layer of both costmaps: IRC red no-go zones, from rover_perception"}
   - {topic: goal_pose, type: geometry_msgs/msg/PoseStamped, source: "the goal tool of RViz or an operator"}
   - {topic: tf, type: tf2_msgs/msg/TFMessage, note: map to odom to base_footprint}
   - {topic: tf_static, type: tf2_msgs/msg/TFMessage}
