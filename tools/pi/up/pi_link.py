@@ -69,7 +69,7 @@ class PiLink:
     def _probe_script(self):
         values = self._values
         # [r]os2: pgrep must not find the shell that runs this script
-        checks = {f"part {p}": f"[r]os2 launch {e} " for p, e in values["parts"].items()}
+        checks = {f"part {p}": f"[r]os2 launch {e}( |$)" for p, e in values["parts"].items()}
         checks["loops"] = "[r]os2 launch rover_bringup mobility.launch.py .*drive_nodes:="
         checks["own_joystick"] = "[r]os2 launch rover_teleop teleop.launch.py .*input:=joy"
         checks["recording"] = "[r]ecord_bag.py"

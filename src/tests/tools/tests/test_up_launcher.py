@@ -6,6 +6,7 @@ import sys
 import threading
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -44,6 +45,21 @@ def test_the_probe_script_runs_and_does_not_find_itself():
     state = PiLink.parse(done.stdout)
     assert set(state.can) == set(VALUES["can"]) and set(state.parts) == set(PARTS)
     assert not any(state.parts.values())
+
+
+@pytest.mark.parametrize("arguments", ["", " boards:=fr"])
+def test_the_probe_finds_a_launch_with_and_without_arguments(arguments):
+    """Mobility starts without arguments: the page would show it as stopped."""
+    name = f"rover_{uuid.uuid4().hex}"
+    link = PiLink("pi@x", {**VALUES, "parts": {"mobility": f"{name} x.launch.py"}})
+    words = f"ros2 launch {name} x.launch.py{arguments}".split()
+    program = subprocess.Popen(["python3", "-c", "input()", *words], stdin=subprocess.PIPE)
+    try:
+        done = subprocess.run(["bash", "-c", link._probe_script()], capture_output=True, text=True)
+        assert PiLink.parse(done.stdout).parts == {"mobility": True}
+    finally:
+        program.stdin.close()
+        program.wait()
 
 
 def test_a_failed_ssh_is_a_state_with_its_words():
