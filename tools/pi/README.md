@@ -44,7 +44,7 @@ cd ~/rover_2027_main
 tools/rover setup                       # once, needs internet and sudo
 source ~/.bashrc                        # puts rover on the PATH in this terminal
 rover build                             # new terminals then source install/setup.bash
-cp tools/pi/{rover.sh,spin.py,record_bag.py} ~/
+cp tools/pi/{rover.sh,record_bag.py} ~/
 echo 'export ROS_DOMAIN_ID=10' >> ~/.bashrc
 ```
 
@@ -185,12 +185,8 @@ rover bench stop                        # every board the bench runs
   closed loop). The arm's signs, zeros and limits are not verified yet: start low, one motor at a time.
 - The dashboard and the panel get the Bench back later, through the same action (issue #216).
 
-**Drive motor only, no ROS** (stop the stack first):
-
-```bash
-bash ~/rover.sh stop
-python3 ~/spin.py br 100       # 10 % forward for 2 s; -100 backward
-```
+**One motor by hand:** use the Bench (`rover bench br 0.1 0 2`, above). It goes through the command mux, so the
+brake still holds the wheel.
 
 **Drive with some boards missing:** needs no setting. A wheel whose board is silent or not healthy gets no command from
 `wheel_boards` and gives no feedback, and the other wheels still drive.
