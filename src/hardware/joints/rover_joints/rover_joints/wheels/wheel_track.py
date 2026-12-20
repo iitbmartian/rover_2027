@@ -44,7 +44,9 @@ class WheelTrack:
     run on the board's own sample times (BoardClock), so a late frame moves nothing. A board that is
     not ready, or a frame without its values, gives no speed and no angle, and the position holds.
     A state that repeats the sample of the last one (a frame of the other motor) updates the limits
-    and currents only.
+    and currents only. The steering also turns the drive's encoder through the bevel gears: the
+    drive's `coupling` counts per steering turn are taken out of its count, so a steering move is
+    not read as driving.
 
     Example:
         track = WheelTrack(WheelTrackSettings())
@@ -71,6 +73,8 @@ class WheelTrack:
         self._drive = DriveCounter(settings.drive)
         self._steer = SteerFilter(settings.steer)
         self._steer_counts = self._new_counts()
+        self._steer_travel = self._new_counts()  # never restarted: the coupling needs it whole
+        self._steer_travel_counts = 0.0  # counts of the steering since the start, calibrated
         self._drive_angle = 0.0
         self._sample = None  # of the newest state with new values
         self._stamps = {}  # motor -> the stamp of its newest frame taken
@@ -86,6 +90,8 @@ class WheelTrack:
         """New settings while the track runs; samples, filter state and position stay. A new
         steering calibration starts the steering again, with its agreement check."""
         recalibrated = settings.calibration.steer != self._settings.calibration.steer
+        # the same counts are another angle with other counts per turn
+        self._drive_angle *= self._settings.drive.ticks_per_rev / settings.drive.ticks_per_rev
         self._settings = settings
         self._drive_clock.configure(settings.clock)
         self._steer_clock.configure(settings.clock)
@@ -122,10 +128,10 @@ class WheelTrack:
         if t is None or t == self._sample:
             return False
         self._sample = t
+        if self._is_new("steer", steer):  # first: the drive takes the steering's turns out
+            self._take_steer(steer, ready)
         if self._is_new("drive", drive):
             self._take_drive(drive, ready)
-        if self._is_new("steer", steer):
-            self._take_steer(steer, ready)
         if not ready:
             self._lose_drive()
             self._lose_steer()
@@ -158,8 +164,10 @@ class WheelTrack:
         if t is None or not _known(drive.encoder.count):
             self._lose_drive()
             return
-        count = self._settings.calibration.drive.count(drive.encoder.count)
-        estimate = self._drive.update(count, t)
+        calibration = self._settings.calibration.drive
+        turns = self._steer_travel_counts / self._settings.steer.encoder_counts_per_rev
+        coupled = calibration.coupling * turns  # the drive counts the steering put on it
+        estimate = self._drive.update(calibration.count(drive.encoder.count), t, coupled)
         self.position += estimate.angle - self._drive_angle
         self._drive_angle = estimate.angle
         self.speed = estimate.speed
@@ -172,7 +180,9 @@ class WheelTrack:
         calibration = self._settings.calibration.steer
         encoder = magnet = rate = None
         if _known(steer.encoder.count):
-            encoder = self._steer_counts.update(calibration.count(steer.encoder.count), t)
+            count = calibration.count(steer.encoder.count)
+            encoder = self._steer_counts.update(count, t)
+            self._steer_travel_counts = self._steer_travel.update(count, t)
         if _known(steer.magnetic_encoder.count):
             magnet = calibration.magnet(steer.magnetic_encoder.count)
         if _known(steer.imu.gyro_rate):

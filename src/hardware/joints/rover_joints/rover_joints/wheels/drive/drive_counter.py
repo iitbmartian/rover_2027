@@ -12,7 +12,7 @@ from rover_joints.wheels.drive.speed_average import SpeedAverage, SpeedAverageSe
 class DriveCounterSettings:
     """Counts per wheel turn, the speed window, the counter and the average of the speed."""
 
-    ticks_per_rev: float = 10562.0  # rover_motors.yaml encoders.drive_ticks_per_rev
+    ticks_per_rev: float = 10562.0  # counts per wheel turn, wheels.yaml drive_counts_per_turn
     rate_window: float = 0.04  # s: one count per 40 ms is 0.0149 rad/s
     counts_range: float = 65536.0
     max_gap: float = 3.0
@@ -45,14 +45,20 @@ class DriveCounter:
         self._average = SpeedAverage(settings.average)
 
     def configure(self, settings):
-        """A new speed window, average and counts per turn while it runs; the count stays."""
+        """A new speed window, average and counts per turn while it runs; the count stays. The
+        speed starts again when the counts per turn change, as the angles before no longer fit."""
+        if settings.ticks_per_rev != self._settings.ticks_per_rev:
+            self._rate.clear()
+            self._average.clear()
         self._settings = settings
         self._rate.window = settings.rate_window
         self._average.configure(settings.average)
 
-    def update(self, count, t):
-        """A raw count at sample time `t` (s)."""
-        angle = self._counts.update(count, t) * 2.0 * math.pi / self._settings.ticks_per_rev
+    def update(self, count, t, taken_out=0.0):
+        """A raw count at sample time `t` (s). `taken_out`: counts of the continuous count that
+        did not come from the wheel turning, as the steering's through the gears."""
+        counts = self._counts.update(count, t) - taken_out
+        angle = counts * 2.0 * math.pi / self._settings.ticks_per_rev
         if self._counts.restarted:
             self._rate.clear()
         speed = self._rate.add(t, angle)

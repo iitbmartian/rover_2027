@@ -186,3 +186,56 @@ def test_sensors_that_disagree_leave_the_angle_unknown_until_calibrated_again():
     )
     run(track, 5, magnet=1, count=0)
     assert not track.disagrees and track.angle == pytest.approx(0.0, abs=1e-3)
+
+
+def coupled(counts_per_turn):
+    drive = MotorCalibration(coupling=counts_per_turn)
+    return WheelTrack(replace(SETTINGS, calibration=WheelCalibration(drive=drive)))
+
+
+def test_a_steering_turn_is_not_read_as_driving_when_the_coupling_is_known():
+    track = coupled(500.0)  # the drive count moves 500 per steering turn of 16128 counts
+    # the steering turns half a turn while the wheel itself stands still
+    run(track, 51, magnet=512, steer_count=lambda i: 8064 * i // 50, count=lambda i: 250 * i // 50)
+    assert track.position == pytest.approx(0.0, abs=1e-9)
+    assert abs(track.speed) < 0.05  # a count of rounding in the window, not driving
+
+
+def test_without_the_coupling_the_same_steering_turn_reads_as_driving():
+    track = coupled(0.0)
+    run(track, 51, magnet=512, steer_count=lambda i: 8064 * i // 50, count=lambda i: 250 * i // 50)
+    assert track.position == pytest.approx(TURN * 250.0 / 1000.0)
+
+
+def test_the_coupling_keeps_the_driving_of_a_wheel_that_steers_at_the_same_time():
+    track = coupled(500.0)
+    run(
+        track,
+        51,
+        magnet=512,
+        steer_count=lambda i: 8064 * i // 50,
+        count=lambda i: 250 * i // 50 + 100 * i // 50,  # 100 more counts: the wheel really turned
+    )
+    assert track.position == pytest.approx(TURN * 100.0 / 1000.0)
+
+
+def test_the_steering_travel_goes_on_through_a_board_that_was_not_ready():
+    track = coupled(500.0)
+    run(track, 11, magnet=512, steer_count=lambda i: 160 * i, count=lambda i: 10 * i)
+    steer, drive = motors(10.5, magnet=512, steer_count=1600, count=100)
+    track.take(10.5, steer, drive, ready=False)
+    before = track.position
+    run_from = 10.6
+    for i in range(1, 6):
+        t = run_from + 0.01 * i
+        track.take(t, *motors(t, magnet=512, steer_count=1600 + 160 * i, count=100 + 10 * i), True)
+    assert abs(track.position - before) < TURN * 80.0 / 1000.0
+
+
+def test_new_counts_per_turn_keep_the_position_of_the_wheel():
+    track = WheelTrack(SETTINGS)
+    run(track, 11, count=lambda i: 10 * i)
+    position = track.position
+    track.configure(WheelTrackSettings(drive=DriveCounterSettings(ticks_per_rev=2000.0)))
+    assert track.position == pytest.approx(position)
+    assert track._drive_angle == pytest.approx(position / 2.0)

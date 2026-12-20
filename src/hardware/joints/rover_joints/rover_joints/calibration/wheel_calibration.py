@@ -13,7 +13,10 @@ class MotorCalibration:
 
     magnet_zero is the signed AS5600 count at the mechanical zero, the signs are 1 or -1,
     harmonics is the error of the magnet over a turn, which leaves the zero where it is,
-    quad_counts_per_turn 0 means the value of rover_motors.yaml.
+    quad_counts_per_turn 0 means the value of wheels.yaml. gyro_sign is the direction of the
+    steering rate sensor against the magnet's, gyro_scale what its rate is multiplied by.
+    coupling is of the drive motor: its counts that one turn of the steering adds through the
+    bevel gears, 0 until measured (the window of `rover calibrate sensors`).
 
     Example:
         calibration = MotorCalibration(magnet_zero=319)
@@ -24,6 +27,9 @@ class MotorCalibration:
     magnet_sign: int = 1
     quad_sign: int = 1
     quad_counts_per_turn: float = 0.0
+    gyro_sign: int = 1
+    gyro_scale: float = 1.0
+    coupling: float = 0.0
     verified: bool = False
     harmonics: HarmonicCorrection = field(default_factory=HarmonicCorrection)
 
@@ -38,8 +44,8 @@ class MotorCalibration:
         return (self.quad_sign * raw) % COUNT_RANGE
 
     def rate(self, raw):
-        """The steering rate sensor turns with the magnet's direction."""
-        return self.magnet_sign * raw
+        """The steering rate in the calibrated direction, rad/s."""
+        return self.magnet_sign * self.gyro_sign * self.gyro_scale * raw
 
 
 @dataclass(frozen=True)
