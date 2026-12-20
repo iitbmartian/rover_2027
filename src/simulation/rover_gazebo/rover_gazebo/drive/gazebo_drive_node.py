@@ -4,11 +4,12 @@ ros2 run rover_gazebo gazebo_adapter.py, with config/gazebo_drive.yaml.
 
 The efforts (mobility/effort_cmd) become duties, go through the DC motor model to a torque on
 steer_pid_controller/commands and wheel_pid_controller/commands, and the simulator's joint states
-come back as mobility/joint_states and mobility/joint_health, at update_rate. With back_emf_in_physics
-the torque sent is the one of the duty alone, and the back-EMF is the damping of the joint in the
-robot model: the physics applies it without delay, as a real motor does. Joint names and signs come
-from the rover geometry. The simulator launch spawns those effort controllers active;
-switch_controllers:=true makes the adapter activate them itself and hold zero torque until then.
+come back as mobility/joint_states and mobility/joint_health, at update_rate. With
+back_emf_in_physics the torque sent is the one of the duty alone, and the back-EMF is the damping of
+the joint in the robot model: the physics applies it without delay, as a real motor does. Joint
+names and signs come from the rover geometry. The simulator launch spawns those effort controllers
+active; switch_controllers:=true makes the adapter activate them itself and hold zero torque until
+then.
 """
 
 from rclpy.qos import qos_profile_sensor_data

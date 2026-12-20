@@ -1,6 +1,5 @@
 """JointIngest against a stand-in node."""
 
-import math
 from types import SimpleNamespace
 
 import pytest

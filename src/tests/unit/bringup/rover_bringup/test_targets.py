@@ -270,7 +270,7 @@ def test_every_target_starts_the_brake_owner_without_a_teleop(monkeypatch, domai
     assert TELEOP not in seen.includes
 
 
-def test_the_real_wheels_are_wheel_joints_with_the_files_of_the_joints_folder(monkeypatch, tmp_path):
+def test_the_real_wheels_are_wheel_joints_with_the_joints_folder_files(monkeypatch, tmp_path):
     extra = tmp_path / "extra.yaml"
     extra.write_text("wheel_joints:\n  ros__parameters:\n    source_timeout: 0.2\n")
     node = started(monkeypatch, "real", extra_params=str(extra)).nodes["wheel_joints"]

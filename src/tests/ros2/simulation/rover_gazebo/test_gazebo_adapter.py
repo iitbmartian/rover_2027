@@ -7,9 +7,9 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+from adapter_side import AdapterSide
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from controller_manager_msgs.srv import SwitchController
-from adapter_side import AdapterSide
 from rclpy.node import Node
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_gazebo.drive.gazebo_drive_node import GazeboDriveNode

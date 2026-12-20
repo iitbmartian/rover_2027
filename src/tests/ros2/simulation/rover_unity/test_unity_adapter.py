@@ -7,8 +7,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from adapter_side import AdapterSide
+from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rover_drive_joints.joint_names import JOINTS
 from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_node_kit.values.wheels import WHEELS

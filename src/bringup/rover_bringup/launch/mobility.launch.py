@@ -30,12 +30,12 @@ robot_state_publisher runs here, except for gazebo, where sim.launch.py starts i
 simulator's model. The transform odom -> base_footprint is wheel_odometry's where no state estimator
 runs (publish_tf in the target's file). The real rover's wheels are wheel_joints of rover_joints,
 with the files of configs/joints/mobility (wheels.yaml, calibration/sensors.yaml and
-calibration/filter.yaml); a simulator's are its adapter, with the target's file. Parameters load in the order
-configs/mobility/limits.yaml, the drive node's own file in configs/mobility/nodes, the domain's
-file, extra_params, the clock (use_sim_time), then the files this launch writes for a value that has
-to win: remote for the wheel loops and the health node, publish_tf false for the odometry, the
-lockstep settings, publish_effort false for the Unity adapter. The teleop and brake nodes take the
-domain's file, extra_params and the clock. The drive nodes use placeholder names, mapped by
+calibration/filter.yaml); a simulator's are its adapter, with the target's file. Parameters load in
+the order configs/mobility/limits.yaml, the drive node's own file in configs/mobility/nodes, the
+domain's file, extra_params, the clock (use_sim_time), then the files this launch writes for a value
+that has to win: remote for the wheel loops and the health node, publish_tf false for the odometry,
+the lockstep settings, publish_effort false for the Unity adapter. The teleop and brake nodes take
+the domain's file, extra_params and the clock. The drive nodes use placeholder names, mapped by
 rover_drive_control config/names.yaml; configs/mobility/names.yaml renames the exact names.
 """
 
