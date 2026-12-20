@@ -23,7 +23,8 @@ types and meanings are examples, and the real ones are in the class:
 | `report` | 10 | `0x02A` | from board | a one-off report |
 
 Data is little endian: `value = raw * scale`, each field at its `offset` with its `type`, and `invalid` marks an
-unknown raw value. Decoding by hand: [debugging](debugging.md#decode-a-frame).
+unknown raw value. A `mask` picks the bits of the raw value that count and shifts them down to bit 0, so fields with
+masks that share no bit can share a byte; `invalid` is compared after the mask. Decoding by hand: [debugging](debugging.md#decode-a-frame).
 
 ## What the code does with an id
 

@@ -53,8 +53,24 @@ the channel is `can0` and not the virtual `vcan0`.
 
 ## Steering zero
 
-The wheel board measures and keeps the steering angle and its zero (`calibration.steer_zero` in
-`configs/can/boards.yaml`). ROS has no zero offset.
+The wheel board sends the magnet count as it reads it. ROS takes the zero off with
+`configs/mobility/calibration/wheels.yaml`
+([how to measure it](../../src/controls/mobility/rover_drive_calibration/README.md)), so calibrating a wheel needs no
+flashing.
+
+**Warning: only the limit switches stop the steering on the board.** The wheel firmware has no angle limit and ignores
+the `steer_end` frame (type 10) of `configs/can/boards.yaml`, so ROS does not send it.
+
+## Protocol 3
+
+The `wheel_board` project sends protocol 3 ([frames](boards.md#the-motor-sensor-frame)). ROS refuses a board of the
+other protocol (`ready` false, `protocol version 1`), so the four wheels and ROS are updated together. Build one image
+per wheel with `make BOARD=fr` (or `fl`, `br`, `bl`) in `firmware/stm32/wheel_board`.
+
+**Warning: new firmware can drive a motor unexpectedly.** The rover or a joint can move and cause injury or damage.
+Lift the wheels off the ground, unload other actuators and keep the power stop in reach.
+
+No wheel board has run this project yet. The current scales of the frame are placeholders for electronics to confirm.
 
 ## Known gaps
 
