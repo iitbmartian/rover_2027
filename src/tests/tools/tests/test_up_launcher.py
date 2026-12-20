@@ -75,6 +75,47 @@ def test_an_address_that_is_not_one_is_refused(host):
         PiLink(host, VALUES)
 
 
+# -- a saved file --------------------------------------------------------------------------------
+@pytest.fixture
+def checkout(tmp_path):
+    """A PiLink whose Pi is a folder here: the script runs in bash instead of over SSH."""
+    (tmp_path / "configs").mkdir()
+    link = PiLink("pi@x", {**VALUES, "pi_repo": str(tmp_path)})
+    link.ssh = lambda script: ["bash", "-c", script]
+    return link, tmp_path / "configs/loops.yaml"
+
+
+BEFORE = "kp: 1.0\nki: 2.0\nkd: 3.0\nrate: 50\n"
+
+
+def test_a_save_replaces_the_file_of_the_pi(checkout):
+    link, file = checkout
+    file.write_text(BEFORE)
+    after = BEFORE.replace("1.0", "1.5")
+    assert link.store("configs/loops.yaml", BEFORE, after) == "" and file.read_text() == after
+
+
+def test_a_pi_with_other_values_keeps_them_and_gets_the_saved_one(checkout):
+    link, file = checkout
+    file.write_text(BEFORE.replace("50", "100"))  # tuned on the Pi
+    assert link.store("configs/loops.yaml", BEFORE, BEFORE.replace("1.0", "1.5")) == ""
+    assert file.read_text() == BEFORE.replace("50", "100").replace("1.0", "1.5")
+
+
+def test_the_same_value_changed_on_both_sides_is_left_alone_and_said(checkout):
+    link, file = checkout
+    theirs = BEFORE.replace("1.0", "9.0")
+    file.write_text(theirs)
+    assert "rover sync" in link.store("configs/loops.yaml", BEFORE, BEFORE.replace("1.0", "1.5"))
+    assert file.read_text() == theirs
+
+
+def test_a_pi_that_does_not_answer_is_said():
+    failed = SimpleNamespace(returncode=255, stdout="", stderr="no route")
+    link = PiLink("pi@x", VALUES, run=lambda *a, **k: failed)
+    assert link.store("configs/loops.yaml", "a", "b") == "no answer from pi@x"
+
+
 # -- the buttons -------------------------------------------------------------------------------
 class FakePi:
     """Acts like rover.sh; keeps what it was asked."""

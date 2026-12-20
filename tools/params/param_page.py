@@ -11,7 +11,7 @@ import yaml
 
 from params.file_values import FilesError
 from params.file_watch import PLACES
-from params.live_params import ABSENT, APPLIED, REFUSED
+from params.live_params import ABSENT, APPLIED, NOT_COPIED, REFUSED
 from params.yaml_edit import EditError, YamlEdit
 
 LIVE, REBUILD, PROGRAM, CAN = "live", "rebuild", "program", "can"
@@ -102,15 +102,17 @@ class ParamPage:
 
     # -- the tree --------------------------------------------------------------------------------
     def view(self):
-        """{"problem", "rows"}: every row with its value on the rover."""
+        """{"problem", "waiting", "rows"}: every row with its value on the rover. waiting: which
+        saved file the rover does not have yet; each view tries again."""
         with self._lock:
             try:
                 rows = self.rows()
             except FilesError as error:
-                return {"problem": str(error), "rows": []}
+                return {"problem": str(error), "waiting": "", "rows": []}
+            self._live.copy_again()
             self._add_running(rows.values())
             shown = [{**asdict(r), "running": self._plain(r.running)} for r in rows.values()]
-            return {"problem": "", "rows": shown}
+            return {"problem": "", "waiting": self._live.waiting, "rows": shown}
 
     def rows(self):
         """{id: Row}, without the values on the rover. Read again only when a file changed."""
@@ -207,7 +209,7 @@ class ParamPage:
             return [self._result(row, *self._send(row, value)) for row, value in wanted]
 
     def save(self, changes):
-        """Apply, and write what the rover took into the files."""
+        """Apply, and write what the rover took into the files, here and on the rover."""
         with self._lock:
             wanted = self._wanted(changes)
             self._only_live(wanted)
@@ -218,14 +220,20 @@ class ParamPage:
                 if result != REFUSED:
                     good.append((row, value))
             self._write(good)
-            return results
+            return [self._copied(row, r) for (row, _), r in zip(wanted, results, strict=True)]
 
     def restart(self, changes):
         """Write the values and restart what reads them when it starts. Nothing brakes: the caller
         has asked the person."""
         with self._lock:
             wanted = self._wanted(changes)
-            self._write(wanted)  # also sends the live ones and those a node rebuilds itself for
+            self._write(
+                wanted, restarts=True
+            )  # also sends the live ones and those a node rebuilds itself for
+            stuck = [self._live.uncopied.get(row.file) for row, _ in wanted]
+            if any(stuck):  # a restart would bring the old values back
+                why = f"saved here only, nothing restarted: {next(filter(None, stuck))}"
+                return [self._result(row, NOT_COPIED, why) for row, _ in wanted]
             kinds = {row.kind for row, _ in wanted}
             problem = ""
             if CAN in kinds:
@@ -234,7 +242,18 @@ class ParamPage:
             if programs and not problem:
                 problem = self._restart(programs)
             result = REFUSED if problem else APPLIED
-            return [self._result(row, result, problem) for row, _ in wanted]
+            done = [self._result(row, result, problem) for row, _ in wanted]
+            return [self._copied(row, r) for (row, _), r in zip(wanted, done, strict=True)]
+
+    def _copied(self, row, result):
+        """The result of a save with where the file is now: here alone, or also on the rover."""
+        if result["result"] == REFUSED or not self._live.to_rover:
+            return result
+        why = self._live.uncopied.get(row.file)
+        if why:
+            return {**result, "result": NOT_COPIED, "reason": f"saved here only: {why}"}
+        said = f"{result['reason']}; " if result["reason"] else ""
+        return {**result, "reason": f"{said}saved here and on the rover"}
 
     def _programs(self, row):
         if row.kind != PROGRAM:
@@ -305,7 +324,7 @@ class ParamPage:
             return APPLIED, ""
         return ABSENT, "no node of it runs: it counts from the next start"
 
-    def _write(self, wanted):
+    def _write(self, wanted, restarts=False):
         """Put the values into their files, then let LiveParams send, copy and remember them as one
         save. ValueError, with every file as it was, when one cannot be written or is refused."""
         before, after = {}, {}
@@ -322,7 +341,7 @@ class ParamPage:
             raise ValueError(f"nothing is saved: {error}") from None
         for path, text in after.items():
             path.write_text(text, encoding="utf-8")
-        self._live.look()
+        self._live.look(restarts)
         if self._live.problem:  # such as a limit that a target may only lower
             problem = self._live.problem
             for path, text in before.items():

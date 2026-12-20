@@ -13,7 +13,7 @@ from rover_node_kit.node.live_changes import Checks, ParameterTable
 
 from params.file_values import FilesError, FileValue
 from params.file_watch import FileWatch
-from params.live_params import ABSENT, APPLIED, REFUSED, RESTART, Answer, LiveParams
+from params.live_params import ABSENT, APPLIED, NOT_COPIED, REFUSED, RESTART, Answer, LiveParams
 from params.param_page import CAN, CONFIG, LIVE, PROGRAM, ParamPage
 
 pytestmark = pytest.mark.unit
@@ -95,7 +95,14 @@ def rig(tmp_path, monkeypatch):
         (tmp_path / f"configs/{name}.yaml").write_text(text)
     monkeypatch.setitem(sys.modules, "fake_tables", SimpleNamespace(LoopsTable=LoopsTable))
     nodes, files, ended = Nodes(), Files(tmp_path), []
-    live = LiveParams(tmp_path, files, FileWatch(tmp_path), nodes)
+    pi = SimpleNamespace(files={}, problem="", now=0.0)
+
+    def keep(path, before, after):
+        if not pi.problem:
+            pi.files[path] = after
+        return pi.problem
+
+    live = LiveParams(tmp_path, files, FileWatch(tmp_path), nodes, keep, clock=lambda: pi.now)
     config = {
         "places": [{"file": "configs/limits.yaml", "place": "Limits"}],
         "tables": {"loops": "fake_tables:LoopsTable"},
@@ -118,7 +125,7 @@ def rig(tmp_path, monkeypatch):
     def text(name):
         return (tmp_path / f"configs/{name}.yaml").read_text()
 
-    return SimpleNamespace(page=page, nodes=nodes, ended=ended, change=change, text=text)
+    return SimpleNamespace(page=page, nodes=nodes, ended=ended, change=change, text=text, pi=pi)
 
 
 def test_the_tree_has_each_value_once_with_its_meaning_and_kind(rig):
@@ -143,6 +150,37 @@ def test_save_also_writes_the_file_and_nothing_else_in_it(rig):
     rig.page.save(rig.change(steer__kp=3.0, top=0.5))
     assert rig.text("loops") == LOOPS.replace("2.5", "3.0")
     assert rig.text("limits") == LIMITS.replace("0.6", "0.5") and rig.ended == []
+
+
+def test_save_puts_the_file_on_the_rover_too_and_says_so(rig):
+    (result,) = rig.page.save(rig.change(steer__kp=3.0))
+    assert result["reason"] == "saved here and on the rover"
+    assert rig.pi.files == {"configs/loops.yaml": rig.text("loops")}
+
+
+def test_a_file_that_did_not_reach_the_rover_is_said_and_sent_when_it_answers(rig):
+    rig.pi.problem = "no answer from pi@x"
+    (result,) = rig.page.save(rig.change(steer__kp=3.0))
+    assert result["result"] == NOT_COPIED and "saved here only: no answer" in result["reason"]
+    rig.pi.now += 11.0
+    assert "configs/loops.yaml" in rig.page.view()["waiting"] and rig.pi.files == {}
+    rig.pi.problem = ""
+    assert rig.page.view()["waiting"] != ""  # not before the next try
+    rig.pi.now += 11.0
+    assert rig.page.view()["waiting"] == ""
+    assert rig.pi.files == {"configs/loops.yaml": rig.text("loops")}
+
+
+def test_a_can_value_is_on_the_rover_before_the_can_system_restarts(rig):
+    rig.page.restart(rig.change(boards__fr__node_id=12))
+    assert rig.pi.files == {"configs/boards.yaml": rig.text("boards")} and rig.ended == ["CAN"]
+
+
+def test_nothing_restarts_on_the_old_file(rig):
+    rig.pi.problem = "no answer from pi@x"
+    (result,) = rig.page.restart(rig.change(boards__fr__node_id=12))
+    assert result["result"] == NOT_COPIED and "nothing restarted" in result["reason"]
+    assert rig.ended == []
 
 
 def test_what_the_rover_refuses_is_not_saved(rig):

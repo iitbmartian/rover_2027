@@ -35,11 +35,6 @@ class SimRig:
         return PiState(reachable=True, problem="", parts=parts, recording=self.bag.running)
 
     @staticmethod
-    def store(_path, _before, _after):
-        """The nodes were started from the file itself: there is nothing to copy."""
-        return ""
-
-    @staticmethod
     def restart_nodes(nodes):
         """End these programs of this simulator: their launch starts them again."""
         domain = f"ROS_DOMAIN_ID={os.environ['ROS_DOMAIN_ID']}".encode()

@@ -12,7 +12,7 @@ from params.param_page import CAN, LIVE, PROGRAM, REBUILD
 from .snapshot import BAD, OK, WARN
 
 KIND_WORDS = {LIVE: "live", REBUILD: "restart", PROGRAM: "restart", CAN: "CAN restart"}
-APPLIED, REFUSED = "applied", "refused"  # the results of live_params
+APPLIED, REFUSED, NOT_COPIED = "applied", "refused", "not copied"  # the results of live_params
 NOTHING = "—"
 
 
@@ -68,6 +68,7 @@ class ParamsView:
     """The tree now: every row, or why there are none."""
 
     problem: str = ""
+    waiting: str = ""  # a saved file that the rover does not have yet
     rows: tuple = ()
 
 
@@ -316,6 +317,9 @@ class Edits:
         return Buttons(not restart and not invalid, restart and not invalid, True, invalid)
 
 
+KINDS = {REFUSED: BAD, NOT_COPIED: WARN}  # of the event of a result; any other is fine
+
+
 class ParamWords:
     """The words of the screen."""
 
@@ -368,6 +372,9 @@ class ParamWords:
             return f"refused {bad[0].name}: {bad[0].reason}" + (
                 f" (and {len(bad) - 1} more)" if len(bad) > 1 else ""
             )
+        here = [r for r in results if r.result == NOT_COPIED]
+        if here:
+            return f"{len(here)} not on the rover: {here[0].reason}"
         return f"{len(results)} done: " + ", ".join(sorted({r.result for r in results}))
 
 
@@ -385,7 +392,8 @@ class ParamsDesk:
 
     def view(self) -> ParamsView:
         found = self._page.view()
-        return ParamsView(found["problem"], tuple(ParamRow.from_dict(r) for r in found["rows"]))
+        rows = tuple(ParamRow.from_dict(r) for r in found["rows"])
+        return ParamsView(found["problem"], found["waiting"], rows)
 
     def apply(self, changes):
         return self._do("apply", self._page.apply, changes)
@@ -404,7 +412,7 @@ class ParamsDesk:
             raise
         for r in results:
             words = f"{r.name}: {ParamWords.result(r)}"
-            self._events.add(f"params {what}: {words}", BAD if r.result == REFUSED else OK)
+            self._events.add(f"params {what}: {words}", KINDS.get(r.result, OK))
         return results
 
 

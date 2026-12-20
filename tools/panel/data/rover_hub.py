@@ -427,7 +427,9 @@ class RoverHub(Hub):
 
         link = self._pi_link()
         target = self._simulator or "real"
-        keep = link.store if link else None
+        keep = None  # a simulator has no other computer
+        if not self._simulator:
+            keep = link.store if link else lambda *_: self._no_pi()
         live = LiveParams(
             self._repo,
             FileValues(self._repo, target),
