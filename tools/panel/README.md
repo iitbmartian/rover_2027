@@ -50,11 +50,28 @@ dashboard open on the same laptop, only the dashboard plays. Over SSH the panel 
 |---|---|---|
 | F1 Overview | processes, four wheels with graphs, command, battery, events | Enter process up or down, F full set, B bench set |
 | F2 Run | each process with its nodes, and its live log | U up, D down, E restart, L follow, / filter, Enter nodes |
+| F3 Bench | one board by hand, with its readings and a graph | Space stops every board, P this one, W next board, M duty or angle and speed, U wheel loops |
 | F4 Hardware | CAN buses, boards, battery, power box, computers | G start, K stop, E restart a board, D doctor, H health |
 | F5 Params | every value: edited, on the rover, in the file | Enter edit, Ctrl+A apply, Ctrl+S save, Ctrl+E apply and restart, Ctrl+Z revert |
 | F6 Topics | every topic with its rate | / filter, Enter shows the messages |
 
-**Full set** starts the drive, the arm and the joystick. **Bench set** starts the boards and the Bench node, for `rover bench` in a terminal. Both ask first.
+**Full set** starts the drive, the arm and the joystick. **Bench set** starts the boards and the Bench node, for F3. Both ask first.
+
+## The Bench (F3)
+
+**Lift the wheels first.** Choose a board, type the values and press a button. No letter key starts a motor.
+
+| Box | On a wheel | On the arm |
+|---|---|---|
+| M1 | steering duty | motor 1 of the board |
+| M2 | drive duty | motor 2, on the wrist |
+| Servo | | gripper, 0 to 1; it moves with every run |
+| Speed | | shoulder and elbow, motor turns per second |
+
+- The angle and speed of a wheel come from `mobility/joint_states`. They are published only when all four steering angles
+  are known; the raw values of the board are always shown.
+- A run ends by itself 1 s after the panel, the laptop or the link is gone.
+- The limits of the boxes are in [pages.yaml](../pi/bench/pages.yaml). `rover bench` in a terminal has none.
 
 ## Drive from F1
 

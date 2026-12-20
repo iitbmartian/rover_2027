@@ -10,7 +10,7 @@ import "./health.css";
 
 type Level = "ok" | "warn" | "bad" | "dim";
 const LEVELS: Level[] = ["ok", "warn", "bad", "dim"]; // by DiagnosticStatus.level
-const NOT_RUNNING = "No data. Full stack starts rover_health on the rover";
+const NOT_RUNNING = "No data. Full stack and Bench start rover_health on the rover";
 const WORST: Level[] = ["bad", "warn", "dim", "ok"]; // a required verdict that is silent is not an ok
 interface Reader { get<T>(topic: string): T | undefined; age(topic: string): number }
 
