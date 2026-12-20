@@ -162,7 +162,7 @@ class FakeWheelBoard:
             self.can.frame("motor1_sensors"),
             self.can.frame("motor2_sensors"),
         )
-        clock = int(round(now * 1000.0)) % 64
+        clock = round(now * 1000.0) % 64
         magnet_turn = self.encoders["steer_mag_counts_per_rev"]
         left, right = self.limits
         steer_counts = self.steer.pos / turn * self.encoders["steer_quad_counts_per_rev"]

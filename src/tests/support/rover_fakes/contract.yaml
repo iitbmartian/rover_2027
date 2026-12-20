@@ -1,16 +1,10 @@
 package: rover_fakes
 status: active
-# entries marked by: mock belong to the mock drive adapter, mock_adapter, which emulates the four wheel boards
+# entries marked by: mock belong to the mock drive adapter, mock_adapter, which takes mobility/effort_cmd and publishes mobility/joint_states and mobility/joint_health
 subscribes:
-  - {topic: hw/fr/command, type: rover_msgs/msg/Stm32BoardCommand, by: mock, note: "of fr: motor1 steering duty, motor2 drive duty; older than command_timeout counts as zero"}
-  - {topic: hw/fl/command, type: rover_msgs/msg/Stm32BoardCommand, by: mock, note: "of fl: motor1 steering duty, motor2 drive duty; older than command_timeout counts as zero"}
-  - {topic: hw/br/command, type: rover_msgs/msg/Stm32BoardCommand, by: mock, note: "of br: motor1 steering duty, motor2 drive duty; older than command_timeout counts as zero"}
-  - {topic: hw/bl/command, type: rover_msgs/msg/Stm32BoardCommand, by: mock, note: "of bl: motor1 steering duty, motor2 drive duty; older than command_timeout counts as zero"}
+  - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: mock, note: "the efforts of the drive, the duties of eight simulated motors; zero after effort_timeout"}
   - {topic: can/*/tx, type: rover_msgs/msg/CanFrame, by: wheels, note: "of fr, fl, br, bl: the frames the board nodes send, commands and heartbeat requests"}
 publishes:
   - {topic: can/*/rx, type: rover_msgs/msg/CanFrame, by: wheels, note: "of fr, fl, br, bl: heartbeat replies, sensors frames at the board period and limit frames on a change"}
-  - {topic: hw/fr/state, type: rover_msgs/msg/Stm32BoardState, by: mock, qos: "reliable", note: "of fr: motor1.angle steering rad, motor2.velocity wheel rad/s, from the motor model"}
-  - {topic: hw/fl/state, type: rover_msgs/msg/Stm32BoardState, by: mock, qos: "reliable", note: "of fl: motor1.angle steering rad, motor2.velocity wheel rad/s, from the motor model"}
-  - {topic: hw/br/state, type: rover_msgs/msg/Stm32BoardState, by: mock, qos: "reliable", note: "of br: motor1.angle steering rad, motor2.velocity wheel rad/s, from the motor model"}
-  - {topic: hw/bl/state, type: rover_msgs/msg/Stm32BoardState, by: mock, qos: "reliable", note: "of bl: motor1.angle steering rad, motor2.velocity wheel rad/s, from the motor model"}
-  - {topic: hw/*/health, type: rover_msgs/msg/BoardHeartbeat, by: mock, qos: "reliable, transient local", note: "of fr, fl, br, bl: ready while the adapter runs"}
+  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: mock, note: "the eight joints of the drive, in rad and rad/s, as the target gives them"}
+  - {topic: mobility/joint_health, type: diagnostic_msgs/msg/DiagnosticArray, by: mock, note: "one row per joint and the top row joint_states, from the same rules as wheel_joints"}

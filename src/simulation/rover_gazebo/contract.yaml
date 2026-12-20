@@ -1,19 +1,13 @@
 package: rover_gazebo
 status: active
-# entries marked by: gazebo belong to the drive adapter, gazebo_adapter, which emulates the four wheel boards
+# entries marked by: gazebo belong to the drive adapter, gazebo_adapter, which takes mobility/effort_cmd and publishes mobility/joint_states and mobility/joint_health
 subscribes:
   - {topic: gz/joint_states, type: sensor_msgs/msg/JointState, by: gazebo, note: "the simulator's joint states, from its joint_state_broadcaster", source: "joint_state_broadcaster in the simulator"}
-  - {topic: hw/fr/command, type: rover_msgs/msg/Stm32BoardCommand, by: gazebo, note: "of fr: motor1 steering duty, motor2 drive duty; older than command_timeout counts as zero"}
-  - {topic: hw/fl/command, type: rover_msgs/msg/Stm32BoardCommand, by: gazebo, note: "of fl: motor1 steering duty, motor2 drive duty; older than command_timeout counts as zero"}
-  - {topic: hw/br/command, type: rover_msgs/msg/Stm32BoardCommand, by: gazebo, note: "of br: motor1 steering duty, motor2 drive duty; older than command_timeout counts as zero"}
-  - {topic: hw/bl/command, type: rover_msgs/msg/Stm32BoardCommand, by: gazebo, note: "of bl: motor1 steering duty, motor2 drive duty; older than command_timeout counts as zero"}
+  - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: gazebo, note: "the efforts of the drive; they become the duties of the simulator's joints, zero after effort_timeout"}
   - {topic: odom, type: nav_msgs/msg/Odometry, note: "ground truth, for gt_odom_tf"}
 publishes:
-  - {topic: hw/fr/state, type: rover_msgs/msg/Stm32BoardState, by: gazebo, qos: "reliable", note: "of fr: motor1.angle steering rad, motor2.velocity wheel rad/s, from gz/joint_states at update_rate"}
-  - {topic: hw/fl/state, type: rover_msgs/msg/Stm32BoardState, by: gazebo, qos: "reliable", note: "of fl: motor1.angle steering rad, motor2.velocity wheel rad/s, from gz/joint_states at update_rate"}
-  - {topic: hw/br/state, type: rover_msgs/msg/Stm32BoardState, by: gazebo, qos: "reliable", note: "of br: motor1.angle steering rad, motor2.velocity wheel rad/s, from gz/joint_states at update_rate"}
-  - {topic: hw/bl/state, type: rover_msgs/msg/Stm32BoardState, by: gazebo, qos: "reliable", note: "of bl: motor1.angle steering rad, motor2.velocity wheel rad/s, from gz/joint_states at update_rate"}
-  - {topic: hw/*/health, type: rover_msgs/msg/BoardHeartbeat, by: gazebo, qos: "reliable, transient local", note: "of fr, fl, br, bl: ready while the adapter runs"}
+  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: gazebo, note: "the eight joints of the drive, in rad and rad/s, as the target gives them"}
+  - {topic: mobility/joint_health, type: diagnostic_msgs/msg/DiagnosticArray, by: gazebo, note: "one row per joint and the top row joint_states, from the same rules as wheel_joints"}
   - {topic: mobility/suspension_states, type: sensor_msgs/msg/JointState, by: gazebo, note: "model joint names, for model_joints"}
   - {topic: steer_pid_controller/commands, type: std_msgs/msg/Float64MultiArray, by: gazebo, note: "joint torques, N m"}
   - {topic: wheel_pid_controller/commands, type: std_msgs/msg/Float64MultiArray, by: gazebo, note: "joint torques, N m"}
