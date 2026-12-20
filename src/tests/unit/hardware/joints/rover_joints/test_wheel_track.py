@@ -90,6 +90,27 @@ def test_a_steering_angle_past_half_a_turn_is_negative():
     assert track.angle == pytest.approx(-math.pi / 2, abs=1e-3)
 
 
+def test_the_steering_angle_goes_on_past_180_deg_and_starts_again_after_a_lost_board():
+    track, angles = WheelTrack(SETTINGS), []
+    counts = 16128 / 4096  # quadrature counts per magnet count
+    for i in range(100):  # from 158 deg on at 35 deg/s: the filter's own angle wraps at 180 deg
+        t = 10.0 + i * 0.010
+        magnet = 1800 + 4 * i
+        track.take(t, *motors(t, magnet=magnet, steer_count=round(4 * i * counts)), ready=True)
+        angles.append(track.angle)
+    known = [a for a in angles if a is not None]
+    assert (
+        max(known) > math.pi
+        and max(abs(b - a) for a, b in zip(known, known[1:], strict=False)) < 0.1
+    )
+    still = {"magnet": 1800 + 4 * 99, "steer_count": round(4 * 99 * counts)}
+    track.take(11.0, *motors(11.0, **still), ready=False)
+    assert track.angle is None
+    for i in range(1, 21):
+        track.take(11.0 + i * 0.010, *motors(11.0 + i * 0.010, **still), ready=True)
+    assert track.angle == pytest.approx(still["magnet"] * TURN / 4096 - TURN, abs=1e-3)
+
+
 def test_the_steering_follows_a_turn_and_reports_its_rate():
     track = WheelTrack(SETTINGS)
     counts = 16128 / 4096  # quadrature counts per magnet count: both sensors see the same turn

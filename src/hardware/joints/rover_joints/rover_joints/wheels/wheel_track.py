@@ -9,6 +9,7 @@ from rover_joints.common.board_clock import BoardClock, BoardClockSettings
 from rover_joints.common.count_unwrap import CountUnwrap, CountUnwrapSettings
 from rover_joints.wheels.drive.drive_counter import DriveCounter, DriveCounterSettings
 from rover_joints.wheels.steering.agreement_check import AgreementCheck, AgreementSettings
+from rover_joints.wheels.steering.continuous_angle import ContinuousAngle
 from rover_joints.wheels.steering.steer_filter import SteerFilter, SteerFilterSettings
 
 
@@ -41,9 +42,9 @@ class WheelTrack:
     """Keeps one wheel's newest values from the frames of its two motors.
 
     The drive's quadrature count becomes a wheel position and speed (DriveCounter), the steering's
-    magnet angle, quadrature count and rate sensor become an angle and rate (SteerFilter). Both
-    run on the board's own sample times (BoardClock), so a late frame moves nothing. A board that is
-    not ready, or a frame without its values, gives no speed and no angle, and the position holds.
+    magnet angle, quadrature count and rate sensor become an angle and rate (SteerFilter). The
+    angle is continuous: past 180 deg it reads 190 deg, not -170 deg (ContinuousAngle). Both run on
+    the board's own sample times (BoardClock), so a late frame moves nothing. A board that is
     A state that repeats the sample of the last one (a frame of the other motor) updates the limits
     and currents only. The steering also turns the drive's encoder through the bevel gears: the
     drive's `coupling` counts per steering turn are taken out of its count, so a steering move is
@@ -74,6 +75,7 @@ class WheelTrack:
         self._steer_clock = BoardClock(settings.clock)
         self._drive = DriveCounter(settings.drive)
         self._steer = SteerFilter(settings.steer)
+        self._continuous = ContinuousAngle()
         self._steer_counts = self._new_counts()
         self._steer_travel = self._new_counts()  # never restarted: the coupling needs it whole
         self._steer_travel_counts = 0.0  # counts of the steering since the start, calibrated
@@ -103,6 +105,7 @@ class WheelTrack:
             self._steer = SteerFilter(settings.steer)
             self._steer_counts = self._new_counts()
             self._agreement = self._new_agreement()
+            self._continuous.restart()
             self.angle, self.angle_rate = None, 0.0
             self.magnet_ok = self.disagrees = False
 
@@ -168,8 +171,13 @@ class WheelTrack:
         if self.angle is not None or self.magnet_ok:
             self._steer = SteerFilter(self._settings.steer)
             self._steer_counts = self._new_counts()
+        self._continuous.restart()
         self.angle, self.angle_rate = None, 0.0
         self.magnet_ok = self.rate_ok = self.magnet_seen = False
+
+    def _lost_angle(self):
+        self._continuous.restart()
+        return None
 
     def _take_drive(self, drive, ready):
         t = self._sample_time(self._drive_clock, drive) if ready else None
@@ -204,7 +212,7 @@ class WheelTrack:
         self.disagrees = self._agreement.disagrees
         estimate = self._steer.update(t, magnet=magnet, encoder=encoder, rate=rate)
         valid = estimate.valid and not self.disagrees
-        self.angle = estimate.angle if valid else None
+        self.angle = self._continuous.update(estimate.angle) if valid else self._lost_angle()
         self.angle_rate = estimate.rate if valid and estimate.rate is not None else 0.0
         self.magnet_ok = valid
         self.magnet_seen = magnet is not None
