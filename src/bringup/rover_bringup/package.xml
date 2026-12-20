@@ -14,7 +14,6 @@
   <exec_depend>rover_configs</exec_depend>
   <exec_depend>rclcpp_components</exec_depend>
   <exec_depend>rover_node_kit</exec_depend>
-  <exec_depend>rover_safety</exec_depend>
   <exec_depend>rover_teleop</exec_depend>
   <exec_depend>rover_arm_control</exec_depend>
   <exec_depend>rover_joy</exec_depend>
@@ -28,7 +27,6 @@
   <exec_depend>rover_nav2</exec_depend>
   <exec_depend>rtabmap_util</exec_depend>
   <exec_depend>controller_manager</exec_depend>
-  <exec_depend>rviz2</exec_depend>
   <exec_depend>ros2topic</exec_depend>
   <exec_depend>ros2service</exec_depend>
   <exec_depend>rover_msgs</exec_depend>

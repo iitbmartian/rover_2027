@@ -14,9 +14,11 @@ pytestmark = pytest.mark.ros
 
 FILES = [
     ("rover_fakes", "mock_drive.yaml"),
-    ("rover_gazebo", "gazebo_drive.yaml"),
-    ("configs", "mobility/targets/real_drive.yaml"),
-    ("rover_unity", "unity_drive.yaml"),
+    ("configs", "mobility/parameters/gazebo.yaml"),
+    ("configs", "mobility/parameters/hardware.yaml"),
+    ("configs", "mobility/parameters/unity.yaml"),
+    ("configs", "mobility/parameters/unity_effort.yaml"),
+    ("configs", "mobility/parameters/unity_lockstep.yaml"),
 ]
 GAINS = (
     "kp ki kd kv kr out_limit i_limit hold_i_limit d_filter_tau slew_rate deadzone "

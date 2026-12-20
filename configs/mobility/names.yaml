@@ -1,6 +1,8 @@
 # Topic and service names of the drive stack, the same on every target. The code uses the names
-# on the left, relative, and mobility.launch.py remaps them to the names on the right.
-# To rename for one machine, copy the lines to change into a file and pass names:=<file>.
+# on the left, relative, and every launch file that takes NodeSettings (rover_node_kit) remaps them
+# to the names on the right.
+# To rename for one machine, copy the lines to change into a file and pass names:=<file> to each
+# launch file that runs there.
 # Names a target's adapter has with its own hardware or simulator are parameters in its
 # settings file instead.
 names:

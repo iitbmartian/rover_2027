@@ -92,4 +92,22 @@ def test_the_simulator_never_takes_the_domain_of_the_rover(capsys):
     with pytest.raises(SystemExit):
         app.arguments(["--sim", "gazebo", "--domain", str(rover)])
     with pytest.raises(SystemExit):
-        app.arguments(["--sim", "unity", "--autonomy"])
+        app.arguments(["--sim", "gazebo", "--autonomy"])  # the pipeline is gone
+
+
+@pytest.mark.parametrize("simulator", ["gazebo", "unity"])
+def test_the_rig_starts_the_simulator_then_one_brake_then_the_drive_stack(simulator):
+    args = SimpleNamespace(sim=simulator, world="flat", headless=False)
+    rigged = UpApp._sim_rig(args, {})
+    names = list(rigged.programs)
+    assert names[:3] == ["simulator", "brake", "mobility"]
+    commands = {
+        name: " ".join(map(str, rigged.programs[name].command)).replace("\\", "/") for name in names
+    }
+    assert sum("teleop.launch.py" in c and "input:=none" in c for c in commands.values()) == 1
+    assert f"configs/mobility/parameters/{simulator}.yaml" in commands["brake"]
+    assert "mobility.launch.py parameters:=" + simulator in commands["mobility"]
+    assert "domain:=" not in " ".join(commands.values())
+    simulator_words = commands["simulator"]
+    wanted = "sim.launch.py sim:=unity" if simulator == "unity" else "tools/rover sim flat"
+    assert wanted in simulator_words

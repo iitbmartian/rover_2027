@@ -7,7 +7,7 @@ using Unity.Robotics.ROSTCPConnector;
 using UnityEngine;
 
 /// <summary>
-/// Lets the ROS mobility stack (domain:=unity) drive this rover, without
+/// Lets the ROS mobility stack (mobility.launch.py parameters:=unity) drive this rover, without
 /// changing anything when that stack is not running.
 ///
 /// Put it next to RoverDriveController on the rover prefab root. It does two things:
@@ -379,10 +379,10 @@ public class MobilityBridge : MonoBehaviour
             else if (keyboardOnly) Debug.Log($"[MobilityBridge] connected, but keyboard only is on ({keyboardOnlyKey}).");
             else if (!sawCommand)
                 Debug.Log("[MobilityBridge] connected, but no commands yet: " +
-                          "is the ROS mobility stack running (domain:=unity)?");
+                          "is the ROS mobility stack running (parameters:=unity)?");
             else if (rosControl == RosControl.Auto && ctl == null && effortTime < 0f)
                 Debug.Log($"[MobilityBridge] setpoints arriving but no gains on {configTopic} yet " +
-                          "(wheel_controller remote:=true is set by the launch for unity_control:=setpoint).");
+                          "(wheel_controller remote: true is in configs/mobility/parameters/unity.yaml).");
         }
     }
 

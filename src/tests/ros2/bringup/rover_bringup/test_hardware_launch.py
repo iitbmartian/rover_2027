@@ -1,7 +1,7 @@
-"""hardware.launch.py: boards:=fr starts the bus of fr, its board node, its command mux and the
-Bench only, an unknown board stops the launch with the known ones, and the overrides reach the
-board nodes. The bus is vcan0, or an interface that does not exist where there is none (the driver
-then stays unconfigured)."""
+"""hardware.launch.py: boards:=fr starts the bus of fr, its board node, its command mux, the Bench,
+wheel_joints and the model (one robot_state_publisher) only, an unknown board stops the launch with
+the known ones, and the overrides reach the board nodes. The bus is vcan0, or an interface that
+does not exist where there is none (the driver then stays unconfigured)."""
 
 import pytest
 import yaml
@@ -45,12 +45,20 @@ def test_one_board_starts_its_bus_and_no_other_and_the_overrides_reach_its_node(
     probe = Probe("hardware_launch_probe")
     try:
         with ros.running(probe):
-            started = {"fr_board", "fr_command_mux", "bench"}
-            wait_for(lambda: started <= running(probe), 40, "the board node, its mux and the bench")
+            started = {
+                "fr_board",
+                "fr_command_mux",
+                "bench",
+                "wheel_joints",
+                "robot_state_publisher",
+            }
+            wait_for(lambda: started <= running(probe), 40, "the board node and what runs on it")
             wait_for(
                 lambda: CONFIG.bus(bus).manager in running(probe), 40, "the manager of the bus"
             )
             nodes = running(probe)
+            names = [name for name, _ in probe.get_node_names_and_namespaces()]
+            assert names.count("robot_state_publisher") == 1
             for other in others:
                 assert other.driver not in nodes and other.manager not in nodes, other.name
             assert not nodes & {"fl_board", "wrist_board", "shoulder_board", "fl_command_mux"}

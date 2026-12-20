@@ -26,7 +26,7 @@ topics:                      # relative ROS names
   mode_request: teleop/mode  # a steering mode asked for, the answer is steer_mode
   camera_aim: camera/aim     # where each movable camera points: no driver exists yet
   camera_aim_request: camera/aim_request
-  map: map                   # navigation (./rover sim --autonomy)
+  map: map                   # navigation (rover_nav2, once it runs)
   plan: plan
   tf: tf
   goal_pose: goal_pose       # sent by the dashboard

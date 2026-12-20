@@ -21,9 +21,9 @@ OWNER = (
     REPO
     / "src"
     / "controls"
-    / "safety"
-    / "rover_safety"
-    / "rover_safety"
+    / "teleop"
+    / "rover_teleop"
+    / "rover_teleop"
     / "brake"
     / "brake_node.py"
 )

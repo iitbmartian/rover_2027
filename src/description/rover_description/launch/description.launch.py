@@ -2,12 +2,14 @@
 
 ros2 launch rover_description description.launch.py
 ros2 launch rover_description description.launch.py use_sim_time:=true
+ros2 launch rover_description description.launch.py joint_states:=gz/joint_states \\
+    model_arguments:="fixed_rockers:=false ros2_control:=true"
 
 It publishes robot_description and the fixed frames of the model under base_footprint. The moving
 wheel joints come from mobility/joint_states, which every target's adapter publishes under the
 names of the model (fl_steer ... br_drive). The four suspension joints are fixed here: no target
-but Gazebo measures them. Gazebo has its model spawned by rover_bringup sim.launch.py, which starts
-its own publisher on the simulator's joint states.
+but Gazebo measures them. For Gazebo, rover_bringup joints.launch.py gives the simulator's xacro
+arguments (model_arguments) and the topic of its joint states (joint_states).
 `names:=<file>` renames topics: a YAML file `names: {name in the code: name to use}`.
 """
 
@@ -21,13 +23,14 @@ from launch_ros.substitutions import FindPackageShare
 
 # the joint states of the drive, as rover_node_kit names them (this package does not depend on it)
 JOINT_STATES = "mobility/joint_states"
+MODEL_ARGUMENTS = "fixed_rockers:=true ros2_control:=false"  # the xacro arguments of the rover
 
 
 class DescriptionLaunch:
     """The launch description of the robot state publisher."""
 
     def description(self):
-        """Arguments use_sim_time and names, then robot_state_publisher with the model."""
+        """The arguments, then robot_state_publisher with the model."""
         arguments = [
             DeclareLaunchArgument(
                 "use_sim_time",
@@ -38,6 +41,17 @@ class DescriptionLaunch:
             DeclareLaunchArgument(
                 "names", default_value="", description="YAML file `names: {old: new}` of renames"
             ),
+            DeclareLaunchArgument(
+                "model_arguments",
+                default_value="",
+                description=f"xacro arguments of the model, name:=value with blanks; empty: "
+                f"{MODEL_ARGUMENTS}",
+            ),
+            DeclareLaunchArgument(
+                "joint_states",
+                default_value="",
+                description=f"topic the joints of the model come from; empty: {JOINT_STATES}",
+            ),
         ]
         return LaunchDescription([*arguments, OpaqueFunction(function=self._start)])
 
@@ -45,9 +59,9 @@ class DescriptionLaunch:
         model = PathJoinSubstitution(
             [FindPackageShare("rover_description"), "urdf", "rover.urdf.xacro"]
         )
-        text = ParameterValue(
-            Command(["xacro ", model, " fixed_rockers:=true ros2_control:=false"]), value_type=str
-        )
+        arguments = LaunchConfiguration("model_arguments").perform(context) or MODEL_ARGUMENTS
+        text = ParameterValue(Command(["xacro ", model, " ", arguments]), value_type=str)
+        joint_states = LaunchConfiguration("joint_states").perform(context) or JOINT_STATES
         use_sim_time = LaunchConfiguration("use_sim_time").perform(context) == "true"
         return [
             Node(
@@ -56,20 +70,22 @@ class DescriptionLaunch:
                 name="robot_state_publisher",
                 output="screen",
                 parameters=[{"robot_description": text, "use_sim_time": use_sim_time}],
-                remappings=self._renames(LaunchConfiguration("names").perform(context)),
+                remappings=self._renames(
+                    LaunchConfiguration("names").perform(context), joint_states
+                ),
             )
         ]
 
     @staticmethod
-    def _renames(path):
-        """The remappings of the publisher: it reads the drive's joint states, and `path` may
+    def _renames(path, joint_states=JOINT_STATES):
+        """The remappings of the publisher: it reads the topic `joint_states`, and `path` may
         rename any topic."""
         names = {}
         if path:
             with open(path, encoding="utf-8") as file:
                 names = yaml.safe_load(file)["names"]
         remappings = [(old, new) for old, new in names.items() if old != new]
-        return [("joint_states", names.get(JOINT_STATES, JOINT_STATES)), *remappings]
+        return [("joint_states", names.get(joint_states, joint_states)), *remappings]
 
 
 def generate_launch_description():

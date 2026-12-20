@@ -26,13 +26,14 @@ pytestmark = pytest.mark.sim
 
 ACTIVE = {"steer_pid_controller", "wheel_pid_controller", "rocker_coupling_controller"}
 WHEEL_RADIUS = 0.14985  # m
+# the simulator, the brake and the drive stack, started as a person starts them
+STACK = Path(__file__).with_name("sim_stack.launch.py")
 
 
 def start_sim(world):
     # a Gazebo partition of its own, so another simulator on the machine is not touched
     env = {"GZ_PARTITION": f"rover_test_{os.getpid()}"}
-    command = ["ros2", "launch", "rover_bringup", "sim.launch.py", f"world:={world}"]
-    command += ["gui:=false", "teleop_gui:=false"]
+    command = ["ros2", "launch", str(STACK), f"world:={world}"]
     return NodeProcess(command, env=env)
 
 

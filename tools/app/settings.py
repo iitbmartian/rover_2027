@@ -94,10 +94,7 @@ class Test:
 class Sim:
     package: str
     launch: str
-    autonomy_launch: str
     default_world: str
-    window_arguments: tuple
-    autonomy_window_arguments: tuple
 
 
 @dataclass(frozen=True)

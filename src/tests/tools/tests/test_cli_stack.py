@@ -47,7 +47,8 @@ def test_joy_starts_the_joystick_with_the_files_of_the_real_rover(dry):
     assert code == 0 and len(lines) == 1
     command = lines[0]
     assert command.startswith("ros2 launch rover_teleop teleop.launch.py input:=joy params:=")
-    assert str(REPO / "configs/mobility/targets/real_drive.yaml") in command
+    assert str(REPO / "configs/mobility/parameters/hardware.yaml") in command
+    assert command.endswith(" brake:=false")  # rover.sh runs the brake on the rover
 
 
 def test_an_unknown_action_is_refused(dry):

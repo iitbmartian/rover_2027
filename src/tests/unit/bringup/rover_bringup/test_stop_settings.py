@@ -16,7 +16,11 @@ pytestmark = pytest.mark.unit
 DRIVE_FILES = (
     ("configs", "mobility/nodes/steering.yaml"),
     ("configs", "mobility/nodes/loops.yaml"),
-    ("configs", "mobility/targets/real_drive.yaml"),
+    ("configs", "mobility/parameters/hardware.yaml"),
+    ("configs", "mobility/parameters/gazebo.yaml"),
+    ("configs", "mobility/parameters/unity.yaml"),
+    ("configs", "mobility/parameters/unity_effort.yaml"),
+    ("configs", "mobility/parameters/unity_lockstep.yaml"),
     ("rover_fakes", "mock_drive.yaml"),
     ("rover_gazebo", "gazebo_drive.yaml"),
     ("rover_unity", "unity_drive.yaml"),
@@ -66,7 +70,7 @@ def test_every_drive_node_that_follows_the_brake_loads_the_limits_and_its_own_fi
 
 
 def test_the_brake_starts_released_and_no_target_changes_that():
-    assert "start_stopped" not in settings("rover_safety", "brake.yaml")["brake"]
+    assert "start_stopped" not in settings("rover_teleop", "brake.yaml")["brake"]
     for package, name in DRIVE_FILES:
         for node, given in settings(package, name).items():
             assert "start_stopped" not in given, (name, node)

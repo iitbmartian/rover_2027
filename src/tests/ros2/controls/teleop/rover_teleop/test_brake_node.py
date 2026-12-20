@@ -6,7 +6,7 @@ import pytest
 from ament_index_python.packages import get_package_share_directory
 from rclpy.parameter import Parameter
 from rover_node_kit.node.qos import LATCHED, STATE_SUB
-from rover_safety.brake.brake_node import BrakeNode
+from rover_teleop.brake.brake_node import BrakeNode
 from rover_test_utils import (
     Probe,
     load_contract,
@@ -20,7 +20,7 @@ from std_srvs.srv import SetBool
 
 pytestmark = pytest.mark.ros
 
-SHARE = Path(get_package_share_directory("rover_safety"))
+SHARE = Path(get_package_share_directory("rover_teleop"))
 FILE_ARGS = ["--ros-args", "--params-file", str(SHARE / "config" / "brake.yaml")]
 
 

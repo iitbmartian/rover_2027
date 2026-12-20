@@ -4,11 +4,15 @@ import json
 import os
 import signal
 import subprocess
+from pathlib import Path
 
 import pytest
 from rover_test_utils import NodeProcess
 
 pytestmark = pytest.mark.sim
+
+# the simulator, the brake, the drive stack, the filter, SLAM and navigation
+STACK = Path(__file__).with_name("sim_stack.launch.py")
 
 # the old implementation reached 0.11 to 0.12 m from the goal with at most 0.019 m of filter error
 GOAL_ERROR = 0.2  # m
@@ -19,8 +23,7 @@ FILTER_ERROR = 0.05  # m
 def test_the_stack_reaches_a_goal(tmp_path):
     env = {"GZ_PARTITION": f"rover_auto_{os.getpid()}"}
     launch = [
-        "ros2", "launch", "rover_bringup", "pipeline.launch.py", "gui:=false", "viz:=false",
-        f"database_path:={tmp_path / 'slam.db'}",
+        "ros2", "launch", str(STACK), "autonomy:=true", f"database_path:={tmp_path / 'slam.db'}",
     ]  # fmt: skip
     result = tmp_path / "result.json"
     with NodeProcess(launch, env=env) as stack:

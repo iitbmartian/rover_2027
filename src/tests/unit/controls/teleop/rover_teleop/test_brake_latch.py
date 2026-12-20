@@ -1,7 +1,7 @@
 """The brake latch: stop at once, release only on a deliberate request."""
 
 import pytest
-from rover_safety.brake.brake_latch import BrakeLatch
+from rover_teleop.brake.brake_latch import BrakeLatch
 
 pytestmark = pytest.mark.unit
 

@@ -1,6 +1,6 @@
 """Eight PID loops: wheel setpoints and wheel feedback to an effort u in [-1, 1] per joint.
 
-Run with `ros2 launch rover_drive_control mobility_nodes.launch.py`; values are in
+Run with `ros2 launch rover_bringup mobility.launch.py`; values are in
 configs/mobility/nodes/loops.yaml. Gains are the groups steer.* and drive.*; one joint can
 override them, as fl_drive.kp. Gains, rates, timeouts and switches may change while the loops run
 (loops/loop_parameters.py); the loops keep their integrators through a change of gains.

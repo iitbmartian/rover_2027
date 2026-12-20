@@ -1,4 +1,4 @@
-"""The hardware below the control packages: the CAN buses, the board nodes and the Bench.
+"""The hardware below the controls: the CAN buses, the board nodes, the Bench and the joints.
 
 ros2 launch rover_bringup hardware.launch.py                      # every bus, every board
 ros2 launch rover_bringup hardware.launch.py boards:=fr           # one wheel and its bus only
@@ -6,10 +6,12 @@ ros2 launch rover_bringup hardware.launch.py boards:=wrist,base   # the arm boar
 ros2 launch rover_bringup hardware.launch.py buses:=can0 channel:=can0=vcan0
 
 It includes rover_can_bus can.launch.py (the driver and manager of each bus and the supervisor),
-rover_can_boards boards.launch.py (one node and one command mux per board) and rover_bench
-bench.launch.py (the action server bench/run, for a person running a board by hand). The buses are
-those of buses:=, or the buses of the boards chosen. It starts no controls: on the real rover
-mobility.launch.py domain:=real runs beside it, in its own terminal.
+rover_can_boards boards.launch.py (one node and one command mux per board), rover_bench
+bench.launch.py (the action server bench/run, for a person running a board by hand) and, when a
+wheel board is among the boards, joints.launch.py domain:=hardware (wheel_joints: raw board states
+to joint states, efforts to duties, and robot_state_publisher with the model). The buses are those
+of buses:=, or the buses of the boards chosen. It starts no controls: teleop.launch.py of
+rover_teleop (the brake and the operator input) and mobility.launch.py run beside it.
 """
 
 from pathlib import Path
@@ -20,6 +22,7 @@ from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, Opaq
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from rover_configs import LaunchFiles
+from rover_node_kit.values.wheels import WHEELS
 
 
 def share(package, *parts):
@@ -34,7 +37,7 @@ def include(package, launch_file, **arguments):
 
 
 class HardwareLaunch:
-    """The buses, the board nodes and the Bench, as the arguments choose them.
+    """The buses, the board nodes, the Bench and the joints, as the arguments choose them.
 
     Example:
         ros2 launch rover_bringup hardware.launch.py boards:=fr
@@ -58,6 +61,8 @@ class HardwareLaunch:
             ("respawn", "true", "restart a process when it dies"),
             ("params", "", "parameter files of the board nodes, comma separated"),
             ("overrides", "", "one file of blocks under node names for the board nodes"),
+            ("joints_params", "", "parameter files of wheel_joints, comma separated"),
+            ("names", "", "a file renaming some topics of configs/mobility/names.yaml"),
         ]
 
     @staticmethod
@@ -101,7 +106,27 @@ class HardwareLaunch:
                 overrides=value("overrides"),
             ),
             include("rover_bench", "bench.launch.py", respawn=value("respawn")),
+            *self._joints(boards, value),
         ]
+
+    @staticmethod
+    def _joints(boards, value):
+        """The joints of the hardware, unless the boards chosen hold no wheel."""
+        if boards and not set(boards) & set(WHEELS):
+            return []
+        # an include sees the arguments of this file, and params here means the boards' files: every
+        # argument of joints.launch.py is given, also when it is empty
+        given = {
+            "domain": "hardware",
+            "params": value("joints_params"),
+            "names": value("names"),
+            "use_sim_time": "auto",
+            "model_arguments": "",
+            "model_joint_states": "",
+        }
+        path = share("rover_bringup", "launch", "joints.launch.py")
+        source = PythonLaunchDescriptionSource(path)
+        return [IncludeLaunchDescription(source, launch_arguments=given.items())]
 
 
 def generate_launch_description():

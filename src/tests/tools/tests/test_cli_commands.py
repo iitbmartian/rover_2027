@@ -115,7 +115,7 @@ def test_bag_record_takes_every_topic_into_the_bag_folder(dry):
 
 def test_an_unknown_launch_name_lists_the_known_ones(dry):
     code, _ = dry("launch", "nothing")
-    assert "sim" in code and "pipeline" in code
+    assert "sim" in code and "mobility" in code
 
 
 def test_setup_for_a_developer_links_rover_and_ci_leaves_it(dry):

@@ -90,10 +90,7 @@ test:
 sim:
   package: rover_bringup
   launch: sim.launch.py
-  autonomy_launch: pipeline.launch.py
   default_world: flat
-  window_arguments: [teleop_gui]  # false with --headless, as gui is
-  autonomy_window_arguments: [viz, nav_rviz]
 
 can:
   package: rover_can_bus
@@ -112,9 +109,10 @@ shortcuts:
 launch:
   targets:  # rover launch <name> -> package, launch file
     sim: [rover_bringup, sim.launch.py]
-    pipeline: [rover_bringup, pipeline.launch.py]
     mobility: [rover_bringup, mobility.launch.py]
     hardware: [rover_bringup, hardware.launch.py]
+    teleop: [rover_teleop, teleop.launch.py]
+    arm: [rover_arm_control, arm_nodes.launch.py]
     can: [rover_can_bus, can.launch.py]
 
 bag:
@@ -129,7 +127,7 @@ stack:
   joy_package: rover_teleop  # `rover stack joy`: the joystick of an operator computer, same settings as the rover
   joy_launch: teleop.launch.py
   joy_files:
-    - configs/mobility/targets/real_drive.yaml
+    - configs/mobility/parameters/hardware.yaml
 
 params:
   script: tools/params/rover_params.py
@@ -149,7 +147,9 @@ up:
     can: [can0, can1]
     parts:  # what rover.sh starts: the words after `ros2 launch`
       hardware: rover_bringup hardware.launch.py
+      teleop: rover_teleop teleop.launch.py  # the brake, and the gamepad when the Pi has one
       mobility: rover_bringup mobility.launch.py
+      arm: rover_arm_control arm_nodes.launch.py  # only with ARM=true: the stack counts as running without it
       health: rover_bringup health.launch.py  # only reads: the stack counts as running without it
 
 processes:  # rover up|down|restart|status|logs

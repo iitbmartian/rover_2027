@@ -133,9 +133,15 @@ def test_full_on_a_running_stack_leaves_it_alone_and_only_adds_the_joystick():
 
 
 def test_full_adds_the_health_to_a_stack_that_runs_without_it_and_touches_nothing_else():
-    pi = FakePi(running=("hardware", "mobility"))
+    pi = FakePi(running=("hardware", "teleop", "mobility"))
     press(pi, "full")
     assert pi.asked == ["start health"]
+
+
+def test_a_stack_whose_teleop_and_brake_are_gone_is_started_again():
+    pi = FakePi(running=("hardware", "mobility", "health"))
+    press(pi, "full")
+    assert pi.asked == ["start full"]
 
 
 def test_no_joystick_without_a_brake():

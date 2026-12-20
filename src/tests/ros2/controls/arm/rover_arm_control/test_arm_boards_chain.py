@@ -1,7 +1,8 @@
 """The arm chain against the chain cases of support/board_cases/chains.yaml: arm/jog through
 arm_joint_control in joint mode and arm_boards to the commands on hw/<board>/command, with fake
-board topics. The cases give today's CAN frames; the `views` of the board books name the field each
-frame byte becomes, so the same cases prove the new commands."""
+board topics. A case gives the duties of a wrist or base board as a direction byte and a PWM byte
+for each motor, checked on motor1.duty and motor2.duty, and an ODrive as the bytes of its input_vel
+frame, checked on input_velocity."""
 
 import math
 import struct
@@ -20,19 +21,6 @@ pytestmark = pytest.mark.ros
 
 CASES = case_file("chains")["arm_chain"]
 PWM_STEP = 1.0 / 255.0  # one step of the board's PWM byte
-# the field of the new messages that today's value of each board becomes
-DUTY_VIEWS = {
-    "wrist": ("WristCommand.vel_l", "WristCommand.vel_r"),
-    "base": ("BaseCommand.velocity", "BaseCommand.velocity_2"),
-}
-
-
-def duty_fields(board):
-    """('motor1', 'motor2') of the board, from the views of its book."""
-    book = BoardCaseBook.of(board)
-    fields = tuple(book.new_name(today) for today in DUTY_VIEWS[board])
-    assert fields == ("motor1.duty", "motor2.duty")
-    return tuple(f.split(".")[0] for f in fields)
 
 
 def duties_of(text):
@@ -56,8 +44,7 @@ def matches(rig, board, text):
     if command is None:
         return False
     if board in PAIRS:
-        motors = duty_fields(board)
-        got = tuple(getattr(command, m).duty for m in motors)
+        got = (command.motor1.duty, command.motor2.duty)
         return all(
             abs(g - w) <= PWM_STEP / 2 + 1e-9 for g, w in zip(got, duties_of(text), strict=True)
         )

@@ -48,7 +48,8 @@ targets:
   bench: {model: all, frames: {base_footprint: {owner: wheel_odometry}}}
   real: {model: all, frames: {base_footprint: {owner: wheel_odometry}}}
   can_hardware: {}  # the CAN system and the board nodes alone, no frame
-  gazebo: {model: all}  # sim.launch.py alone: no owner of odom, the tree starts at base_footprint
-  pipeline: {model: all, frames: {odom: {}, base_footprint: {}}}
-  # the ekf with estimation:=true, wheel_odometry without
+  # sim.launch.py and mobility.launch.py parameters:=gazebo: wheel_odometry runs without its transform,
+  # no owner of odom, the tree starts at base_footprint
+  gazebo: {model: all}
+  # the ekf when ekf.launch.py runs (mobility with publish_tf:=false), else wheel_odometry
   unity: {model: all, frames: {base_footprint: {owner: [ekf_filter_node, wheel_odometry]}}}

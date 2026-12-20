@@ -18,7 +18,7 @@ from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
 from rover_fakes.mock.mock_adapter_node import MockAdapterNode
 from rover_gazebo.drive.gazebo_drive_node import GazeboDriveNode
 from rover_joints.wheels.wheel_joints_node import WheelJointsNode
-from rover_safety.brake.brake_node import BrakeNode
+from rover_teleop.brake.brake_node import BrakeNode
 from rover_teleop.keyboard.keyboard_node import KeyboardNode
 from rover_teleop.launching.teleop_files import TeleopFiles
 from rover_teleop.mapping.joy_mapper_node import JoyMapperNode
@@ -44,12 +44,12 @@ MOCK = config("rover_fakes", "mock_drive.yaml")
 GAZEBO = config("rover_gazebo", "gazebo_drive.yaml")
 UNITY = config("rover_unity", "unity_drive.yaml")
 LIMITS = ConfigFiles().path("mobility/limits.yaml")
-REAL_DRIVE = ConfigFiles().path("mobility/targets/real_drive.yaml")
+REAL_DRIVE = ConfigFiles().path("mobility/parameters/hardware.yaml")
 WHEELS = ConfigFiles().path("joints/mobility/wheels.yaml")
 SENSORS = ConfigFiles().path("joints/mobility/calibration/sensors.yaml")
 FILTER = ConfigFiles().path("joints/mobility/calibration/filter.yaml")
 JOINT_FILES = [WHEELS, SENSORS, FILTER]
-BRAKE = config("rover_safety", "brake.yaml")
+BRAKE = config("rover_teleop", "brake.yaml")
 TELEOP = {
     KeyboardNode: TeleopFiles("keyboard").list(),
     JoyMapperNode: TeleopFiles("xbox").list(),
@@ -139,7 +139,7 @@ NEEDED = [
     (BrakeNode, "brake", [BRAKE], "holdoff"),
     (WheelJointsNode, "wheel_joints", JOINT_FILES, "min_send_interval"),
     (WheelJointsNode, "wheel_joints", JOINT_FILES, "source_timeout"),
-    (WheelJointsNode, "wheel_joints", JOINT_FILES, "drive_rate_window"),
+    (WheelJointsNode, "wheel_joints", JOINT_FILES, "drive_speed_new_weight"),
     (WheelJointsNode, "wheel_joints", JOINT_FILES, "effort_timeout"),
 ]
 

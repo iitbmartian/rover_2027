@@ -5,7 +5,8 @@ import time
 
 from up.pi_link import LinkError
 
-HARDWARE, MOBILITY, HEALTH = "hardware", "mobility", "health"  # parts in tools/config.yaml
+# parts in tools/config.yaml
+HARDWARE, TELEOP, MOBILITY, HEALTH = "hardware", "teleop", "mobility", "health"
 CAN_VERBS = ("start", "stop", "restart")
 BOARD = re.compile(r"[a-z][a-z0-9_]{0,20}")
 
@@ -83,8 +84,8 @@ class Controller:
         return lambda say: self._expect(self._link.in_checkout(words, say))
 
     def full(self, say, arm=True):
-        """CAN, boards and mobility on the Pi, then the joystick here. Nothing engages the brake,
-        but the joystick only starts once the brake could be used."""
+        """CAN, boards, the brake and mobility on the Pi, then the joystick here. Nothing engages
+        the brake, but the joystick only starts once the brake could be used."""
         state = self._probe()
         if state.loops:
             self._joystick.stop()
@@ -96,7 +97,7 @@ class Controller:
             if not state.parts.get(HEALTH):
                 self._link.script(["start", "health"], say)  # it only reads: no brake, no motion
         else:
-            self._start_pi(["full"], [HARDWARE, MOBILITY], say, arm)
+            self._start_pi(["full"], [HARDWARE, TELEOP, MOBILITY], say, arm)
         if self._probe().own_joystick:
             say("the stack on the Pi reads a gamepad plugged into the Pi, none is started here")
         else:

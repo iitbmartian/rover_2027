@@ -1,10 +1,6 @@
-"""The steering rate topic, the drive state and the package's launch file."""
-
-import importlib.util
-from pathlib import Path
+"""The steering rate topic and the drive state."""
 
 import pytest
-from ament_index_python.packages import get_package_share_directory
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
 from rover_msgs.msg import DriveStatus
@@ -42,14 +38,3 @@ def test_the_drive_state_says_what_and_why_and_is_latched(ros):
         # no joint_states yet
         assert (state.state, state.brake) == (DriveStatus.FEEDBACK_STALE, False)
         assert state.reason == "no_joint_states"
-
-
-def test_mobility_nodes_launch_takes_the_drive_nodes_and_the_stack_arguments():
-    path = Path(get_package_share_directory("rover_drive_control")) / "launch"
-    spec = importlib.util.spec_from_file_location("nodes", path / "mobility_nodes.launch.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    arguments = [e for e in module.generate_launch_description().entities if hasattr(e, "name")]
-    assert {a.name for a in arguments} >= {"nodes", "params", "names", "use_sim_time"}
-    nodes = {"swerve_kinematics", "wheel_controller", "wheel_odometry"}
-    assert set(module.NODE_FILES) == nodes

@@ -27,8 +27,17 @@ def test_a_process_starts_with_its_launch_file_and_waits_for_its_nodes(rig):
 def test_the_loops_start_only_the_wheel_nodes_of_the_drive_stack(rig):
     rig.runner.up(["can", "boards", "loops"])
     words = rig.world.started[-1]
-    assert words[2:5] == ["rover_bringup", "mobility.launch.py", "domain:=real"]
+    assert words[2:4] == ["rover_bringup", "mobility.launch.py"]
+    assert not any(w.startswith(("domain:=", "parameters:=")) for w in words)  # the default
     assert "drive_nodes:=wheel_controller" in words
+
+
+def test_the_brake_starts_before_the_controls_and_the_joystick_brings_no_second_one(rig):
+    rig.runner.up(["brake", "loops", "drive", "teleop"])
+    brake, controls, joystick = rig.world.started
+    assert brake[2:5] == ["rover_teleop", "teleop.launch.py", "input:=none"]
+    assert controls[3] == "mobility.launch.py"
+    assert "input:=joy" in joystick and "brake:=false" in joystick
 
 
 def test_a_process_that_runs_is_skipped_and_nothing_starts(rig):
@@ -65,8 +74,7 @@ def test_a_process_partly_up_without_a_way_to_start_the_rest_is_refused(rig):
 
 
 def test_a_launch_that_would_start_a_running_node_again_is_refused(rig):
-    rig.world.nodes += ["wheel_controller", "wheel_joints", "twist_mux"]
-    rig.world.nodes += ["brake", "robot_state_publisher"]
+    rig.world.nodes += ["wheel_controller", "twist_mux"]
     assert rig.runner.up(["drive"]) == 1
     assert rig.world.started == []
     assert "also starts" in rig.out.errors[0][0]

@@ -7,7 +7,7 @@ class UpCommand(Command):
     """Opens the dashboard on its Launch screen: full stack, stop, brake and recording.
 
     Example: rover up pi@192.168.1.5; then only: rover up. Once per Pi: rover up --setup
-    Simulated: rover up --sim, rover up --sim gazebo --world marsyard --autonomy,
+    Simulated: rover up --sim, rover up --sim gazebo --world marsyard,
     rover up --sim unity
     """
 

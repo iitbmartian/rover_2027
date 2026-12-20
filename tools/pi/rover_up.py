@@ -2,7 +2,7 @@
 """Run the rover from one command on the laptop: the dashboard, the Pi's stack and the joystick.
 
 rover up [user@pi-address] [--setup]
-rover up --sim [gazebo|unity] [--world marsyard] [--autonomy]
+rover up --sim [gazebo|unity] [--world marsyard]
 
 Opens the dashboard on its Launch screen. Full stack starts everything on the Pi over SSH and the
 joystick here; Stop all ends both. The address
@@ -49,10 +49,11 @@ REPO = Path(__file__).resolve().parents[2]
 MEMORY = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "rover" / "pi"
 BRAKE_WAIT = 15.0  # s for the brake node to be heard after a start
 NODES_UP = 8.0  # s from a launch on the Pi until its nodes are heard
-REAL_SETTINGS = "configs/mobility/targets/real_drive.yaml"
+PARAMETERS = "configs/mobility/parameters"  # one file for each of: hardware, gazebo, unity
+REAL_SETTINGS = f"{PARAMETERS}/hardware.yaml"
 SIMULATORS = {  # and the drive settings of each
-    "gazebo": "src/simulation/rover_gazebo/config/gazebo_drive.yaml",
-    "unity": "src/simulation/rover_unity/config/unity_drive.yaml",
+    "gazebo": f"{PARAMETERS}/gazebo.yaml",
+    "unity": f"{PARAMETERS}/unity.yaml",
 }
 SIM_BATTERY = "src/tests/support/rover_fakes/config/fake_power_box.yaml"
 LOGS = Path.home() / ".ros" / "rover_up"
@@ -221,7 +222,6 @@ class UpApp:
             "--sim", nargs="?", const="gazebo", choices=SIMULATORS, help="instead of the Pi"
         )
         parser.add_argument("--world", default="flat", help="gazebo: flat, bars, ledge, marsyard")
-        parser.add_argument("--autonomy", action="store_true", help="gazebo: also SLAM and Nav2")
         parser.add_argument("--headless", action="store_true", help="gazebo: no window")
         parser.add_argument("--pi-repo", default=self._values["pi_repo"], help="checkout on the Pi")
         parser.add_argument("--domain", type=int, help="ROS domain")
@@ -232,8 +232,6 @@ class UpApp:
         own = self._values["sim_domain"] if args.sim else self._values["domain"]
         args.domain = own if args.domain is None else args.domain
         if args.sim:
-            if args.autonomy and args.sim == "unity":
-                parser.error("--autonomy is for gazebo: Unity sends no lidar or camera yet")
             if args.domain == self._values["domain"]:
                 parser.error(
                     f"domain {args.domain} is the real rover's: the simulator stays out of it"
@@ -251,7 +249,7 @@ class UpApp:
         values["page_port"], values["api_port"] = args.page_port, args.api_port
         if args.sim:
             # The domain alone keeps the simulator away from the rover. Discovery limited to this
-            # laptop finds about 32 processes: with autonomy there are more, and Nav2 never starts.
+            # laptop finds about 32 processes: with more of them, Nav2 never starts.
             for limit in ("ROS_AUTOMATIC_DISCOVERY_RANGE", "ROS_LOCALHOST_ONLY"):
                 os.environ.pop(limit, None)
             os.environ["GZ_PARTITION"] = f"rover_up_{args.domain}"  # two simulators stay apart
@@ -313,11 +311,12 @@ class UpApp:
         if not args.sim:
             return ["tools/rover", "stack", "joy"]
         launch = ["tools/rover", "ros2", "launch", "rover_teleop", "teleop.launch.py"]
-        return [*launch, "input:=joy", f"params:={REPO / SIMULATORS[args.sim]}"]
+        # the brake runs as a program of the simulator rig
+        return [*launch, "input:=joy", "brake:=false", f"params:={REPO / SIMULATORS[args.sim]}"]
 
     @staticmethod
     def _sim_rig(args, env):
-        """The simulator with the drive stack, and the health nodes with a made up power box."""
+        """The simulator, its brake and drive stack, and the health nodes with a made up box."""
 
         def program(name, *words):
             log = LOGS / f"{name.replace(' ', '_')}.log"
@@ -326,16 +325,18 @@ class UpApp:
         programs = {}
         if args.sim == "gazebo":
             windows = ["--headless"] if args.headless else []
-            extra = ["--autonomy", "--", "viz:=false"] if args.autonomy else ["--"]
-            words = ["sim", args.world, *windows, *extra, "teleop_gui:=false"]
-            programs["simulator"] = program("simulator", *words)
-            # the speed on the dashboard; it publishes no transform, so it fits beside the filter
-            words = ["rover_drive_control", "mobility_nodes.launch.py", "nodes:=wheel_odometry"]
-            words += [f"params:={REPO / SIMULATORS['gazebo']}", "use_sim_time:=true"]
-            programs["odometry"] = program("odometry", "ros2", "launch", *words)
-        else:
-            words = ["rover_bringup", "mobility.launch.py", "domain:=unity", "input:=none"]
+            programs["simulator"] = program("simulator", "sim", args.world, *windows)
+        else:  # the endpoint, the adapter and the model come from the one launch file
+            words = ["rover_bringup", "sim.launch.py", "sim:=unity"]
             programs["simulator"] = program("simulator", "ros2", "launch", *words)
+        # the one brake node of the rig, before the drive stack; the joystick brings none
+        settings = f"params:={REPO / SIMULATORS[args.sim]}"
+        brake = ["rover_teleop", "teleop.launch.py", "input:=none", settings]
+        programs["brake"] = program("brake", "ros2", "launch", *brake)
+        # the odometry is the speed on the dashboard; it publishes no transform on gazebo, so it
+        # fits beside the filter
+        drive = ["rover_bringup", "mobility.launch.py", f"parameters:={args.sim}"]
+        programs["mobility"] = program("mobility", "ros2", "launch", *drive)
         if args.sim == "gazebo":  # the browser shows JPEG, the simulator sends raw pictures
             names = [
                 "-r",

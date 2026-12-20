@@ -47,7 +47,6 @@
   <test_depend>rover_motor_model</test_depend>
   <test_depend>rover_nav2</test_depend>
   <test_depend>rover_node_kit</test_depend>
-  <test_depend>rover_safety</test_depend>
   <test_depend>rover_slam</test_depend>
   <test_depend>rover_teleop</test_depend>
   <test_depend>rover_arm_kinematics</test_depend>

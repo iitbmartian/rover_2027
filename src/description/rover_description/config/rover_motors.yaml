@@ -1,6 +1,6 @@
 # The motors, gearboxes and encoders of the rover, the one home of these numbers. Read through
 # RoverValues of rover_node_kit by the mock, Gazebo, Unity and real adapters, the fake wheels and
-# sim.launch.py. The simulated joints (drive_plant, steer_plant) are in rover_motor_model.
+# gazebo_model.py. The simulated joints (drive_plant, steer_plant) are in rover_motor_model.
 # A target's settings file lists a key here only to change it for that target.
 # The motor numbers are fitted to the makers' data: docs/hardware/motors.md shows the parts, links and
 # working. Values not in the data are estimates there, to be measured on the rover.

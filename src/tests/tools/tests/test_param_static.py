@@ -42,9 +42,10 @@ def test_a_value_names_its_file_and_the_clock_is_launch_set(dumps):
     assert any(o.endswith("loops.yaml") for o in node["origins"].values())
 
 
-def test_odometry_runs_on_the_real_rover_not_on_gazebo(dumps):
+def test_odometry_runs_on_every_target_and_gazebo_leaves_the_transform_to_the_estimator(dumps):
     assert "/wheel_odometry" in dumps.dump("real")["nodes"]
-    assert "/wheel_odometry" not in dumps.dump("gazebo")["nodes"]
+    gazebo = dumps.dump("gazebo")["nodes"]["/wheel_odometry"]["parameters"]
+    assert gazebo["publish_tf"] is False
 
 
 def test_the_command_writes_one_json_per_target(tmp_path):

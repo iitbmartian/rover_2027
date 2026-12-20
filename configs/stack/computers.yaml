@@ -2,9 +2,9 @@
 # needed process on its computer over SSH, bottom first. --sim puts every process on the laptop and
 # ignores this file. Addresses and users are placeholders until the computers are set up.
 computers:
-  pi:     {address: <pi-address>,     user: <user>, processes: [can, boards, bench, health]}
+  pi:     {address: <pi-address>,     user: <user>, processes: [can, boards, joints, bench, health]}
   jetson: {address: <jetson-address>, user: <user>, processes: [camera, health]}   # the ZED 2i only
-  nuc:    {address: <nuc-address>,    user: <user>, processes: [loops, drive, arm, localization, nav, health]}
+  nuc:    {address: <nuc-address>,    user: <user>, processes: [brake, loops, drive, arm, localization, nav, health]}
   laptop: {processes: [teleop]}   # this computer
 domain: 10        # ROS domain of the rover
 sim_domain: 42    # ROS domain of a simulator, never the rover's

@@ -99,14 +99,56 @@ def test_the_wheel_joints_hold_the_health_pair():
     assert not (REPO / "configs/mobility/board_health.yaml").exists()
 
 
-def test_the_real_target_is_one_file_with_a_block_per_node():
-    real = blocks("mobility/targets/real_drive.yaml")
-    assert sorted(real) == ["wheel_controller", "wheel_odometry"]
+PARAMETERS = REPO / "configs/mobility/parameters"
+
+
+def test_the_parameters_folder_holds_the_three_targets_and_the_two_unity_modes():
+    found = sorted(p.stem for p in PARAMETERS.glob("*.yaml"))
+    assert found == ["gazebo", "hardware", "unity", "unity_effort", "unity_lockstep"]
+    assert not (REPO / "configs/mobility/targets").exists()
+
+
+@pytest.mark.parametrize("name", ["hardware", "gazebo", "unity"])
+def test_a_target_is_one_file_with_a_block_per_drive_node_that_has_values(name):
+    given = blocks(f"mobility/parameters/{name}.yaml")
+    assert sorted(given) == ["wheel_controller", "wheel_odometry"]
+
+
+def test_the_tf_of_the_odometry_is_wheel_odometrys_where_no_estimator_runs_by_itself():
+    shared = blocks("mobility/nodes/odometry.yaml")["wheel_odometry"]["ros__parameters"]
+    assert shared["publish_tf"] is False
+    owns = {
+        name: blocks(f"mobility/parameters/{name}.yaml")["wheel_odometry"]["ros__parameters"][
+            "publish_tf"
+        ]
+        for name in ("hardware", "gazebo", "unity")
+    }
+    assert owns == {"hardware": True, "gazebo": False, "unity": True}
+
+
+def wheel_controller(name):
+    return blocks(f"mobility/parameters/{name}.yaml")["wheel_controller"]["ros__parameters"]
+
+
+def test_unity_runs_the_wheel_loops_by_default_and_the_modes_bring_them_here():
+    loops = blocks("mobility/nodes/loops.yaml")["wheel_controller"]["ros__parameters"]
+    assert loops["remote"] is False and loops["sync_to_feedback"] is False
+    assert wheel_controller("unity")["remote"] is True
+    assert wheel_controller("unity_effort") == {"remote": False}
+    assert wheel_controller("unity_lockstep") == {"remote": False, "sync_to_feedback": True}
+    assert "remote" not in wheel_controller("hardware")
+    assert "remote" not in wheel_controller("gazebo")
+
+
+def test_the_simulator_files_of_the_packages_keep_the_adapter_block_only():
+    for package, adapter in (("rover_gazebo", "gazebo"), ("rover_unity", "unity")):
+        path = REPO / f"src/simulation/{package}/config/{adapter}_drive.yaml"
+        assert list(yaml.safe_load(path.read_text(encoding="utf-8"))) == [f"{adapter}_adapter"]
 
 
 def test_the_wheel_hardware_is_in_the_joints_folder_only():
     given = blocks("joints/mobility/wheels.yaml")["wheel_joints"]["ros__parameters"]
-    assert {"source_timeout", "feedback_max_wait", "drive_rate_window"} <= set(given)
+    assert {"source_timeout", "feedback_max_wait", "drive_speed_new_weight"} <= set(given)
     assert {"update_rate", "command_depth", "max_duty", "steer", "drive"} <= set(given)
     assert {"encoder_counts_per_motor_turn", "gear_ratio"} <= set(given["drive"])
 

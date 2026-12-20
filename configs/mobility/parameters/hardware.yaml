@@ -1,9 +1,9 @@
-# Top speed of this target: full stick means this. To lower it, add
+# The real rover's values, the default of mobility.launch.py (parameters:=hardware): the wheel controller
+# overrides and the wheel odometry in one file. Top speed: full stick means this. To lower it, add
 #   /**:
 #     ros__parameters:
 #       max_speed: 0.5        # m/s, never above configs/mobility/limits.yaml
-# The real rover, through rover_can_bus and rover_can_boards: the wheel controller overrides and the wheel
-# odometry in one file.
+# The rover is driven through rover_can_bus and rover_can_boards.
 # [ELEC] is taken from the electronics code, [OPEN Qn] is a guess (open questions in that file).
 
 wheel_controller:

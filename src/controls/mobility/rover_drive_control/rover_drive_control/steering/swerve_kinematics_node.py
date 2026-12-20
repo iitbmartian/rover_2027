@@ -1,6 +1,6 @@
 """Body motion commands to a steering angle and a wheel speed for each wheel.
 
-Run with `ros2 launch rover_drive_control mobility_nodes.launch.py`; values are in
+Run with `ros2 launch rover_bringup mobility.launch.py`; values are in
 configs/mobility/nodes/steering.yaml. The velocity command always means body motion. In
 explicit mode the shared steering angle is moved by the steering rate command.
 
