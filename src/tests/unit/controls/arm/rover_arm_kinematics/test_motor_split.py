@@ -10,7 +10,7 @@ from rover_arm_kinematics.mixing.wrist_mix import WristMix
 pytestmark = pytest.mark.unit
 
 STRAIGHT = MotorInverts(wrist_l=False, wrist_r=False, base_1=False, base_2=False)
-MOTORS = ["wrist_l", "wrist_r", "base_1", "base_2", "shoulder", "elbow"]
+MOTORS = ["wrist_l", "wrist_r", "base_1", "base_2", "shoulder", "elbow", "gripper"]
 
 
 def test_the_axes_follow_the_field_order_of_arm_jog():
@@ -20,6 +20,8 @@ def test_the_axes_follow_the_field_order_of_arm_jog():
         "elbow",
         "wrist_pitch",
         "wrist_roll",
+        "gripper",
+        "gripper_servo",
     ]
     assert AXES[0] == ArmAxis("base", "top_base")
 
@@ -58,6 +60,7 @@ def test_the_split_gives_every_motor_its_axis_and_base_drives_both_base_motors()
         "base_2": 0.5,
         "shoulder": 0.1,
         "elbow": -0.1,
+        "gripper": 0.0,
     }
 
 

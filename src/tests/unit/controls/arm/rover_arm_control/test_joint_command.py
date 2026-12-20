@@ -13,6 +13,8 @@ TOPS = {
     "elbow": 0.5,
     "wrist_pitch": 1.0,
     "wrist_roll": 1.0,
+    "gripper": 1.0,
+    "gripper_servo": 0.25,
 }
 
 
@@ -36,6 +38,8 @@ def test_every_axis_is_in_the_values_and_the_others_stay_at_zero():
         "elbow": 0.0,
         "wrist_pitch": 0.0,
         "wrist_roll": 0.0,
+        "gripper": 0.0,
+        "gripper_servo": 0.0,
     }
 
 
