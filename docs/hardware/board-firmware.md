@@ -13,7 +13,7 @@ part are in [boards](boards.md). Found by reading the firmware.
 | link base | retry a failed CAN start | a power cycle |
 | link base | pull resistors on the limit switch pins, if the wiring has none | switches may read at random |
 | all | check the MCP2515 crystal: the wheel code assumes 8 MHz, the other boards' bit timing 16 MHz | a wrong one gives a wrong bit rate |
-| all | check the direction pins and signs on a test stand | every direction is a setting (`cmd_sign` in the `wheel_boards` block, `motors` and `axes` of `configs/arm/boards.yaml`), none verified |
+| all | check the direction pins and signs on a test stand | every direction is a setting (`cmd_sign` in `configs/joints/mobility/wheels.yaml`, `motors` and `axes` of `configs/arm/boards.yaml`), none verified |
 
 ## What the firmware does with commands
 
@@ -43,12 +43,12 @@ Run with the wheels off the ground and the brake engaged, and release it only wh
 2. **Every wheel is ready.** `ready` of each `hw/<board>/health` is true for all four wheels.
 3. **Angles are right.** The angles in `mobility/joint_states` follow the real wheels in direction and settle within
    about 0.2 s.
-4. **No dropped samples.** `wheel_boards` does not warn about samples stamped far from the node clock.
+4. **No dropped samples.** `wheel_joints` does not warn about samples stamped far from the node clock.
 5. **A lost board stops its wheel alone.** With a small command driving, unplug one wheel board: `mobility/state` keeps
    `state` 1 and its `reason` names that wheel (`fl: no feedback for 0.4 s`), that wheel's duty goes to zero and the other
    three keep theirs. Plug the board back in and the wheel runs again by itself.
 
-Start the drive with `ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy` after checking that
+Start the drive as in [targets](../structure/targets.md) after checking that
 the channel is `can0` and not the virtual `vcan0`.
 
 ## Steering zero
@@ -80,7 +80,7 @@ No wheel board has run this project yet. The current scales of the frame are pla
 
 ## Open questions
 
-Each has a guess in `configs/mobility/targets/real_drive.yaml` or the model, and is one setting to change.
+Each has a guess in `configs/mobility/parameters/hardware.yaml`, in `configs/joints/mobility/` or in the model, and is one setting to change.
 
 | # | Question | Guess now |
 |---|---|---|

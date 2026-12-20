@@ -1,7 +1,7 @@
 # rover_teleop
 
-Operator input to commands, for the drive base and the arm. One input controls everything: the joystick, the
-keyboard window or the keyboard in a terminal, never two at once.
+Operator input to commands, for the drive base and the arm, and the software brake. One input controls everything: the
+joystick, the keyboard window or the keyboard in a terminal, never two at once.
 
 <p align="center"><img src="diagrams/teleop_flow.svg" alt="One input, joystick or keyboard, gives the drive commands, the arm intent and the calls for the brake"></p>
 
@@ -24,13 +24,16 @@ modes come from `mobility/steer_modes`, arm modes from `arm/modes`, the speed li
 | `channels/` | `TwistChannel`, `RateChannel`, `IdleGate`, `ChoiceChannel` (steering or arm mode), `ArmJogChannel` |
 | `mapping/` | `OperatorNode` base, `OperatorSettings`, `JoyMapperNode`, `LearnedModes`, `ContextSwitch`, `TeleopContext`, `DriveContext` |
 | `keyboard/` | terminal and window front ends, `KeyboardNode` |
+| `brake/` | the `brake` node and its latch: the one owner of `safety/brake` |
 | `launching/` | `TeleopFiles`, the parameter files of a node |
-| `config/` | `names.yaml`, `operator.yaml`, `contexts/drive.yaml`, `devices/{xbox,keyboard}.yaml` |
+| `config/` | `names.yaml`, `operator.yaml`, `brake.yaml`, `contexts/drive.yaml`, `devices/{xbox,keyboard}.yaml` |
 
 ## Run
 
 ```bash
-ros2 launch rover_teleop teleop.launch.py input:=keyboard   # or keyboard_terminal, or joy
+ros2 launch rover_teleop teleop.launch.py input:=keyboard         # the brake and the window; or keyboard_terminal, joy
+ros2 launch rover_teleop teleop.launch.py input:=none             # the brake alone
+ros2 launch rover_teleop teleop.launch.py input:=joy brake:=false # an input on another computer than the brake
 ```
 
 `input:=joy` includes `joy.launch.py` of `rover_joy` with the same `params`, `late_params`, `names` and
@@ -44,6 +47,8 @@ ros2 launch rover_teleop teleop.launch.py input:=keyboard   # or keyboard_termin
 | in | `mobility/steer_mode`, `mobility/steer_modes`, `mobility/steer_aim` | `String`, `SteerModes`, `Float64` |
 | in | `arm/mode`, `arm/modes` (latched) | `String`, `ArmModes` |
 | in | `safety/brake`, `joy` (`teleop_joy` only) | `Bool`, `Joy` |
+| out | `safety/brake` (`brake` only, latched) | `Bool` |
+| service | `safety/brake_request` (`brake` only) | `SetBool` |
 | out | `cmd_vel_teleop`, `mobility/steer_rate_cmd` | `TwistStamped`, `Float64` |
 | out | `arm/jog` | `ArmJog` |
 | out | `teleop/context` (`drive` or `arm`, latched) | `String` |
@@ -84,7 +89,7 @@ the dead man.
   brake. The arm intent goes to zero with the `brake` field of `ArmJog` set, and `rover_arm_control` ramps down.
   A few zeros go out and the node falls quiet, so a mux or a board timeout takes over. Input ages run on wall time.
 - A switch stops the old context once. The new one waits until sticks are centred or keys are let go.
-- While the brake is on, zero is sent all the time. A press only asks `rover_safety`, which answers, and a refusal is
+- While the brake is on, zero is sent all the time. A press only asks the `brake` node, which answers, and a refusal is
   logged. A brake button already down in the first `joy` message may engage the brake, never releases it.
 - A brake press zeroes the outputs at once. If `safety/brake_request` is not up, the request is sent again every tick
   until it is answered, the outputs stay zero, and the window and the terminal show `STOP NOT SENT` (the log says it
@@ -94,6 +99,40 @@ the dead man.
   The joystick squares its left stick (`square_stick`), so a full diagonal is full speed and full turn, as two keys.
 - After a release the drive waits for a new zero. A button down in the first `joy` message does nothing else.
 - `Q` or Ctrl-C sends one zero on every output used before the node leaves.
+
+## The brake
+
+The `brake` node is the one publisher of `safety/brake` (reliable, transient local). Anyone asks through the service
+`safety/brake_request` (`std_srvs/srv/SetBool`, `data` true stops, false releases) and gets an answer: `success` false
+and a message when a release is refused.
+
+<p align="center"><img src="diagrams/brake_latch.svg" alt="The brake node starts released. A stop request stops. A release request releases only when the request before it is older than holdoff, otherwise the state stays"></p>
+
+- **One brake node runs on the network, on the rover.** Two would publish different states. A node that sees a second one
+  logs an error every 5 s: start the other teleop with `brake:=false`.
+- **Without a brake node nothing can brake.** The drive and the arm then count the brake as released and move.
+- It is manual only: a person engages it (joystick Start, keyboard `X`, the dashboard button or the service).
+- It starts released, also after it restarts (the launch starts it again 1 s after it dies), so a brake that was on when
+  the node died is gone. The rover can move on the first teleop command after boot.
+- A release closer than `holdoff` to the previous request is refused, so a held key or a double click leaves the rover
+  stopped. Only a request releases.
+- A client calls it with `BrakeClient` of `rover_node_kit` (`stop()`, `release()`), which does not block and logs the
+  answer. A stop that finds the service down is sent again on every tick until it is answered; a release is sent once.
+- Followers (`BrakeFollower` in `rover_node_kit`) keep the last state they heard, so a dead `brake` node leaves it as it
+  is. The other stops of the drive and the arm (dead man button, stale commands, board timeouts) still apply.
+- It is a software stop over the network. It does not cut motor power.
+
+```bash
+ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}"    # stop; false releases
+```
+
+| Key in `config/brake.yaml` | Value | Meaning |
+|---|---|---|
+| `brake_topic`, `request_service` | `safety/brake`, `safety/brake_request` | the state topic and the service |
+| `holdoff` | 0.7 s | a release this soon after the last request is refused |
+| `publish_rate` | 2.0 Hz | steady publishing on wall time, besides every change |
+
+These have no value in code: the node started without `config/brake.yaml` stops and names the missing key.
 
 ## Not done, and why
 
@@ -112,6 +151,6 @@ and its name in `OperatorNode`. A new kind of output adds one class in `channels
 rover test rover_teleop
 ```
 
-Suites: `src/tests/unit/controls/teleop/rover_teleop` (keys, shaping, contexts, launch file) and
+Suites: `src/tests/unit/controls/teleop/rover_teleop` (keys, shaping, contexts, brake latch, launch file) and
 `src/tests/ros2/controls/teleop/rover_teleop` (nodes with fake neighbours: arm, brake, idle, joystick stop,
-shutdown). The flow is drawn from `diagrams/teleop_flow.flow.yaml` to `diagrams/teleop_flow.svg`.
+shutdown). The flow is drawn from `diagrams/teleop_flow.flow.yaml` to `diagrams/teleop_flow.svg`, the latch from `diagrams/brake_latch.flow.yaml`.

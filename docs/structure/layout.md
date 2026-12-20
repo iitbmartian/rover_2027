@@ -27,7 +27,7 @@ src/
   config/       rover_configs (reads configs/)
   controls/     mobility/ (rover_drive_control  rover_drive_kinematics  rover_drive_joints
                           rover_drive_adapter_kit)
-                safety/ (rover_safety)  teleop/ (rover_teleop)  bio/
+                teleop/ (rover_teleop)  bio/
                 arm/ (rover_arm_control  rover_arm_kinematics)
   hardware/     can/ (rover_can_bus  rover_can_boards)
                 joints/ (rover_joints)  rover_bench  input/ (rover_joy)  cameras/  comms/

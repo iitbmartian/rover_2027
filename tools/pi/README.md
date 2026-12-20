@@ -11,7 +11,7 @@ does sections 2, 5 and 7 from the dashboard. The rest of this page is the same w
 - Keep a switch that cuts motor power within reach. **The brake is not a power cut**: with `brake_hold: true` the
   control loops keep driving the motors to hold the wheels while the brake is on.
 - The real-rover gains come from datasheets and an assumed delay. They have **not** been tried on the rover
-  ([where they come from](../../configs/mobility/targets/README.md)).
+  ([where they come from](../../configs/mobility/parameters/README.md)).
 - Motor and sensor directions are not verified. A reversed one makes steering run away from its target.
 - The wheel firmware ignores the AS5600 magnet status. A missing or badly placed magnet gives a believable but
   wrong steering angle.
@@ -126,8 +126,9 @@ Or one terminal each:
 
 ```bash
 rover launch can
-rover ros2 launch rover_bringup hardware.launch.py boards:=fr,fl,br,bl
-rover launch mobility domain:=real input:=joy
+rover launch hardware boards:=fr,fl,br,bl
+rover launch teleop input:=joy       # the brake and the joystick; input:=none is the brake alone
+rover launch mobility
 rover ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}"   # it starts released
 ```
 
@@ -148,12 +149,12 @@ rover ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}
 Logitech F310 (switch on X): **Start** brake and release, left stick drive and steer, **Back** next steering mode,
 **RB** and **LB** speed up and down. The other controls move the arm.
 
-Keyboard window, with `input:=none` for mobility so only one input drives:
+Keyboard window, with the stack started by `rover stack start input=none` so only one input drives:
 
 ```bash
 ssh -Y <user>@<pi-address>
 cd ~/rover_2027
-ros2 launch rover_teleop teleop.launch.py input:=keyboard      # X brake, W S drive, A D steer, 1-4 mode
+ros2 launch rover_teleop teleop.launch.py input:=keyboard brake:=false      # X brake, W S drive, A D steer, 1-4 mode
 ```
 
 ## 7. Test one board
@@ -179,7 +180,7 @@ rover bench stop                        # every board the bench runs
   has no motor for, seconds that are not a number above 0, every value 0, an unknown board, an engaged brake.
 - The Bench writes `hw/<board>/bench_command`; the board's command mux gives it priority over the controls while it
   sends, and hands the board back when the run is over. The boards and values are in
-  [configs/bench/boards.yaml](../../configs/bench/boards.yaml); the signs stay in `real_drive.yaml` (wheels) and
+  [configs/bench/boards.yaml](../../configs/bench/boards.yaml); the signs stay in `configs/joints/mobility/wheels.yaml` (wheels) and
   `configs/arm/boards.yaml` (arm).
 - Shoulder and elbow start in closed loop at zero speed, then turn. After the run they **hold** (zero speed, still in
   closed loop). The arm's signs, zeros and limits are not verified yet: start low, one motor at a time.
@@ -189,10 +190,10 @@ rover bench stop                        # every board the bench runs
 brake still holds the wheel.
 
 **Drive with some boards missing:** needs no setting. A wheel whose board is silent or not healthy gets no command from
-`wheel_boards` and gives no feedback, and the other wheels still drive.
+`wheel_joints` and gives no feedback, and the other wheels still drive.
 
 To keep the brake from holding the wheels with the motors on the bench, set `brake_hold: false` under
-`wheel_boards` and `wheel_controller`.
+`wheel_controller` (the real rover's file already does).
 
 ## 8. Record and stop
 

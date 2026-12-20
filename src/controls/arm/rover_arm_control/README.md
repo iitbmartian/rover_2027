@@ -15,7 +15,7 @@ signs, the zero lock, the command age check, the ODrive start sequence and the t
 
     ros2 launch rover_arm_control arm_nodes.launch.py                           # the four nodes
     ros2 launch rover_arm_control arm_nodes.launch.py nodes:=arm_boards         # some of them
-    ros2 launch rover_bringup mobility.launch.py domain:=real arm:=true input:=joy   # the rover, with the arm
+    ros2 launch rover_teleop teleop.launch.py input:=joy                        # the brake and the joystick it follows
     ros2 topic echo arm/state                                                   # mode, brake, boards ready, why others wait
     ros2 topic echo arm/motor_command                                           # what arm_boards receives
 

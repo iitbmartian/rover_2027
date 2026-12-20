@@ -42,7 +42,7 @@ with Ctrl+C, and start the simulator with `--headless`.
 | `rover test sim --report` | simulator tests, with a report for your pull request |
 | `rover check` | style and repository rules |
 | `rover create <group> <name>` | new package with its tests |
-| `rover sim [world]` | start the Gazebo simulator; `--headless` for no window, `--autonomy` adds the autonomy stack |
+| `rover sim [world] [--headless]` | start the Gazebo simulator and its joints; `--headless` for no window. The brake, the controls and the autonomy parts are launches of their own, see [rover_bringup](../src/bringup/rover_bringup/README.md#gazebo) |
 | `rover can start`, `stop`, `restart`, `status [board ...]` | every CAN bus or single boards |
 | `rover can doctor` | checklist of the CAN system, a fix for every WARN and FAIL |
 | `rover topics`, `nodes`, `graph` | look at the running system |
@@ -86,7 +86,7 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 
 | Command | Does |
 |---|---|
-| `sim [world] [--headless] [--autonomy]` | start the simulator |
+| `sim [world] [--headless]` | start the simulator |
 | `can start\|stop\|restart\|status [board ...] [--bus <bus>]` | every CAN bus, one bus or single boards |
 | `can doctor` | checklist of the CAN system: PASS, WARN or FAIL, each with a fix |
 | `stack start\|stop\|status\|watch\|record\|unrecord\|log\|joy [name]` | the whole rover stack, its recording, or the joystick of another computer |

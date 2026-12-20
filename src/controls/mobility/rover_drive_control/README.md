@@ -14,8 +14,10 @@ where the wheels are reads that one topic. The drawing is made from `diagrams/mo
 
 ## Usage
 
-    ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy    # the controls of the real rover; hardware.launch.py starts its boards
+    ros2 launch rover_bringup mobility.launch.py                            # the controls of the real rover
+    ros2 launch rover_bringup mobility.launch.py parameters:=gazebo         # the same nodes in Gazebo (or unity)
     ros2 launch rover_fakes mock.launch.py input:=keyboard                  # the mock target, no hardware
+    ros2 launch rover_bringup mobility.launch.py drive_nodes:=wheel_controller   # the loops alone
     ros2 topic echo mobility/state                                          # the drive state and its reason
     ros2 topic echo mobility/joint_health                                   # why joint_states are or are not published
 
@@ -32,9 +34,11 @@ where the wheels are reads that one topic. The drawing is made from `diagrams/mo
 four suspension joints are fixed in the model on every target but Gazebo, where the publisher reads the simulator's own
 `gz/joint_states`.
 
-This package's nodes alone:
-`ros2 launch rover_drive_control mobility_nodes.launch.py` (`nodes:=` picks some). A whole target is started by
-`rover_bringup mobility.launch.py`.
+`mobility.launch.py` starts the controls only, the same four nodes on every target (`parameters:=hardware|gazebo|unity`
+picks the values). The boards and `wheel_joints` come from `rover_bringup` `hardware.launch.py`, the simulator and its
+adapter from `sim.launch.py`, the brake and the operator input from `rover_teleop` `teleop.launch.py`
+([the whole list](../../../bringup/rover_bringup/README.md#launch-files)). How the layers fit together, and where each value
+lives: [how mobility is built](../../../../docs/structure/mobility.md).
 
 ## Where things are
 
@@ -88,7 +92,7 @@ wheels when the setpoints go stale. The rules, the `remote: true` behaviour and 
 
 ## Brake and operator input
 
-The `brake` node is in [rover_safety](../../safety/rover_safety/README.md): it serves `safety/brake_request`
+The `brake` node is in [rover_teleop](../../teleop/rover_teleop/README.md#the-brake): it serves `safety/brake_request`
 (`std_srvs/srv/SetBool`, true stops, false releases) and publishes `safety/brake`. It starts released, and only a
 person engages it. The drive keeps the last `safety/brake` state it heard. A silent `cmd_vel` (`command_timeout`)
 counts as zero: [docs/SAFETY.md](docs/SAFETY.md#timeouts). The keyboard and joystick front ends are in

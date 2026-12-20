@@ -33,9 +33,9 @@ By default the wheel boards are on `can0` and the arm boards on `can1`. To move 
 
 Board nodes (`rover_can_boards`) only decode and encode with the protocol's own scaling. `can/boards.yaml` holds
 board facts only (bus, node id, class, frame layouts and their decode and encode rules, the firmware's own
-calibration) and is the only place for each board's topic names (`defaults.topics`). `wheel_boards` of
-`rover_drive_control` owns the mobility physics and safety, in the `wheel_boards` block of each target's file
-(`mobility/targets/real_drive.yaml` for the real rover, the files in the simulators' packages for the others).
+calibration) and is the only place for each board's topic names (`defaults.topics`). `wheel_joints` of
+`rover_joints` owns the wheels' signs, counts, duty limits and timeouts, in `joints/mobility/`
+(a simulator's adapter has its own, in the simulator's package).
 `arm_boards` of `rover_arm_control` owns the arm's, in `arm/boards.yaml`. The wheel firmware's invert bits and zeros
 stay in `can/boards.yaml` (`calibration`): they are flashed onto the board through the generated header and
 `config_hash`, and the board node never applies them.

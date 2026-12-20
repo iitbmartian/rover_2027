@@ -11,14 +11,19 @@ that takes `mobility/effort_cmd` (`JointState`, -1 to 1 per joint) and gives `mo
 | Unity | `unity_adapter`, over the joints Unity sends | `rover_unity` |
 | mock | `mock_adapter`, over a motor model, with its own launch | `rover_fakes` |
 
-On the real rover the hardware and the controls are two launches, run in two terminals (hardware first):
+Each part is one launch in its own terminal. The controls are the same four nodes on every target (`mobility.launch.py`,
+`parameters:=hardware|gazebo|unity`). Only `joints.launch.py domain:=hardware|gazebo|unity` depends on the target. It starts
+`robot_state_publisher` and the adapter. `hardware.launch.py` includes it for the real rover and `sim.launch.py` for a
+simulator. The commands of each target are in [rover_bringup](../../src/bringup/rover_bringup/README.md#launch-files).
 
 ```
-ros2 launch rover_bringup hardware.launch.py                          # buses, supervisor, board nodes
-ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy  # controls; arm:=true adds the arm
+ros2 launch rover_bringup hardware.launch.py                # buses, supervisor, board nodes, Bench, wheel_joints
+ros2 launch rover_teleop teleop.launch.py input:=joy        # the brake and the operator input
+ros2 launch rover_bringup mobility.launch.py                # the controls of the drive
+ros2 launch rover_arm_control arm_nodes.launch.py           # the controls of the arm, when wanted
 ```
 
-`mobility.launch.py` starts no hardware on any target; a simulator target needs no `hardware.launch.py`.
+`mobility.launch.py` starts no hardware and no simulator on any target; a simulator target needs no `hardware.launch.py`.
 
 ```
 teleop, navigation -> twist_mux -> cmd_vel -> swerve_kinematics -> wheel_controller -> effort_cmd -> ADAPTER
@@ -41,10 +46,11 @@ reads the simulator's own `gz/joint_states`. `odom` to `base_footprint` belongs 
 | `rover_description/config/rover_motors.yaml` | gearbox, motor and encoder numbers for every adapter and the fake wheels |
 | `rover_motor_model/config/joint_plants.yaml` | inertia and friction of the simulated joints (mock, Gazebo, Unity, fake wheels) |
 | `configs/joints/mobility/` | the wheel hardware of the real rover: `wheels.yaml` (boards, signs, counts, gears, limits of the duty), `calibration/sensors.yaml`, `calibration/filter.yaml`, `calibration/runs.yaml` ([README](../../configs/joints/mobility/README.md)) |
+| `configs/mobility/parameters/<name>.yaml` | the gains, odometry settings and top speed of one target, as `mobility.launch.py parameters:=<name>` loads them: `hardware`, `gazebo`, `unity`, and the two Unity modes `unity_effort` and `unity_lockstep` ([README](../../configs/mobility/parameters/README.md)) |
 | `configs/mobility/nodes/` `steering.yaml`, `loops.yaml`, `odometry.yaml` | one drive node each (`swerve_kinematics`, `wheel_controller`, `wheel_odometry`), shared by every target, read through `rover_configs` |
 | `rover_drive_control/config/names.yaml` | the exact name behind each placeholder of a drive node |
-| `rover_teleop/config/`, `rover_safety/config/brake.yaml` | operator input and the brake, shared by every target |
-| the target's file (`rover_fakes/config/mock_drive.yaml`, `rover_gazebo/config/gazebo_drive.yaml`, `rover_unity/config/unity_drive.yaml`) | the parameters of that target's adapter (deadband, `max_duty`, signs, timeouts, the simulator's joint mapping), and only what differs from the shared files for any other node. The real rover's boards are in `configs/can/boards.yaml`, its wheels in `configs/joints/mobility/` |
+| `rover_teleop/config/` | operator input and the brake (`brake.yaml`), shared by every target |
+| the target's file (`rover_fakes/config/mock_drive.yaml`, `rover_gazebo/config/gazebo_drive.yaml`, `rover_unity/config/unity_drive.yaml`) | the parameters of that target's adapter block only (deadband, `max_duty`, signs, timeouts, the simulator's joint mapping), and only what differs from the shared files for any other node. The real rover's boards are in `configs/can/boards.yaml`, its wheels in `configs/joints/mobility/` |
 | `configs/mobility/names.yaml`, `configs/mobility/mux.yaml` | topic and service names applied as remaps, and the `twist_mux` sources and priorities |
 
 ## Units
@@ -69,8 +75,8 @@ adapter depends on the target.
 
 ## Unity
 
-`domain:=unity` starts the ROS-TCP endpoint (package `rover_unity`) and `unity_adapter` (package `rover_unity`, the adapter). `unity_control:=`
-says who closes the wheel loops:
+`sim.launch.py sim:=unity` starts the ROS-TCP endpoint (`rover_unity` `endpoint.launch.py`), then `joints.launch.py domain:=unity`,
+which starts the model and `unity_adapter`. `unity_control:=` of both launch files says who closes the wheel loops:
 
 | Mode | Loops | Why |
 |---|---|---|
@@ -93,7 +99,8 @@ them with `names:=` breaks the bridge. Unity's own sensors are not on the stack'
    then `publish_feedback()`. A simulator that reports its joints as a `JointState` takes them through `JointIngest` and
    sets the names and signs in `joints.<joint>.*`. Send `self.duties()` to the actuator and zero on exit.
 2. Write its settings file in that package's `config`: the adapter's own block, which lists every parameter of the node.
-3. Add one line to `DOMAINS` in `mobility.launch.py`; it starts the adapter.
+3. Add one line to `DOMAINS` in `joints.launch.py` (the launch file of the adapter), a choice of `sim.launch.py` if it is a simulator,
+   and the file `configs/mobility/parameters/<name>.yaml` with the gains of the target.
 4. Add it to `test_parameter_files.py` and run the acceptance drive, `ros2 run rover_tests scripted_drive.py`.
 
 The wheel loops run in `wheel_controller`, in ROS. A target does not get its own copy of them.
@@ -108,8 +115,10 @@ The wheel loops run in `wheel_controller`, in ROS. A target does not get its own
 
 ## Not done yet
 
-- A `names:=` file reaches estimation and navigation only through `pipeline.launch.py`. Their own launch files
-  use the default names.
+- A `names:=` file does not reach estimation and navigation: `ekf.launch.py`, `slam.launch.py` and `navigation.launch.py`
+  take no `names:=` and use the default names.
 - Unity: lockstep with a link emulator, lidar, and the sensor topics of the Gazebo target (odometry, IMU, clock).
-- The real rover has no startup for its sensors or autonomy yet.
-- Gazebo without `pipeline.launch.py` has no `odom` frame: its tree starts at `base_footprint`.
+- The real rover has no startup for its sensors or autonomy yet. In Gazebo the autonomy parts are started by hand, see
+  [autonomy in Gazebo](../../src/autonomy/rover_nav2/README.md#autonomy-in-gazebo).
+- Gazebo without a state estimator has no `odom` frame: its wheel odometry publishes no transform, so the tree starts at
+  `base_footprint`. Start `ekf.launch.py` to get `odom`.

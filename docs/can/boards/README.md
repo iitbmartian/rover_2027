@@ -27,7 +27,6 @@ Build files (`.aux`, `.log`, `.xdv`, `.fls`, `.fdb_latexmk`, `main.pdf`) stay ou
 | `main.tex` | Text of the report |
 | `preamble.tex` | Page layout, heading styles, colours, table and caption style; `\tp` prints its text as typed, so `_` is written plainly |
 | `diagrams/*.tex` | One standalone TikZ source per figure, with its compiled `.pdf` |
-| `diagrams/ros_graph.svg` | The ROS graph of the real rover: every node and topic from the gamepad to the CAN wire, with the brake above each command mux. Not in the report; a change of a topic or node is made here by hand |
 | `diagrams/hwstyle.tex`, `mrtcolors.tex` | Shared diagram style and palette, the same as the CAN bus report |
 | `diagrams/canstyle.tex` | Arrow, label and topic styles for these diagrams |
 

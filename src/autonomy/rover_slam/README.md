@@ -57,4 +57,4 @@ rover test rover_slam
 ```
 
 Suites: `src/tests/unit/autonomy/rover_slam` (description) and `src/tests/ros2/autonomy/rover_slam` (launch file,
-parameters). `rover_bringup` `pipeline.launch.py` starts SLAM with the simulator and navigation.
+parameters). The steps that start SLAM beside the simulator and navigation are in [autonomy in Gazebo](../rover_nav2/README.md#autonomy-in-gazebo).

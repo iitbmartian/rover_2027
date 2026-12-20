@@ -2,7 +2,10 @@
 
 
 ```bash
-ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort lockstep:=true link:=rover
+ros2 launch rover_bringup sim.launch.py sim:=unity unity_control:=effort lockstep:=true link:=rover
+ros2 launch rover_teleop teleop.launch.py params:=configs/mobility/parameters/unity.yaml
+ros2 launch rover_bringup mobility.launch.py parameters:=unity use_sim_time:=true \
+  extra_params:=configs/mobility/parameters/unity_lockstep.yaml
 ```
 
 Unity steps its physics only when `unity_adapter` answers, so frame rate and ROS-TCP timing leave the loop,

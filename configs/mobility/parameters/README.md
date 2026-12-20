@@ -1,6 +1,19 @@
-# configs/mobility/targets
+# configs/mobility/parameters
 
-The settings of one target on top of the shared files in the folder above. Present: `real_drive.yaml`, the real rover.
+The values of one target on top of the shared files in the folder above. `mobility.launch.py parameters:=<name>` loads
+`<name>.yaml`; the default is `hardware`.
+
+| File | Target |
+|---|---|
+| `hardware.yaml` | the real rover |
+| `gazebo.yaml` | Gazebo: the wheel loop gains, no `odom` transform from the wheel odometry (the filter owns it), top speed |
+| `unity.yaml` | Unity: Unity runs the wheel loops (`remote: true`) |
+| `unity_effort.yaml` | Unity with the loops here, given as `extra_params:=` after `unity.yaml` |
+| `unity_lockstep.yaml` | the same in lockstep, with `use_sim_time:=true` |
+
+The adapter of each simulator keeps its own settings in `config/gazebo_drive.yaml` of `rover_gazebo` and
+`config/unity_drive.yaml` of `rover_unity`. The files here hold the controls only. `rover_teleop` `teleop.launch.py`
+reads the top speed from the same file: `params:=configs/mobility/parameters/gazebo.yaml`.
 
 ## The real rover's gains: where they come from, and what to recalculate
 
@@ -16,7 +29,7 @@ checked on the rover. Please recalculate them with measured values, and check th
 
 The working, with the estimates marked, is in [docs/hardware/motors.md](../../../docs/hardware/motors.md).
 
-**The steering gains in `real_drive.yaml`**: `kp` 2.5, `ki` 0.8, `kd` 0.05, deadzone 5 deg (0.0873 rad). The base values of
+**The steering gains in `hardware.yaml`**: `kp` 2.5, `ki` 0.8, `kd` 0.05, deadzone 5 deg (0.0873 rad). The base values of
 `loops.yaml` (`kp` 14.7, `ki` 4.9, `kd` 0.49) keep the loop bandwidth of the old simulated motor, which is right without
 delay and **unstable on this chain from about 50 ms**. On the model (steering speed 1.63 rad/s per unit duty, a lag of
 0.03 s), the peak sensitivity Ms is 1.5 or below when the gains are good and 2 or below when they are acceptable:

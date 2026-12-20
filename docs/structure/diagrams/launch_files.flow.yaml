@@ -1,0 +1,30 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: The launch files of the rover and the nodes each one starts
+description: >-
+  Three launch files are started by hand, each in its own terminal. hardware.launch.py on the rover, or sim.launch.py on a
+  simulator, starts everything below the controls and includes joints.launch.py with its domain. teleop.launch.py starts
+  the brake and the joystick. mobility.launch.py starts the same four control nodes on every target, with the values that
+  parameters names.
+width: 880
+columns: [150, 440, 730]
+gap: 50
+gaps: {3: 70}
+nodes:
+  hw:     {kind: start, col: 0, row: 0, width: 240, text: hardware.launch.py, note: "the real rover"}
+  sim:    {kind: start, col: 2, row: 0, width: 240, text: sim.launch.py, note: "sim:=gazebo or unity"}
+  low:    {kind: step, col: 0, row: 1, width: 240, text: "can.launch.py\nboards.launch.py\nbench.launch.py", note: "the buses, a node and a mux\nper board, the Bench"}
+  joints: {kind: check, col: 1, row: 1, width: 250, text: joints.launch.py, note: "the only part with a domain"}
+  world:  {kind: step, col: 2, row: 1, width: 240, text: "gazebo.launch.py\nor endpoint.launch.py", note: "the world, or the link to Unity"}
+  jn:     {kind: step, col: 1, row: 2, width: 250, text: "wheel_joints\nor gazebo_adapter\nor unity_adapter", note: "and robot_state_publisher"}
+  teleop: {kind: start, col: 0, row: 3, width: 240, text: teleop.launch.py, note: "input:=joy, keyboard or none"}
+  mob:    {kind: start, col: 2, row: 3, width: 240, text: mobility.launch.py, note: "parameters:=hardware,\ngazebo or unity"}
+  brake:  {kind: step, col: 0, row: 4, width: 240, text: "brake\nteleop_joy", note: "start it first"}
+  ctl:    {kind: step, col: 2, row: 4, width: 240, text: "twist_mux\nswerve_kinematics\nwheel_controller\nwheel_odometry", note: "the same four on every target"}
+edges:
+  - {from: hw, to: low}
+  - {from: hw, to: joints, route: side-down, label: "domain:=hardware"}
+  - {from: sim, to: world}
+  - {from: sim, to: joints, route: side-down, label: "domain:=<sim>"}
+  - {from: joints, to: jn}
+  - {from: teleop, to: brake}
+  - {from: mob, to: ctl}

@@ -111,8 +111,8 @@ mark is removed. The probes are in `support/rover_test_utils/rover_test_utils/sy
 ```bash
 ros2 run rover_tests stability_test.py --suite flat      # against a running simulator
 ros2 run rover_tests run_stability_suite.sh              # starts one per world and runs the suite
-ros2 run rover_tests autonomy_check.py                   # against a running pipeline: drives to one goal
-ros2 run rover_tests scripted_drive.py                   # against the drive stack with publish_odom:=true
+ros2 run rover_tests autonomy_check.py                   # against the autonomy stack (steps in src/autonomy/rover_nav2/README.md): drives to one goal
+ros2 run rover_tests scripted_drive.py                   # against the drive stack with publish_odom:=true (the default)
 ros2 run rover_tests estimation_check.py [seconds]       # imu/data and odometry/filtered against ground truth
 ```
 

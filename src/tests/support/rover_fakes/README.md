@@ -1,12 +1,13 @@
 # rover_fakes
 
-Stand-ins for hardware, for tests and bench checks. It sits in the `tests` group, reads `mobility.launch.py` of `rover_bringup` for the
-mock stack, and has three launch files that start only fakes or the mock drive stack.
+Stand-ins for hardware, for tests and bench checks. It sits in the `tests` group, takes the arguments of `mobility.launch.py` of `rover_bringup` for the
+mock stack, and has four launch files that start only fakes or a drive stack on them.
 
 | Launch file | Starts |
 |---|---|
-| `mock.launch.py` | the drive stack of `rover_bringup` `mobility.launch.py` with `mock_adapter` as the drive adapter (`domain` is `mock`) |
+| `mock.launch.py` | the drive stack of `rover_bringup` `mobility.launch.py` with `mock_adapter` and the robot model beside it (the job of `joints.launch.py` on the other targets), the brake and the operator input. Wheel odometry publishes `odom`, as no estimator runs |
 | `bench.launch.py` | the real rover's drive stack (`wheel_joints`), the board nodes `fr_board` ... `bl_board` and `fake_wheels` |
+| `unity.launch.py` | the drive stack on a fake Unity: `joints.launch.py domain:=unity` and `mobility.launch.py parameters:=unity`, with the file of the Unity mode in `extra_params`. A test process (`fake_unity.py`) stands in for Unity. No brake or teleop runs here |
 | `fakes.launch.py` | one fake alone: `node:=mock_adapter` (default) or `node:=fake_wheels` |
 
 ## Fake wheel boards

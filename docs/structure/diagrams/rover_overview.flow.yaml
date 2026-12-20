@@ -2,7 +2,7 @@
 title: Rover software, packages and their main topics
 description: >-
   A joystick feeds rover_joy and rover_teleop, which publish cmd_vel_teleop into twist_mux. rover_nav2 publishes
-  cmd_vel_nav into the same mux, and rover_safety locks it with safety/brake. twist_mux publishes cmd_vel to
+  cmd_vel_nav into the same mux, and the brake node of rover_teleop locks it with safety/brake. twist_mux publishes cmd_vel to
   rover_drive_control, which sends mobility/effort_cmd through the drive adapter to one target: the real rover
   (rover_can_bus and the board nodes of rover_can_boards, the Raspberry Pi buses can0 and can1, the wheel boards and the arm boards), Gazebo, Unity or the mock. The adapter returns mobility/joint_states
   to the controller and to rover_ekf, whose odometry/filtered feeds rover_nav2. Packages that are not built yet are
@@ -17,7 +17,7 @@ nodes:
   joy:     {kind: trigger, col: 2, row: 1, width: 180, text: rover_joy, note: "joy_node, pad to joy"}
   teleop:  {kind: check, col: 2, row: 2, width: 180, text: rover_teleop, note: "pad to commands,\nsteering mode"}
   slam:    {kind: pass, col: 4, row: 2, width: 138, text: rover_slam, note: "RTAB-Map map"}
-  safety:  {kind: check, col: 0, row: 3, width: 138, text: rover_safety, note: "brake latch\nreaches every part"}
+  safety:  {kind: check, col: 0, row: 3, width: 138, text: brake, note: "in rover_teleop,\nreaches every part"}
   mux:     {kind: decision, col: 2, row: 3, text: twist_mux, note: "highest live source"}
   nav2:    {kind: pass, col: 4, row: 3, width: 138, text: rover_nav2, note: "Nav2 goals,\ncollision monitor"}
   drive:   {kind: check, col: 2, row: 4, width: 230, text: rover_drive_control, note: "swerve kinematics,\nwheel controller"}

@@ -14,7 +14,7 @@ Without the rover, the same dashboard on a simulator:
 
 ```bash
 rover up --sim                                        # Gazebo, flat world
-rover up --sim gazebo --world marsyard --autonomy     # with SLAM and Nav2
+rover up --sim gazebo --world marsyard                 # SLAM and Nav2 start by hand, see rover_nav2
 rover up --sim unity                                  # then press Play in the Unity editor
 ```
 
@@ -122,8 +122,7 @@ cd src/station/rover_dashboard/web && npm install && npm run dev -- --host 0.0.0
 
 ## With the simulator
 
-Start the simulator (`rover sim flat -- publish_odom:=true`, or `rover sim marsyard --autonomy --headless --
-publish_odom:=true` for the map and planned path), then `DOMAIN=0 src/station/rover_dashboard/start.sh`
+Start the simulator, the teleop and the controls (`rover sim flat`, then the other two as [rover_bringup](../../bringup/rover_bringup/README.md#gazebo) lists them), and for the map and the planned path the filter, SLAM and Nav2 ([autonomy in Gazebo](../../autonomy/rover_nav2/README.md#autonomy-in-gazebo)). Then `DOMAIN=0 src/station/rover_dashboard/start.sh`
 (0, or the `ROS_DOMAIN_ID` the simulator was started with). Drive with the simulator's teleop window. The mouse wheel zooms the map;
 **Global costmap** and **Local costmap** are a few Mbit/s each, so they are sent only while shown.
 
