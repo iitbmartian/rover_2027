@@ -28,11 +28,8 @@ topics:
   mobility/effort_cmd: {type: sensor_msgs/msg/JointState, publishers: [wheel_controller], required: [wheel_controller]}
   mobility/joint_states: {type: sensor_msgs/msg/JointState, publishers: [adapters]}
   mobility/joint_health: {type: diagnostic_msgs/msg/DiagnosticArray, publishers: [adapters]}  # every cycle, for people and the dashboard only
-  mobility/suspension_states: {type: sensor_msgs/msg/JointState, publishers: [gazebo_adapter]}
   mobility/wheel_odom: {type: nav_msgs/msg/Odometry, publishers: [wheel_odometry]}
-  mobility/health: {type: diagnostic_msgs/msg/DiagnosticArray, publishers: [mobility_health]}  # started with health:=true
   mobility/diagnostics: {type: diagnostic_msgs/msg/DiagnosticArray, publishers: [swerve_kinematics, wheel_controller, adapters]}
-  joint_states: {type: sensor_msgs/msg/JointState, publishers: [model_joints], required: [model_joints]}
 
 services:
   mobility/set_steer_mode: {type: rover_msgs/srv/SetSteerMode}  # served by swerve_kinematics, called by the teleops
@@ -40,4 +37,4 @@ services:
 
 # topics every running drive stack has, whatever its target
 every_target: [cmd_vel_teleop, cmd_vel_nav, cmd_vel, safety/brake,
-               mobility/effort_cmd, mobility/joint_states, mobility/joint_health, joint_states]
+               mobility/effort_cmd, mobility/joint_states, mobility/joint_health]

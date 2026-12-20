@@ -28,7 +28,7 @@ def test_the_loops_start_only_the_wheel_nodes_of_the_drive_stack(rig):
     rig.runner.up(["can", "boards", "loops"])
     words = rig.world.started[-1]
     assert words[2:5] == ["rover_bringup", "mobility.launch.py", "domain:=real"]
-    assert "drive_nodes:=wheel_controller,mobility_health" in words
+    assert "drive_nodes:=wheel_controller" in words
 
 
 def test_a_process_that_runs_is_skipped_and_nothing_starts(rig):
@@ -65,8 +65,8 @@ def test_a_process_partly_up_without_a_way_to_start_the_rest_is_refused(rig):
 
 
 def test_a_launch_that_would_start_a_running_node_again_is_refused(rig):
-    rig.world.nodes += ["wheel_controller", "mobility_health", "wheel_joints", "twist_mux"]
-    rig.world.nodes += ["brake", "robot_state_publisher", "model_joints"]
+    rig.world.nodes += ["wheel_controller", "wheel_joints", "twist_mux"]
+    rig.world.nodes += ["brake", "robot_state_publisher"]
     assert rig.runner.up(["drive"]) == 1
     assert rig.world.started == []
     assert "also starts" in rig.out.errors[0][0]
@@ -76,8 +76,7 @@ def test_loops_and_drive_in_one_command_share_one_launch(rig):
     assert rig.runner.up(["loops", "drive"]) == 0
     assert len(rig.world.started) == 1
     assert (
-        "drive_nodes:=wheel_controller,mobility_health,swerve_kinematics,wheel_odometry"
-        in (rig.world.started[0])
+        "drive_nodes:=wheel_controller,swerve_kinematics,wheel_odometry" in (rig.world.started[0])
     )
     assert rig.states() == {"loops": DONE, "drive": DONE}
     assert len(rig.world.nodes) == len(set(rig.world.nodes))

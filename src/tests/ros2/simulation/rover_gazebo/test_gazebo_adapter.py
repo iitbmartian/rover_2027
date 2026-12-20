@@ -11,9 +11,7 @@ from adapter_side import AdapterSide
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from controller_manager_msgs.srv import SwitchController
 from rclpy.node import Node
-from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_gazebo.drive.gazebo_drive_node import GazeboDriveNode
-from rover_gazebo.drive.joint_torques import JointTorques
 from rover_node_kit.node.parameters import OVERRIDABLE
 from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import (
@@ -36,8 +34,8 @@ SCRIPT = str(
 )
 STEER = "steer_pid_controller/commands"
 DRIVE = "wheel_pid_controller/commands"
-SIM_STEER = ["FLE_joint", "FRE_joint", "BLE_joint", "BRE_joint"]
-SIM_DRIVE = ["FLD_joint", "FRD_joint", "BLD_joint", "BRD_joint"]
+SIM_STEER = [f"{w}_steer" for w in WHEELS]  # the model has the names of the drive stack
+SIM_DRIVE = [f"{w}_drive" for w in WHEELS]
 
 
 SETTINGS = SHARE / "config" / "gazebo_drive.yaml"
@@ -47,12 +45,15 @@ def parameters(**values):
     return file_overrides("gazebo_adapter", SETTINGS, **values)
 
 
-def test_names_and_signs_come_from_the_geometry():
-    maps = JointTorques.joint_defaults(GeometryLoader.load(GeometryLoader.default_path()))
-    assert [maps[f"{w}_steer"]["name"] for w in WHEELS] == SIM_STEER
-    assert [maps[f"{w}_drive"]["name"] for w in WHEELS] == SIM_DRIVE
-    assert [maps[f"{w}_steer"]["sign"] for w in WHEELS] == [-1, -1, -1, -1]
-    assert [maps[f"{w}_drive"]["sign"] for w in WHEELS] == [1, 1, 1, -1]
+def test_the_joints_of_the_model_and_of_the_controllers_have_the_names_of_the_drive_stack():
+    model = (
+        Path(get_package_share_directory("rover_description")) / "urdf" / "rover_body.xacro"
+    ).read_text()
+    controllers = (SHARE / "config" / "controllers.yaml").read_text()
+    for name in SIM_STEER + SIM_DRIVE:
+        assert f'<joint name="{name}"' in model
+    assert f"joints: [{', '.join(SIM_STEER)}]" in controllers
+    assert f"joints: [{', '.join(SIM_DRIVE)}]" in controllers
 
 
 @contextmanager
@@ -79,19 +80,19 @@ def keep_sending(side, joints, duty, angle=0.5, speed=0.0):
     return side.probe.create_timer(0.02, send)
 
 
-def test_the_joint_states_come_from_one_joint_message_with_the_signs_of_the_geometry(ros):
+def test_the_joint_states_come_from_one_joint_message_without_any_sign(ros):
     with rig(ros) as (_node, side, joints):
         keep_sending(side, joints, 0.0, angle=0.5, speed=3.0)
         wait_for(side.published, 10, "joint states")
         pos, vel = side.latest()
         top = side.health()["joint_states"]
-    # the steering joints of the geometry turn the other way, the wheel of br too
-    assert [pos[f"{w}_steer"] for w in WHEELS] == pytest.approx([-0.5] * 4)
-    assert [vel[f"{w}_drive"] for w in WHEELS] == pytest.approx([3.0, 3.0, 3.0, -3.0])
+    # the axes of the model are turned so that positive is left and forward: values pass as they are
+    assert [pos[f"{w}_steer"] for w in WHEELS] == pytest.approx([0.5] * 4)
+    assert [vel[f"{w}_drive"] for w in WHEELS] == pytest.approx([3.0] * 4)
     assert top.message == "published"
 
 
-def test_torques_follow_the_duties_and_the_joint_signs(ros):
+def test_torques_follow_the_duties(ros):
     with rig(ros) as (_node, side, joints):
         keep_sending(side, joints, 0.5, angle=0.5)
         # the duties of the four wheels come in one effort message
@@ -102,8 +103,8 @@ def test_torques_follow_the_duties_and_the_joint_signs(ros):
         )
         steer, drive = side.probe.data(STEER)[-1], side.probe.data(DRIVE)[-1]
     # half duty at standstill is half the stall torque, 44.53 N m steering and 123.89 N m drive
-    assert steer == pytest.approx([-22.263916] * 4)
-    assert drive == pytest.approx([61.943784, 61.943784, 61.943784, -61.943784])
+    assert steer == pytest.approx([22.263916] * 4)
+    assert drive == pytest.approx([61.943784] * 4)
 
 
 @pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])

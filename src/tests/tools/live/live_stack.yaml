@@ -48,35 +48,35 @@ targets:
     launch: "ros2 launch rover_fakes mock.launch.py input:=joy"
     sink: mock_adapter
     source: mock_adapter
-    nodes: [mock_adapter, brake, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
+    nodes: [mock_adapter, brake, twist_mux, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
     tf_root: odom
     rates: {feedback: [100.0, 240.0], setpoints: [50.0, 120.0], effort: [50.0, 120.0], brake: [1.4, 2.8], state: [5.0, 40.0]}
   gazebo:
     launch: "ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=joy"
     sink: gazebo_adapter
     source: gazebo_adapter
-    nodes: [gazebo_adapter, brake, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, teleop_joy]
+    nodes: [gazebo_adapter, brake, twist_mux, robot_state_publisher, swerve_kinematics, wheel_controller, teleop_joy]
     tf_root: base_footprint    # nothing owns odom here (src/tests/ros2/frames.yaml)
     rates: {feedback: null, setpoints: null, effort: null, brake: [1.4, 2.8], state: null}
   unity:
     launch: "ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort input:=joy"
     sink: unity_adapter
     source: unity_adapter
-    nodes: [unity_adapter, brake, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
+    nodes: [unity_adapter, brake, twist_mux, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
     tf_root: odom
     rates: {feedback: null, setpoints: null, effort: null, brake: [1.4, 2.8], state: null}
   bench:              # wheel_joints and the board nodes on rover_fakes' wheel boards, no CAN bus
     launch: "ros2 launch rover_fakes bench.launch.py input:=joy"
     sink: wheel_joints
     source: wheel_joints
-    nodes: [fake_wheels, fr_board, fl_board, br_board, bl_board, wheel_joints, brake, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
+    nodes: [fake_wheels, fr_board, fl_board, br_board, bl_board, wheel_joints, brake, twist_mux, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
     tf_root: odom
     rates: {feedback: null, setpoints: [50.0, 120.0], effort: [50.0, 120.0], brake: [1.4, 2.8], state: [5.0, 40.0]}
   real:
     launch: "ros2 launch rover_bringup hardware.launch.py, then ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy"
     sink: wheel_joints
     source: wheel_joints
-    nodes: [can_bus_can0, can_manager_can0, can_bus_can1, can_manager_can1, can_supervisor, fr_board, fl_board, br_board, bl_board, wheel_joints, brake, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
+    nodes: [can_bus_can0, can_manager_can0, can_bus_can1, can_manager_can1, can_supervisor, fr_board, fl_board, br_board, bl_board, wheel_joints, brake, twist_mux, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
     tf_root: odom
     hardware: true
     rates: {feedback: null, setpoints: [50.0, 120.0], effort: [50.0, 120.0], brake: [1.4, 2.8], state: [5.0, 40.0]}

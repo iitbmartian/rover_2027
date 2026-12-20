@@ -35,7 +35,7 @@ TARGETS = {
 
 
 def expectations(launch, target):
-    nodes = tuple(Node(n, False) for n in ("twist_mux", "model_joints", "wheel_odometry"))
+    nodes = tuple(Node(n, False) for n in ("twist_mux", "wheel_odometry"))
     return Expectations(
         launch=launch,
         packages=[],

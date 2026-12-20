@@ -12,10 +12,8 @@ nodes:
   - {name: brake, lifecycle: false}
   - {name: swerve_kinematics, lifecycle: false}
   - {name: wheel_controller, lifecycle: false}
-  - {name: mobility_health, lifecycle: false}
   - {name: wheel_odometry, lifecycle: false}
   - {name: twist_mux, lifecycle: false}
-  - {name: model_joints, lifecycle: false}
   - {name: robot_state_publisher, lifecycle: false}
 topics:
   - name: /cmd_vel_nav
@@ -33,33 +31,16 @@ topics:
     publishers:
       twist_mux: ["reliable, volatile"]
     subscribers: {}
-  - name: /joint_states
-    type: sensor_msgs/msg/JointState
-    publishers:
-      model_joints: ["reliable, volatile"]
-    subscribers:
-      robot_state_publisher: ["best effort, volatile"]
   - name: /mobility/state
     type: rover_msgs/msg/DriveStatus
     publishers:
       wheel_controller: ["reliable, transient local"]
     subscribers:
-      mobility_health: ["reliable, transient local", "reliable, volatile"]
-  - name: /mobility/health
-    type: diagnostic_msgs/msg/DiagnosticArray
-    publishers:
-      mobility_health: ["reliable, volatile"]
-    subscribers: {}
   - name: /mobility/steer_rate_cmd
     type: std_msgs/msg/Float64
     publishers: {}
     subscribers:
       swerve_kinematics: ["reliable, volatile"]
-  - name: /mobility/suspension_states
-    type: sensor_msgs/msg/JointState
-    publishers: {}
-    subscribers:
-      model_joints: ["reliable, volatile"]
   - name: /robot_description
     type: std_msgs/msg/String
     publishers:
@@ -76,7 +57,6 @@ topics:
       twist_mux: ["reliable, volatile"]
     subscribers:
       swerve_kinematics: ["reliable, volatile"]
-      mobility_health: ["reliable, volatile"]
   - name: /mobility/diagnostics
     type: diagnostic_msgs/msg/DiagnosticArray
     publishers:
@@ -89,7 +69,6 @@ topics:
       wheel_controller: ["reliable, volatile"]
     subscribers:
       mock_adapter: ["reliable, volatile"]
-      mobility_health: ["reliable, volatile"]
   - name: /safety/brake
     type: std_msgs/msg/Bool
     publishers:
@@ -97,18 +76,16 @@ topics:
     subscribers:
       swerve_kinematics: ["reliable, transient local", "reliable, volatile"]
       wheel_controller: ["reliable, transient local", "reliable, volatile"]
-      mobility_health: ["reliable, transient local", "reliable, volatile"]
       twist_mux: ["best effort, volatile"]
   - name: /mobility/joint_states
     type: sensor_msgs/msg/JointState
     publishers:
       mock_adapter: ["reliable, volatile"]
     subscribers:
-      model_joints: ["reliable, volatile"]
+      robot_state_publisher: ["best effort, volatile"]
       swerve_kinematics: ["reliable, volatile"]
       wheel_controller: ["reliable, volatile"]
       wheel_odometry: ["reliable, volatile"]
-      mobility_health: ["reliable, volatile"]
   - name: /mobility/joint_health
     type: diagnostic_msgs/msg/DiagnosticArray
     publishers:
@@ -141,7 +118,6 @@ topics:
       swerve_kinematics: ["reliable, volatile"]
     subscribers:
       wheel_controller: ["reliable, volatile"]
-      mobility_health: ["reliable, volatile"]
   - name: /tf
     type: tf2_msgs/msg/TFMessage
     publishers:
@@ -157,7 +133,6 @@ outside_inputs:
   /cmd_vel_teleop: a teleop
   /cmd_vel_nav: the autonomy stack
   /mobility/steer_rate_cmd: a teleop
-  /mobility/suspension_states: the Gazebo adapter only, rest angles here
 flow:
   window: 4.0  # s
   topics:  # nominal rates: mock_drive.yaml, mobility.yaml. Half of nominal passes, for a loaded runner

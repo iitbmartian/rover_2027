@@ -19,7 +19,7 @@ FILES = [
     ("rover_unity", "unity_drive.yaml"),
 ]
 GAINS = (
-    "kp ki kd kv ks kr out_limit i_limit hold_i_limit d_filter_tau slew_rate deadzone "
+    "kp ki kd kv kr out_limit i_limit hold_i_limit d_filter_tau slew_rate deadzone "
     "zero_setpoint_eps"
 ).split()
 

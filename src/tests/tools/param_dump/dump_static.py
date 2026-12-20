@@ -122,10 +122,6 @@ class StaticDump:
             from rover_drive_control.settings import PackageFiles
 
             names = settings_class.split(given["nodes"])
-            if given.get("model") == "true":
-                names.append("model_joints")
-            if given.get("health") == "true":
-                names.append("mobility_health")
             files = PackageFiles()
             return [(n, settings.parameters(files.parameters(n))) for n in dict.fromkeys(names)]
         if action.package == "rover_safety":

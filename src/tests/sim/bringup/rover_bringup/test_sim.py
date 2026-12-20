@@ -16,7 +16,7 @@ from nav_msgs.msg import Odometry
 from rclpy.clock import Clock, ClockType
 from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
-from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_drive_joints.joint_names import DRIVE_JOINTS
 from rover_test_utils import NodeProcess, Probe, wait_for
 from rover_test_utils.brake import BrakeRelease
 from rover_test_utils.waiting import settle
@@ -92,8 +92,7 @@ def test_the_rover_spawns_and_drives_forward(probe):
     finally:
         sim.stop(signal.SIGINT, timeout=30)
     assert moved > 1.5, f"moved {moved:.2f} m"
-    for station in GeometryLoader.load(GeometryLoader.default_path()).stations:
-        joint = station.drive_joint
+    for joint in DRIVE_JOINTS:
         assert abs(velocity[joint]) == pytest.approx(0.5 / WHEEL_RADIUS, rel=0.1), joint
 
 
@@ -125,10 +124,7 @@ def test_the_wheels_stop_when_what_commands_them_is_killed(probe, victim):
         msg.twist.linear.x = 0.4
         pub.publish(msg)
 
-    joints = [
-        station.drive_joint
-        for station in GeometryLoader.load(GeometryLoader.default_path()).stations
-    ]
+    joints = list(DRIVE_JOINTS)
 
     def fastest():
         latest = probe.messages("gz/joint_states")[-1]

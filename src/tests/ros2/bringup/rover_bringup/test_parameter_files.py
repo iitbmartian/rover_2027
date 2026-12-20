@@ -11,7 +11,6 @@ import pytest
 from ament_index_python.packages import get_package_share_directory
 from rover_configs import ConfigFiles
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
-from rover_drive_control.model.model_joints_node import ModelJointsNode
 from rover_drive_control.odometry.wheel_odometry_node import WheelOdometryNode
 from rover_drive_control.settings import PackageFiles
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
@@ -41,7 +40,6 @@ def config(package, name):
 STEERING = ConfigFiles().path("mobility/nodes/steering.yaml")
 LOOPS = ConfigFiles().path("mobility/nodes/loops.yaml")
 ODOMETRY = ConfigFiles().path("mobility/nodes/odometry.yaml")
-MODEL = config("rover_drive_control", "model.yaml")
 MOCK = config("rover_fakes", "mock_drive.yaml")
 GAZEBO = config("rover_gazebo", "gazebo_drive.yaml")
 UNITY = config("rover_unity", "unity_drive.yaml")
@@ -71,7 +69,6 @@ CASES = [
     (SwerveKinematicsNode, [STEERING], None),
     (WheelControllerNode, [LOOPS], None),
     (WheelOdometryNode, [ODOMETRY], None),
-    (ModelJointsNode, [MODEL], None),
     (BrakeNode, [BRAKE], None),
     (MockAdapterNode, [MOCK], None),
     (GazeboDriveNode, [GAZEBO], None),
@@ -84,7 +81,6 @@ DRIVE = {
     SwerveKinematicsNode: "swerve_kinematics",
     WheelControllerNode: "wheel_controller",
     WheelOdometryNode: "wheel_odometry",
-    ModelJointsNode: "model_joints",
 }
 # these start only with their file
 ADAPTERS = {

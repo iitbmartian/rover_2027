@@ -16,8 +16,6 @@ REPO = TOOLS.parents[2]
 DRIVE = {
     "swerve_kinematics",
     "wheel_controller",
-    "mobility_health",
-    "model_joints",
     "brake",
     "twist_mux",
 }
