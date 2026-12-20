@@ -4,7 +4,7 @@ import pytest
 import yaml
 from processes_fakes import REPO, load_processes
 
-from stack.processes import Processes, ProcessesError
+from stack.processes import Launch, Process, Processes, ProcessesError, Timing
 
 pytestmark = pytest.mark.unit
 
@@ -106,3 +106,16 @@ def test_the_nodes_chosen_by_an_argument_are_nodes_of_the_launch():
     for name in load_processes().names:
         for launch in load_processes().get(name).launches:
             assert set(launch.selects) <= set(launch.nodes), name
+
+
+def test_a_node_with_two_owners_is_refused_and_also_is_not_an_owner():
+    def process(name, launch):
+        return Process(name, name, (), (launch,))
+
+    timing = Timing(1, 1, 1)
+    first = process("a", Launch("p", "a.launch.py", nodes=("brake",)))
+    with pytest.raises(ProcessesError, match="brake belongs to a and to b"):
+        Processes([first, process("b", Launch("p", "b.launch.py", nodes=("brake",)))], timing)
+    Processes(
+        [first, process("b", Launch("p", "b.launch.py", nodes=("c",), also=("brake",)))], timing
+    )

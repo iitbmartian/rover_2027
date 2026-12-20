@@ -10,7 +10,7 @@ from app.output import make_output
 from stack.computers import Computers, ComputersError
 from stack.graph import Graph
 from stack.leftovers import Leftovers
-from stack.processes import Processes, ProcessesError
+from stack.processes import SIMULATORS, Processes, ProcessesError
 from stack.remote import Remote
 from stack.runner import Runner, RunnerParts
 from stack.session import Session
@@ -18,8 +18,6 @@ from stack.state import Programs, StateFolder
 
 from ..base import Command
 from .up import UpCommand
-
-SIMULATORS = ("gazebo", "unity")
 
 
 class ProcessSession:
@@ -144,12 +142,19 @@ class UpProcesses:
         """True when the words name processes: the first is not an option and holds no @."""
         return bool(words) and not words[0].startswith("-") and "@" not in words[0]
 
+    @staticmethod
+    def add_plan(parser):
+        parser.add_argument(
+            "--plan", action="store_true", help="show the order and the computers, start nothing"
+        )
+
     def __init__(self, context):
         self._context = context
 
     def run(self, words) -> int:
         parser = argparse.ArgumentParser(prog="rover up", description=UpCommand.__doc__)
         parser.add_argument("processes", nargs="*", help="processes, and name=value for the launch")
+        UpProcesses.add_plan(parser)
         ProcessArguments.add(parser)
         ProcessArguments.between_computers(parser, "--needed", "--for")
         args = parser.parse_intermixed_args(words)  # name=value may follow an option
@@ -157,6 +162,8 @@ class UpProcesses:
         built = ProcessSession(self._context, args.sim, args.computer, args.plain)
         if built.session is None:
             return built.fail()
+        if args.plan:
+            return built.session.plan(names)
         needed = ProcessArguments.listed(args.needed)
         return built.session.up(names, extra, args.here, needed)
 
