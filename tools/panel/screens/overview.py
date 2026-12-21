@@ -272,7 +272,7 @@ class OverviewScreen(PanelScreen):
         if not self.has_focus_within:
             self._keys.stop()
 
-    def on_leave(self):
+    def leave_screen(self):
         self._keys.stop()
 
     # -- actions -------------------------------------------------------------------------------

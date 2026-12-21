@@ -9,6 +9,7 @@ from dataclasses import dataclass
 HISTORY = 30  # rate samples kept for the sparkline
 WINDOW = 2.0  # s over which a rate is counted
 SLOW_WINDOW = 10.0  # s over which a topic slower than one message per WINDOW is counted
+FIRST = 1.0  # s of messages before the first rate: a shorter count jumps about
 SEARCH = 5.0  # s after the screen opens while the list is still growing
 HEAVY = (  # only subscribed to while echoed: megabytes a second on the rover's Wi-Fi
     "sensor_msgs/msg/Image",
@@ -32,24 +33,32 @@ class TopicView:
 
 
 class TopicRate:
-    """The rate of one topic from its message count. Under two messages in WINDOW, it counts over
-    SLOW_WINDOW, so a 0.5 Hz topic keeps its rate; silent for two periods, it reads 0.
-
-    Example:
-        rate = TopicRate(now=0.0)
-        rate.read(now=1.0, count=20)   # 20.0
+    """The rate of one topic from its message count, None for its first FIRST seconds of messages
+    (or WINDOW of silence). Under two messages in WINDOW it counts over SLOW_WINDOW, so a 0.5 Hz
+    topic keeps its rate; silent for two periods, it reads 0.
+    Example: TopicRate(now=0.0).read(now=1.0, count=20) gives 20.0
     """
 
     def __init__(self, now):
         self._marks = deque([(now, 0)])  # (time, count) of the last SLOW_WINDOW seconds
         self._heard = now  # when the count last grew
+        self._began, self._first = now, None  # subscribed, and the mark before the first message
 
-    def read(self, now, count) -> float:
+    def read(self, now, count) -> float | None:
         if count != self._marks[-1][1]:
             self._heard = now
+            if self._first is None:  # the time before it is the subscription finding the topic
+                self._marks, self._first = deque([self._marks[-1]]), self._marks[-1][0]
         self._marks.append((now, count))
         while len(self._marks) > 2 and now - self._marks[1][0] >= SLOW_WINDOW:
             self._marks.popleft()
+        if self._first is None:
+            return None if now - self._began < WINDOW else 0.0
+        if now - self._first < FIRST:
+            return None
+        return self._hz(now)
+
+    def _hz(self, now) -> float:
         messages, fast = self._since(now, WINDOW)
         if messages >= 2:
             return fast

@@ -2,8 +2,9 @@
 not slow the thread that sends the drive keys. Started by RosTopics, the Topics screen's side.
 
 Each output line is JSON: {"topics": {name: [type, Hz or null]}} twice a second, and
-{"echo": name, "text": message} for the topic asked for. An input line is the name of the topic to
-echo, "" for none. The end of the input ends the process, so it never outlives the panel.
+{"echo": name, "text": message} for the topic asked for. [type] alone: counted, with no rate yet.
+An input line is the name of the topic to echo, "" for none. The end of the input ends the
+process, so it never outlives the panel.
 """
 
 import json
@@ -43,7 +44,7 @@ class TopicProbe:
         for name, kind in types.items():
             if name not in self._subscriptions and self._counted(name, kind):
                 self._subscribe(name, kind)
-        self._say({"topics": {n: [types[n], self._rate(n)] for n in sorted(types)}})
+        self._say({"topics": {n: self._said(n, types[n]) for n in sorted(types)}})
 
     def _counted(self, name, kind) -> bool:
         return name == self.wanted or kind not in HEAVY
@@ -69,11 +70,12 @@ class TopicProbe:
             message, name, heard, qos, raw=True
         )
 
-    def _rate(self, name):
-        """Hz now, as TopicRate counts it; None for a topic that is not counted."""
+    def _said(self, name, kind) -> list:
+        """[type, Hz]; [type, None] for a topic not counted; [type] while it has no reading yet."""
         if name not in self._counts:
-            return None
-        return self._rates[name].read(self._clock(), self._counts[name])
+            return [kind, None]
+        hz = self._rates[name].read(self._clock(), self._counts[name])
+        return [kind] if hz is None else [kind, hz]
 
     def echo(self):
         """Say the newest message of the topic asked for, once."""

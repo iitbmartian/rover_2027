@@ -33,8 +33,8 @@ class RosTopics:
         self._forget()
 
     def _forget(self):
-        """The echo and the rates of the last watch. The names and their history stay."""
-        self._topics = {name: (kind, None) for name, (kind, _) in self._topics.items()}
+        """The echo of the last watch. The names, their last rates and history stay: a rate shows
+        until the new probe has counted the topic for a second."""
         self._wanted, self._text, self._sampled = "", "", 0.0
 
     def watch(self, on):
@@ -90,13 +90,17 @@ class RosTopics:
             if said["echo"] == self._wanted:
                 self._text = said["text"]
             return
-        self._topics.update(said["topics"])
+        for name, told in said["topics"].items():  # [type] alone: no reading yet, keep the last
+            self._topics[name] = (told[0], told[1] if len(told) > 1 else self._hz(name))
         now = self._clock()
         if now - self._sampled >= SAMPLE_EVERY:
             self._sampled = now
             for name, (_, hz) in self._topics.items():
                 if hz is not None:
                     self._history.setdefault(name, deque(maxlen=HISTORY)).append(hz)
+
+    def _hz(self, name):
+        return self._topics.get(name, (None, None))[1]
 
     def list(self) -> tuple:
         with self._lock:

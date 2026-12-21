@@ -56,7 +56,7 @@ class TopicsScreen(PanelScreen):
                     yield StillText(id="t-body")
 
     # -- the subscriptions: only while this screen shows ------------------------------------------
-    def on_leave(self):
+    def leave_screen(self):
         if self._watching:
             self._watching = False
             self.hub.topics_watch(False)

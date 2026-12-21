@@ -462,3 +462,13 @@ def test_the_graph_draws_what_the_board_reports():
         assert len(traces[0][2].values) > 1
 
     run(check)
+
+
+def test_moving_the_mouse_keeps_the_bench_open():
+    async def check(app, pilot, hub, clock):
+        for place in ("#tabs", BenchScreen, "#tabs"):
+            await pilot.hover(place)
+            await pilot.pause(0.1)
+        assert ("bench_leave",) not in hub.calls
+
+    run(check)

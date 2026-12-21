@@ -10,6 +10,7 @@ from .words import Spark
 SPARK_WIDTH = 8
 NAME_WIDTH = 26  # at least: a wide terminal gives the names the rest
 OTHERS = 16 + 4 + SPARK_WIDTH + 4 * 2 + 2  # the other columns, the padding and the scrollbar
+COLUMNS = ("topic", "type", "hz", "rate")  # the keys of the columns, in the order of a row
 
 
 class TopicCells:
@@ -33,7 +34,7 @@ class TopicCells:
 
 
 class TopicTable(DataTable):
-    """One row per topic. `names` are the topics now drawn, in order.
+    """One row per topic, `names` in order. New rates change cells in place: the scroll stays.
 
     Example:
         table.show(TopicFilter.apply(topics, "cmd"), keep="/cmd_vel")
@@ -46,10 +47,9 @@ class TopicTable(DataTable):
         self.names, self._seen = (), None
 
     def on_mount(self):
-        self.add_column("topic", width=NAME_WIDTH, key="topic")
-        self.add_column("type", width=16)
-        self.add_column("Hz", width=4)
-        self.add_column("rate", width=SPARK_WIDTH)
+        widths = (NAME_WIDTH, 16, 4, SPARK_WIDTH)
+        for key, label, width in zip(COLUMNS, ("topic", "type", "Hz", "rate"), widths, strict=True):
+            self.add_column(label, width=width, key=key)
 
     def on_resize(self, event):
         column = self.columns.get("topic")
@@ -62,15 +62,38 @@ class TopicTable(DataTable):
         cells = [TopicCells.row(t) for t in topics]
         plain = [tuple(c.plain for c in row) for row in cells]
         names = tuple(t.name for t in topics)
-        if plain == self._seen and names == self.names:
-            return
-        self.names, self._seen = names, plain
-        keep = keep or self.cursor_name
+        if names == self.names and self._seen is not None:
+            self._change(cells, plain)
+            if keep in names and keep != self.cursor_name:
+                self.move_cursor(row=names.index(keep))
+        else:
+            self._draw(names, cells, keep or self.cursor_name)
+        self._seen = plain
+
+    def _change(self, cells, plain):
+        """The cells whose text changed, in place."""
+        for name, row, now, before in zip(self.names, cells, plain, self._seen, strict=True):
+            for key, cell, text, old in zip(COLUMNS, row, now, before, strict=True):
+                if text != old:
+                    self.update_cell(name, key, cell)
+
+    def _draw(self, names, cells, keep):
+        """Every row again, for a new list of names: the cursor stays on its topic, the scroll
+        where it was."""
+        scroll = self.scroll_y
+        self.names = names
         self.clear()
         for name, row in zip(names, cells, strict=True):
             self.add_row(*row, key=name)
         if names:
-            self.move_cursor(row=names.index(keep) if keep in names else 0)
+            self.move_cursor(row=names.index(keep) if keep in names else 0, scroll=False)
+        self.call_after_refresh(self._scroll_back, scroll)
+
+    def _scroll_back(self, scroll):
+        """The scroll of before, then only as far as the cursor needs to show."""
+        self.scroll_to(y=scroll, animate=False, immediate=True)
+        if self.names:
+            self.move_cursor(row=self.cursor_row)
 
     @property
     def cursor_name(self) -> str:
