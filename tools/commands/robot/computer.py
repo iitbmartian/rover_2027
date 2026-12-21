@@ -5,8 +5,8 @@ import shlex
 import sys
 
 from app.output import make_output
-from code_sync.laptop import LaptopSync, Settings, Wish
-from code_sync.remote import Remote
+from code_sync.laptop import LaptopSync, Wish
+from code_sync.places import SyncPlaces
 from code_sync.store import StoreError
 from connect.far_programs import running_from
 from connect.profiles import Profiles
@@ -171,23 +171,18 @@ class SyncCommand(ComputerCommand):
         return self._do([self._context.python, script, "--computer", name, *options])
 
     def _over_primary(self, args, computers) -> int:
-        repo = self._context.repo
-        settings = Settings.load(repo / "configs" / "stack" / "sync.yaml")
-        primary = computers.reach(computers.primary)
-        copies = [computers.get(name) for name in settings.copies if name != primary.name]
+        places = SyncPlaces.of(self._context.repo, computers)
         say = make_output().line
         if self._context.shell.dry_run:
-            say(f"sync with {primary.target}, which hands on to {', '.join(settings.copies)}")
+            names = ", ".join(places.settings.copies)
+            say(f"sync with {places.target}, which hands on to {names}")
             return 0
         sync = LaptopSync(
-            repo,
-            settings,
-            {"name": primary.name, "checkout": computers.checkout_on(primary.name)},
-            [
-                {"name": c.name, "target": c.target, "checkout": computers.checkout_on(c.name)}
-                for c in copies
-            ],
-            Remote(primary.target, ask=True),
+            self._context.repo,
+            places.settings,
+            places.primary,
+            places.copies,
+            places.remote(ask=True),
             say,
         )
         wish = Wish(args.preview, args.yes, args.force, not args.no_build, args.all, args.first)
