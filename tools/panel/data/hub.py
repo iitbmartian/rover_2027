@@ -160,6 +160,10 @@ class Hub(ABC):
     def topics_message(self, name) -> str:
         """The latest message of a topic as YAML-like text, "" when none came."""
 
+    @abstractmethod
+    def topics_searching(self) -> bool:
+        """True for the first seconds of a watch, while discovery still adds topics."""
+
     # -- end of TOPICS --------------------------------------------------------------------------
     @abstractmethod
     def close(self):
@@ -468,6 +472,9 @@ class FakeHub(Hub):
 
     def topics_message(self, name) -> str:
         return self.topics.message(name)
+
+    def topics_searching(self) -> bool:
+        return self.topics.searching
 
     # -- end of TOPICS --------------------------------------------------------------------------
     def close(self):

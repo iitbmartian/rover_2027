@@ -19,8 +19,8 @@ KEYS = {"slash": "filter"}
 
 
 class TopicsScreen(PanelScreen):
-    """The list on the left, the echo of the selected topic on the right. / filters, Enter echoes
-    the selected topic. The hub subscribes to the topics only while this screen shows.
+    """The list on the left, the echo of the selected topic on the right. / filters, Enter echoes.
+    The hub subscribes only while this screen shows; the title says "searching" at first.
 
     Example:
         TopicsScreen(hub)
@@ -70,7 +70,10 @@ class TopicsScreen(PanelScreen):
         table = self.query_one("#t-table", TopicTable)
         shown = TopicFilter.apply(self._topics, self.query_one("#t-filter").value)
         table.show(shown)
-        self.query_one("#t-list", Box).border_title = f"Topics {len(shown)} of {len(self._topics)}"
+        searching = ", searching" if self.hub.topics_searching() else ""
+        self.query_one("#t-list", Box).border_title = (
+            f"Topics {len(shown)} of {len(self._topics)}{searching}"
+        )
         self._draw_echo()
 
     # -- the echo -------------------------------------------------------------------------------

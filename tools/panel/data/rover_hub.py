@@ -537,6 +537,9 @@ class RoverHub(Hub):
     def topics_message(self, name) -> str:
         return self._topics_ros.message(name) if self._topics_ros else ""
 
+    def topics_searching(self) -> bool:
+        return self._topics_ros.searching if self._topics_ros else False
+
     # -- end of TOPICS --------------------------------------------------------------------------
     def close(self):
         """End the readings and the keys. Processes, brake and recording stay as they are."""

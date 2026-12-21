@@ -3,10 +3,13 @@ and a sample set of topics that FakeHub and the tests use."""
 
 import math
 import time
+from collections import deque
 from dataclasses import dataclass
 
 HISTORY = 30  # rate samples kept for the sparkline
 WINDOW = 2.0  # s over which a rate is counted
+SLOW_WINDOW = 10.0  # s over which a topic slower than one message per WINDOW is counted
+SEARCH = 5.0  # s after the screen opens while the list is still growing
 HEAVY = (  # only subscribed to while echoed: megabytes a second on the rover's Wi-Fi
     "sensor_msgs/msg/Image",
     "sensor_msgs/msg/CompressedImage",
@@ -26,6 +29,42 @@ class TopicView:
     type: str
     hz: float | None = 0.0  # None: not counted (an image that is not echoed)
     history: tuple = ()
+
+
+class TopicRate:
+    """The rate of one topic from its message count. Under two messages in WINDOW, it counts over
+    SLOW_WINDOW, so a 0.5 Hz topic keeps its rate; silent for two periods, it reads 0.
+
+    Example:
+        rate = TopicRate(now=0.0)
+        rate.read(now=1.0, count=20)   # 20.0
+    """
+
+    def __init__(self, now):
+        self._marks = deque([(now, 0)])  # (time, count) of the last SLOW_WINDOW seconds
+        self._heard = now  # when the count last grew
+
+    def read(self, now, count) -> float:
+        if count != self._marks[-1][1]:
+            self._heard = now
+        self._marks.append((now, count))
+        while len(self._marks) > 2 and now - self._marks[1][0] >= SLOW_WINDOW:
+            self._marks.popleft()
+        messages, fast = self._since(now, WINDOW)
+        if messages >= 2:
+            return fast
+        _, slow = self._since(now, SLOW_WINDOW)
+        if slow > 0 and now - self._heard <= max(WINDOW, 2 / slow):
+            return slow
+        return fast
+
+    def _since(self, now, seconds) -> tuple:
+        """Messages and Hz from the newest mark at least `seconds` old, or the oldest, to now."""
+        then, counted = next(
+            (m for m in reversed(self._marks) if now - m[0] >= seconds), self._marks[0]
+        )
+        messages = self._marks[-1][1] - counted
+        return messages, messages / (now - then) if now > then else 0.0
 
 
 class TopicFilter:
@@ -114,11 +153,13 @@ class FakeTopics:
     def __init__(self, clock=time.monotonic):
         self._clock, self._began = clock, clock()
         self.subscribed = 0
+        self.searching = False
         self.calls = []
 
     def watch(self, on):
         self.calls.append(("watch", on))
         self.subscribed = len(self.SAMPLE) if on else 0
+        self.searching = on
 
     def list(self) -> tuple:
         t = self._clock() - self._began

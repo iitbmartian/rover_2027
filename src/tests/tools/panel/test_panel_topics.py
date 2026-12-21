@@ -9,7 +9,7 @@ from textual.widgets import Static
 
 from panel.app import PanelApp
 from panel.data.hub import FakeHub
-from panel.data.topics_data import TopicFilter, TopicView, TopicWords
+from panel.data.topics_data import SEARCH, TopicFilter, TopicRate, TopicView, TopicWords
 from panel.screens.topics import ECHO_EVERY, TopicsScreen
 from panel.widgets.box import Box
 from panel.widgets.modals import Confirm
@@ -121,6 +121,17 @@ def test_the_hub_subscribes_only_while_the_screen_shows():
     assert watching(hub)[-1] is False
 
 
+def test_the_title_says_the_list_is_still_searching():
+    async def check(app, pilot, hub):
+        box = app.query_one("#t-list", Box)
+        assert "searching" in str(box.border_title)
+        hub.topics.searching = False
+        await pilot.pause(0.5)
+        assert "searching" not in str(box.border_title)
+
+    run(check)
+
+
 def test_the_screen_never_subscribes_when_it_was_never_opened():
     async def check(app, pilot, hub):
         await pilot.press("f2")
@@ -146,14 +157,14 @@ class ProbeNode:
 
     def __init__(self):
         self.heard = {}
-
-    def get_topic_names_and_types(self):
-        kinds = {
+        self.kinds = {
             "/brake": "std_msgs/msg/Bool",
             "/image": "sensor_msgs/msg/Image",
             "/odd": "no_such_package/msg/Thing",
         }
-        return [(name, [kind]) for name, kind in kinds.items()]
+
+    def get_topic_names_and_types(self):
+        return [(name, [kind]) for name, kind in self.kinds.items()]
 
     def create_subscription(self, kind, name, heard, qos, *, raw):
         assert raw
@@ -198,6 +209,44 @@ def test_the_probe_counts_and_leaves_images_until_they_are_echoed():
     assert set(node.heard) == {"/brake"}
 
 
+def test_the_probe_keeps_a_topic_that_left_the_graph_and_its_count():
+    said = []
+    probe, node, now = probe_at(said)
+    probe.look()
+    del node.kinds["/brake"]  # discovery missed it for a moment
+    node.heard["/brake"](b"")
+    node.heard["/brake"](b"")
+    now[0] = 1.0
+    probe.look()
+    assert said[-1]["topics"]["/brake"] == ["std_msgs/msg/Bool", 2.0]
+    assert "/brake" in node.heard
+    node.kinds["/new"] = "std_msgs/msg/Bool"
+    probe.look()
+    assert {"/brake", "/new"} <= set(said[-1]["topics"])
+
+
+def rates(messages, until, look=0.5):
+    """The rates a TopicRate reads twice a second, for message times in `messages`."""
+    meter, count, out, now = TopicRate(0.0), 0, [], 0.0
+    while now <= until:
+        count += sum(1 for t in messages if now - look < t <= now)
+        out.append(meter.read(now, count))
+        now += look
+    return out
+
+
+def test_a_slow_topic_reads_its_rate_on_every_look():
+    seen = rates([2.0 * k for k in range(1, 30)], until=40.0)
+    assert all(0.4 <= hz <= 0.6 for hz in seen[24:])
+    seen = rates([5.0 * k for k in range(1, 10)], until=40.0)
+    assert all(0.15 <= hz <= 0.3 for hz in seen[30:])
+
+
+def test_a_slow_topic_that_stops_reads_zero():
+    seen = rates([2.0 * k for k in range(1, 10)], until=30.0)
+    assert seen[-1] == 0.0
+
+
 def test_the_probe_says_the_newest_message_once():
     said = []
     probe, node, _ = probe_at(said)
@@ -216,6 +265,7 @@ def test_the_probe_says_the_newest_message_once():
 STAND_IN = """
 import json, sys
 print(json.dumps({"topics": {"/a": ["x/msg/A", 12.5], "/image": ["x/msg/I", None]}}), flush=True)
+print(json.dumps({"topics": {"/image": ["x/msg/I", None]}}), flush=True)
 for line in sys.stdin:
     print(json.dumps({"echo": line.strip(), "text": "data: 1"}), flush=True)
 """
@@ -242,3 +292,19 @@ def test_real_topics_run_the_probe_only_while_watched():
     topics.watch(False)
     assert not topics.running
     wait(lambda: process.poll() is not None)  # it ends without the screen waiting
+    topics.watch(True)
+    assert [t.name for t in topics.list()] == ["/a", "/image"]  # kept while the probe starts
+    topics.watch(False)
+
+
+def test_real_topics_search_for_a_while_after_the_screen_opens():
+    from panel.data.topics_ros import RosTopics
+
+    now = [0.0]
+    topics = RosTopics([sys.executable, "-c", STAND_IN], clock=lambda: now[0])
+    assert not topics.searching
+    topics.watch(True)
+    assert topics.searching
+    now[0] = SEARCH + 0.1
+    assert not topics.searching
+    topics.watch(False)
