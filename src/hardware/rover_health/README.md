@@ -51,6 +51,7 @@ started without its files stops and names the missing parameter.
 |---|---|---|
 | `url`, `reconnect_first`, `reconnect_max`, `reconnect_factor`, `ping_interval`, `ping_timeout` | `power_box.yaml` | `ws://192.168.69.121/power_box`, the fixed address of the sketch; retry after 1 s, doubling up to 15 s; a ping every 5 s |
 | `zero_volts`, `sensitivity` | `power_box.yaml` | 2.5 V, 0.033 V/A: the current is `abs(volts - zero_volts) / sensitivity` |
+| `current_average_count`, `battery_average_count` | `power_box.yaml` | 5 and 5 packets: the moving average of the sensor volts and the battery volts, published and logged |
 | `computer`, `cpu_patterns` | `computers.yaml` | which sensor is the CPU on the pi, the jetson and the nuc (jetson and nuc are placeholders) |
 
 ## How it is built

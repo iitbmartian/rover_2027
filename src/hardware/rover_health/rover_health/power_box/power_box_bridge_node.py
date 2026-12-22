@@ -1,7 +1,8 @@
 """Reads the lines that the power box ESP32 serves over a WebSocket and publishes a reading.
 
 Publishes PowerBoxStatus on power_box_readings: the current, the battery voltage, the
-temperature and the humidity. The rest of the packet is decoded and kept for the link statistics,
+temperature and the humidity. The current and the battery voltage are moving averages over the
+last `current_average_count` and `battery_average_count` packets. The rest of the packet is decoded and kept for the link statistics,
 not published. Every value comes from configs/health/power_box.yaml and
 configs/health/nodes/power_box_bridge.yaml: a node started without them stops and names the missing
 parameter. A line that is not a good packet is counted and logged, never published. The box is
@@ -18,6 +19,7 @@ from rover_health.power_box.box_link import BoxLink, BoxLinkSettings
 from rover_health.power_box.current_sensor import CurrentSensor, CurrentSensorSettings
 from rover_health.power_box.link_stats import LinkSettings, LinkStats
 from rover_health.power_box.mapping import PacketMapper, RailSettings
+from rover_health.power_box.moving_average import MovingAverage
 from rover_health.power_box.packet import PacketDecoder, PacketError, PacketSettings
 from rover_health.settings import SensorQos
 
@@ -35,7 +37,12 @@ class PowerBoxBridgeNode(Node):
         super().__init__("power_box_bridge", **node_kwargs)
         read = RequiredSettings(self, SOURCE).read
         self.decoder = PacketDecoder(self._packet_settings(read))
-        self.mapper = PacketMapper(self._rails(read), self._sensor(read))
+        self.mapper = PacketMapper(
+            self._rails(read),
+            self._sensor(read),
+            MovingAverage(int(read("current_average_count"))),
+            MovingAverage(int(read("battery_average_count"))),
+        )
         self.link = LinkStats(LinkSettings(int(read("link_window")), float(read("rate_window"))))
         self.frame_id = str(read("frame_id"))
         self.refused = 0

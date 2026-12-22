@@ -73,6 +73,11 @@ current = abs(current_sensor_volts - zero_volts) / sensitivity
 the size of the current is known, not its direction. The 0.033 V/A is the owner's number and is not yet checked
 against the sensor's datasheet.
 
+`current_sensor_volts` is first averaged over the last `current_average_count` packets (5), and `battery_volts` over
+the last `battery_average_count` packets (5), both in `power_box.yaml`. The volts are averaged before the absolute
+value, so noise around `zero_volts` averages to no current instead of a small positive one. A value that is not a
+number is left out of the average.
+
 ## What the bridge does with a bad line
 
 | Fault | What happens |
