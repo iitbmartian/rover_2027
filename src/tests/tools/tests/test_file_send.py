@@ -1,13 +1,15 @@
 """A panel Save sends one file over the primary computer, and the next rover sync stays clean."""
 
+# ruff: noqa: F811 - pytest passes the imported fixtures by name
+
 import subprocess
 import sys
 
 import pytest
+from code_sync_rover import FILES, SETTINGS, rover, synced  # noqa: F401 (fixtures)
 
 from code_sync.file_send import FileSend
 from code_sync.remote import Remote
-from code_sync_rover import FILES, SETTINGS, rover, synced  # noqa: F401 (fixtures)
 
 pytestmark = pytest.mark.unit
 

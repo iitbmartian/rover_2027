@@ -171,7 +171,7 @@ def test_the_brake_stops_a_duty_run(bench):
 
 
 @pytest.mark.parametrize(
-    "values", [(1.01, 0.0, 1.0), (NAN, 0.0, 1.0), (0.1, 0.1, 6.0), (0.1, 0.0, None)]
+    "values", [(1.01, 0.0, 1.0), (NAN, 0.0, 1.0), (0.1, 0.1, 61.0), (0.1, 0.0, None)]
 )
 def test_the_limits_of_the_old_window_hold(bench, values):
     bench.open(DUTY)

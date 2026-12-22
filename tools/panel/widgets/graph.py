@@ -50,7 +50,9 @@ class TracePlot(PlotextPlot):
     @classmethod
     def drawable(cls, ages, values):
         """The points plotext can scale: no inf or nan, and noise near zero drawn as zero."""
-        kept = [(age, value) for age, value in zip(ages, values) if math.isfinite(value)]
+        kept = [
+            (age, value) for age, value in zip(ages, values, strict=False) if math.isfinite(value)
+        ]
         return (
             [age for age, _ in kept],
             [0.0 if abs(value) < cls.TINY else value for _, value in kept],

@@ -16,7 +16,8 @@ class FileSend:
     no build. `needed` is the copy that must take it.
 
     Example:
-        >>> FileSend(repo, settings, primary, copies, remote, needed="pi").store(path, before, after)
+        >>> send = FileSend(repo, settings, primary, copies, remote, needed="pi")
+        >>> send.store(path, before, after)
         ''
     """
 
@@ -27,7 +28,7 @@ class FileSend:
         self._store = LaptopStore.of(Path(repo), home)
 
     def store(self, path, before, after) -> str:
-        """"" when the primary and the needed copy took the file, else why it stayed here."""
+        """Empty when the primary and the needed copy took the file, else why it stayed here."""
         try:
             return self._send(path, before, after)
         except StoreError as error:

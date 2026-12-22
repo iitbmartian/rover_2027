@@ -511,7 +511,6 @@ class RoverHub(Hub):
         from code_sync.file_send import FileSend
         from code_sync.places import SyncPlaces
         from code_sync.store import StoreError
-
         from connect.profiles import Profiles
         from stack.network import ComputersError
 

@@ -1,20 +1,23 @@
 """rover sync over the primary computer. Every computer is a home folder here, and `ssh` a
 stand-in that runs the script in the home folder of its target; the rest is the real code."""
 
+# ruff: noqa: F811 - pytest passes the imported fixtures by name
+
 import os
 import subprocess
 import sys
 
 import pytest
+from code_sync_rover import FILES, SETTINGS, Rover, rover, synced  # noqa: F401 (fixtures)
 
 from code_sync.device import Device, Order
 from code_sync.folder import CodeFolder
 from code_sync.laptop import LaptopSync
 from code_sync.packages import PackagePlan
 from code_sync.store import HEAD, CodeStore, StoreError
-from code_sync_rover import FILES, SETTINGS, Rover, rover, synced  # noqa: F401 (fixtures)
 
 pytestmark = pytest.mark.unit
+
 
 # -- how the code moves ------------------------------------------------------------------------
 def test_the_first_sync_fills_the_primary_and_its_copies(rover):

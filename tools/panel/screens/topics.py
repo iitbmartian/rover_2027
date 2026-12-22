@@ -71,9 +71,9 @@ class TopicsScreen(PanelScreen):
         shown = TopicFilter.apply(self._topics, self.query_one("#t-filter").value)
         table.show(shown)
         searching = ", searching" if self.hub.topics_searching() else ""
-        self.query_one("#t-list", Box).border_title = (
-            f"Topics {len(shown)} of {len(self._topics)}{searching}"
-        )
+        self.query_one(
+            "#t-list", Box
+        ).border_title = f"Topics {len(shown)} of {len(self._topics)}{searching}"
         self._draw_echo()
 
     # -- the echo -------------------------------------------------------------------------------
