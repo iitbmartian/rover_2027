@@ -1,12 +1,12 @@
 """Reads the lines that the power box ESP32 serves over a WebSocket and publishes a reading.
 
-Publishes PowerBoxStatus on power_box_readings: the current, the battery voltage, the
-temperature and the humidity. The current and the battery voltage are moving averages over the
-last `current_average_count` and `battery_average_count` packets. The rest of the packet is decoded and kept for the link statistics,
-not published. Every value comes from configs/health/power_box.yaml and
-configs/health/nodes/power_box_bridge.yaml: a node started without them stops and names the missing
-parameter. A line that is not a good packet is counted and logged, never published. The box is
-the server: the node connects to `url` and, after a drop, tries again with a growing wait.
+Publishes PowerBoxStatus on power_box_readings: the current, the battery voltage, the temperature
+and the humidity. The current and the battery voltage are moving averages over the last
+`current_average_count` and `battery_average_count` packets. The rest of the packet is decoded and
+kept for the link statistics, not published. Every value comes from configs/health/power_box.yaml
+and configs/health/nodes/power_box_bridge.yaml: a node started without them stops and names the
+missing parameter. A line that is not a good packet is counted and logged, never published. The box
+is the server: the node connects to `url` and, after a drop, tries again with a growing wait.
 """
 
 from rclpy.node import Node
@@ -57,7 +57,10 @@ class PowerBoxBridgeNode(Node):
             ping_timeout=float(read("ping_timeout")),
         )
         names = ["poll_rate", "rate_window", "zero_volts", "sensitivity", "maximum_length"]
-        NodeParameters.guard(self, names, positive=("poll_rate", "rate_window", "sensitivity"))
+        start_only = [name for name in self.list_parameters([], 0).names if name != "use_sim_time"]
+        NodeParameters.guard(
+            self, names, positive=("poll_rate", "rate_window", "sensitivity"), fixed=start_only
+        )  # every value is read once here: a change is refused, so the panel offers a restart
         self.power_box_pub = self.create_publisher(PowerBoxStatus, "power_box_readings", qos)
         self.box_link = BoxLink(link)
         self.box_link.start()
