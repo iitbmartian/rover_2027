@@ -108,9 +108,9 @@ def test_loops_need_the_process_and_u_starts_it():
 def test_a_refused_value_shows_the_reason():
     async def check(app, pilot, hub, clock):
         hub.request_brake(False)
-        await type_into(app, pilot, "f-first", "0.5")
+        await type_into(app, pilot, "f-first", "1.5")
         await pilot.click("#b-first")
-        assert "at most 0.4 duty" in reason(app)
+        assert "at most 1 duty" in reason(app)
         await type_into(app, pilot, "f-first", "abc")
         await pilot.click("#b-first")
         assert "'abc' is not a number" in reason(app)

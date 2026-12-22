@@ -12,23 +12,23 @@ forms:
   wheel:                 # M1 steers, M2 drives; readings from mobility/joint_states
     seconds: 2.0
     loops: true
-    motor1: {max: 0.4, default: 0.2, max_seconds: 5.0}    # only the limit switches stop the steering
-    motor2: {max: 1.0, default: 0.2, max_seconds: 600.0}
-  # The arm has no trusted limits yet, so its runs are low and short.
+    motor1: {max: 1.0, default: 0.2, max_seconds: 60.0}   # only the limit switches stop the steering
+    motor2: {max: 1.0, default: 0.2, max_seconds: 3600.0}
+  # The arm has no trusted limits yet, so its runs are low.
   wrist:
     seconds: 1.0
-    motor1: {max: 0.2, default: 0.1, max_seconds: 2.0}
-    motor2: {max: 0.2, default: 0.1, max_seconds: 2.0}
+    motor1: {max: 0.2, default: 0.1, max_seconds: 30.0}
+    motor2: {max: 0.2, default: 0.1, max_seconds: 30.0}
   base:
     seconds: 1.0
-    motor1: {max: 0.2, default: 0.1, max_seconds: 2.0}
+    motor1: {max: 0.2, default: 0.1, max_seconds: 30.0}
   gripper:
     seconds: 1.0
-    motor1: {max: 0.2, default: 0.1, max_seconds: 2.0}
-    servo: {max: 1.0, default: 0.5, max_seconds: 2.0}
+    motor1: {max: 0.2, default: 0.1, max_seconds: 30.0}
+    servo: {max: 1.0, default: 0.5, max_seconds: 30.0}
   axis:                  # 0.5 motor turn/s for 2 s: about 4 deg at the shoulder, 7 deg at the elbow
     seconds: 1.0
-    input_velocity: {max: 0.5, default: 0.2, max_seconds: 2.0}
+    input_velocity: {max: 0.5, default: 0.2, max_seconds: 30.0}
 # A run goes out as short goals of bench/run, each sent again before it ends. When the page, the laptop or the
 # link is gone nothing renews them, and the board stops by itself.
 goal: 1.0                # s each goal lasts
