@@ -15,7 +15,7 @@ rover params save                   # write them; check with git diff
 `--target gazebo`, `unity` or `mock` uses the files of that target. The default is `real`.
 
 The same values are on F5 of the [panel](../panel/README.md) and F9 of the [dashboard](../rover_dashboard/README.md).
-`rover up <user>@<pi>` also copies a saved file to the Pi. `rover params` changes the running nodes alone, so after a
+`rover up <user>@<pi>` also sends a saved file over the NUC, or straight to the Pi when the NUC fails. `rover params` changes the running nodes alone, so after a
 restart on the Pi the old value is back until `rover sync`.
 
 ## What a change does

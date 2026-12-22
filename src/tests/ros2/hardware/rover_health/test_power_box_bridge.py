@@ -1,6 +1,7 @@
 """The bridge connects to the power box, publishes its lines as two readings, refuses a bad one."""
 
 import pytest
+from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
 from rover_fakes.power_box.box_server import BoxServer
 from rover_fakes.power_box.packet_encoder import PacketEncoder
@@ -73,7 +74,8 @@ def test_a_line_over_the_websocket_is_published_as_the_four_readings(ros):
             box_reading = probe.messages("health/power_box")[-1]
     finally:
         server.stop()
-    assert box_reading.current == pytest.approx(10.0)  # |2.83 - 2.5| / 0.033
+    zero, sensitivity = LAYOUT["zero_volts"], LAYOUT["sensitivity"]
+    assert box_reading.current == pytest.approx(abs(2.83 - zero) / sensitivity)
     assert box_reading.battery_voltage == pytest.approx(24.6)
     assert (box_reading.temperature, box_reading.humidity) == (27.0, 55.0)
 
@@ -161,3 +163,21 @@ def test_a_box_that_is_not_there_publishes_nothing_and_the_bridge_keeps_trying(r
 def test_a_node_without_its_files_stops_and_names_the_missing_parameter(ros):
     with pytest.raises(ValueError, match="is not set"):
         PowerBoxBridgeNode()
+
+
+@pytest.mark.parametrize(
+    "name, value",
+    [("zero_volts", 2.6), ("sensitivity", 0.05), ("current_average_count", 3), ("url", "ws://x")],
+)
+def test_a_value_read_at_start_is_refused_while_running_so_the_panel_offers_a_restart(
+    ros, name, value
+):
+    server = box()
+    try:
+        node = bridge(server)
+        result = node.set_parameters([Parameter(name, value=value)])[0]
+        node.destroy_node()
+    finally:
+        server.stop()
+    assert not result.successful
+    assert "only read at start" in result.reason

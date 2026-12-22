@@ -20,93 +20,93 @@ wheel_joints:
     sensors:
       fr:
         steer:
-          magnet_zero: 802
+          magnet_zero: 708
           magnet_sign: 1
           quad_sign: 1
           gyro_sign: 1
-          gyro_scale: 0.9706
-          backlash: 2.01
-          harmonic_a1: 28.43
-          harmonic_b1: -102.83
-          harmonic_a2: -29.1
-          harmonic_b2: 139.17
+          gyro_scale: 0.9712
+          backlash: 0.87
+          harmonic_a1: 19.95
+          harmonic_b1: -132.41
+          harmonic_a2: 12.6
+          harmonic_b2: 46.79
           counts_per_turn: 0.0
           status: verified
-          date: "2026-12-20"
+          date: "2026-12-22"
           method: "rover calibrate sensors: zero, signs, sweep"
         drive:
           quad_sign: 1
           counts_per_turn: 0.0
           coupling: 0.0
           status: verified
-          date: "2026-12-20"
+          date: "2026-12-22"
           method: "rover calibrate sensors: zero, signs, sweep"
       fl:
         steer:
-          magnet_zero: 3488
+          magnet_zero: 3469
           magnet_sign: 1
           quad_sign: 1
           gyro_sign: -1
-          gyro_scale: 0.9743
-          backlash: 1.45
-          harmonic_a1: -12.26
-          harmonic_b1: -16.99
-          harmonic_a2: 19.16
-          harmonic_b2: 4.06
+          gyro_scale: 0.9603
+          backlash: 3.14
+          harmonic_a1: 19.13
+          harmonic_b1: 16.89
+          harmonic_a2: 29.38
+          harmonic_b2: 44.31
           counts_per_turn: 0.0
           status: verified
-          date: "2026-12-20"
+          date: "2026-12-22"
           method: "rover calibrate sensors: zero, signs, sweep"
         drive:
           quad_sign: 1
           counts_per_turn: 0.0
           coupling: 0.0
           status: verified
-          date: "2026-12-20"
+          date: "2026-12-22"
           method: "rover calibrate sensors: zero, signs, sweep"
       br:
         steer:
-          magnet_zero: 2228
+          magnet_zero: 2065
           magnet_sign: 1
           quad_sign: -1
           gyro_sign: 1
-          gyro_scale: 0.9167
-          backlash: 0.92
-          harmonic_a1: -14.84
-          harmonic_b1: -15.62
-          harmonic_a2: -13.5
-          harmonic_b2: 22.32
+          gyro_scale: 0.9482
+          backlash: 0.22
+          harmonic_a1: -10.99
+          harmonic_b1: -21.3
+          harmonic_a2: -21.31
+          harmonic_b2: 94.16
           counts_per_turn: 0.0
           status: verified
-          date: "2026-12-20"
+          date: "2026-12-22"
           method: "rover calibrate sensors: zero, signs, sweep"
         drive:
           quad_sign: 1
           counts_per_turn: 0.0
           coupling: 0.0
           status: verified
-          date: "2026-12-20"
+          date: "2026-12-22"
           method: "rover calibrate sensors: zero, signs, sweep"
       bl:
         steer:
-          magnet_zero: 989
+          magnet_zero: 927
           magnet_sign: 1
           quad_sign: -1
           gyro_sign: 1
-          gyro_scale: 0.9689
-          backlash: 0.0
-          harmonic_a1: 13.87
-          harmonic_b1: 28.07
-          harmonic_a2: -83.33
-          harmonic_b2: 59.55
+          gyro_scale: 0.9592
+          backlash: 0.14
+          harmonic_a1: 10.77
+          harmonic_b1: -0.41
+          harmonic_a2: -76.11
+          harmonic_b2: 52.68
           counts_per_turn: 0.0
           status: verified
-          date: "2026-12-20"
+          date: "2026-12-22"
           method: "rover calibrate sensors: zero, signs, sweep"
         drive:
           quad_sign: 1
           counts_per_turn: 0.0
-          coupling: 0.4
+          coupling: 0.0
           status: verified
-          date: "2026-12-20"
+          date: "2026-12-22"
           method: "rover calibrate sensors: zero, signs, sweep"

@@ -75,12 +75,13 @@ wheel_joints:
 
     # Rover, 2026-12-16. cmd_sign flips the duty sent, read_sign the reading. fr, br from 2026-12-15, fl
     # from a GUI test on 12-16. bl_steer flipped both ways: it steered mirrored. fr_drive read -1 after it ran away.
+    # deadband: the duty this motor needs to overcome its static friction, in place of the common one above. Live.
     joints:
       fr_drive: {cmd_sign: 1.0, read_sign: -1.0, deadband: 0.1}
-      fr_steer: {cmd_sign: 1.0, read_sign: -1.0}
+      fr_steer: {cmd_sign: 1.0, read_sign: -1.0, deadband: 0.05}
       fl_drive: {cmd_sign: 1.0, read_sign: -1.0, deadband: 0.1}
-      fl_steer: {cmd_sign: 1.0, read_sign: 1.0}
+      fl_steer: {cmd_sign: 1.0, read_sign: 1.0, deadband: 0.05}
       br_drive: {cmd_sign: 1.0, read_sign: -1.0, deadband: 0.1}
-      br_steer: {cmd_sign: 1.0, read_sign: 1.0}
-      bl_drive: {cmd_sign: -1.0, read_sign: 1.0, deadband: 0.1}   # motor flipped on the rover 2026-12-16 evening, as bl_steer
-      bl_steer: {cmd_sign: -1.0, read_sign: 1.0}
+      br_steer: {cmd_sign: 1.0, read_sign: 1.0, deadband: 0.05}
+      bl_drive: {cmd_sign: 1.0, read_sign: 1.0, deadband: 0.1}   # cmd_sign flipped from -1 on 2026-12-22, checked on the rover
+      bl_steer: {cmd_sign: -1.0, read_sign: 1.0, deadband: 0.05}

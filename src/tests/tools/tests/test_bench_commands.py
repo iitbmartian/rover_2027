@@ -55,18 +55,18 @@ def test_a_stop_ends_one_board(runs):
     ("board", "values", "seconds", "reason"),
     [
         ("br", {"M2": 1.01}, 1.0, "M2 is at most 1 duty"),
-        ("br", {"M1": -0.41}, 1.0, "M1 is at most 0.4"),
+        ("br", {"M1": -1.01}, 1.0, "M1 is at most 1 duty"),
         ("br", {"M2": 0.0, "M1": 0.0}, 1.0, "every value is 0"),
         ("br", {"M2": 0.2}, 0.0, "above 0"),
-        ("br", {"M2": 0.2}, 601.0, "600 s"),
-        ("br", {"M2": 0.2, "M1": 0.1}, 6.0, "M1 lasts at most 5 s"),
+        ("br", {"M2": 0.2}, 3601.0, "3600 s"),
+        ("br", {"M2": 0.2, "M1": 0.1}, 61.0, "M1 lasts at most 60 s"),
         ("br", {"M2": math.nan}, 1.0, "not a number"),
         ("br", {"M2": 0.2}, math.nan, "not a number"),
         ("br", {"speed": 0.2}, 1.0, "br has no speed"),
         ("wrist", {"M1": 0.21}, 1.0, "M1 is at most 0.2"),
-        ("base", {"M1": 0.1}, 2.1, "at most 2 s"),
+        ("base", {"M1": 0.1}, 30.1, "at most 30 s"),
         ("shoulder", {"Speed": 0.6}, 1.0, "Speed is at most 0.5 turn/s"),
-        ("elbow", {"Speed": 0.2}, 3.0, "at most 2 s"),
+        ("elbow", {"Speed": 0.2}, 31.0, "at most 30 s"),
     ],
 )
 def test_a_run_beyond_the_limits_is_refused_with_the_reason(runs, board, values, seconds, reason):

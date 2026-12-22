@@ -8,6 +8,12 @@ never:
   - /test-results
   - /bags
   - /firmware        # the boards are flashed from a laptop
+  - /src/third_party  # each computer fetches its own, from deps/
+  # made by the Unity editor
+  - /src/simulation/rover_unity/project/Library
+  - /src/simulation/rover_unity/project/Logs
+  - /src/simulation/rover_unity/project/Temp
+  - /src/simulation/rover_unity/project/UserSettings
   - .git
   - .rover-new       # files of a sync that are not complete yet
   - node_modules

@@ -15,6 +15,13 @@ The adapter of each simulator keeps its own settings in `config/gazebo_drive.yam
 `config/unity_drive.yaml` of `rover_unity`. The files here hold the controls only. `rover_teleop` `teleop.launch.py`
 reads the top speed from the same file: `params:=configs/mobility/parameters/gazebo.yaml`.
 
+## Tune one wheel while the rover runs
+
+`hardware.yaml` has a group for each motor, `fr_steer` to `bl_drive`, with every gain. The deadband of each motor is under
+`joints` in [wheels.yaml](../../joints/mobility/wheels.yaml). Run `rover params watch` on the laptop, edit a value and
+save: that motor takes it at once. `rover sync` then keeps it for the next start. The shared `steer` and `drive` groups
+count only for a key that a motor's own group lacks.
+
 ## The real rover's gains: where they come from, and what to recalculate
 
 The loop gains are duty per rad (steering) and duty per rad/s (drive). They follow the motors, so they are only as good as

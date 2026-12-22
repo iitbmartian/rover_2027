@@ -450,6 +450,7 @@ class RoverHub(Hub):
 
         from params.file_values import FileValues
         from params.file_watch import FileWatch
+        from params.keep_route import KeepRoute
         from params.live_params import LiveParams
         from params.param_page import ParamPage
 
@@ -457,7 +458,8 @@ class RoverHub(Hub):
         target = self._simulator or "real"
         keep = None  # a simulator has no other computer
         if not self._simulator:
-            keep = link.store if link else lambda *_: self._no_pi()
+            direct = link.store if link else lambda *_: self._no_pi()
+            keep = KeepRoute(self._file_send(), direct, self._said_save).store
         live = LiveParams(
             self._repo,
             FileValues(self._repo, target),
@@ -501,6 +503,28 @@ class RoverHub(Hub):
         except (ComputersError, LinkError, OSError):
             return None
 
+    def _said_save(self, text):
+        self.events.add(f"params save: {text}", INFO)
+
+    def _file_send(self):
+        """Store of FileSend: a save over the primary computer. None when there is no primary."""
+        from code_sync.file_send import FileSend
+        from code_sync.places import SyncPlaces
+        from code_sync.store import StoreError
+        from connect.profiles import Profiles
+        from stack.network import ComputersError
+
+        try:
+            computers = Profiles.of(self._repo).computers()
+            if not computers.primary:
+                return None
+            places = SyncPlaces.of(self._repo, computers)
+        except (ComputersError, StoreError, OSError):
+            return None
+        return FileSend(
+            self._repo, places.settings, places.primary, places.copies, places.remote(), "pi"
+        ).store
+
     def _no_pi_end(self, nodes):
         raise ValueError(self._no_pi())
 
@@ -536,6 +560,9 @@ class RoverHub(Hub):
 
     def topics_message(self, name) -> str:
         return self._topics_ros.message(name) if self._topics_ros else ""
+
+    def topics_searching(self) -> bool:
+        return self._topics_ros.searching if self._topics_ros else False
 
     # -- end of TOPICS --------------------------------------------------------------------------
     def close(self):

@@ -76,8 +76,10 @@ dashboard open on the same laptop, only the dashboard plays. Over SSH the panel 
 - A run ends by itself 1 s after the panel, the laptop or the link is gone.
 - The limits of the boxes are in [pages.yaml](../pi/bench/pages.yaml). `rover bench` in a terminal has none.
 
-**Save** writes the file here and on the rover, and says so. When the rover does not answer, the panel says "saved here
-only" and tries again every 10 s while it is open. Other values that someone changed on the rover stay.
+**Save** writes the file on the laptop, then sends only that file over the NUC to the Pi and Jetson, as `rover sync`
+would, so the next sync stays clean. It goes while the rover runs, with no build. The file goes straight to the Pi
+instead when the NUC is off, the Pi is behind the NUC, or the Pi has files made by hand. The event log names the route. When the Pi does not answer either, the panel says "saved here only" and tries again every 10 s while it is open.
+Other values that someone changed on the rover stay.
 
 An arm box shows what the board reports. The shoulder and the elbow (ODrive) report no angle, so their graph is the speed
 that the arm controls ask for.

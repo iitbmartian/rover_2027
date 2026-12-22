@@ -153,6 +153,16 @@ def test_the_wheel_hardware_is_in_the_joints_folder_only():
     assert {"encoder_counts_per_motor_turn", "gear_ratio"} <= set(given["drive"])
 
 
+@pytest.mark.parametrize("wheel", ["fr", "fl", "br", "bl"])
+@pytest.mark.parametrize("kind", ["steer", "drive"])
+def test_every_motor_of_the_rover_has_its_own_gains_and_deadband(wheel, kind):
+    shared = blocks("mobility/nodes/loops.yaml")["wheel_controller"]["ros__parameters"][kind]
+    own = wheel_controller("hardware")[f"{wheel}_{kind}"]
+    assert set(shared) - {"zero_setpoint_eps"} == set(own)
+    joints = blocks("joints/mobility/wheels.yaml")["wheel_joints"]["ros__parameters"]["joints"]
+    assert "deadband" in joints[f"{wheel}_{kind}"]
+
+
 def test_the_joint_plants_are_in_the_plant_package_and_not_in_the_motors_file():
     plants = REPO / "src/simulation/rover_motor_model/config/joint_plants.yaml"
     given = yaml.safe_load(plants.read_text(encoding="utf-8"))["joint_plants"]

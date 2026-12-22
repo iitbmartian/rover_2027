@@ -6,12 +6,13 @@ import pytest
 from packet_support import line, numbers, settings
 from rover_health.power_box.current_sensor import CurrentSensor, CurrentSensorSettings
 from rover_health.power_box.mapping import PacketMapper, RailSettings
+from rover_health.power_box.moving_average import MovingAverage
 from rover_health.power_box.packet import PacketDecoder
 
 pytestmark = pytest.mark.unit
 
 
-def mapper(rails=None):
+def mapper(rails=None, current_count=1, battery_count=1):
     rails = rails or RailSettings(
         names=("battery", "current_sensor"),
         voltage_fields=("battery_volts", "current_sensor_volts"),
@@ -20,7 +21,7 @@ def mapper(rails=None):
         battery_rail="battery",
     )
     sensor = CurrentSensor(CurrentSensorSettings(zero_volts=2.5, sensitivity=0.033))
-    return PacketMapper(rails, sensor)
+    return PacketMapper(rails, sensor, MovingAverage(current_count), MovingAverage(battery_count))
 
 
 def packet(**changes):
@@ -78,3 +79,36 @@ def test_a_rail_field_that_the_packet_lacks_is_refused_when_mapping():
     rails = RailSettings(("a",), ("no_such_field",), "a", "no_such_field", "a")
     with pytest.raises(KeyError):
         mapper(rails).power_box(packet(), link_loss=0.0)
+
+
+def test_the_sensor_volts_are_averaged_before_the_current_so_noise_at_zero_gives_zero_amps():
+    box_mapper = mapper(current_count=4)
+    for volts in (2.51, 2.49, 2.51, 2.49):
+        box = box_mapper.power_box(packet(current_sensor_volts=volts), link_loss=0.0)
+    assert box.current == pytest.approx(0.0, abs=1e-9)  # averaging amps would give about 0.3 A
+
+
+def test_the_current_follows_a_step_after_the_count_of_packets():
+    box_mapper = mapper(current_count=2)
+    currents = [
+        box_mapper.power_box(packet(current_sensor_volts=volts), link_loss=0.0).current
+        for volts in (2.5, 2.83, 2.83)
+    ]
+    assert currents == pytest.approx([0.0, 5.0, 10.0])
+
+
+def test_the_battery_voltage_is_averaged_over_its_own_count():
+    box_mapper = mapper(battery_count=2)
+    voltages = [
+        box_mapper.power_box(packet(battery_volts=volts), link_loss=0.0).battery_voltage
+        for volts in (24.0, 25.0, 26.0)
+    ]
+    assert voltages == pytest.approx([24.0, 24.5, 25.5])
+
+
+def test_the_logged_rails_carry_the_smoothed_values_not_the_raw_ones():
+    box_mapper = mapper(current_count=2, battery_count=2)
+    box_mapper.power_box(packet(battery_volts=24.0, current_sensor_volts=2.5), link_loss=0.0)
+    box = box_mapper.power_box(packet(battery_volts=25.0, current_sensor_volts=2.83), link_loss=0.0)
+    assert box.rail_voltages == pytest.approx((24.5, 2.665))
+    assert box.rail_currents[1] == pytest.approx(5.0)

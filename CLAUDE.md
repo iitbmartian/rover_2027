@@ -44,6 +44,7 @@ entries and the three round limit. A small fix and a question about the code ski
 | Tests | Test first. Tests, mocks and fakes live in `src/tests`; suites are `src/tests/<unit\|ros2\|sim>/<group>/<package>`, each file with one marker: `unit`, `ros`, `rostest` or `sim`. |
 | Large files | Meshes and other large binaries go through Git LFS. Rosbags and credentials stay out of git. |
 | Hardware | Tests use fakes, recorded bags or the simulator. A person flashes, powers and moves real hardware. |
+| Rover computers | Change code and config on the laptop only, then `rover sync`: the NUC takes it, the Pi and Jetson take it from the NUC. A file changed on a rover computer is replaced at the next sync. With the NUC off: `rover sync <computer> --direct`. |
 
 ## Standing behaviours
 

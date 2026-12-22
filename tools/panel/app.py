@@ -135,7 +135,7 @@ class PanelApp(App):
         name = event.tab.id
         if name == self._current:
             return
-        self.screen_now.on_leave()
+        self.screen_now.leave_screen()
         self._current = name
         self.query_one(ContentSwitcher).current = f"screen-{name}"
         self.refresh_screen()
@@ -180,6 +180,6 @@ class PanelApp(App):
 
     def action_quit(self):
         """Quit the panel. The rover keeps what runs on it."""
-        self.screen_now.on_leave()
+        self.screen_now.leave_screen()
         self.hub.close()
         self.exit()

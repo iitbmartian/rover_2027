@@ -25,5 +25,7 @@ power_box_bridge:
     current_rail: current_sensor     # the rail that the current sensor measures; its current is published
     battery_rail: battery            # the rail whose voltage is published as battery_voltage
     current_field: current_sensor_volts   # packet field that holds the sensor voltage
-    zero_volts: 2.5             # V, sensor output at zero current (prompt of the owner)
-    sensitivity: 0.033          # V/A, sensor sensitivity (prompt of the owner). PLACEHOLDER until the sensor datasheet is checked
+    zero_volts: 2.56   #Input = 5.12    # V, sensor output at zero current (prompt of the owner)
+    sensitivity: 0.03379          # V/A, sensor sensitivity (prompt of the owner). PLACEHOLDER until the sensor datasheet is checked
+    current_average_count: 5    # packets the sensor volts are averaged over before they become amps; 1 is no smoothing
+    battery_average_count: 5    # packets the battery voltage is averaged over; 1 is no smoothing

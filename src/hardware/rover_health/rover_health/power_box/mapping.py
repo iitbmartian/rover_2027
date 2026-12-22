@@ -58,19 +58,29 @@ class PacketMapper:
         See test_mapping.py: the current of the sensor rail is |volts - zero| / sensitivity.
     """
 
-    def __init__(self, rails, current_sensor):
+    def __init__(self, rails, current_sensor, current_average, battery_average):
         self._rails = rails
         self._sensor = current_sensor
+        battery_field = rails.voltage_fields[rails.names.index(rails.battery_rail)]
+        self._averages = {battery_field: battery_average}  # packet field: its MovingAverage
+        self._averages[rails.current_field] = current_average  # a shared field takes this one
 
     def power_box(self, packet, link_loss):
-        """The PowerBoxValues of a packet, with the loss that LinkStats measured."""
+        """The PowerBoxValues of a packet, with the loss that LinkStats measured. The sensor volts
+        and the battery volts are averaged over the last packets first. The current comes from the
+        averaged volts, so noise around zero_volts gives no current."""
         rails = self._rails
         nan = float("nan")
+        smoothed = {field: average.take(packet[field]) for field, average in self._averages.items()}
+
+        def value(field):
+            return smoothed[field] if field in smoothed else packet[field]
+
         currents = tuple(
-            self._sensor.amps(packet[rails.current_field]) if name == rails.current_rail else nan
+            self._sensor.amps(value(rails.current_field)) if name == rails.current_rail else nan
             for name in rails.names
         )
-        voltages = tuple(packet[field] for field in rails.voltage_fields)
+        voltages = tuple(value(field) for field in rails.voltage_fields)
         return PowerBoxValues(
             current=currents[rails.names.index(rails.current_rail)],
             battery_voltage=voltages[rails.names.index(rails.battery_rail)],

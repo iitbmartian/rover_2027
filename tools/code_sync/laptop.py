@@ -32,6 +32,18 @@ class Settings:
             raise StoreError(f"{path} cannot be read: {error!r}") from error
 
 
+class LaptopStore:
+    """The version store of one checkout of this laptop, shared by rover sync and the panel."""
+
+    @staticmethod
+    def of(repo, home=None) -> CodeStore:
+        """Example: LaptopStore.of(Path("~/rover_2027").expanduser())"""
+        repo = Path(repo).resolve()
+        mark = hashlib.sha256(str(repo).encode()).hexdigest()[:8]
+        place = Path(home or Path.home()) / ".rover" / "sync" / f"{repo.name}-{mark}.git"
+        return CodeStore(place).open()
+
+
 @dataclass(frozen=True)
 class Wish:
     """The options of rover sync."""
@@ -64,11 +76,8 @@ class LaptopSync:
         self._repo, self._settings = Path(repo).resolve(), settings
         self._primary, self._copies, self._remote = primary, copies, remote
         self._say, self._ask = say, ask
-        mark = hashlib.sha256(str(self._repo).encode()).hexdigest()[:8]
-        home = Path(home or Path.home())
-        self._kept = home / ".rover" / "kept"
-        place = home / ".rover" / "sync" / f"{self._repo.name}-{mark}.git"
-        self._store = CodeStore(place).open()  # one for each checkout of this laptop
+        self._kept = Path(home or Path.home()) / ".rover" / "kept"
+        self._store = LaptopStore.of(self._repo, home)  # one for each checkout of this laptop
         self._folder = CodeFolder(self._repo, settings.never)
 
     def run(self, wish) -> int:

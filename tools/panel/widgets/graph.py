@@ -1,5 +1,7 @@
 """Graphs of a few lines over time, drawn with plotext."""
 
+import math
+
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.containers import Vertical
@@ -19,6 +21,7 @@ class TracePlot(PlotextPlot):
     TracePlot { height: 1fr; min-height: 3; }
     """
 
+    TINY = 1e-9  # closer to zero than this draws as zero: plotext cannot scale near 1e-308
     _empty = None  # the size of the empty graph that shows, None while it has a line
 
     def draw(self, lines, seconds, labels=True):
@@ -38,9 +41,22 @@ class TracePlot(PlotextPlot):
         room = max(8, self.size.width * 2)  # braille dots across
         for trace, colour, side in lines:
             if trace.values:
-                ages, values = self.thin(trace, room)
-                plt.plot([-age for age in ages], values, color=colour, yside=side, marker="braille")
+                ages, values = self.drawable(*self.thin(trace, room))
+                if values:
+                    xs = [-age for age in ages]
+                    plt.plot(xs, values, color=colour, yside=side, marker="braille")
         self.refresh()
+
+    @classmethod
+    def drawable(cls, ages, values):
+        """The points plotext can scale: no inf or nan, and noise near zero drawn as zero."""
+        kept = [
+            (age, value) for age, value in zip(ages, values, strict=False) if math.isfinite(value)
+        ]
+        return (
+            [age for age, _ in kept],
+            [0.0 if abs(value) < cls.TINY else value for _, value in kept],
+        )
 
     @staticmethod
     def thin(trace, count):

@@ -2,8 +2,9 @@
 not slow the thread that sends the drive keys. Started by RosTopics, the Topics screen's side.
 
 Each output line is JSON: {"topics": {name: [type, Hz or null]}} twice a second, and
-{"echo": name, "text": message} for the topic asked for. An input line is the name of the topic to
-echo, "" for none. The end of the input ends the process, so it never outlives the panel.
+{"echo": name, "text": message} for the topic asked for. [type] alone: counted, with no rate yet.
+An input line is the name of the topic to echo, "" for none. The end of the input ends the
+process, so it never outlives the panel.
 """
 
 import json
@@ -11,9 +12,8 @@ import os
 import sys
 import threading
 import time
-from collections import deque
 
-from .topics_data import HEAVY, WINDOW, TopicWords
+from .topics_data import HEAVY, TopicRate, TopicWords
 
 LOOK, ECHO = 0.5, 0.2  # s between two lists, and two texts of the echoed topic
 DEPTH = 50
@@ -21,8 +21,8 @@ CUT = 64  # items of an array that are read for the echo: an image has a million
 
 
 class TopicProbe:
-    """Subscribes raw to every topic of a node and counts. Images and point clouds only while they
-    are echoed: each would cost megabytes a second on the rover's Wi-Fi.
+    """Subscribes raw to every topic ever seen and counts, also while discovery misses it. Images
+    and point clouds only while echoed: megabytes a second on the rover's Wi-Fi.
 
     Example:
         probe = TopicProbe(node, say=print)
@@ -31,19 +31,20 @@ class TopicProbe:
 
     def __init__(self, node, say, clock=time.monotonic):
         self._node, self._say, self._clock = node, say, clock
-        self._subscriptions, self._counts, self._marks = {}, {}, {}
+        self._known, self._subscriptions, self._counts, self._rates = {}, {}, {}, {}
         self._latest = None  # the newest bytes of the echoed topic
         self.wanted = ""
 
     def look(self):
-        types = {n: t[0] for n, t in self._node.get_topic_names_and_types() if t}
+        self._known.update({n: t[0] for n, t in self._node.get_topic_names_and_types() if t})
+        types = self._known
         for name in set(self._subscriptions) - {n for n in types if self._counted(n, types[n])}:
             self._node.destroy_subscription(self._subscriptions.pop(name))
-            self._counts.pop(name), self._marks.pop(name)
+            self._counts.pop(name), self._rates.pop(name)
         for name, kind in types.items():
             if name not in self._subscriptions and self._counted(name, kind):
                 self._subscribe(name, kind)
-        self._say({"topics": {n: [types[n], self._rate(n)] for n in sorted(types)}})
+        self._say({"topics": {n: self._said(n, types[n]) for n in sorted(types)}})
 
     def _counted(self, name, kind) -> bool:
         return name == self.wanted or kind not in HEAVY
@@ -57,7 +58,7 @@ class TopicProbe:
         except (ImportError, AttributeError, ValueError):
             return  # a type this build does not know stays in the list, with no rate
         self._counts[name] = 0
-        self._marks[name] = deque([(self._clock(), 0)])
+        self._rates[name] = TopicRate(self._clock())
 
         def heard(data):
             self._counts[name] += 1
@@ -69,16 +70,12 @@ class TopicProbe:
             message, name, heard, qos, raw=True
         )
 
-    def _rate(self, name):
-        """Hz over the last WINDOW seconds; None for a topic that is not counted."""
+    def _said(self, name, kind) -> list:
+        """[type, Hz]; [type, None] for a topic not counted; [type] while it has no reading yet."""
         if name not in self._counts:
-            return None
-        now, marks = self._clock(), self._marks[name]
-        marks.append((now, self._counts[name]))
-        while len(marks) > 2 and now - marks[1][0] >= WINDOW:
-            marks.popleft()
-        seconds = now - marks[0][0]
-        return (marks[-1][1] - marks[0][1]) / seconds if seconds > 0 else 0.0
+            return [kind, None]
+        hz = self._rates[name].read(self._clock(), self._counts[name])
+        return [kind] if hz is None else [kind, hz]
 
     def echo(self):
         """Say the newest message of the topic asked for, once."""

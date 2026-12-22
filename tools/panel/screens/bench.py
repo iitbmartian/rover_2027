@@ -309,7 +309,7 @@ class BenchScreen(PanelScreen):
         """The boards that run, as last shown here."""
         return {board.name for board in self.control.view.boards if board.active}
 
-    def on_leave(self):
+    def leave_screen(self):
         """Another screen shows now, or the panel ends: every board stops and the bench closes."""
         self._message = ""
         self.control.view = BenchView()
