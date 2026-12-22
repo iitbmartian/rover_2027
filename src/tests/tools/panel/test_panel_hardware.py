@@ -20,7 +20,7 @@ from panel.data.hardware_data import (
 from panel.data.hardware_tool import CanTool
 from panel.data.hub import FakeHub
 from panel.screens.hardware import HardwareScreen
-from panel.widgets.graph import BatteryPlots
+from panel.widgets.graph import BatteryPlots, TracePlot
 from panel.widgets.hardware_boards import BoardTable
 from panel.widgets.hardware_words import (
     BoardWords,
@@ -574,3 +574,24 @@ def test_ctrl_l_shows_the_events_on_any_screen_and_closes(size):
         assert not isinstance(app.screen, EventsLog)
 
     run(check, size)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        (-1.2490275407519657e-308, -1.0408562839599716e-308),  # a board sending near-zero noise
+        (float("inf"), 1.0),
+        (float("nan"), 1.0),
+        (float("-inf"), float("nan")),
+    ],
+)
+def test_a_graph_draws_values_that_plotext_cannot_scale(values):
+    import plotext
+
+    ages, shown = TracePlot.drawable(range(len(values)), values)
+    assert all(abs(value) == 0.0 or abs(value) > 1e-9 for value in shown)
+    plotext.clear_figure()
+    plotext.plot_size(40, 10)
+    if shown:
+        plotext.plot([-age for age in ages], shown, marker="braille")
+    plotext.build()
