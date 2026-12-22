@@ -1,8 +1,8 @@
 # Chain cases of today's rover: from the control topics to the CAN frames and back.
 # The data is literal, worked out from configs/joints/mobility/wheels.yaml (max_duty 0.9,
 # deadband 0.05 for steering and 0.1 for drive, start_effort 0.15, stop_effort 0.12, effort_timeout
-# 0.25 s, 100 Hz sending, at least 8 ms between sends, repeat after 20 ms; cmd_sign inverts bl_drive and
-# bl_steer, read_sign flips the readings of fr_drive, fl_drive, fr_steer and br_drive) and configs/arm/limits.yaml
+# 0.25 s, 100 Hz sending, at least 8 ms between sends, repeat after 20 ms; cmd_sign inverts bl_steer
+# alone, read_sign flips the readings of fr_drive, fl_drive, fr_steer and br_drive) and configs/arm/limits.yaml
 # (arm_speed_scale 0.3).
 # A duty is shown as the first four bytes of the motors frame: drive int16 x0.001, steer int16 x0.001.
 # effort -> duty: |u| below start_effort (or below stop_effort once on) is 0, else
@@ -13,15 +13,15 @@ wheel_command:   # mobility/effort_cmd -> wheel_joints -> hw/<w>/controls_comman
   steady:
     - id: drive_full_effort
       efforts: {fr_drive: 1.0, fl_drive: 1.0, br_drive: 1.0, bl_drive: 1.0}
-      expect: {fr: "8403 0000", fl: "8403 0000", br: "8403 0000", bl: "7cfc 0000"}
+      expect: {fr: "8403 0000", fl: "8403 0000", br: "8403 0000", bl: "8403 0000"}
     - id: drive_half_effort
       efforts: {fr_drive: 0.5, fl_drive: 0.5, br_drive: 0.5, bl_drive: 0.5}
-      expect: {fr: "f401 0000", fl: "f401 0000", br: "f401 0000", bl: "0cfe 0000"}
+      expect: {fr: "f401 0000", fl: "f401 0000", br: "f401 0000", bl: "f401 0000"}
     - id: drive_reverse_half_effort
       efforts: {fr_drive: -0.5, fl_drive: -0.5, br_drive: -0.5, bl_drive: -0.5}
-      expect: {fr: "0cfe 0000", fl: "0cfe 0000", br: "0cfe 0000", bl: "f401 0000"}
+      expect: {fr: "0cfe 0000", fl: "0cfe 0000", br: "0cfe 0000", bl: "0cfe 0000"}
     - id: steer_half_effort_with_the_signs_of_directions_yaml
-      note: "only bl_steer inverts its steering duty (bl_drive inverts its drive duty)"
+      note: "only bl_steer inverts its duty"
       efforts: {fr_steer: 0.5, fl_steer: 0.5, br_steer: 0.5, bl_steer: 0.5}
       expect: {fr: "0000 db01", fl: "0000 db01", br: "0000 db01", bl: "0000 25fe"}
     - id: each_wheel_gets_its_own_joints
@@ -79,7 +79,7 @@ wheel_command:   # mobility/effort_cmd -> wheel_joints -> hw/<w>/controls_comman
     silent: fr
     others: [fl, br, bl]
     efforts: {fr_drive: 1.0, fl_drive: 1.0, br_drive: 1.0, bl_drive: 1.0}
-    expect: {fr: "8403 0000", fl: "8403 0000", br: "8403 0000", bl: "7cfc 0000"}   # bl_drive inverts its duty
+    expect: {fr: "8403 0000", fl: "8403 0000", br: "8403 0000", bl: "8403 0000"}
     quiet_for: 0.3
   pacing:
     note: "a new effort goes out at once (at the latest when 8 ms after the last send are over), two different ones at least 8 ms apart; published together the older is dropped, so the second follows the first"
